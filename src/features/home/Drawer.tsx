@@ -8,7 +8,8 @@ import ProfileHeader from '../account/ProfileHeader';
 import DrawerActions from './DrawerActions';
 import NavigationEntries from '../../plugins/NavigationEntries';
 import type {Navigation} from '../../navigation/types';
-class Drawer extends React.PureComponent<{navigation: Navigation}> {
+import type {OnlineProvider} from '../../services/providers';
+class Drawer extends React.PureComponent<{navigation: Navigation; onlineTab?: OnlineProvider}> {
   _nativeOffset = {
     x: new ReactNative.Animated.Value(0),
     y: new ReactNative.Animated.Value(0),
@@ -26,14 +27,17 @@ class Drawer extends React.PureComponent<{navigation: Navigation}> {
         <reactNativeSpringScrollview.SpringScrollView
           onNativeContentOffsetExtract={this._nativeOffset}
         >
-          <ProfileHeader
-            onNavigate={function (t) {
-              return navigation.navigate(t);
-            }}
-            nativeOffset={this._nativeOffset}
-          />
+          {this.props.onlineTab && (
+            <ProfileHeader
+              onNavigate={function (t) {
+                return navigation.navigate(t);
+              }}
+              nativeOffset={this._nativeOffset}
+            />
+          )}
           <NavigationEntries navigation={navigation} />
           <DrawerActions
+            checkAccount={this.props.onlineTab === 'netEase'}
             plugins={() => navigation.navigate('Sources')}
             envelop={function () {
               return navigation.navigate('Msg');

@@ -31,7 +31,7 @@ import type {Subscription} from '../../events/Emitter';
 import type {OpenPlaylist} from './Playlists';
 import type {LargeList} from '../../components/Scrolling';
 import {errorMessage} from '../../utils/types';
-import {ComponentsContext} from '../../plugins/components';
+import {ComponentsContext, hasBuiltinSource} from '../../plugins/components';
 interface State {
   quickPage: number;
   netEase: Playlist[];
@@ -43,7 +43,7 @@ interface State {
   apisOrder: typeof pagesModule.apis;
 }
 class Home extends React.PureComponent<
-  {navigation: Navigation; onProviderChange(api: OnlineProvider): void},
+  {navigation: Navigation; onProviderChange(api: PlaylistTab): void},
   State
 > {
   static contextType = ComponentsContext;
@@ -145,8 +145,8 @@ class Home extends React.PureComponent<
   selectTab = (tab: PlaylistTab) => {
     if (tab === this.selectedTab) return;
     this.selectedTab = tab;
-    if (tab === 'custom') return;
     this.props.onProviderChange(tab);
+    if (tab === 'custom') return;
     this.loadStorage(tab);
   };
   loadStorage = async (api: OnlineProvider) => {
@@ -329,7 +329,11 @@ class Home extends React.PureComponent<
     }
   };
   renderPager = () => {
-    const pagesOrder = this.state.pagesOrder;
+    const pagesOrder = this.state.pagesOrder.filter(
+      ({page}) =>
+        page === 'history' ||
+        (page === 'localMusic' ? !!this.libraryPage() : this.hasProvider('netEase')),
+    );
     return utils.groupedArray(pagesOrder, 4).map((e, t) => (
       <ReactNative.View style={M.compCon} key={t}>
         {e.map((e, t) => (
@@ -384,11 +388,24 @@ class Home extends React.PureComponent<
       </ReactNative.View>
     );
   };
+  hasProvider = (api: OnlineProvider) => hasBuiltinSource(this.context.sources, api);
+  libraryPage = () => {
+    for (const manifest of this.context.sources || []) {
+      const page = manifest.pages?.find(({view}) => view === 'library');
+      if (page) return {id: manifest.id, name: page.title, view: page.view};
+    }
+  };
   goToPage = (e: string) => {
     switch (e) {
-      case 'localMusic':
-        this.props.navigation.navigate('LocalMusic');
+      case 'localMusic': {
+        if (hasBuiltinSource(this.context.sources, 'local')) {
+          this.props.navigation.navigate('LocalMusic');
+          break;
+        }
+        const page = this.libraryPage();
+        if (page) this.props.navigation.navigate('SourceSearch', page);
         break;
+      }
       case 'history':
         this.props.navigation.navigate('MusicHistory');
         break;
@@ -457,23 +474,26 @@ class Home extends React.PureComponent<
   render() {
     const state = this.state;
     const {netEase, qqMusic, apisOrder} = state;
+    const tabs = apisOrder.filter((tab) =>
+      tab === 'custom' ? this.context.playlist : this.hasProvider(tab),
+    );
     return (
       <ReactNative.View style={M.container}>
         <Index.Background />
         {this.renderHeader()}
         <FadingEdge top={0}>
-          <Playlists
-            key={JSON.stringify([this.context.playlist, apisOrder])}
-            apisOrder={
-              this.context.playlist ? apisOrder : apisOrder.filter((tab) => tab !== 'custom')
-            }
-            navigation={this.props.navigation}
-            netEase={netEase}
-            qqMusic={qqMusic}
-            Playlist={this.Playlist}
-            onRefresh={this.loadPlaylistById}
-            onProviderChange={this.selectTab}
-          />
+          {tabs.length > 0 && (
+            <Playlists
+              key={JSON.stringify([this.context.playlist, tabs])}
+              apisOrder={tabs}
+              navigation={this.props.navigation}
+              netEase={netEase}
+              qqMusic={qqMusic}
+              Playlist={this.Playlist}
+              onRefresh={this.loadPlaylistById}
+              onProviderChange={this.selectTab}
+            />
+          )}
         </FadingEdge>
       </ReactNative.View>
     );

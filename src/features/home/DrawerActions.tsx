@@ -12,6 +12,7 @@ import * as events from '../../events/index';
 import type {Subscription} from '../../events/Emitter';
 import {errorMessage} from '../../utils/types';
 interface Props {
+  checkAccount: boolean;
   plugins(): void;
   envelop(): void;
   about(): void;
@@ -26,7 +27,7 @@ class DrawerActions extends React.PureComponent<Props, {netEaseLogined: boolean}
   mounted = false;
   refreshTimer?: ReturnType<typeof setTimeout>;
   state = {
-    netEaseLogined: true,
+    netEaseLogined: false,
   };
   checkNetEaseLogined = async () => {
     try {
@@ -82,6 +83,7 @@ class DrawerActions extends React.PureComponent<Props, {netEaseLogined: boolean}
   };
   componentDidMount() {
     this.mounted = true;
+    if (!this.props.checkAccount) return;
     this.checkNetEaseLogined();
     this.sub = events.emitter.addListener(names.UserLogined, () => {
       clearTimeout(this.refreshTimer);
@@ -93,13 +95,13 @@ class DrawerActions extends React.PureComponent<Props, {netEaseLogined: boolean}
   componentWillUnmount() {
     this.mounted = false;
     clearTimeout(this.refreshTimer);
-    this.sub.remove();
+    this.sub?.remove();
   }
   render() {
     return (
       <ReactNative.View style={b.container}>
         {actions.map((t, n) => {
-          if (n < 2 && !this.state.netEaseLogined) {
+          if (n < 2 && !(this.props.checkAccount && this.state.netEaseLogined)) {
             return null;
           }
           return (

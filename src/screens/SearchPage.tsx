@@ -25,6 +25,7 @@ import type {OnlineProvider} from '../services/providers';
 import type {SuggestionItem} from '../features/search/SearchSuggestions';
 import type {SectionKey} from '../features/search/sections';
 import type {EntitySearchProps} from '../features/search/EntitySearchResults';
+import {ComponentsContext, hasBuiltinSource} from '../plugins/components';
 interface State extends NavigationState<Route> {
   api: OnlineProvider;
   text: string;
@@ -45,6 +46,8 @@ const resultComponents: React.ComponentType<EntitySearchProps>[] = [
   VideoSearchResults,
 ];
 export default class SearchPage extends React.PureComponent<ScreenProps<'SearchPage'>, State> {
+  static contextType = ComponentsContext;
+  context: React.ContextType<typeof ComponentsContext> = {};
   mounted = false;
   state: State = {
     api: this.props.route.params?.api || providers.netEase,
@@ -121,6 +124,7 @@ export default class SearchPage extends React.PureComponent<ScreenProps<'SearchP
   selectSuggestion = (item: SuggestionItem, section: SectionKey) => {
     if ('text' in item) {
       if (item.api !== 'qqMusic' && item.api !== 'netEase') return;
+      if (!hasBuiltinSource(this.context.sources, item.api)) return;
       this.setState(
         {
           text: item.text,
@@ -168,6 +172,8 @@ export default class SearchPage extends React.PureComponent<ScreenProps<'SearchP
   );
   render() {
     const {api, text, focusing, show} = this.state;
+    const other = api === providers.netEase ? providers.qqMusic : providers.netEase;
+    const canSwitch = hasBuiltinSource(this.context.sources, other);
     return (
       <SafeAreaView edges={['top']} style={styles.container}>
         <View style={styles.container}>
@@ -199,8 +205,15 @@ export default class SearchPage extends React.PureComponent<ScreenProps<'SearchP
             </TouchableBorderless>
             <TouchableBorderless
               onPress={this.changeProvider}
+              disabled={!canSwitch}
               style={[styles.button, {width: 88}]}
-              accessibilityLabel={api === providers.netEase ? '切换到 QQ 音乐' : '切换到网易云音乐'}
+              accessibilityLabel={
+                canSwitch
+                  ? api === providers.netEase
+                    ? '切换到 QQ 音乐'
+                    : '切换到网易云音乐'
+                  : undefined
+              }
             >
               <View style={styles.provider}>
                 <Image source={providerImages[api]} style={styles.providerImage} />

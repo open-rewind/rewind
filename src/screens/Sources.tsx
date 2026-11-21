@@ -27,6 +27,7 @@ import {setEnabled, beginRemoval, removalPlan} from '../plugins/removal';
 import type {ScreenProps} from '../navigation/types';
 import {errorMessage} from '../utils/types';
 import SourceAccountPage from '../plugins/SourceAccountPage';
+import {openSourcePage, sourcePages} from '../plugins/pages';
 
 const report = (error: unknown) => Alert.alert('音源操作失败', errorMessage(error));
 const roles = {
@@ -245,7 +246,7 @@ export default function Sources({navigation}: ScreenProps<'Sources'>) {
                 }
                 onPress={() =>
                   enabled && (manifest.role || 'source') === 'source'
-                    ? navigation.navigate('SourceSearch', {id: manifest.id, name: manifest.name})
+                    ? openSourcePage(navigation, sourcePages(manifest)).catch(report)
                     : manage(source).catch(report)
                 }
               />
