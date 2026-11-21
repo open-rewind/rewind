@@ -202,7 +202,7 @@ internal class SourceStore(context: Context, database: String? = "sources.db") :
             val previous = checkIdentity(candidate,migrate)
             if (migrate) {
                 require(previous != null) { "原安装记录不存在" }
-                db.delete("plugin_data","owner=? AND scope='session'",arrayOf(candidate.id))
+                db.delete("plugin_data","owner=? AND scope IN ('session','cookies')",arrayOf(candidate.id))
             }
             val values = ContentValues().apply {
                 put("id", candidate.id); put("manifest", candidate.manifest.toString())

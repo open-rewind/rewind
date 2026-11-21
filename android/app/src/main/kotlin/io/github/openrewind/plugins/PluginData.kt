@@ -74,14 +74,21 @@ internal fun SourceStore.finishRemoval(confirmed: List<String>) = writableDataba
 
 /** owner 由宿主绑定。资源引用以外键保存，删除目标时保留其他条目的原有顺序。 */
 internal class PluginData(private val store: SourceStore, private val owner: String) {
-    fun access(input: JSONArray): Any {
+    fun cookies(host: String, contents: String? = null): String? {
+        val request = JSONArray().put("cookies").put(if (contents == null) "get" else "set").put(host)
+        if (contents != null) request.put(contents)
+        return access(request, true) as? String
+    }
+    fun access(input: JSONArray): Any = access(input, false)
+    private fun access(input: JSONArray, cookieAccess: Boolean): Any {
         store.requireActive(owner)
         val scope = input.getString(0)
         val op = input.getString(1)
         val name = input.getString(2)
         require(name.isNotEmpty() && name.length <= 256) { "存储键无效" }
         val permissions = JSONObject(store.field(owner, "manifest")).getJSONObject("permissions")
-        require(scope in setOf("storage", "session", "references") && permissions.opt(scope) == true) { "未授权插件存储：$scope" }
+        val permission = if (cookieAccess && scope == "cookies") "session" else scope
+        require(permission in setOf("storage", "session", "references") && permissions.opt(permission) == true) { "未授权插件存储：$scope" }
         val db = store.writableDatabase
         val refs = scope == "references"
         val table = if (refs) "plugin_refs" else "plugin_data"

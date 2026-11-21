@@ -8,6 +8,8 @@ import org.json.JSONObject
 import org.junit.Assert.*
 import org.junit.Test
 import java.util.UUID
+import okhttp3.HttpUrl.Companion.toHttpUrl
+import okhttp3.Cookie
 
 class PluginDataTest {
     private val context = InstrumentationRegistry.getInstrumentation().targetContext
@@ -35,6 +37,30 @@ class PluginDataTest {
             db.install(a.copy(code="exports.default={updated:true}"))
             db.setEnabled(a.id,true)
             assertEquals("\"one\"",run(a.id,"return h.storage.get('k')"))
+        } finally { db.close() }
+    }
+
+    @Test fun cookiesStayWithApprovedPluginHostAndPath() {
+        val db = SourceStore(context,null)
+        try {
+            fun owner(id: String, session: Boolean): PluginData {
+                val entry = candidate(id)
+                entry.manifest.getJSONObject("permissions").put("session",session)
+                db.install(entry)
+                return PluginData(db,id)
+            }
+            val data = owner("tests.account",true)
+            val first = SourceCookies(data)
+            val url = "https://a.example.org/login".toHttpUrl()
+            first.saveFromResponse(url,listOf(Cookie.parse(url,"account=fixture; Domain=example.org; Path=/login; HttpOnly; Secure")!!))
+            assertEquals("fixture",SourceCookies(data).loadForRequest(url).single().value)
+            assertTrue(first.loadForRequest("https://b.example.org/login".toHttpUrl()).isEmpty())
+            assertTrue(first.loadForRequest("https://a.example.org/other".toHttpUrl()).isEmpty())
+            assertTrue(SourceCookies(owner("tests.other",true)).loadForRequest(url).isEmpty())
+            assertThrows(IllegalArgumentException::class.java) { SourceCookies(owner("tests.denied",false)).loadForRequest(url) }
+            assertThrows(IllegalArgumentException::class.java) { data.access(JSONArray(listOf("cookies","get",url.host))) }
+            first.saveFromResponse(url,listOf(Cookie.parse(url,"account=; Domain=example.org; Path=/login; Max-Age=0")!!))
+            assertTrue(first.loadForRequest(url).isEmpty())
         } finally { db.close() }
     }
 

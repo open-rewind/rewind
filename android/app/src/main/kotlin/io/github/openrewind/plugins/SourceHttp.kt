@@ -3,10 +3,13 @@
 package io.github.openrewind.plugins
 
 import okhttp3.Call
+import okhttp3.Cookie
+import okhttp3.CookieJar
 import okhttp3.HttpUrl
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import org.json.JSONObject
+import org.json.JSONArray
 import java.io.IOException
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicBoolean
@@ -35,6 +38,22 @@ internal object SourceNetwork {
     }.build()
 }
 
+/** 每个插件和请求主机各自保存 Cookie，重定向按目标主机重新选择。 */
+internal class SourceCookies(private val data: PluginData) : CookieJar {
+    private fun stored(url: HttpUrl): List<Cookie> {
+        val json = data.cookies(url.host) ?: return emptyList()
+        val values = JSONArray(json)
+        return (0 until values.length()).mapNotNull { Cookie.parse(url,values.getString(it)) }
+            .filter { it.expiresAt > System.currentTimeMillis() }
+    }
+    override fun loadForRequest(url: HttpUrl) = stored(url).filter { it.matches(url) }
+    override fun saveFromResponse(url: HttpUrl, cookies: List<Cookie>) {
+        val entries = (stored(url) + cookies).associateBy { Triple(it.name,it.domain,it.path) }.values
+            .filter { it.expiresAt > System.currentTimeMillis() }
+        data.cookies(url.host, JSONArray(entries.map(Cookie::toString)).toString())
+    }
+}
+
 internal class SourceHttp(private val data: PluginData? = null, private val library: LocalAudio? = null) {
     val cancelled = AtomicBoolean()
     @Volatile private var active: Call? = null
@@ -56,9 +75,13 @@ internal class SourceHttp(private val data: PluginData? = null, private val libr
     }
 
     // JNI 传递 UTF-8 数据。错误同样编码为 JSON，交由插件的 Promise 报告。
-    fun get(url: ByteArray): ByteArray {
+    fun get(input: ByteArray): ByteArray {
         val result = try {
-            val call = requireNotNull(client) { "未授权网络请求" }.newCall(Request.Builder().url(url.decodeToString()).build())
+            val options = JSONArray(input.decodeToString())
+            val base = requireNotNull(client) { "未授权网络请求" }
+            val transport = if (options.getBoolean(1)) base.newBuilder()
+                .cookieJar(SourceCookies(requireNotNull(data) { "未授权账号会话" })).build() else base
+            val call = transport.newCall(Request.Builder().url(options.getString(0)).build())
             active = call
             call.timeout().timeout(8, TimeUnit.SECONDS)
             check(!cancelled.get()) { "请求已取消" }

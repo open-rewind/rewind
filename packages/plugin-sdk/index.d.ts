@@ -36,7 +36,7 @@ export interface SourcePage {
 
 export interface SourceHost {
   readonly localAudio: {search(query: string, cursor?: string): SourcePage};
-  get(url: string): Promise<{status: number; text: string}>;
+  get(url: string, options?: {session?: boolean}): Promise<{status: number; text: string}>;
   readonly storage: PluginStorage<string | null>;
   readonly session: PluginStorage<string | null>;
   readonly references: PluginStorage<readonly {plugin: string; id: string}[]>;
