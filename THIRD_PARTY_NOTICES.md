@@ -65,6 +65,8 @@ SOFTWARE.
 
 以下 Android 依赖已核对发布材料中的声明：
 
+音源运行库链接 [QuickJS](https://bellard.org/quickjs/) 的核心解释器，采用 [MIT 许可](LICENSES/QuickJS.txt)。Android 构建固定源码版本和摘要。设备端 TypeScript 编译器随附原包的许可及第三方声明。
+
 | Android 依赖                       | 许可与证据                                                                                                                                                                                                              |
 | ---------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | React Native、Hermes               | MIT；源码见 [React Native](https://github.com/facebook/react-native) 与 [Hermes](https://github.com/facebook/hermes)，仍需保留实际产物附带的第三方声明                                                                  |

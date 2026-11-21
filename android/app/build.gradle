@@ -17,8 +17,12 @@ android {
         targetSdkVersion rootProject.ext.targetSdkVersion
         versionCode 5000099
         versionName '3.5.0-dev'
+        testInstrumentationRunner 'androidx.test.runner.AndroidJUnitRunner'
     }
     sourceSets.main.java.srcDirs = ['src/main/kotlin']
+    testBuildType 'standalone'
+    sourceSets.main.assets.srcDir(layout.buildDirectory.dir('generated/pluginAssets').get().asFile)
+    externalNativeBuild.cmake.path = file('src/main/jni/CMakeLists.txt')
     buildTypes {
         release {
             minifyEnabled false
@@ -31,13 +35,25 @@ android {
     }
 }
 
+def compilerAssets = tasks.register('generatePluginCompiler', Exec) {
+    def sdk = rootProject.file('../packages/plugin-sdk')
+    def output = layout.buildDirectory.dir('generated/pluginAssets').get().asFile
+    inputs.files(new File(sdk, 'compiler.mjs'), new File(sdk, 'android-compiler.mjs'), rootProject.file('../pnpm-lock.yaml'), rootProject.file('../LICENSES/QuickJS.txt'))
+    outputs.dir(output)
+    commandLine 'node', new File(sdk, 'android-compiler.mjs'), output
+}
+tasks.named('preBuild').configure { dependsOn(compilerAssets) }
+
 dependencies {
+    androidTestImplementation('androidx.test.ext:junit:1.2.1')
+    androidTestImplementation('androidx.test:runner:1.6.2')
     implementation('com.facebook.react:react-android')
     implementation('com.facebook.react:hermes-android')
     implementation('androidx.core:core-splashscreen:1.0.1')
     implementation('androidx.media3:media3-exoplayer:1.11.1')
     implementation('androidx.media3:media3-session:1.11.1')
     implementation('androidx.media3:media3-database:1.11.1')
+    implementation('androidx.media3:media3-datasource-okhttp:1.11.1')
     implementation('net.jthink:jaudiotagger:3.0.1')
     implementation('com.hankcs:hanlp:portable-1.8.6')
 }

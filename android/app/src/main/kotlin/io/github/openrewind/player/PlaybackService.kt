@@ -19,6 +19,8 @@ import androidx.media3.session.MediaSession
 import androidx.media3.session.MediaSessionService
 import io.github.openrewind.MainActivity
 import io.github.openrewind.BuildConfig
+import io.github.openrewind.plugins.PluginMedia
+import io.github.openrewind.plugins.SourceStore
 import java.io.File
 import java.util.concurrent.Executors
 
@@ -27,6 +29,7 @@ class PlaybackService : MediaSessionService() {
     private var session: MediaSession? = null
     private val cacheExecutor = Executors.newSingleThreadExecutor()
     private val cacheDatabase = lazy { StandaloneDatabaseProvider(this) }
+    private val sources = lazy { SourceStore(this) }
     private val audioCache = lazy {
         SimpleCache(File(externalCacheDir, "audio-cache"), LeastRecentlyUsedCacheEvictor(PlayerBridge.maxCacheBytes), cacheDatabase.value)
     }
@@ -40,7 +43,9 @@ class PlaybackService : MediaSessionService() {
                 .setUpstreamDataSourceFactory(upstream).createDataSource()
         }
         val player = ExoPlayer.Builder(this)
-            .setMediaSourceFactory(DefaultMediaSourceFactory(DefaultDataSource.Factory(this, cached)))
+            .setMediaSourceFactory(DefaultMediaSourceFactory(DefaultDataSource.Factory(this, DataSource.Factory {
+                PluginMedia(sources.value, cached.createDataSource())
+            })))
             .build().apply {
             setAudioAttributes(AudioAttributes.Builder().setUsage(C.USAGE_MEDIA).setContentType(C.AUDIO_CONTENT_TYPE_MUSIC).build(), PlayerBridge.handleAudioFocus)
             setHandleAudioBecomingNoisy(true)
@@ -109,6 +114,7 @@ class PlaybackService : MediaSessionService() {
         PlayerBridge.cacheSizeReader = null
         PlayerBridge.stopService = null
         releaseSession()
+        if (sources.isInitialized()) sources.value.close()
         cacheExecutor.execute {
             if (audioCache.isInitialized()) audioCache.value.release()
             if (cacheDatabase.isInitialized()) cacheDatabase.value.close()

@@ -1,0 +1,90 @@
+// Copyright 2026 Sanjeever
+// SPDX-License-Identifier: GPL-3.0-only
+#include <jni.h>
+#include <stdint.h>
+#include <stdlib.h>
+#include <time.h>
+#include "quickjs.h"
+
+typedef struct {
+    JNIEnv *env;
+    jobject cancellation;
+    jmethodID is_cancelled;
+    int64_t deadline;
+} Execution;
+
+static int64_t millis(void) {
+    struct timespec now;
+    clock_gettime(CLOCK_MONOTONIC, &now);
+    return (int64_t)now.tv_sec * 1000 + now.tv_nsec / 1000000;
+}
+
+static int interrupted(JSRuntime *runtime, void *opaque) {
+    Execution *run = opaque;
+    return millis() >= run->deadline ||
+        (*run->env)->CallBooleanMethod(run->env, run->cancellation, run->is_cancelled);
+}
+
+JNIEXPORT jbyteArray JNICALL
+Java_io_github_openrewind_plugins_SourceRuntime_evaluate(JNIEnv *env, jobject self,
+        jbyteArray input, jobject cancellation, jint timeout_ms) {
+    jsize size = (*env)->GetArrayLength(env, input);
+    jclass error = (*env)->FindClass(env, "java/lang/IllegalArgumentException");
+    jclass flag = (*env)->GetObjectClass(env, cancellation);
+    Execution run = {env, cancellation, (*env)->GetMethodID(env, flag, "get", "()Z"),
+                     millis() + timeout_ms};
+    JSRuntime *rt = JS_NewRuntime();
+    if (!rt) { (*env)->ThrowNew(env, error, "QuickJS runtime allocation failed"); return NULL; }
+    JS_SetMemoryLimit(rt, 96 * 1024 * 1024);
+    JS_SetMaxStackSize(rt, 512 * 1024);
+    JS_SetInterruptHandler(rt, interrupted, &run);
+    JSContext *ctx = JS_NewContext(rt);
+    jbyteArray output = NULL;
+    char *script = malloc((size_t)size + 1);
+    if (!ctx || !script) {
+        (*env)->ThrowNew(env, error, "QuickJS context allocation failed");
+        goto cleanup;
+    }
+    (*env)->GetByteArrayRegion(env, input, 0, size, (jbyte *)script);
+    script[size] = 0;
+    JSValue result = JS_Eval(ctx, script, size, "source.js", JS_EVAL_TYPE_GLOBAL);
+    int state = JS_PromiseState(ctx, result);
+    while (state == JS_PROMISE_PENDING) {
+        JSContext *job_ctx = ctx;
+        int jobs = JS_ExecutePendingJob(rt, &job_ctx);
+        if (jobs <= 0 || interrupted(rt, &run)) {
+            JS_FreeValue(ctx, result);
+            result = JS_ThrowInternalError(ctx, "source operation interrupted or unresolved");
+            break;
+        }
+        state = JS_PromiseState(ctx, result);
+    }
+    if (state == JS_PROMISE_FULFILLED || state == JS_PROMISE_REJECTED) {
+        JSValue settled = JS_PromiseResult(ctx, result);
+        JS_FreeValue(ctx, result);
+        result = state == JS_PROMISE_REJECTED ? JS_Throw(ctx, settled) : settled;
+    }
+    if (JS_IsException(result)) {
+        JSValue exception = JS_GetException(ctx);
+        const char *message = JS_ToCString(ctx, exception);
+        (*env)->ThrowNew(env, error, message ? message : "QuickJS evaluation failed");
+        JS_FreeCString(ctx, message);
+        JS_FreeValue(ctx, exception);
+    } else {
+        size_t length;
+        const char *bytes = JS_ToCStringLen(ctx, &length, result);
+        if (bytes && length <= 8 * 1024 * 1024) {
+            output = (*env)->NewByteArray(env, (jsize)length);
+            if (output) (*env)->SetByteArrayRegion(env, output, 0, (jsize)length, (const jbyte *)bytes);
+        } else {
+            (*env)->ThrowNew(env, error, "source result too large");
+        }
+        JS_FreeCString(ctx, bytes);
+    }
+    JS_FreeValue(ctx, result);
+cleanup:
+    free(script);
+    if (ctx) JS_FreeContext(ctx);
+    JS_FreeRuntime(rt);
+    return output;
+}
