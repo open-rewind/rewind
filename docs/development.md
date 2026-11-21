@@ -41,6 +41,16 @@ node packages/plugin-sdk/pack.mjs templates/music-source/source.ts .cache/plugin
 
 [模板工作流](../templates/music-source/.github/workflows/plugin.yml) 用于作者自己的仓库。它从仓库 secret `PLUGIN_SIGNING_KEY` 读取 PEM 私钥；收到与声明版本匹配的 `v` 前缀标签后，构建并附加签名包和索引。
 
+## 原生引擎验收
+
+运行以下命令构建宿主、Android 仪器测试及独立的 MIDI 引擎 APK。
+
+```sh
+node scripts/android.mjs :app:assembleStandalone :app:assembleStandaloneAndroidTest :midi-engine:assembleDebug -PreactNativeArchitectures=arm64-v8a
+```
+
+在 Android 系统安装器确认安装 MIDI 引擎后，进入「插件管理 → 连接 Android 播放引擎」，核对权限及签名，再将其设为当前引擎。在本地音乐库播放同一 MIDI 文件，用 `adb shell dumpsys media_session` 核对活动服务和播放位置。锁屏后通过 `adb shell media dispatch next` 检查切歌。停止引擎进程后从播放界面重试，在 Android 应用信息中卸载引擎后核对下游插件和歌单。[设备记录](validation-history.md#2026-11-21--官方插件与独立-midi-引擎)
+
 ## 覆盖安装与签名
 
 APK 内的插件和独立签名包共用 SDK 签名格式。本地构建首次在 `.cache/plugins/bundled-development.pem` 创建开发密钥。测试随附插件独立升级时，使用同一密钥签署更高版本并从页面导入。也可通过 Gradle 参数 `-PopenRewindPluginKey=/path/to/key.pem` 指定插件密钥。此密钥独立于 APK 签名。
