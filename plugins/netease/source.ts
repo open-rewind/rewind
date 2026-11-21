@@ -5,17 +5,23 @@ import type {MusicSource, SourceManifest, SourceHost} from '../../packages/plugi
 export const manifest = {
   id: 'org.openrewind.netease',
   name: '网易云音乐',
-  version: '1.0.1',
+  version: '1.1.0',
   apiVersion: 1,
-  pages: [{id: 'search', title: '网易云音乐搜索', view: 'search'}],
+  pages: [
+    {id: 'search', title: '网易云音乐搜索', view: 'search'},
+    {id: 'account', title: '网易云音乐账号', view: 'account'},
+  ],
   updateRepository: 'https://github.com/open-rewind/rewind',
-  permissions: {requestHosts: ['music.163.com'], mediaHosts: ['*.music.126.net']},
+  permissions: {requestHosts: ['music.163.com'], mediaHosts: ['*.music.126.net'], session: true},
 } as const satisfies SourceManifest;
 
-async function read<T>(host: SourceHost, path: string): Promise<T> {
-  const result = await host.get('https://music.163.com' + path);
+async function request(host: SourceHost, path: string, session = false) {
+  const result = await host.get('https://music.163.com' + path, {session});
   if (result.status !== 200) throw new Error('网易云音乐 HTTP ' + result.status);
-  const data = JSON.parse(result.text);
+  return JSON.parse(result.text);
+}
+async function read<T>(host: SourceHost, path: string, session = false): Promise<T> {
+  const data = await request(host, path, session);
   if (data.code !== 200)
     throw new Error(
       '网易云音乐业务码 ' +
@@ -32,6 +38,50 @@ type Song = {
   duration: number;
 };
 export default {
+  async account(action, key, host) {
+    if (action === 'status') {
+      const result = await request(host, '/api/nuser/account/get', true);
+      if (result.code === 301 || (result.code === 200 && result.account === null))
+        return {state: 'signedOut'};
+      if (result.code !== 200 || !result.account?.id)
+        throw new Error('网易云账号状态异常（' + result.code + '）');
+      return {state: 'authorized'};
+    }
+    if (action === 'begin') {
+      const result = await read<{unikey: string}>(host, '/api/login/qrcode/unikey?type=3', true);
+      if (!result.unikey) throw new Error('网易云未返回扫码标识');
+      return {
+        state: 'waiting',
+        key: result.unikey,
+        url: 'https://music.163.com/login?codekey=' + encodeURIComponent(result.unikey),
+      };
+    }
+    if (!key) throw new Error('缺少扫码标识');
+    const result = await request(
+      host,
+      '/api/login/qrcode/client/login?type=3&key=' + encodeURIComponent(key),
+      true,
+    );
+    switch (result.code) {
+      case 800:
+        return {state: 'expired'};
+      case 801:
+        return {state: 'waiting'};
+      case 802:
+        return {state: 'confirm'};
+      case 803: {
+        const status = await read<{account: {id: number} | null}>(
+          host,
+          '/api/nuser/account/get',
+          true,
+        );
+        if (!status.account?.id) throw new Error('扫码成功后未取得账号会话');
+        return {state: 'authorized'};
+      }
+      default:
+        throw new Error(result.message || '扫码失败（' + result.code + '）');
+    }
+  },
   async search(query, cursor, host) {
     const offset = Number(cursor ?? 0);
     const {result} = await read<{result: {songCount: number; songs?: Song[]}}>(
@@ -60,6 +110,7 @@ export default {
         encodeURIComponent('[' + id + ']') +
         '&br=' +
         (highQuality ? 320000 : 128000),
+      true,
     );
     const track = data.find((entry) => String(entry.id) === id);
     if (track?.freeTrialInfo) throw new Error('网易云歌曲仅提供试听');
