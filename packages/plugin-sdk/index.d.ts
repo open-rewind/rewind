@@ -5,7 +5,10 @@ export interface SourceManifest {
   readonly name: string;
   readonly version: string;
   readonly apiVersion: 1;
-  readonly permissions: {readonly mediaHosts: readonly string[]};
+  readonly permissions: {
+    readonly mediaHosts: readonly string[];
+    readonly requestHosts?: readonly string[];
+  };
 }
 
 export interface SourceTrack {
@@ -21,8 +24,16 @@ export interface SourcePage {
   cursor?: string;
 }
 
+export interface SourceHost {
+  get(url: string): Promise<{status: number; text: string}>;
+}
+
 /** 每次调用有独立执行上下文。切歌或取消请求时宿主可终止该次执行。 */
 export interface MusicSource {
-  search(query: string, cursor?: string): SourcePage | Promise<SourcePage>;
-  resolve(id: string, highQuality: boolean): string | Promise<string>;
+  search(
+    query: string,
+    cursor: string | undefined,
+    host: SourceHost,
+  ): SourcePage | Promise<SourcePage>;
+  resolve(id: string, highQuality: boolean, host: SourceHost): string | Promise<string>;
 }

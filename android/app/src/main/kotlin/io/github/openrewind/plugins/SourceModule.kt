@@ -25,7 +25,7 @@ internal class SourceModule(private val context: ReactApplicationContext) : Reac
     private val store = SourceStore(context)
     private val worker = ThreadPoolExecutor(1, 1, 0, TimeUnit.SECONDS, ArrayBlockingQueue<Runnable>(16))
     private var pending: Pair<String, SourceCandidate>? = null
-    private val calls = ConcurrentHashMap<String, AtomicBoolean>()
+    private val calls = ConcurrentHashMap<String, SourceHttp>()
     private var picker: Promise? = null
     private val listener = object : BaseActivityEventListener() {
         override fun onActivityResult(activity: Activity, requestCode: Int, resultCode: Int, data: Intent?) {
@@ -98,14 +98,17 @@ internal class SourceModule(private val context: ReactApplicationContext) : Reac
     }
 
     @ReactMethod fun invoke(id: String, method: String, args: String, request: String, promise: Promise) {
-        val cancelled = AtomicBoolean()
-        calls[request] = cancelled
+        val http = SourceHttp()
+        val cancelled = http.cancelled
+        calls[request] = http
         try {
             worker.execute {
                 try {
                     check(!cancelled.get()) { "音源请求已取消" }
                     val start = SystemClock.elapsedRealtime()
-                    val result = SourceRuntime.call(store.field(id, "code"), method, JSONArray(args), cancelled)
+                    val hosts = store.hosts(id, "requestHosts")
+                    val capability = http.takeIf { hosts.isNotEmpty() }?.apply { allow(hosts) }
+                    val result = SourceRuntime.call(store.field(id, "code"), method, JSONArray(args), cancelled, capability)
                     Log.i("RewindSource", "cachedCallMs=${SystemClock.elapsedRealtime()-start} method=$method")
                     check(!cancelled.get()) { "音源请求已取消" }
                     val output = if (method == "resolve") {
@@ -122,10 +125,10 @@ internal class SourceModule(private val context: ReactApplicationContext) : Reac
         }
     }
 
-    @ReactMethod fun cancel(request: String) { calls[request]?.set(true) }
+    @ReactMethod fun cancel(request: String) { calls[request]?.cancel() }
     override fun invalidate() {
         context.removeActivityEventListener(listener)
-        calls.values.forEach { it.set(true) }
+        calls.values.forEach { it.cancel() }
         worker.shutdown()
         super.invalidate()
     }

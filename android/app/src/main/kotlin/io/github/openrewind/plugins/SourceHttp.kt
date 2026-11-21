@@ -1,0 +1,66 @@
+// Copyright 2026 Sanjeever
+// SPDX-License-Identifier: GPL-3.0-only
+package io.github.openrewind.plugins
+
+import okhttp3.Call
+import okhttp3.HttpUrl
+import okhttp3.OkHttpClient
+import okhttp3.Request
+import org.json.JSONObject
+import java.io.IOException
+import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicBoolean
+
+internal object SourceNetwork {
+    private val transport = OkHttpClient.Builder().followRedirects(false).followSslRedirects(false).build()
+
+    fun authorize(hosts: Set<String>, url: HttpUrl) {
+        if (!url.isHttps || url.port != 443 || url.username.isNotEmpty() || url.password.isNotEmpty() || url.host !in hosts)
+            throw IOException("音源未获准访问此地址")
+    }
+
+    fun client(hosts: Set<String>) = transport.newBuilder().addInterceptor { chain ->
+        var request = chain.request()
+        for (hop in 0..8) {
+            authorize(hosts, request.url)
+            val response = chain.proceed(request)
+            if (response.code !in setOf(301, 302, 303, 307, 308)) return@addInterceptor response
+            response.use {
+                val next = it.header("Location")?.let(request.url::resolve) ?: throw IOException("重定向地址无效")
+                request = request.newBuilder().url(next).build()
+            }
+        }
+        throw IOException("重定向过多")
+    }.build()
+}
+
+internal class SourceHttp {
+    val cancelled = AtomicBoolean()
+    @Volatile private var active: Call? = null
+    private var client: OkHttpClient? = null
+
+    fun allow(hosts: Set<String>) { client = SourceNetwork.client(hosts) }
+    fun cancel() {
+        cancelled.set(true)
+        active?.cancel()
+    }
+
+    // JNI 传递 UTF-8 数据。错误同样编码为 JSON，交由插件的 Promise 报告。
+    fun get(url: ByteArray): ByteArray {
+        val result = try {
+            val call = requireNotNull(client) { "未授权网络请求" }.newCall(Request.Builder().url(url.decodeToString()).build())
+            active = call
+            call.timeout().timeout(8, TimeUnit.SECONDS)
+            check(!cancelled.get()) { "请求已取消" }
+            call.execute().use { response ->
+                val body = requireNotNull(response.body)
+                val source = body.source()
+                require(!source.request(1024L * 1024 + 1)) { "音源响应超过 1 MiB" }
+                JSONObject().put("status", response.code).put("text", source.readUtf8())
+            }
+        } catch (error: Exception) {
+            JSONObject().put("error", error.message ?: error.javaClass.simpleName)
+        } finally { active = null }
+        return result.toString().toByteArray()
+    }
+}

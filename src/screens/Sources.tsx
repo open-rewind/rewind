@@ -29,6 +29,9 @@ export default function Sources({navigation}: ScreenProps<'Sources'>) {
             manifest.id + ' · ' + manifest.version,
             signer ? '签名 SHA-256\n' + signer : '本地 TypeScript 文件',
             '媒体域名\n' + (manifest.permissions.mediaHosts.join('\n') || '无'),
+            ...(manifest.permissions.requestHosts?.length
+              ? ['请求域名\n' + manifest.permissions.requestHosts.join('\n')]
+              : []),
           ].join('\n\n'),
           [
             {text: '取消', onPress: () => resolve(false)},

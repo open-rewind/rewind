@@ -26,11 +26,14 @@ internal data class SourceCandidate(val manifest: JSONObject, val code: String, 
         require(manifest.get("name") is String && manifest.getString("name").isNotBlank() && manifest.getString("name").length <= 100)
         require(manifest.getString("version").matches(Regex("[0-9]+\\.[0-9]+\\.[0-9]+"))) { "无效的音源版本" }
         val permissions = manifest.getJSONObject("permissions")
-        require(permissions.keys().asSequence().toSet() == setOf("mediaHosts")) { "不支持的音源权限" }
-        val hosts = permissions.getJSONArray("mediaHosts")
-        for (i in 0 until hosts.length()) {
-            val host = hosts.get(i) as String
-            require(host.isNotEmpty() && HttpUrl.Builder().scheme("https").host(host).build().host == host) { "无效的媒体域名" }
+        require(permissions.has("mediaHosts")) { "缺少媒体域名声明" }
+        for (permission in permissions.keys()) {
+            require(permission in setOf("mediaHosts", "requestHosts")) { "不支持的音源权限" }
+            val hosts = permissions.getJSONArray(permission)
+            for (i in 0 until hosts.length()) {
+                val host = hosts.get(i) as String
+                require(host.isNotEmpty() && HttpUrl.Builder().scheme("https").host(host).build().host == host) { "无效的域名" }
+            }
         }
     }
 
@@ -73,6 +76,11 @@ internal class SourceStore(context: Context, database: String? = "sources.db") :
             require(it.moveToFirst()) { "音源未安装：$id" }
             it.getString(0)
         }
+    }
+
+    fun hosts(id: String, permission: String): Set<String> {
+        val values = JSONObject(field(id, "manifest")).getJSONObject("permissions").optJSONArray(permission) ?: return emptySet()
+        return (0 until values.length()).mapTo(mutableSetOf()) { values.getString(it) }
     }
 
     fun checkIdentity(candidate: SourceCandidate) {

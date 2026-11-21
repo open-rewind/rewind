@@ -11,6 +11,8 @@ typedef struct {
     jobject cancellation;
     jmethodID is_cancelled;
     int64_t deadline;
+    jobject http;
+    jmethodID get;
 } Execution;
 
 static int64_t millis(void) {
@@ -25,14 +27,43 @@ static int interrupted(JSRuntime *runtime, void *opaque) {
         (*run->env)->CallBooleanMethod(run->env, run->cancellation, run->is_cancelled);
 }
 
+static JSValue http_get(JSContext *ctx, JSValueConst self, int argc, JSValueConst *argv) {
+    Execution *run = JS_GetContextOpaque(ctx);
+    JNIEnv *env = run->env;
+    if (argc != 1 || !JS_IsString(argv[0])) return JS_ThrowTypeError(ctx, "expected URL string");
+    size_t length;
+    const char *url = JS_ToCStringLen(ctx, &length, argv[0]);
+    if (!url) return JS_EXCEPTION;
+    if (length > 8192 || interrupted(JS_GetRuntime(ctx), run)) {
+        JS_FreeCString(ctx, url);
+        return JS_ThrowRangeError(ctx, "request too long or interrupted");
+    }
+    jbyteArray input = (*env)->NewByteArray(env, (jsize)length);
+    if (!input) { JS_FreeCString(ctx, url); return JS_ThrowOutOfMemory(ctx); }
+    (*env)->SetByteArrayRegion(env, input, 0, (jsize)length, (const jbyte *)url);
+    JS_FreeCString(ctx, url);
+    jbyteArray response = (*env)->CallObjectMethod(env, run->http, run->get, input);
+    (*env)->DeleteLocalRef(env, input);
+    if (!response || (*env)->ExceptionCheck(env)) {
+        (*env)->ExceptionClear(env);
+        return JS_ThrowInternalError(ctx, "host request failed");
+    }
+    jsize size = (*env)->GetArrayLength(env, response);
+    jbyte *bytes = (*env)->GetByteArrayElements(env, response, NULL);
+    JSValue value = bytes ? JS_NewStringLen(ctx, (const char *)bytes, size) : JS_ThrowOutOfMemory(ctx);
+    if (bytes) (*env)->ReleaseByteArrayElements(env, response, bytes, JNI_ABORT);
+    (*env)->DeleteLocalRef(env, response);
+    return value;
+}
+
 JNIEXPORT jbyteArray JNICALL
 Java_io_github_openrewind_plugins_SourceRuntime_evaluate(JNIEnv *env, jobject self,
-        jbyteArray input, jobject cancellation, jint timeout_ms) {
+        jbyteArray input, jobject cancellation, jint timeout_ms, jobject http) {
     jsize size = (*env)->GetArrayLength(env, input);
     jclass error = (*env)->FindClass(env, "java/lang/IllegalArgumentException");
     jclass flag = (*env)->GetObjectClass(env, cancellation);
     Execution run = {env, cancellation, (*env)->GetMethodID(env, flag, "get", "()Z"),
-                     millis() + timeout_ms};
+                     millis() + timeout_ms, http, NULL};
     JSRuntime *rt = JS_NewRuntime();
     if (!rt) { (*env)->ThrowNew(env, error, "QuickJS runtime allocation failed"); return NULL; }
     JS_SetMemoryLimit(rt, 96 * 1024 * 1024);
@@ -44,6 +75,13 @@ Java_io_github_openrewind_plugins_SourceRuntime_evaluate(JNIEnv *env, jobject se
     if (!ctx || !script) {
         (*env)->ThrowNew(env, error, "QuickJS context allocation failed");
         goto cleanup;
+    }
+    if (http) {
+        run.get = (*env)->GetMethodID(env, (*env)->GetObjectClass(env, http), "get", "([B)[B");
+        JS_SetContextOpaque(ctx, &run);
+        JSValue global = JS_GetGlobalObject(ctx);
+        JS_SetPropertyStr(ctx, global, "__rewindHttpGet", JS_NewCFunction(ctx, http_get, "get", 1));
+        JS_FreeValue(ctx, global);
     }
     (*env)->GetByteArrayRegion(env, input, 0, size, (jbyte *)script);
     script[size] = 0;

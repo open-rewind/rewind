@@ -18,6 +18,8 @@ Metro、React Native Gradle 插件和自动链接负责将声明的依赖纳入�
 
 搜索和地址解析每次创建独立的 QuickJS 上下文。脚本通过 JSON 收发参数和结果，无法访问 RN 原生模块、文件、全局 Cookie 或其他音源实例。宿主按当前音源的授权校验 HTTPS 媒体地址和每一跳重定向，并通过独立的 HTTP 客户端向 Media3 提供音频。歌单和队列以插件标识及来源内曲目 ID 定位歌曲，每次播放重新解析地址。[音源接口](../packages/plugin-sdk/index.d.ts) · [媒体授权](../android/app/src/main/kotlin/io/github/openrewind/plugins/PluginMedia.kt)
 
+音源可通过第三个参数的 `host.get(url)` 读取已声明的 `requestHosts`，取得 HTTP 状态和文本。宿主使用独立的无 Cookie 客户端，逐跳校验 HTTPS 域名，限制每次响应为 1 MiB。媒体读取域名与接口请求域名单独授权。取消播放解析时，宿主同时取消正在执行的 HTTP 请求。[请求实现](../android/app/src/main/kotlin/io/github/openrewind/plugins/SourceHttp.kt)
+
 ## 播放归属与生命周期
 
 - **业务队列只有一份。** JS 管理队列、歌曲选择与播放顺序，原生 Media3 服务管理当前音频、媒体会话与音频焦点。通知和页面共用业务队列，避免各自维护后出现不同步。队列变换基于最新状态，不原地修改输入歌曲；加载歌曲使用提交后的结果。

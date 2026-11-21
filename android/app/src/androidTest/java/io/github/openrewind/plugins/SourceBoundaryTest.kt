@@ -43,4 +43,23 @@ class SourceBoundaryTest {
             assertEquals(first.code, store.field(first.id, "code"))
         } finally { store.close() }
     }
+
+    @Test fun scriptHttpChecksPermissionBeforeConnecting() {
+        val http = SourceHttp().apply { allow(setOf("allowed.example")) }
+        val code = "exports.default = {async search(query, cursor, host) { return await host.get(query) } }"
+        val error = assertThrows(IllegalArgumentException::class.java) {
+            SourceRuntime.call(code, "search", JSONArray().put("https://other.example/query"), http.cancelled, http)
+        }
+        org.junit.Assert.assertTrue(error.message.orEmpty().contains("未获准"))
+    }
+
+    @Test fun publicApiReadsThroughTheGrantedHost() {
+        val url = InstrumentationRegistry.getArguments().getString("onlineUrl")
+        org.junit.Assume.assumeNotNull(url)
+        val http = SourceHttp().apply { allow(setOf("api.github.com")) }
+        val result = SourceRuntime.call(
+            "exports.default = { async search(url, cursor, host) { const response = await host.get(url); return JSON.parse(response.text).full_name } }",
+            "search", JSONArray().put(url), http.cancelled, http)
+        assertEquals("\"open-rewind/rewind\"", result)
+    }
 }
