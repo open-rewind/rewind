@@ -43,7 +43,7 @@ export interface PlayerState {
   expanded: boolean;
   playMode: PlayMode;
   showLyric: boolean;
-  loadState: 'loading' | 'ready' | 'failed';
+  loadState: 'restored' | 'loading' | 'ready' | 'failed';
   showTool: boolean;
   isLike: boolean;
   likePending?: boolean;
@@ -60,7 +60,6 @@ export interface PlayerState {
   currentMiniLyric: string;
   pid?: TrackId;
   playingSongUID?: TrackId;
-  lastPlayedTracksLoaded: boolean;
   isBackground: boolean;
   hidePlayer?: boolean;
   lrcText?: string;

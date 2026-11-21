@@ -137,7 +137,6 @@ export default class PlayerController extends React.PureComponent<PlayerProps, P
     currentMiniLyric: '',
     pid: undefined,
     playingSongUID: undefined,
-    lastPlayedTracksLoaded: false,
     isBackground: false,
   };
   componentDidMount() {
@@ -264,7 +263,8 @@ export default class PlayerController extends React.PureComponent<PlayerProps, P
       (selected) => {
         if (request !== this.playbackRequest) return;
         this.queue.sync(selected.tracks);
-        this.loadPlayerResource(selected, command.pid, request);
+        if (command.restore) this.setState({loadState: 'restored'});
+        else this.loadPlayerResource(selected, command.pid, request);
       },
     );
   };
@@ -394,13 +394,13 @@ export default class PlayerController extends React.PureComponent<PlayerProps, P
             this.restoreRequest === request &&
             this.activeQueue.settings.autoLoadLastPlayedTracks
           ) {
-            this.setState({
-              lastPlayedTracksLoaded: true,
-            });
             restoreProgress(
               request,
               (current) => current === this.playbackRequest,
-              (seconds) => this.seekTo(seconds, false),
+              (seconds) => {
+                this.restoreRequest = null;
+                this.seekTo(seconds, true);
+              },
             );
           } else {
             if (this.activeQueue.settings.autoLoadLastPlayedTracks)
@@ -434,9 +434,19 @@ export default class PlayerController extends React.PureComponent<PlayerProps, P
     }
   };
   playSound = () => {
+    if (this.state.loadState === 'restored' && isActiveQueue(this.props)) {
+      const selected = this.props;
+      const request = this.playbackRequest;
+      this.setState({loadState: 'loading'}, () => {
+        if (request === this.playbackRequest) this.loadPlayerResource(selected, undefined, request);
+      });
+      return;
+    }
     if (this.state.loadState === 'failed' && isActiveQueue(this.props)) {
       const {songItem: song, api} = this.props;
+      const restoring = this.restoreRequest === this.playbackRequest;
       const request = ++this.playbackRequest;
+      this.restoreRequest = restoring ? request : null;
       this.setState({loadState: 'loading'}, () => {
         if (request === this.playbackRequest)
           this.prepareMusic({song}, extractFullInfo(song), api, request);
@@ -459,7 +469,7 @@ export default class PlayerController extends React.PureComponent<PlayerProps, P
   togglePlay = () => (this.state.playState === 'playing' ? this.pauseSound() : this.playSound());
   exit = async () => {
     try {
-      if (this.props.settings.autoLoadLastPlayedTracks) {
+      if (this.props.settings.autoLoadLastPlayedTracks && this.restoreRequest === null) {
         const seconds = this.audio?.isLoaded()
           ? await new Promise<number>((resolve) => this.audio!.getCurrentTime(resolve))
           : this.state.currentTime;
@@ -544,7 +554,11 @@ export default class PlayerController extends React.PureComponent<PlayerProps, P
       },
       this.intervalCurrentTimeGetter,
     );
-    if (isBackground && this.props.settings.autoLoadLastPlayedTracks) {
+    if (
+      isBackground &&
+      this.props.settings.autoLoadLastPlayedTracks &&
+      this.restoreRequest === null
+    ) {
       lastTime
         .save(this.state.currentTime)
         .catch((error) => toast('保存进度失败：' + error.message));

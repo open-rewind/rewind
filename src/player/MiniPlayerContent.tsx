@@ -25,6 +25,7 @@ interface Props {
   isRound: boolean;
   currentMiniLyric?: string | false;
   order: readonly number[];
+  showArtwork: boolean;
   coverStyle?: ReactNative.StyleProp<ReactNative.ViewStyle>;
 }
 const m = 50;
@@ -128,7 +129,7 @@ class MiniPlayerContent extends React.PureComponent<Props> {
                     borderRadius: 25,
                   },
                 ]}
-                source={P.img ? {uri: P.img} : undefined}
+                source={props.showArtwork && P.img ? {uri: P.img} : undefined}
               />
             </TouchableScale>
           )}

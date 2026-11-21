@@ -239,6 +239,10 @@ test('恢复队列不清零已保存进度，之后选择新歌曲才重置进�
     api: 'netEase',
     restore: true,
   });
+  assert.equal(requests.length, 0);
+  assert.equal(calls.prepared.length, 0);
+  assert.equal(player.state.loadState, 'restored');
+  player.playSound();
   requests[0]('https://audio/one');
   await tick();
   getReady()(null);
@@ -246,7 +250,7 @@ test('恢复队列不清零已保存进度，之后选择新歌曲才重置进�
   assert.deepEqual(calls.seeks, [
     {
       seconds: 1.83,
-      playing: false,
+      playing: true,
     },
   ]);
   assert.deepEqual(calls.savedTimes, []);

@@ -115,6 +115,7 @@ class MiniPlayer extends React.PureComponent<Props> {
             togglePlay={togglePlay}
             currentMiniLyric={currentMiniLyric}
             order={order}
+            showArtwork={loadState !== 'restored'}
           />
         </FadingEdge>
         <ReactNative.View

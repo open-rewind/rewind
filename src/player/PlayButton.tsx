@@ -50,7 +50,7 @@ class PlayButton extends React.PureComponent<
           <Text style={{color: color ?? '#fff'}}>重试</Text>
         </TouchableScale>
       );
-    if (loadState === 'ready') {
+    if (loadState === 'ready' || loadState === 'restored') {
       return (
         <ControlIcon
           accessibilityLabel={playState === 'playing' ? '暂停' : '播放'}
