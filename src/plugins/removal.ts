@@ -27,6 +27,8 @@ export const beginRemoval = (id: string, plan: string[]) =>
   native.beginRemoval(id, JSON.stringify(plan));
 export const setEnabled = (id: string, enabled: boolean) =>
   native.setEnabled(id, enabled).then(registryChanged);
+export const pendingRemoval = async (): Promise<string[]> =>
+  JSON.parse(await native.pendingRemoval());
 
 async function load<T>(key: string): Promise<T | undefined> {
   try {
@@ -39,7 +41,7 @@ async function load<T>(key: string): Promise<T | undefined> {
 
 // 启动阶段执行，页面和播放器尚未挂载。每个写入可在下次启动按同一组标识重做。
 export async function resumeRemoval() {
-  const ids: string[] = JSON.parse(await native.pendingRemoval());
+  const ids = await pendingRemoval();
   if (!ids.length) return;
   const filter = sourceFilter(ids);
   for (const owner of await playlistOwners()) {

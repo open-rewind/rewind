@@ -1,6 +1,7 @@
 import {useEffect, useState} from 'react';
 import type {ComponentType} from 'react';
-import {ActivityIndicator, Text, View} from 'react-native';
+import {ActivityIndicator, AppState, DeviceEventEmitter, Text, View} from 'react-native';
+import restart from '../native/restart';
 import {SafeAreaProvider, SafeAreaView} from 'react-native-safe-area-context';
 import {initializeStorage, configureAudioCache} from '../storage';
 import {activeComponents, ComponentsContext, type HostComponents} from '../plugins/components';
@@ -17,9 +18,11 @@ export default function Root() {
     let generation = 0;
     let configuredEngine: string | undefined;
     let subscription: ReturnType<typeof onRegistryChanged> | undefined;
+    let foreground: {remove(): void} | undefined;
+    let removal: {remove(): void} | undefined;
     initializeStorage()
       .then(async () => {
-        const {resumeRemoval} = await import('../plugins/removal');
+        const {resumeRemoval, pendingRemoval} = await import('../plugins/removal');
         await resumeRemoval();
         const {applyDefaults, listSources} = await import('../plugins/sources');
         await applyDefaults();
@@ -41,6 +44,15 @@ export default function Root() {
           }
         }
         if (!active) return;
+        const checkRemoval = async () => {
+          const ids = await pendingRemoval();
+          if (active && ids.length && AppState.currentState === 'active') restart.restart();
+        };
+        const check = () => checkRemoval().catch((reason) => setError(new Error(String(reason))));
+        foreground = AppState.addEventListener('change', (state) => {
+          if (state === 'active') check();
+        });
+        removal = DeviceEventEmitter.addListener('rewind.engineRemoved', check);
         subscription = onRegistryChanged(() => {
           refresh().catch((reason) => setError(new Error(String(reason))));
         });
@@ -53,6 +65,8 @@ export default function Root() {
     return () => {
       active = false;
       subscription?.remove();
+      foreground?.remove();
+      removal?.remove();
     };
   }, []);
   return (
