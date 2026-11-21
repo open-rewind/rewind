@@ -534,7 +534,7 @@ export default class PlayerController extends React.PureComponent<PlayerProps, P
     if (this.closeTimer) timer.clearTimeout(this.closeTimer);
     this.closeTimer = null;
     if (minutes < 1) return toast(locales.COUNTDOWN_CANCELED);
-    if (!this.state.url) return toast(locales.NOT_PLAYED);
+    if (!isActiveQueue(this.props)) return toast(locales.NOT_PLAYED);
     const hours = Math.floor(minutes / 60);
     toast((hours ? hours + '小时' : '') + (minutes % 60) + '分钟后停止');
     this.closeTimer = timer.setTimeout(() => {

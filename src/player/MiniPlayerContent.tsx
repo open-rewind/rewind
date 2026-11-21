@@ -136,9 +136,7 @@ class MiniPlayerContent extends React.PureComponent<Props> {
                     borderRadius: 25,
                   },
                 ]}
-                source={{
-                  uri: P.img,
-                }}
+                source={P.img ? {uri: P.img} : undefined}
               />
             </TouchableScale>
           )}

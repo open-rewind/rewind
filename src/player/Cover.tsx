@@ -87,12 +87,7 @@ class Cover extends React.Component<Props> {
     if (isRound === false) {
       return (
         <React.Fragment>
-          <ReactNative.Image
-            source={{
-              uri: url,
-            }}
-            style={m.img}
-          />
+          <ReactNative.Image source={url ? {uri: url} : undefined} style={m.img} />
           {showTool && (
             <React.Fragment>
               <components.GradientMask
@@ -137,9 +132,7 @@ class Cover extends React.Component<Props> {
           ]}
         >
           <ReactNative.Image
-            source={{
-              uri: url,
-            }}
+            source={url ? {uri: url} : undefined}
             style={{
               width: d,
               height: d,
