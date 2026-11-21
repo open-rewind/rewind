@@ -1,13 +1,25 @@
 // Copyright 2026 Sanjeever
 // SPDX-License-Identifier: GPL-3.0-only
 import {build} from 'esbuild';
-import {copyFile, mkdir} from 'node:fs/promises';
+import {copyFile, mkdir, readFile, writeFile} from 'node:fs/promises';
+import ts from 'typescript';
+import {compileSource} from './compiler.mjs';
 import path from 'node:path';
 import process from 'node:process';
 import {fileURLToPath} from 'node:url';
 
 const output = process.argv[2];
 await mkdir(output, {recursive: true});
+const catalogUrl = new URL('../../plugins/catalog.json', import.meta.url);
+const catalog = [];
+for (const {id, source} of JSON.parse(await readFile(catalogUrl, 'utf8'))) {
+  const compiled = compileSource(ts, await readFile(new URL(source, catalogUrl), 'utf8'));
+  if (compiled.manifest.id !== id || catalog.some((entry) => entry.id === id))
+    throw new Error('随附音源标识不匹配或重复：' + id);
+  catalog.push(compiled.manifest);
+  await writeFile(path.join(output, id + '.json'), JSON.stringify(compiled));
+}
+await writeFile(path.join(output, 'source-catalog.json'), JSON.stringify(catalog));
 await copyFile(
   new URL('../../LICENSES/QuickJS.txt', import.meta.url),
   path.join(output, 'QuickJS-LICENSE.txt'),

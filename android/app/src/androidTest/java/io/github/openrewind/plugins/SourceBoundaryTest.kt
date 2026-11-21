@@ -17,6 +17,23 @@ import java.util.concurrent.atomic.AtomicBoolean
 class SourceBoundaryTest {
     private fun call(code: String) = SourceRuntime.call(code, "search", JSONArray(), AtomicBoolean())
 
+    @Test fun bundledCatalogInstallsAndSearchesOffline() {
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        fun asset(name: String) = context.assets.open(name).bufferedReader().use { it.readText() }
+        val id = "org.openrewind.media-sample"
+        val catalog = JSONArray(asset("source-catalog.json"))
+        val manifest = (0 until catalog.length()).map(catalog::getJSONObject).single { it.getString("id") == id }
+        val compiled = JSONObject(asset("$id.json"))
+        val candidate = SourceCandidate(manifest, compiled.getString("code"), "", "apk:$id")
+        val store = SourceStore(context, database = null)
+        try {
+            store.install(candidate)
+            val page = SourceRuntime.call(store.field(id, "code"), "search", JSONArray().put("Jazz"), AtomicBoolean())
+            assertEquals("jazz", JSONObject(page).getJSONArray("tracks").getJSONObject(0).getString("id"))
+            assertThrows(IllegalArgumentException::class.java) { store.install(candidate.copy(origin = "")) }
+        } finally { store.close() }
+    }
+
     @Test fun callsHaveSeparateGlobalsAndNoAmbientNetworkOrHostBridge() {
         call("globalThis.privateValue = 123; exports.default = {search: () => true}")
         val result = call("""

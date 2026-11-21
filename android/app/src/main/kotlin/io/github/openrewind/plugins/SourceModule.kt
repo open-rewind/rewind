@@ -63,6 +63,16 @@ internal class SourceModule(private val context: ReactApplicationContext) : Reac
 
     @ReactMethod fun list(promise: Promise) = run(promise) { store.list().toString() }
 
+    private fun asset(name: String) = context.assets.open(name).bufferedReader().use { it.readText() }
+    @ReactMethod fun catalog(promise: Promise) = run(promise) { asset("source-catalog.json") }
+    @ReactMethod fun inspectBundled(id: String, promise: Promise) = run(promise) {
+        val catalog = JSONArray(asset("source-catalog.json"))
+        require((0 until catalog.length()).any { catalog.getJSONObject(it).getString("id") == id }) { "目录中没有此音源" }
+        val compiled = JSONObject(asset("$id.json"))
+        val candidate = SourceCandidate(compiled.getJSONObject("manifest"), compiled.getString("code"), "", "apk:$id")
+        stage(candidate, id)
+    }
+
     @ReactMethod fun inspect(location: String, promise: Promise) = run(promise) {
         pending = null
         val uri = Uri.parse(location)
@@ -108,6 +118,10 @@ internal class SourceModule(private val context: ReactApplicationContext) : Reac
             }
             else -> error("请选择 .ts 或 .orp 文件")
         }
+        return stage(candidate, expectedId)
+    }
+
+    private fun stage(candidate: SourceCandidate, expectedId: String): String {
         require(expectedId.isEmpty() || candidate.id == expectedId) { "更新包与目标音源身份不符" }
         val previous = store.checkIdentity(candidate)
         val token = UUID.randomUUID().toString()
@@ -115,7 +129,7 @@ internal class SourceModule(private val context: ReactApplicationContext) : Reac
         return candidate.summary().put("token", token).apply {
             if (previous != null) {
                 put("previous",previous)
-                if (candidate.signer.isEmpty()) {
+                if (candidate.source.isNotEmpty()) {
                     put("before",store.field(candidate.id,"source"))
                     put("after",candidate.source)
                 }

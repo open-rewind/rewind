@@ -6,6 +6,8 @@ import {PageContainer, SettingItem} from '../components';
 import SongSearchResults from '../features/search/SongSearchResults';
 import {
   availableUpdate,
+  catalogSources,
+  inspectBundled,
   changes,
   discover,
   inspectRemote,
@@ -65,6 +67,14 @@ export default function Sources({navigation}: ScreenProps<'Sources'>) {
     }
     return inspectRemote(entry);
   }
+  async function bundled() {
+    const catalog = await catalogSources();
+    const selection = await dialogs.showPicker('官方目录', null, {
+      items: catalog.map((entry, index) => ({label: entry.name + ' · ' + entry.version, index})),
+    });
+    if (selection.action !== 'positive') return null;
+    return inspectBundled(catalog[selection.selectedItem.index].id);
+  }
   async function choose(load: () => Promise<Candidate | null>) {
     if (busy) return;
     setBusy(true);
@@ -78,7 +88,11 @@ export default function Sources({navigation}: ScreenProps<'Sources'>) {
           [
             manifest.id + ' · ' + manifest.version,
             ...(candidate.origin ? [candidate.origin] : []),
-            signer ? '签名 SHA-256\n' + signer : 'TypeScript 单文件',
+            signer
+              ? '签名 SHA-256\n' + signer
+              : candidate.origin.startsWith('apk:')
+                ? 'APK 随附音源'
+                : 'TypeScript 单文件',
             '媒体域名\n' + (manifest.permissions.mediaHosts.join('\n') || '无'),
             ...(manifest.permissions.requestHosts?.length
               ? ['请求域名\n' + manifest.permissions.requestHosts.join('\n')]
@@ -121,6 +135,7 @@ export default function Sources({navigation}: ScreenProps<'Sources'>) {
   return (
     <PageContainer title="音源插件" goBack={navigation.goBack}>
       <ScrollView>
+        <SettingItem title="官方目录" onPress={() => choose(bundled)} />
         <SettingItem title={busy ? '正在导入…' : '导入音源'} onPress={() => choose(pickSource)} />
         <SettingItem title="从 GitHub 安装" onPress={() => choose(github)} />
         {sources.map(({manifest}) => (

@@ -9,6 +9,8 @@ import {discoverGithub, readText, type RemoteSource} from './github';
 interface SourceModule {
   pick(): Promise<string | null>;
   list(): Promise<string>;
+  catalog(): Promise<string>;
+  inspectBundled(id: string): Promise<string>;
   inspect(uri: string): Promise<string>;
   install(token: string): Promise<void>;
   githubRead(url: string, raw: boolean): Promise<string>;
@@ -66,6 +68,12 @@ async function invoke(api: PluginProvider, method: string, args: unknown[], sign
 export async function listSources(): Promise<InstalledSource[]> {
   return JSON.parse(await native.list());
 }
+export async function catalogSources(): Promise<SourceManifest[]> {
+  return JSON.parse(await native.catalog());
+}
+export async function inspectBundled(id: string): Promise<Candidate> {
+  return JSON.parse(await native.inspectBundled(id));
+}
 export async function pickSource(): Promise<Candidate | null> {
   const uri = await native.pick();
   return uri ? JSON.parse(await native.inspect(uri)) : null;
@@ -90,7 +98,11 @@ export async function inspectRemote(entry: RemoteSource, expectedId?: string): P
   return candidate;
 }
 export async function availableUpdate(source: InstalledSource) {
-  if (!source.origin || (source.origin.includes('/blob/' + source.commit + '/') && source.commit))
+  if (
+    !source.origin ||
+    source.origin.startsWith('apk:') ||
+    (source.origin.includes('/blob/' + source.commit + '/') && source.commit)
+  )
     return;
   const options = await discover(source.origin);
   if (!source.signer) {
