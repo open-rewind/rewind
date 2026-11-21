@@ -53,6 +53,30 @@ class PluginDataTest {
         } finally { db.close() }
     }
 
+    @Test fun switchingQueueRunsOnlySelectedOrderWithoutSharingTrackMetadata() {
+        val db = SourceStore(context,null)
+        try {
+            fun queue(id: String,reverse: Boolean): SourceCandidate {
+                val manifest = candidate(id).manifest.put("role","queue")
+                val suffix = if (reverse) ".reverse()" else ""
+                return SourceCandidate(manifest, "exports.default={order(input){return input.keys.map((_,i)=>i)$suffix}}","")
+            }
+            val first = queue("tests.normal",false)
+            val second = queue("tests.reverse",true)
+            db.install(first)
+            db.install(second)
+            assertEquals(first.id,db.active("queue"))
+            db.selectRole(second.id)
+            val id = db.active("queue")!!
+            val args = JSONArray().put(JSONObject().put("keys",JSONArray(listOf("test:a","test:b","test:c"))))
+            assertEquals("[2,1,0]",SourceRuntime.call(db.field(id,"code"),"order",args,java.util.concurrent.atomic.AtomicBoolean(),role="queue"))
+            db.setEnabled(second.id,false)
+            assertNull(db.active("queue"))
+            db.selectRole(first.id)
+            assertEquals(first.id,db.active("queue"))
+        } finally { db.close() }
+    }
+
     @Test fun pendingRemovalSurvivesRestartAndCleansDisabledOwnersInOrder() {
         val name = "plugin-test-" + UUID.randomUUID() + ".db"
         val a = candidate("tests.source")

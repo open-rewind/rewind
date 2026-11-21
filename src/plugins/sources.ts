@@ -5,8 +5,10 @@ import * as z from 'zod/mini';
 import type {SourceManifest} from '../../packages/plugin-sdk';
 import type {PluginProvider} from '../services/providers';
 import {discoverGithub, readText, type RemoteSource} from './github';
+import {registryChanged} from './registryEvents';
 
 interface SourceModule {
+  selectRole(id: string): Promise<void>;
   applyDefaults(): Promise<void>;
   pick(): Promise<string | null>;
   list(): Promise<string>;
@@ -28,6 +30,7 @@ interface SourceModule {
 }
 const native = NativeModules.RewindSources as SourceModule;
 export interface InstalledSource {
+  active: boolean;
   enabled: boolean;
   manifest: SourceManifest;
   signer: string;
@@ -35,7 +38,7 @@ export interface InstalledSource {
   commit: string;
   blob: string;
 }
-export interface Candidate extends Omit<InstalledSource, 'enabled'> {
+export interface Candidate extends Omit<InstalledSource, 'enabled' | 'active'> {
   token: string;
   migrationOrigin?: string;
   previous?: SourceManifest;
@@ -133,7 +136,9 @@ export function changes(before: string, after: string) {
     ...newLines.slice(first, endNew).map((line) => '+ ' + line),
   ].join('\n');
 }
-export const installSource = (token: string, migrate: boolean) => native.install(token, migrate);
+export const installSource = (token: string, migrate: boolean) =>
+  native.install(token, migrate).then(registryChanged);
+export const selectRole = (id: string) => native.selectRole(id).then(registryChanged);
 export async function searchSource(
   api: PluginProvider,
   query: string,

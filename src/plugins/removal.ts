@@ -6,6 +6,7 @@ import keys from '../storage/keys';
 import playlistFiles from '../storage/playlistFiles';
 import type {SavedQueue, SearchHistoryEntry} from '../storage/models';
 import {sourceFilter} from './cleanup';
+import {registryChanged} from './registryEvents';
 import type {Provider} from '../services/providers';
 
 const native = NativeModules.RewindSources as {
@@ -19,7 +20,8 @@ export const removalPlan = async (id: string): Promise<string[]> =>
   JSON.parse(await native.removalPlan(id));
 export const beginRemoval = (id: string, plan: string[]) =>
   native.beginRemoval(id, JSON.stringify(plan));
-export const setEnabled = (id: string, enabled: boolean) => native.setEnabled(id, enabled);
+export const setEnabled = (id: string, enabled: boolean) =>
+  native.setEnabled(id, enabled).then(registryChanged);
 
 async function load<T>(key: string): Promise<T | undefined> {
   try {

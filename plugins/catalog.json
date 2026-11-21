@@ -1,4 +1,5 @@
 [
+  {"id": "org.openrewind.queue", "source": "queue/source.ts", "preinstall": true},
   {"id": "org.openrewind.local", "source": "local/source.ts", "preinstall": true},
   {"id": "org.openrewind.media-sample", "source": "../templates/music-source/source.ts"}
 ]

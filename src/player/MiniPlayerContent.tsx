@@ -10,7 +10,6 @@ import * as trackInfo from '../services/trackInfo';
 import * as playOrder from './playOrder';
 import TrackTitle from './TrackTitle';
 import type {TrackFields} from '../services/track';
-import type {PlayMode} from './types';
 import type {
   PagerViewOnPageSelectedEvent,
   PageScrollStateChangedNativeEventData,
@@ -23,10 +22,9 @@ interface Props {
   index: number;
   data: readonly TrackFields[];
   unknown: boolean;
-  playMode: PlayMode;
   isRound: boolean;
   currentMiniLyric?: string | false;
-  randomArray: readonly number[];
+  order: readonly number[];
   coverStyle?: ReactNative.StyleProp<ReactNative.ViewStyle>;
 }
 const m = 50;
@@ -68,14 +66,8 @@ class MiniPlayerContent extends React.PureComponent<Props> {
   };
   renderItem = (e: number) => {
     const props = this.props;
-    const {index, data, unknown, playMode, isRound, currentMiniLyric, randomArray} = props;
-    const v = playOrder.getNextPlayIndexByPagerPos({
-      pos: e,
-      playMode,
-      playingIndex: index,
-      len: data.length,
-      randomArray,
-    });
+    const {index, data, unknown, order, isRound, currentMiniLyric} = props;
+    const v = playOrder.pageIndex(order, index, e);
     const P: Partial<ReturnType<typeof trackInfo.extractFullInfo>> =
       unknown && e === 2
         ? {

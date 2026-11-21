@@ -22,10 +22,11 @@ internal object SourceRuntime {
         return payload
     }
 
-    fun call(code: String, method: String?, args: JSONArray, cancelled: AtomicBoolean, http: SourceHttp? = null): String {
-        require(method == null || method == "search" || method == "resolve")
+    fun call(code: String, method: String?, args: JSONArray, cancelled: AtomicBoolean, http: SourceHttp? = null, role: String = "source"): String {
+        val methods = if (role == "queue") listOf("order") else listOf("search","resolve")
+        require(method == null || method in methods)
         val action = if (method == null) {
-            "if (typeof source?.search !== 'function' || typeof source?.resolve !== 'function') throw Error('音源缺少 search 或 resolve'); return true;"
+            "for(const name of ${JSONArray(methods)}) if(typeof source?.[name] !== 'function') throw Error('插件缺少入口 '+name); return true;"
         } else {
             "const args = $args; return JSON.stringify(await source.$method(args[0], args[1], host));"
         }

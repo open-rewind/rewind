@@ -62,6 +62,11 @@ internal class SourceModule(private val context: ReactApplicationContext) : Reac
     }
 
     @ReactMethod fun list(promise: Promise) = run(promise) { store.list().toString() }
+    @ReactMethod fun selectRole(id: String, promise: Promise) = run(promise) { store.selectRole(id); null }
+    @ReactMethod fun queueOrder(input: String, promise: Promise) = run(promise) {
+        val id = requireNotNull(store.active("queue")) { "请先启用并选择播放队列" }
+        SourceRuntime.call(store.field(id,"code"), "order", JSONArray().put(JSONObject(input)), AtomicBoolean(),role="queue")
+    }
     @ReactMethod fun removalPlan(id: String, promise: Promise) = run(promise) { JSONArray(store.removalPlan(id)).toString() }
     @ReactMethod fun pendingRemoval(promise: Promise) = run(promise) { JSONArray(store.pendingRemoval()).toString() }
     private fun ids(json: String) = JSONArray(json).let { array -> (0 until array.length()).map(array::getString) }
@@ -168,7 +173,7 @@ internal class SourceModule(private val context: ReactApplicationContext) : Reac
         val (expected, candidate) = pending ?: error("请重新选择音源")
         require(token == expected) { "待安装音源已改变" }
         pending = null
-        SourceRuntime.call(candidate.code, null, JSONArray(), AtomicBoolean())
+        SourceRuntime.call(candidate.code, null, JSONArray(), AtomicBoolean(),role=candidate.role)
         store.install(candidate,migrate)
         null
     }
@@ -181,6 +186,7 @@ internal class SourceModule(private val context: ReactApplicationContext) : Reac
             worker.execute {
                 try {
                     check(!cancelled.get()) { "音源请求已取消" }
+                    require(store.field(id,"role") == "source") { "此插件不是音源" }
                     val start = SystemClock.elapsedRealtime()
                     val hosts = store.hosts(id, "requestHosts")
                     if (hosts.isNotEmpty()) http.allow(hosts)

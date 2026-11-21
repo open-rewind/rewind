@@ -55,8 +55,7 @@ export function MiniPlayerView({
       tracks={queue.tracks}
       changeSong={actions.changeSong}
       playerOpen={actions.open}
-      playMode={playback.playMode}
-      randomArray={playback.randomArray}
+      order={playback.pluginOrder ?? []}
       playState={playback.playState}
       togglePlay={actions.togglePlay}
       loadState={playback.loadState}
@@ -101,7 +100,7 @@ export default function PlayerView({
     showTrans,
     lyricFontSize,
     showCoverElevation,
-    randomArray,
+    pluginOrder,
   } = playback;
   const loaded = loadState === 'ready';
   const {
@@ -178,11 +177,10 @@ export default function PlayerView({
           song={queue.songItemInfo.song}
           data={queue.tracks}
           index={queue.playingIndex}
-          randomArray={randomArray}
+          order={pluginOrder ?? []}
           onNext={() => actions.changeSong('next')}
           onPrev={() => actions.changeSong('pre')}
           unknown={isFM}
-          playMode={playMode}
           playState={playState}
           playerClose={actions.close}
           showToolBtn={actions.toggleTools}

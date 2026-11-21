@@ -32,11 +32,33 @@ import lyricPreferences from './lyricPreferences';
 import {selectQueue} from './queue';
 import trackUrl from './trackUrl';
 import notification from './notification';
-import {createPlayOrder, getNextPlayIndex, getRandomIndex} from './playOrder';
+import {createPlayOrder, getRandomIndex} from './playOrder';
+import {onRegistryChanged} from '../plugins/registryEvents';
 import {subscribePlaybackCommands} from './commands';
 import {ReducedMotionContext} from '../theme/motion';
 const PROGRESS_INTERVAL = 600;
 export default class PlayerController extends React.PureComponent<PlayerProps, PlayerState> {
+  private orderRequest?: Promise<number[]>;
+  private stepRequest = 0;
+  private updateOrder = () => {
+    const {tracks} = this.props;
+    const {playMode, randomArray} = this.state;
+    const pending = tracks.length
+      ? import('../plugins/queue').then(({queueOrder}) => queueOrder(tracks, playMode, randomArray))
+      : Promise.resolve([]);
+    this.orderRequest = pending;
+    pending
+      .then((order) => {
+        if (this.mounted && pending === this.orderRequest) this.setState({pluginOrder: order});
+      })
+      .catch((error) => {
+        if (this.mounted && pending === this.orderRequest) {
+          this.setState({pluginOrder: []});
+          toast(errorMessage(error));
+        }
+      });
+    return pending;
+  };
   static contextType = ReducedMotionContext;
   context = false;
   queue = new PlaybackQueue({
@@ -163,13 +185,23 @@ export default class PlayerController extends React.PureComponent<PlayerProps, P
         if (this.state.expanded) this.presentation.close(true);
       }),
       subscribePlaybackEvent('FM_MODE', this.radio.toggle),
+      onRegistryChanged(() => {
+        this.stepRequest++;
+        this.updateOrder();
+      }),
       subscribePlaybackEvent('AUDIO_NOISY', this.pauseSound),
       subscribePlaybackEvent('CloseTimerEvent', this.setCloseTimer),
       DeviceEventEmitter.addListener(names.NATIVE_AUDIO_FOCUS, this.handleAudioFocus),
     ];
     this.presentation.initialize();
   }
-  componentDidUpdate(previous: PlayerProps) {
+  componentDidUpdate(previous: PlayerProps, state: PlayerState) {
+    if (
+      previous.tracks !== this.props.tracks ||
+      state.playMode !== this.state.playMode ||
+      state.randomArray !== this.state.randomArray
+    )
+      this.updateOrder();
     if (previous.settings.playWithOthers !== this.props.settings.playWithOthers) {
       AudioPlayer.setHandleAudioFocus(!this.props.settings.playWithOthers);
     }
@@ -438,23 +470,28 @@ export default class PlayerController extends React.PureComponent<PlayerProps, P
       toast('保存进度失败：' + errorMessage(error));
     }
   };
-  changeSong = (type: 'pre' | 'next') => {
+  changeSong = async (type: 'pre' | 'next') => {
     const {tracks, playingIndex, api} = this.activeQueue;
     if (!tracks.length) return;
     if (type === 'next' && this.state.isFM && playingIndex === tracks.length - 1)
       return this.radio.load();
-    const index =
-      this.state.playMode === 'random'
-        ? getRandomIndex({
-            type,
-            playingIndex,
-            randomArray: this.state.randomArray,
-          })
-        : getNextPlayIndex({
-            type,
-            playingIndex,
-            tracks,
-          });
+    const step = ++this.stepRequest;
+    const request = this.playbackRequest;
+    const pending = this.orderRequest || this.updateOrder();
+    let order: number[];
+    try {
+      order = await pending;
+    } catch {
+      return;
+    }
+    if (
+      pending !== this.orderRequest ||
+      request !== this.playbackRequest ||
+      step !== this.stepRequest
+    )
+      return;
+    const index = getRandomIndex({type, playingIndex, randomArray: order});
+    if (index < 0) return;
     this.handlePlayCommand({
       song: tracks[index],
       data: tracks,

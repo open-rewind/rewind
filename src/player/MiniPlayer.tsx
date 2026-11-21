@@ -8,13 +8,12 @@ import ControlIcon from './ControlIcon';
 import buttons from './buttons';
 import {motion, ReducedMotionContext} from '../theme/motion';
 import type {TrackFields} from '../services/track';
-import type {PlayMode, PlayState, PlayerState} from './types';
+import type {PlayState, PlayerState} from './types';
 interface Props {
   playingIndex: number;
   tracks: readonly TrackFields[];
   changeSong(direction: 'pre' | 'next'): void;
   playerOpen(): void;
-  playMode: PlayMode;
   playState: PlayState;
   togglePlay(): void;
   loadState: PlayerState['loadState'];
@@ -23,7 +22,7 @@ interface Props {
   unknown: boolean;
   currentMiniLyric?: string | false;
   onNowPlaying(): void;
-  randomArray: readonly number[];
+  order: readonly number[];
   currentTime: number;
   duration: number;
 }
@@ -66,7 +65,6 @@ class MiniPlayer extends React.PureComponent<Props> {
       tracks,
       changeSong,
       playerOpen,
-      playMode,
       playState,
       togglePlay,
       loadState,
@@ -75,7 +73,7 @@ class MiniPlayer extends React.PureComponent<Props> {
       unknown,
       currentMiniLyric,
       onNowPlaying,
-      randomArray,
+      order,
     } = props;
     return (
       <ReactNative.View
@@ -112,12 +110,11 @@ class MiniPlayer extends React.PureComponent<Props> {
               return changeSong('pre');
             }}
             playerOpen={playerOpen}
-            playMode={playMode}
             isRound={isRound}
             unknown={unknown}
             togglePlay={togglePlay}
             currentMiniLyric={currentMiniLyric}
-            randomArray={randomArray}
+            order={order}
           />
         </FadingEdge>
         <ReactNative.View

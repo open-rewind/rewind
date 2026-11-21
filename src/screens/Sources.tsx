@@ -13,6 +13,7 @@ import {
   inspectRemote,
   installSource,
   listSources,
+  selectRole,
   pickSource,
   type Candidate,
   type InstalledSource,
@@ -159,11 +160,19 @@ export default function Sources({navigation}: ScreenProps<'Sources'>) {
     const {id, name} = source.manifest;
     const selection = await dialogs.showPicker(name, null, {
       items: [
+        ...(source.enabled && !source.active && source.manifest.role === 'queue'
+          ? [{label: '设为当前队列', action: 'select'}]
+          : []),
         {label: source.enabled ? '停用音源' : '启用音源', action: 'toggle'},
         {label: '卸载音源', action: 'remove'},
       ],
     });
     if (selection.action !== 'positive') return;
+    if (selection.selectedItem.action === 'select') {
+      await selectRole(id);
+      setSources(await listSources());
+      return;
+    }
     if (selection.selectedItem.action === 'toggle') {
       await setEnabled(id, !source.enabled);
       setSources(await listSources());
@@ -202,9 +211,15 @@ export default function Sources({navigation}: ScreenProps<'Sources'>) {
             <React.Fragment key={manifest.id}>
               <SettingItem
                 title={manifest.name}
-                subtitle={enabled ? manifest.version : manifest.version + ' · 已停用'}
+                subtitle={
+                  source.active
+                    ? manifest.version + ' · 当前队列'
+                    : enabled
+                      ? manifest.version
+                      : manifest.version + ' · 已停用'
+                }
                 onPress={() =>
-                  enabled
+                  enabled && (manifest.role || 'source') === 'source'
                     ? navigation.navigate('SourceSearch', {id: manifest.id, name: manifest.name})
                     : manage(source).catch(report)
                 }

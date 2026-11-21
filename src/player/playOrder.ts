@@ -36,6 +36,15 @@ export function createPlayOrder(length: number, random = Math.random) {
   return order;
 }
 
+export function pageIndex(order: readonly number[], current: number, position: number) {
+  if (position === 1) return current;
+  return getRandomIndex({
+    type: position === 0 ? 'pre' : 'next',
+    playingIndex: current,
+    randomArray: order,
+  });
+}
+
 export function reconcilePlayOrder(
   previousKeys: readonly string[],
   keys: readonly string[],

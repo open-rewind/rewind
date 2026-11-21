@@ -9,7 +9,7 @@ import * as trackInfo from '../services/trackInfo';
 import * as playOrder from './playOrder';
 import TrackTitle from './TrackTitle';
 import type {TrackFields} from '../services/track';
-import type {PlayMode, PlayState} from './types';
+import type {PlayState} from './types';
 import type {PagerViewOnPageSelectedEvent} from 'react-native-pager-view';
 interface Props {
   onTap(): void;
@@ -27,9 +27,8 @@ interface Props {
   index: number;
   data: readonly TrackFields[];
   unknown: boolean;
-  playMode: PlayMode;
   playState: PlayState;
-  randomArray: readonly number[];
+  order: readonly number[];
   onPlay?: (() => void) | null;
   song?: string | null;
   containerStyle?: ReactNative.StyleProp<ReactNative.ViewStyle>;
@@ -158,14 +157,8 @@ class Cover extends React.Component<Props> {
   };
   renderItem = (e: number) => {
     const props = this.props;
-    const {index, data, unknown, playMode, playState, randomArray} = props;
-    const g = playOrder.getNextPlayIndexByPagerPos({
-      pos: e,
-      playMode,
-      playingIndex: index,
-      randomArray,
-      len: data.length,
-    });
+    const {index, data, unknown, order, playState} = props;
+    const g = playOrder.pageIndex(order, index, e);
     const y: Partial<ReturnType<typeof trackInfo.extractFullInfo>> =
       unknown && e === 2
         ? {

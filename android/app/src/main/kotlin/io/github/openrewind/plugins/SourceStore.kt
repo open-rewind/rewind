@@ -19,9 +19,11 @@ import java.security.spec.X509EncodedKeySpec
 internal data class SourceCandidate(val manifest: JSONObject, val code: String, val signer: String,
     val origin: String = "", val commit: String = "", val blob: String = "", val source: String = "") {
     val id = manifest.getString("id")
+    val role = manifest.optString("role","source")
     init {
         require(code.toByteArray().size <= 1024 * 1024) { "编译结果超过 1 MiB" }
-        require(manifest.keys().asSequence().all { it in setOf("id","name","apiVersion","version","permissions","updateRepository","requires","migrationSignerSha256","pages") }) { "不支持的声明字段" }
+        require(manifest.keys().asSequence().all { it in setOf("id","role","name","apiVersion","version","permissions","updateRepository","requires","migrationSignerSha256","pages") }) { "不支持的声明字段" }
+        require(role in setOf("source","queue")) { "未知插件角色" }
         if (manifest.has("pages")) {
             val pages = manifest.getJSONArray("pages")
             val ids = mutableSetOf<String>()
@@ -41,6 +43,10 @@ internal data class SourceCandidate(val manifest: JSONObject, val code: String, 
         require(manifest.get("name") is String && manifest.getString("name").isNotBlank() && manifest.getString("name").length <= 100)
         require(manifest.getString("version").matches(Regex("[0-9]+\\.[0-9]+\\.[0-9]+"))) { "无效的音源版本" }
         val permissions = manifest.getJSONObject("permissions")
+        if (role == "queue") {
+            require(!manifest.has("pages") && permissions.getJSONArray("mediaHosts").length() == 0 && !permissions.has("requestHosts")
+                && !permissions.has("localAudio") && !permissions.has("session")) { "队列仅可处理资源引用及私有数据" }
+        }
         require(permissions.has("mediaHosts")) { "缺少媒体域名声明" }
         for (permission in permissions.keys()) {
             if (permission in setOf("storage","session","references","localAudio")) {
@@ -77,13 +83,14 @@ internal data class SourceCandidate(val manifest: JSONObject, val code: String, 
     }
 }
 
-internal class SourceStore(context: Context, database: String? = "sources.db") : SQLiteOpenHelper(context, database, null, 4) {
+internal class SourceStore(context: Context, database: String? = "sources.db") : SQLiteOpenHelper(context, database, null, 5) {
     override fun onConfigure(db: SQLiteDatabase) { db.setForeignKeyConstraintsEnabled(true) }
     override fun onCreate(db: SQLiteDatabase) {
         db.execSQL("CREATE TABLE sources (id TEXT PRIMARY KEY, manifest TEXT NOT NULL, code TEXT NOT NULL, signer TEXT NOT NULL)")
         addOrigins(db)
         db.createPluginData()
         defaultLedger(db)
+        createRoles(db)
     }
     private fun addOrigins(db: SQLiteDatabase) {
         for (field in listOf("origin","revision","blob","source")) {
@@ -94,8 +101,22 @@ internal class SourceStore(context: Context, database: String? = "sources.db") :
         if (from < 2) addOrigins(db)
         if (from < 3) db.createPluginData()
         if (from < 4) defaultLedger(db)
+        if (from < 5) createRoles(db)
     }
     private fun defaultLedger(db: SQLiteDatabase) = db.execSQL("CREATE TABLE applied_defaults(id TEXT PRIMARY KEY)")
+    private fun createRoles(db: SQLiteDatabase) {
+        db.execSQL("ALTER TABLE sources ADD COLUMN role TEXT NOT NULL DEFAULT 'source'")
+        db.execSQL("CREATE TABLE active_roles(role TEXT PRIMARY KEY, plugin TEXT NOT NULL REFERENCES sources(id) ON DELETE CASCADE)")
+    }
+    fun active(role: String): String? = readableDatabase.rawQuery("SELECT a.plugin FROM active_roles a JOIN sources s ON a.plugin=s.id WHERE a.role=? AND s.enabled=1 AND s.removing=0",arrayOf(role)).use {
+        if (it.moveToFirst()) it.getString(0) else null
+    }
+    fun selectRole(id: String) = writableDatabase.atomic {
+        requireActive(id)
+        val role = field(id,"role")
+        require(role != "source") { "此插件无需全局选择" }
+        writableDatabase.execSQL("INSERT OR REPLACE INTO active_roles(role,plugin) VALUES(?,?)", arrayOf(role,id))
+    }
 
     fun applyDefault(id: String, candidate: () -> SourceCandidate) = writableDatabase.atomic {
         val db = writableDatabase
@@ -108,14 +129,14 @@ internal class SourceStore(context: Context, database: String? = "sources.db") :
     }
 
     fun list() = JSONArray().apply {
-        readableDatabase.rawQuery("SELECT manifest, signer, origin, revision, blob, enabled FROM sources WHERE removing=0 ORDER BY id", null).use { cursor ->
+        readableDatabase.rawQuery("SELECT s.manifest,s.signer,s.origin,s.revision,s.blob,s.enabled,a.plugin FROM sources s LEFT JOIN active_roles a ON a.plugin=s.id WHERE s.removing=0 ORDER BY s.id", null).use { cursor ->
             while (cursor.moveToNext()) put(JSONObject().put("manifest", JSONObject(cursor.getString(0))).put("signer", cursor.getString(1))
-                .put("origin",cursor.getString(2)).put("commit",cursor.getString(3)).put("blob",cursor.getString(4)).put("enabled",cursor.getInt(5) == 1))
+                .put("origin",cursor.getString(2)).put("commit",cursor.getString(3)).put("blob",cursor.getString(4)).put("enabled",cursor.getInt(5) == 1).put("active",!cursor.isNull(6) && cursor.getInt(5) == 1))
         }
     }
 
     fun field(id: String, column: String): String {
-        require(column in setOf("code", "manifest", "source", "origin"))
+        require(column in setOf("code", "manifest", "source", "origin","role"))
         return readableDatabase.query("sources", arrayOf(column), "id = ?", arrayOf(id), null,null,null).use {
             require(it.moveToFirst()) { "音源未安装：$id" }
             it.getString(0)
@@ -141,6 +162,7 @@ internal class SourceStore(context: Context, database: String? = "sources.db") :
             if (!it.moveToFirst()) return@use null
             require(it.getInt(3) == 0) { "插件正在卸载" }
             val old = JSONObject(it.getString(2))
+            require(old.optString("role","source") == candidate.role) { "更新包不可更换角色" }
             if (migrate) {
                 require(migrationOrigin(candidate) != null && old.optString("migrationSignerSha256") == candidate.signer) { "原音源未授权此签名" }
                 val required = old.optJSONArray("requires") ?: JSONArray()
@@ -172,10 +194,12 @@ internal class SourceStore(context: Context, database: String? = "sources.db") :
             }
             val values = ContentValues().apply {
                 put("id", candidate.id); put("manifest", candidate.manifest.toString())
+                put("role",candidate.role)
                 put("code", candidate.code); put("signer", candidate.signer)
                 put("origin",candidate.origin); put("revision",candidate.commit); put("blob",candidate.blob); put("source",candidate.source)
             }
             if (db.update("sources",values,"id=?",arrayOf(candidate.id)) == 0) db.insertOrThrow("sources",null,values)
+            if (previous == null && candidate.role != "source" && active(candidate.role) == null) selectRole(candidate.id)
             db.delete("plugin_deps","owner=?", arrayOf(candidate.id))
             for (target in dependencies(candidate))
                 db.execSQL("INSERT INTO plugin_deps(owner,target) VALUES(?,?)", arrayOf(candidate.id,target))

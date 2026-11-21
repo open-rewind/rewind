@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 export interface SourceManifest {
   readonly id: string;
+  readonly role?: 'source' | 'queue';
   readonly name: string;
   readonly version: string;
   readonly updateRepository?: string;
@@ -54,4 +55,13 @@ export interface MusicSource {
     host: SourceHost,
   ): SourcePage | Promise<SourcePage>;
   resolve(id: string, highQuality: boolean, host: SourceHost): string | Promise<string>;
+}
+
+/** 返回所有下标的排列。队列可读取曲目标识，播放资源由宿主交给引擎。 */
+export interface QueuePlugin {
+  order(input: {
+    keys: readonly string[];
+    mode: 'list' | 'circulate' | 'random';
+    random: readonly number[];
+  }): number[];
 }

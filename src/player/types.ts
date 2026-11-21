@@ -52,6 +52,7 @@ export interface PlayerState {
   showTrans: boolean;
   showCoverElevation: boolean;
   randomArray: number[];
+  pluginOrder?: number[];
   isFM: boolean;
   lyricFontSize: number;
   retriedTimes: number;
