@@ -13,7 +13,7 @@ import Text from '../../components/Text';
 import type {AppRoutes} from '../../navigation/types';
 import {errorMessage} from '../../utils/types';
 import {invokeExtension, invokeSlotAction} from '../sources';
-import {extensions, type InstalledSlotAction} from './extensions';
+import {extensions, pageSlots, type InstalledSlotAction} from './extensions';
 
 type Params = Extract<AppRoutes['SourceSearch'], {view: 'custom'}>;
 const viewSchema = z.strictObject({
@@ -56,9 +56,7 @@ function PageBody({manifest, page}: {manifest: ExtensionManifest; page: Extensio
   const [error, setError] = useState<string>();
   const [busy, setBusy] = useState(true);
   const run = useRef<(action?: string | InstalledSlotAction) => void>(undefined);
-  const slotActions = page.slots?.flatMap((slotId) =>
-    extensions.actions({pluginId: manifest.id, pageId: page.id, slotId}),
-  );
+  const slotActions = pageSlots(manifest.id, page).flatMap((target) => extensions.actions(target));
   useEffect(() => {
     const scope = extensions.open(manifest);
     let pending = false;

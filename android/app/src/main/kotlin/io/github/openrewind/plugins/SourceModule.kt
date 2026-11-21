@@ -263,8 +263,9 @@ internal class SourceModule(private val context: ReactApplicationContext) : Reac
                 "插槽拥有者已改变"
             }
             val page = extensionPage(ownerManifest, target.getString("pageId"))
-            val slots = page.optJSONArray("slots") ?: JSONArray()
-            require((0 until slots.length()).any { slots.getString(it) == target.getString("slotId") }) { "插槽已撤回" }
+            require(page.extensionSlots()[target.getString("slotId")] == target.slotVersion()) {
+                "插槽已撤回或契约版本不兼容"
+            }
             return
         }
         require(args.length() == 2)

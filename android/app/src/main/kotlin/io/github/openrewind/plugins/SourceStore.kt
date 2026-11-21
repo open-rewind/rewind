@@ -30,6 +30,33 @@ private fun JSONObject.validateIds(key: String) {
     }
 }
 
+internal fun JSONObject.slotVersion(): Int {
+    if (!has("version")) return 1
+    val value = get("version")
+    require(value is Int && value in 1..65535) { "插槽版本无效" }
+    return value
+}
+
+internal fun JSONObject.extensionSlots(): Map<String, Int> {
+    if (!has("slots")) return emptyMap()
+    val slots = getJSONArray("slots")
+    require(slots.length() <= 16) { "插槽声明过多" }
+    return buildMap {
+        for (i in 0 until slots.length()) {
+            val slot = slots.get(i)
+            val (id, version) = when (slot) {
+                is String -> slot to 1
+                is JSONObject -> {
+                    require(slot.keys().asSequence().toSet() == setOf("id", "version")) { "无效的插槽字段" }
+                    (slot.get("id") as String) to slot.slotVersion()
+                }
+                else -> error("无效的插槽声明")
+            }
+            require(id.matches(contributionId) && put(id, version) == null) { "插槽标识无效或重复" }
+        }
+    }
+}
+
 internal data class SourceCandidate(val manifest: JSONObject, val code: String, val signer: String,
     val origin: String = "", val commit: String = "", val blob: String = "", val source: String = "") {
     val id = manifest.getString("id")
@@ -69,10 +96,11 @@ internal data class SourceCandidate(val manifest: JSONObject, val code: String, 
                     require(id is String && id.matches(contributionId) && actions.add(id)) { "插槽动作标识无效或重复" }
                     require(title is String && title.isNotBlank() && title.length <= 64) { "无效的动作标题" }
                     val target = item.getJSONObject("target")
-                    require(target.keys().asSequence().toSet() == setOf("pluginId", "pageId", "slotId")
+                    require(target.keys().asSequence().all { it in setOf("pluginId", "pageId", "slotId", "version") }
                         && target.getString("pluginId").let { it.length <= 128 && it.matches(pluginId) }
                         && target.getString("pageId").matches(contributionId)
                         && target.getString("slotId").matches(contributionId)) { "无效的插槽地址" }
+                    target.slotVersion()
                 }
             }
         } else {
@@ -90,7 +118,7 @@ internal data class SourceCandidate(val manifest: JSONObject, val code: String, 
                 if (extension) {
                     require(page.keys().asSequence().all { it in setOf("id", "title", "actions", "slots") }) { "未知页面字段" }
                     page.validateIds("actions")
-                    page.validateIds("slots")
+                    page.extensionSlots()
                 } else {
                     require(page.getString("view") in setOf("search","library","account")) { "不支持的页面类型" }
                 }

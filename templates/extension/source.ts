@@ -6,10 +6,17 @@ export const manifest = {
   id: 'org.openrewind.station-sample',
   role: 'extension',
   name: '独立电台',
-  version: '1.1.0',
+  version: '1.2.0',
   apiVersion: 2,
   permissions: {mediaHosts: [], storage: true},
-  pages: [{id: 'stations', title: '电台目录', actions: ['favorite'], slots: ['station-actions']}],
+  pages: [
+    {
+      id: 'stations',
+      title: '电台目录',
+      actions: ['favorite'],
+      slots: [{id: 'station-actions', version: 2}],
+    },
+  ],
 } as const satisfies ExtensionManifest;
 
 function stations(favorite: boolean): ExtensionView {

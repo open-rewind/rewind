@@ -43,13 +43,21 @@ export interface ExtensionPageDeclaration {
   readonly id: string;
   readonly title: string;
   readonly actions?: readonly string[];
-  readonly slots?: readonly string[];
+  /** 字符串声明沿用第 1 版插槽。 */
+  readonly slots?: readonly (string | PageSlotDeclaration)[];
+}
+
+export interface PageSlotDeclaration {
+  readonly id: string;
+  readonly version: number;
 }
 
 export interface PageSlotAddress {
   readonly pluginId: string;
   readonly pageId: string;
   readonly slotId: string;
+  /** 插槽契约的大版本。省略时请求第 1 版。 */
+  readonly version?: number;
 }
 
 export interface PageSlotAction {

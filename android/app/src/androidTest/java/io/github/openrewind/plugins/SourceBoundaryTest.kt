@@ -16,6 +16,18 @@ import java.util.concurrent.atomic.AtomicBoolean
 import okhttp3.HttpUrl.Companion.toHttpUrl
 
 class SourceBoundaryTest {
+    @Test fun declaredSlotVersionsKeepTheOriginalStringFormatAndRejectDuplicates() {
+        assertEquals(mapOf("old" to 1, "new" to 2),
+            JSONObject("""{"slots":["old",{"id":"new","version":2}]}""").extensionSlots())
+        assertEquals(1,JSONObject().slotVersion())
+        assertThrows(IllegalArgumentException::class.java) {
+            JSONObject("""{"slots":["one",{"id":"one","version":2}]}""").extensionSlots()
+        }
+        assertThrows(IllegalArgumentException::class.java) {
+            JSONObject("""{"slots":[{"id":"one","version":0}]}""").extensionSlots()
+        }
+    }
+
     @Test fun mediaWildcardMatchesOnlySubdomainsOfDeclaredSite() {
         val hosts = setOf("*.music.126.net")
         SourceNetwork.authorize(hosts,"https://m701.music.126.net/a".toHttpUrl())

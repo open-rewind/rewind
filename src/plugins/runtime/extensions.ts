@@ -3,6 +3,7 @@
 import {Context, type Fiber} from 'cordis';
 import type {
   ExtensionManifest,
+  ExtensionPageDeclaration,
   PageSlotAction,
   PageSlotAddress,
 } from '../../../packages/plugin-sdk';
@@ -15,8 +16,16 @@ export interface InstalledSlotAction {
 }
 
 type ActionSlot = Set<InstalledSlotAction>;
-const slotKey = ({pluginId, pageId, slotId}: PageSlotAddress) =>
-  `page-slot/${pluginId}/${pageId}/${slotId}`;
+const slotKey = ({pluginId, pageId, slotId, version = 1}: PageSlotAddress) =>
+  `page-slot/${pluginId}/${pageId}/${slotId}@${version}`;
+
+export function pageSlots(pluginId: string, page: ExtensionPageDeclaration): PageSlotAddress[] {
+  return (page.slots ?? []).map((entry) =>
+    typeof entry === 'string'
+      ? {pluginId, pageId: page.id, slotId: entry}
+      : {pluginId, pageId: page.id, slotId: entry.id, version: entry.version},
+  );
+}
 
 function compareActions(a: InstalledSlotAction, b: InstalledSlotAction) {
   const first = a.manifest.id + '/' + a.action.id;
@@ -68,8 +77,8 @@ export class ExtensionRuntime {
         name: id,
         apply: (ctx) => {
           for (const page of manifest.pages) {
-            for (const slotId of page.slots ?? []) {
-              ctx.provide(slotKey({pluginId: id, pageId: page.id, slotId}), new Set());
+            for (const target of pageSlots(id, page)) {
+              ctx.provide(slotKey(target), new Set());
             }
           }
           for (const action of manifest.contributes ?? []) {

@@ -106,3 +106,32 @@ test('注册过程中撤回拥有者时没有残留作用域或插槽动作', as
   expect(runtime.actions(target)).toHaveLength(1);
   await runtime.reconcile([]);
 });
+
+test('更新插槽大版本时撤销旧贡献并绑定兼容贡献', async () => {
+  const runtime = new ExtensionRuntime();
+  const first = {pluginId: station.id, pageId: 'stations', slotId: 'station-actions'};
+  const second = {...first, version: 2};
+  const owner = {...station, pages: [{...station.pages[0], slots: [first.slotId]}]};
+  const upgrade = {
+    ...owner,
+    version: '2.0.0',
+    pages: [{...station.pages[0], slots: [{id: second.slotId, version: second.version}]}],
+  };
+  const contributor = (id: string, target: typeof first) => ({
+    ...station,
+    id,
+    contributes: [{id: 'remember', title: 'Remember', target}],
+  });
+  const older = contributor('test.v1', first);
+  const newer = contributor('test.v2', second);
+  await runtime.reconcile([owner, older, newer]);
+  const [initial] = runtime.actions(first);
+  expect(initial.manifest.id).toBe(older.id);
+  expect(runtime.actions(second)).toEqual([]);
+  await runtime.reconcile([upgrade, older, newer]);
+  expect(initial.signal.aborted).toBe(true);
+  expect(runtime.open(older).isCurrent()).toBe(true);
+  expect(runtime.actions(first)).toEqual([]);
+  expect(runtime.actions(second).map(({manifest}) => manifest.id)).toEqual([newer.id]);
+  await runtime.reconcile([]);
+});
