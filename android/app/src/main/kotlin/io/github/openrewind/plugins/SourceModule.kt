@@ -62,6 +62,21 @@ internal class SourceModule(private val context: ReactApplicationContext) : Reac
     }
 
     @ReactMethod fun list(promise: Promise) = run(promise) { store.list().toString() }
+    @ReactMethod fun removalPlan(id: String, promise: Promise) = run(promise) { JSONArray(store.removalPlan(id)).toString() }
+    @ReactMethod fun pendingRemoval(promise: Promise) = run(promise) { JSONArray(store.pendingRemoval()).toString() }
+    private fun ids(json: String) = JSONArray(json).let { array -> (0 until array.length()).map(array::getString) }
+    @ReactMethod fun beginRemoval(id: String, confirmed: String, promise: Promise) = run(promise) {
+        store.beginRemoval(id,ids(confirmed))
+        null
+    }
+    @ReactMethod fun finishRemoval(confirmed: String, promise: Promise) = run(promise) {
+        store.finishRemoval(ids(confirmed))
+        null
+    }
+    @ReactMethod fun setEnabled(id: String, enabled: Boolean, promise: Promise) = run(promise) {
+        store.setEnabled(id,enabled)
+        null
+    }
 
     private fun asset(name: String) = context.assets.open(name).bufferedReader().use { it.readText() }
     @ReactMethod fun catalog(promise: Promise) = run(promise) { asset("source-catalog.json") }

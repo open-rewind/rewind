@@ -11,6 +11,8 @@ export default function Root() {
     let active = true;
     initializeStorage()
       .then(async () => {
+        const {resumeRemoval} = await import('../plugins/removal');
+        await resumeRemoval();
         const {default: Application} = await import('../App');
         if (active) setApp(() => Application);
       })

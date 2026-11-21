@@ -27,13 +27,14 @@ interface SourceModule {
 }
 const native = NativeModules.RewindSources as SourceModule;
 export interface InstalledSource {
+  enabled: boolean;
   manifest: SourceManifest;
   signer: string;
   origin: string;
   commit: string;
   blob: string;
 }
-export interface Candidate extends InstalledSource {
+export interface Candidate extends Omit<InstalledSource, 'enabled'> {
   token: string;
   previous?: SourceManifest;
   before?: string;

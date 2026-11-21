@@ -19,6 +19,8 @@ import {
 } from '../plugins/sources';
 import type {RemoteSource} from '../plugins/github';
 import dialogs from '../native/dialogs';
+import restart from '../native/restart';
+import {setEnabled, beginRemoval, removalPlan} from '../plugins/removal';
 import type {ScreenProps} from '../navigation/types';
 import {errorMessage} from '../utils/types';
 
@@ -146,38 +148,79 @@ export default function Sources({navigation}: ScreenProps<'Sources'>) {
       setBusy(false);
     }
   }
+  async function manage(source: InstalledSource) {
+    const {id, name} = source.manifest;
+    const selection = await dialogs.showPicker(name, null, {
+      items: [
+        {label: source.enabled ? '停用音源' : '启用音源', action: 'toggle'},
+        {label: '卸载音源', action: 'remove'},
+      ],
+    });
+    if (selection.action !== 'positive') return;
+    if (selection.selectedItem.action === 'toggle') {
+      await setEnabled(id, !source.enabled);
+      setSources(await listSources());
+      return;
+    }
+    const plan = await removalPlan(id);
+    const affected = plan.map(
+      (target) => sources.find((s) => s.manifest.id === target)?.manifest.name || target,
+    );
+    Alert.alert(
+      '卸载并重启应用',
+      affected.join('\n') + '\n\n这些插件的数据、账号会话及歌单和队列中的关联曲目将被删除。',
+      [
+        {text: '取消'},
+        {
+          text: '卸载',
+          style: 'destructive',
+          onPress: () => {
+            beginRemoval(id, plan)
+              .then(() => restart.restart())
+              .catch(report);
+          },
+        },
+      ],
+    );
+  }
   return (
     <PageContainer title="音源插件" goBack={navigation.goBack}>
       <ScrollView>
         <SettingItem title="官方目录" onPress={() => choose(bundled)} />
         <SettingItem title={busy ? '正在导入…' : '导入音源'} onPress={() => choose(pickSource)} />
         <SettingItem title="从 GitHub 安装" onPress={() => choose(github)} />
-        {sources.map(({manifest}) => (
-          <React.Fragment key={manifest.id}>
-            <SettingItem
-              title={manifest.name}
-              subtitle={manifest.version}
-              onPress={() =>
-                navigation.navigate('SourceSearch', {id: manifest.id, name: manifest.name})
-              }
-            />
-            {updates[manifest.id] && (
+        {sources.map((source) => {
+          const {manifest, enabled} = source;
+          return (
+            <React.Fragment key={manifest.id}>
               <SettingItem
-                title={typeof updates[manifest.id] === 'string' ? '重新检查更新' : '查看更新'}
-                subtitle={
-                  typeof updates[manifest.id] === 'string'
-                    ? String(updates[manifest.id])
-                    : undefined
+                title={manifest.name}
+                subtitle={enabled ? manifest.version : manifest.version + ' · 已停用'}
+                onPress={() =>
+                  enabled
+                    ? navigation.navigate('SourceSearch', {id: manifest.id, name: manifest.name})
+                    : manage(source).catch(report)
                 }
-                onPress={() => {
-                  const value = updates[manifest.id];
-                  if (typeof value === 'string') listSources().then(setSources).catch(report);
-                  else choose(() => inspectRemote(value, manifest.id));
-                }}
               />
-            )}
-          </React.Fragment>
-        ))}
+              <SettingItem title="管理音源" onPress={() => manage(source).catch(report)} />
+              {updates[manifest.id] && (
+                <SettingItem
+                  title={typeof updates[manifest.id] === 'string' ? '重新检查更新' : '查看更新'}
+                  subtitle={
+                    typeof updates[manifest.id] === 'string'
+                      ? String(updates[manifest.id])
+                      : undefined
+                  }
+                  onPress={() => {
+                    const value = updates[manifest.id];
+                    if (typeof value === 'string') listSources().then(setSources).catch(report);
+                    else choose(() => inspectRemote(value, manifest.id));
+                  }}
+                />
+              )}
+            </React.Fragment>
+          );
+        })}
       </ScrollView>
     </PageContainer>
   );
