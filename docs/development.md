@@ -37,6 +37,10 @@ node packages/plugin-sdk/pack.mjs templates/music-source/source.ts .cache/plugin
 
 将两个文件放入 Android 的 Download 目录，经「音源插件」导入。同一身份的单文件与签名包可分别在两个全新应用数据目录中验收。覆盖安装会检查原签名指纹。首次 Android 构建需要下载 [CMake 配置](../android/app/src/main/jni/CMakeLists.txt) 固定的 QuickJS 源码。
 
+作者复制整个 [music-source 模板](../templates/music-source/)，包括隐藏的 `.github` 目录。模板按固定版本的 GitHub Release 附件 URL 引用 SDK；本地验收时把该依赖改为生成的 `.tgz` 路径。安装依赖后运行 `npm run check`，再运行 `npm run build -- /path/to/test.pem openrewind-index.json v1.0.0`。索引列出插件 ID、版本和附件名，签名覆盖声明与可执行代码。保管原私钥以签署同一插件的后续版本。
+
+[模板工作流](../templates/music-source/.github/workflows/plugin.yml) 用于作者自己的仓库。它从仓库 secret `PLUGIN_SIGNING_KEY` 读取 PEM 私钥；收到与声明版本匹配的 `v` 前缀标签后，构建并附加签名包和索引。
+
 ## 覆盖安装与签名
 
 回听与原版倒带、旧开发包 `com.kuss.rewind.dev` 可并存。旧应用的本地歌单、设置和登录状态保存在各自的私有目录，首次安装回听时需重新登录。

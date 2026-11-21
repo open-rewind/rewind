@@ -3,17 +3,19 @@
 // SPDX-License-Identifier: GPL-3.0-only
 import {createPrivateKey, createPublicKey, sign} from 'node:crypto';
 import {readFile, writeFile} from 'node:fs/promises';
+import {basename} from 'node:path';
 import process from 'node:process';
 import {Buffer} from 'node:buffer';
 import {build} from 'esbuild';
 import ts from 'typescript';
 import {inspectSource} from './compiler.mjs';
 
-const [entry, output, keyFile] = process.argv.slice(2);
+const [entry, output, keyFile, indexFile, tag] = process.argv.slice(2);
 if (!entry || !output || !keyFile)
   throw new Error('用法：rewind-pack source.ts plugin.orp private.pem');
 const entrySource = await readFile(entry, 'utf8');
 const manifest = inspectSource(ts, entrySource, false);
+if (tag && tag !== 'v' + manifest.version) throw new Error('标签与音源版本不一致');
 const result = await build({
   entryPoints: [entry],
   bundle: true,
@@ -37,3 +39,9 @@ await writeFile(
     signature: sign('sha256', payload, key).toString('base64'),
   }),
 );
+if (indexFile) {
+  const plugins = [
+    {id: manifest.id, name: manifest.name, version: manifest.version, asset: basename(output)},
+  ];
+  await writeFile(indexFile, JSON.stringify({format: 1, plugins}, null, 2) + '\n');
+}
