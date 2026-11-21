@@ -12,7 +12,6 @@
     "assets/",
     "website/",
     "pnpm-lock.yaml",
-    "handoff.md",
     "AGENTS.md"
   ]
 }

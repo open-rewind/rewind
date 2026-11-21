@@ -120,7 +120,7 @@ export async function discoverGithub(input: string, read: Read): Promise<RemoteS
     }
   }
   const path = parts.slice(start).join('/');
-  // 同一提交下分别取元信息与原文，安装期间分支移动不会混用两版。
+  // 在固定提交上取得 blob 标识，再按标识下载原文，避免分支移动后装入另一版。
   const metadata = file.parse(
     JSON.parse(await readText(read, api + '/contents/' + path + '?ref=' + commit)),
   );

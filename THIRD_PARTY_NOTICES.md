@@ -2,7 +2,7 @@
 
 第三方材料保留原有版权与许可证。原创贡献的授权约定见[贡献指南](CONTRIBUTING.md#贡献授权与版权)。
 
-以下记录基于 2026-11-16 的仓库文件、已安装直接 JS 运行依赖的许可声明及相关 Android 依赖的 POM 与源码。它不覆盖全部传递依赖，也不构成整个 APK 已完成许可核查的结论。版本以 [package.json](package.json)、[锁文件](pnpm-lock.yaml)、[Android 依赖定义](android/app/build.gradle) 和实际构建解析结果为准。
+应用依赖的初次核查基线为 2026-11-16，依据为仓库文件、已安装直接 JS 运行依赖的许可声明及相关 Android 依赖的 POM 与源码。插件 SDK、运行库和独立 MIDI 引擎的材料另列于下文。当前记录未覆盖全部传递依赖，版本以 [package.json](package.json)、[锁文件](pnpm-lock.yaml)和各 Android 模块的实际构建解析结果为准。
 
 ## 上游代码与资源
 
@@ -63,9 +63,11 @@ SOFTWARE.
 
 音源 SDK 使用 [TypeScript](https://github.com/microsoft/TypeScript)（Apache-2.0）解析声明和编译单文件，模板使用 [esbuild](https://github.com/evanw/esbuild)（MIT）打包入口与运行时依赖。
 
-以下 Android 依赖已核对发布材料中的声明：
-
 音源运行库链接 [QuickJS](https://bellard.org/quickjs/) 的核心解释器，采用 [MIT 许可](LICENSES/QuickJS.txt)。Android 构建固定源码版本和摘要。设备端 TypeScript 编译器随附原包的许可及第三方声明。
+
+独立 MIDI 引擎引入 Media3 MIDI 解码模块，其 POM 列出 JSyn 运行时依赖。此次核对的两个组件 POM 均声明 Apache-2.0。构建来源见[引擎依赖](plugins/midi-engine/android/build.gradle)和[对应的 JSyn 源码](https://github.com/philburk/jsyn/tree/3f6b44b853bccc0d2e3027104d575fcc5ccb6d4e)。
+
+宿主的 [Android 依赖](android/app/build.gradle)及已核对的发布材料如下。
 
 | Android 依赖                       | 许可与证据                                                                                                                                                                                                              |
 | ---------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |

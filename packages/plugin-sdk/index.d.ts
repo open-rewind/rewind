@@ -36,6 +36,7 @@ export interface SourcePage {
 
 export interface SourceHost {
   readonly localAudio: {search(query: string, cursor?: string): SourcePage};
+  /** 默认匿名请求。传入 {session: true} 需要会话授权，Cookie 由宿主按插件和主机管理。 */
   get(url: string, options?: {session?: boolean}): Promise<{status: number; text: string}>;
   readonly storage: PluginStorage<string | null>;
   readonly session: PluginStorage<string | null>;
