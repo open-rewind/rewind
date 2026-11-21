@@ -13,8 +13,15 @@ import org.junit.Assert.assertThrows
 import org.junit.Test
 import java.io.IOException
 import java.util.concurrent.atomic.AtomicBoolean
+import okhttp3.HttpUrl.Companion.toHttpUrl
 
 class SourceBoundaryTest {
+    @Test fun mediaWildcardMatchesOnlySubdomainsOfDeclaredSite() {
+        val hosts = setOf("*.music.126.net")
+        SourceNetwork.authorize(hosts,"https://m701.music.126.net/a".toHttpUrl())
+        for (name in listOf("music.126.net","notmusic.126.net","music.126.net.example.org"))
+            assertThrows(IOException::class.java) { SourceNetwork.authorize(hosts,"https://$name/a".toHttpUrl()) }
+    }
     private fun call(code: String) = SourceRuntime.call(code, "search", JSONArray(), AtomicBoolean())
 
     @Test fun bundledCatalogInstallsAndSearchesOffline() {

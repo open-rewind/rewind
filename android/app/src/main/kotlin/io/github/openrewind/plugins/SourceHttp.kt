@@ -15,7 +15,8 @@ internal object SourceNetwork {
     private val transport = OkHttpClient.Builder().followRedirects(false).followSslRedirects(false).build()
 
     fun authorize(hosts: Set<String>, url: HttpUrl) {
-        if (!url.isHttps || url.port != 443 || url.username.isNotEmpty() || url.password.isNotEmpty() || url.host !in hosts)
+        val allowed = url.host in hosts || hosts.any { it.startsWith("*.") && url.host.endsWith(it.substring(1)) }
+        if (!url.isHttps || url.port != 443 || url.username.isNotEmpty() || url.password.isNotEmpty() || !allowed)
             throw IOException("音源未获准访问此地址")
     }
 

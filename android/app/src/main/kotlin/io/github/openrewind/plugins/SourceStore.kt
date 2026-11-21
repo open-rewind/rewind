@@ -64,7 +64,9 @@ internal data class SourceCandidate(val manifest: JSONObject, val code: String, 
             val hosts = permissions.getJSONArray(permission)
             for (i in 0 until hosts.length()) {
                 val host = hosts.get(i) as String
-                require(host.isNotEmpty() && HttpUrl.Builder().scheme("https").host(host).build().host == host) { "无效的域名" }
+                val domain = host.removePrefix("*.")
+                val url = HttpUrl.Builder().scheme("https").host(domain).build()
+                require('*' !in domain && url.host == domain && (host == domain || (permission == "mediaHosts" && url.topPrivateDomain() != null))) { "无效的域名" }
             }
         }
     }
