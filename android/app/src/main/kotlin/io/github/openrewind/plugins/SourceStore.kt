@@ -22,8 +22,15 @@ internal data class SourceCandidate(val manifest: JSONObject, val code: String, 
     val role = manifest.optString("role","source")
     init {
         require(code.toByteArray().size <= 1024 * 1024) { "编译结果超过 1 MiB" }
-        require(manifest.keys().asSequence().all { it in setOf("id","role","name","apiVersion","version","permissions","updateRepository","requires","migrationSignerSha256","pages") }) { "不支持的声明字段" }
-        require(role in setOf("source","queue")) { "未知插件角色" }
+        require(manifest.keys().asSequence().all { it in setOf("id","role","component","name","apiVersion","version","permissions","updateRepository","requires","migrationSignerSha256","pages") }) { "不支持的声明字段" }
+        val component = when (role) {
+            "source","queue" -> ""
+            "engine" -> "media3"
+            "player" -> "player-controls"
+            "playlist" -> "local-playlists"
+            else -> error("未知插件角色")
+        }
+        require(manifest.optString("component") == component) { "插件组件与角色不匹配" }
         if (manifest.has("pages")) {
             val pages = manifest.getJSONArray("pages")
             val ids = mutableSetOf<String>()
@@ -43,9 +50,9 @@ internal data class SourceCandidate(val manifest: JSONObject, val code: String, 
         require(manifest.get("name") is String && manifest.getString("name").isNotBlank() && manifest.getString("name").length <= 100)
         require(manifest.getString("version").matches(Regex("[0-9]+\\.[0-9]+\\.[0-9]+"))) { "无效的音源版本" }
         val permissions = manifest.getJSONObject("permissions")
-        if (role == "queue") {
+        if (role != "source") {
             require(!manifest.has("pages") && permissions.getJSONArray("mediaHosts").length() == 0 && !permissions.has("requestHosts")
-                && !permissions.has("localAudio") && !permissions.has("session")) { "队列仅可处理资源引用及私有数据" }
+                && !permissions.has("localAudio") && !permissions.has("session")) { "此角色仅可处理资源引用及私有数据" }
         }
         require(permissions.has("mediaHosts")) { "缺少媒体域名声明" }
         for (permission in permissions.keys()) {

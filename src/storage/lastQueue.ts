@@ -3,6 +3,10 @@ import {storage} from './index';
 import keys from './keys';
 
 import type {SavedQueue} from './models';
+let owner: string | undefined;
+export function selectQueueOwner(id?: string) {
+  owner = id;
+}
 
 async function load() {
   try {
@@ -15,7 +19,7 @@ async function load() {
 
 export default {
   save({tracks, index, api}: SavedQueue) {
-    return storage.save({key: keys.lastPlayedTracks, data: {tracks, index, api}});
+    return storage.save({key: keys.lastPlayedTracks, data: {tracks, index, api, owner}});
   },
   load,
   async emit() {

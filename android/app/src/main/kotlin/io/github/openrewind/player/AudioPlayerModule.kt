@@ -21,10 +21,12 @@ import androidx.media3.session.SessionToken
 import com.facebook.react.bridge.*
 import com.google.common.util.concurrent.ListenableFuture
 import java.io.File
+import io.github.openrewind.plugins.SourceStore
 
 @androidx.annotation.OptIn(androidx.media3.common.util.UnstableApi::class)
 class AudioPlayerModule(private val context: ReactApplicationContext) : ReactContextBaseJavaModule(context) {
     private val main = Handler(Looper.getMainLooper())
+    private val plugins = lazy { SourceStore(context) }
     private var future: ListenableFuture<MediaController>? = null
     private val volume = context.getSystemService(Context.AUDIO_SERVICE) as AudioManager
     private var prepareListener: Player.Listener? = null
@@ -57,6 +59,10 @@ class AudioPlayerModule(private val context: ReactApplicationContext) : ReactCon
 
     @ReactMethod
     fun prepare(source: String, callback: Callback) {
+        if (plugins.value.active("engine") == null || plugins.value.active("queue") == null) {
+            callback.invoke(Arguments.createMap().apply { putInt("type",1);putString("message","请先选择播放引擎和队列") },null)
+            return
+        }
         player(connect = true) { controller ->
             prepareListener?.let { controller.removeListener(it) }
             completionListener?.let { controller.removeListener(it) }
@@ -170,6 +176,7 @@ class AudioPlayerModule(private val context: ReactApplicationContext) : ReactCon
     }
 
     override fun invalidate() {
+        if (plugins.isInitialized()) plugins.value.close()
         PlayerBridge.context = null
         main.post {
             future?.let { MediaController.releaseFuture(it) }

@@ -20,7 +20,7 @@ export function sourceFilter(ids: readonly string[]) {
         tracks.length - 1,
       );
       return {
-        queue: tracks.length ? {tracks, index, api: getApi(tracks[index])} : null,
+        queue: tracks.length ? {...queue, tracks, index, api: getApi(tracks[index])} : null,
         resetTime: !selected || !keep(selected),
       };
     },

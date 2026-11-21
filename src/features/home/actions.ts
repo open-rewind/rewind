@@ -20,7 +20,7 @@ const f = [
     },
   },
   {
-    name: '音源插件',
+    name: '插件管理',
     icon: {name: icons.MAGNIFY},
   },
   {

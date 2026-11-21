@@ -23,6 +23,9 @@ export async function initializeStorage() {
   }) as Storage & {_mapPromise: Promise<void>};
   storage = configured;
   await configured._mapPromise;
+}
+
+export async function configureAudioCache() {
   let megabytes = 200;
   try {
     megabytes = await storage.load<number>({key: 'maxCacheSize'});

@@ -26,6 +26,13 @@ import type {ScreenProps} from '../navigation/types';
 import {errorMessage} from '../utils/types';
 
 const report = (error: unknown) => Alert.alert('音源操作失败', errorMessage(error));
+const roles = {
+  source: '音源',
+  queue: '队列',
+  engine: '播放引擎',
+  player: '播放界面',
+  playlist: '歌单',
+} as const;
 export default function Sources({navigation}: ScreenProps<'Sources'>) {
   const [sources, setSources] = useState<InstalledSource[]>([]);
   const [busy, setBusy] = useState(false);
@@ -90,6 +97,7 @@ export default function Sources({navigation}: ScreenProps<'Sources'>) {
           (candidate.migrationOrigin ? '迁移至签名版 · ' : '安装') + manifest.name,
           [
             manifest.id + ' · ' + manifest.version,
+            roles[manifest.role || 'source'],
             ...(candidate.origin ? [candidate.origin] : []),
             ...(candidate.migrationOrigin
               ? ['原来源\n' + candidate.migrationOrigin, '迁移后保留歌单与依赖，账号需要重新授权。']
@@ -158,13 +166,14 @@ export default function Sources({navigation}: ScreenProps<'Sources'>) {
   }
   async function manage(source: InstalledSource) {
     const {id, name} = source.manifest;
+    const role = source.manifest.role || 'source';
     const selection = await dialogs.showPicker(name, null, {
       items: [
-        ...(source.enabled && !source.active && source.manifest.role === 'queue'
-          ? [{label: '设为当前队列', action: 'select'}]
+        ...(source.enabled && !source.active && role !== 'source'
+          ? [{label: '设为当前' + roles[role], action: 'select'}]
           : []),
-        {label: source.enabled ? '停用音源' : '启用音源', action: 'toggle'},
-        {label: '卸载音源', action: 'remove'},
+        {label: source.enabled ? '停用插件' : '启用插件', action: 'toggle'},
+        {label: '卸载插件', action: 'remove'},
       ],
     });
     if (selection.action !== 'positive') return;
@@ -200,10 +209,10 @@ export default function Sources({navigation}: ScreenProps<'Sources'>) {
     );
   }
   return (
-    <PageContainer title="音源插件" goBack={navigation.goBack}>
+    <PageContainer title="插件管理" goBack={navigation.canGoBack() ? navigation.goBack : undefined}>
       <ScrollView>
         <SettingItem title="官方目录" onPress={() => choose(bundled)} />
-        <SettingItem title={busy ? '正在导入…' : '导入音源'} onPress={() => choose(pickSource)} />
+        <SettingItem title={busy ? '正在导入…' : '导入插件'} onPress={() => choose(pickSource)} />
         <SettingItem title="从 GitHub 安装" onPress={() => choose(github)} />
         {sources.map((source) => {
           const {manifest, enabled} = source;
@@ -213,7 +222,7 @@ export default function Sources({navigation}: ScreenProps<'Sources'>) {
                 title={manifest.name}
                 subtitle={
                   source.active
-                    ? manifest.version + ' · 当前队列'
+                    ? manifest.version + ' · 当前' + roles[manifest.role || 'source']
                     : enabled
                       ? manifest.version
                       : manifest.version + ' · 已停用'
@@ -224,7 +233,10 @@ export default function Sources({navigation}: ScreenProps<'Sources'>) {
                     : manage(source).catch(report)
                 }
               />
-              <SettingItem title="管理音源" onPress={() => manage(source).catch(report)} />
+              <SettingItem
+                title={'管理' + roles[manifest.role || 'source']}
+                onPress={() => manage(source).catch(report)}
+              />
               {updates[manifest.id] && (
                 <SettingItem
                   title={typeof updates[manifest.id] === 'string' ? '重新检查更新' : '查看更新'}

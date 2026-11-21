@@ -24,6 +24,8 @@ import type {QueueSnapshot, QueueUpdate, PlayerProps} from './player/types';
 import type {Subscription} from './events/Emitter';
 import {errorMessage} from './utils/types';
 import {MotionProvider} from './theme/motion';
+import type {HostComponents} from './plugins/components';
+import Shell from './plugins/Shell';
 interface State {
   displayNowPlaying: boolean;
   playerInfo: QueueSnapshot;
@@ -34,7 +36,7 @@ interface State {
   bottomPaddingValue: number;
 }
 
-export default class App extends React.PureComponent<Record<string, never>, State> {
+export default class App extends React.PureComponent<{components?: HostComponents}, State> {
   bottomPaddingSubscription!: Subscription;
   settingsSubscription!: Subscription;
   settingsLoaded = false;
@@ -113,7 +115,12 @@ export default class App extends React.PureComponent<Record<string, never>, Stat
           bottomPaddingValue: settings.bottomPadding.subtitle,
         },
         () => {
-          if (firstLoad && settings.autoLoadLastPlayedTracks.on) {
+          if (
+            firstLoad &&
+            this.props.components?.queue &&
+            this.props.components.engine &&
+            settings.autoLoadLastPlayedTracks.on
+          ) {
             lastQueue.emit().catch((error) => toast('恢复播放队列失败：' + error.message));
           }
         },
@@ -143,26 +150,34 @@ export default class App extends React.PureComponent<Record<string, never>, Stat
         <MenuProvider backHandler>
           <SafeAreaProvider style={{flex: 1}}>
             <StatusBar hidden={settings.hideStatusBar} />
-            <Navigation
-              animationEnabled={!settings.disabledRouterTransition}
-              statusBarHidden={settings.hideStatusBar}
-            />
-            <Player
-              {...playerInfo}
-              lyric={lyric}
-              hasTrans={hasTrans}
-              settings={settings}
-              bottomPaddingValue={bottomPaddingValue}
-              setPlayerData={this.setPlayerData}
-              setDisplayNowPlaying={this.setDisplayNowPlaying}
-              setLyric={this.setLyric}
-            />
+            {this.props.components?.player ? (
+              <Navigation
+                key={this.props.components.playlist}
+                animationEnabled={!settings.disabledRouterTransition}
+                statusBarHidden={settings.hideStatusBar}
+              />
+            ) : (
+              <Shell />
+            )}
+            {this.props.components?.queue && this.props.components.engine && (
+              <Player
+                showControls={Boolean(this.props.components.player)}
+                {...playerInfo}
+                lyric={lyric}
+                hasTrans={hasTrans}
+                settings={settings}
+                bottomPaddingValue={bottomPaddingValue}
+                setPlayerData={this.setPlayerData}
+                setDisplayNowPlaying={this.setDisplayNowPlaying}
+                setLyric={this.setLyric}
+              />
+            )}
             <modals.LongPressModal />
             <modals.DetailModal
               cloneThroughLinking={settings.cloneThroughLinking}
               isRound={settings.isRound}
             />
-            <modals.CollectModal />
+            {this.props.components?.playlist && <modals.CollectModal />}
             {playerInfo.api !== null && playerInfo.playingIndex !== null && (
               <modals.NowPlayingModal
                 api={playerInfo.api}

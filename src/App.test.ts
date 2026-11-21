@@ -21,6 +21,7 @@ test('连续队列更新基于最新状态计算，提交回调取得最终队�
       './storage/lastQueue',
       './services/update',
       './navigation',
+      './plugins/Shell',
     ].map((name) => [name, {}]),
   );
   Object.assign(dependencies['react-native'], {

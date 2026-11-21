@@ -23,7 +23,11 @@ internal object SourceRuntime {
     }
 
     fun call(code: String, method: String?, args: JSONArray, cancelled: AtomicBoolean, http: SourceHttp? = null, role: String = "source"): String {
-        val methods = if (role == "queue") listOf("order") else listOf("search","resolve")
+        val methods = when (role) {
+            "queue" -> listOf("order")
+            "source" -> listOf("search","resolve")
+            else -> emptyList()
+        }
         require(method == null || method in methods)
         val action = if (method == null) {
             "for(const name of ${JSONArray(methods)}) if(typeof source?.[name] !== 'function') throw Error('插件缺少入口 '+name); return true;"

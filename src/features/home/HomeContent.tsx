@@ -31,6 +31,7 @@ import type {Subscription} from '../../events/Emitter';
 import type {OpenPlaylist} from './Playlists';
 import type {LargeList} from '../../components/Scrolling';
 import {errorMessage} from '../../utils/types';
+import {ComponentsContext} from '../../plugins/components';
 interface State {
   quickPage: number;
   netEase: Playlist[];
@@ -46,6 +47,8 @@ class Home extends React.PureComponent<
   {navigation: Navigation; onProviderChange(api: OnlineProvider): void},
   State
 > {
+  static contextType = ComponentsContext;
+  context: React.ContextType<typeof ComponentsContext> = {};
   active = false;
   loginTimer?: ReturnType<typeof setTimeout>;
   loginedListener?: Subscription;
@@ -480,7 +483,10 @@ class Home extends React.PureComponent<
         {this.renderHeader()}
         <FadingEdge top={0}>
           <Playlists
-            apisOrder={apisOrder}
+            key={this.context.playlist}
+            apisOrder={
+              this.context.playlist ? apisOrder : apisOrder.filter((tab) => tab !== 'custom')
+            }
             navigation={this.props.navigation}
             netEase={netEase}
             qqMusic={qqMusic}

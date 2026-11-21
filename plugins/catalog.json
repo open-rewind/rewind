@@ -1,4 +1,7 @@
 [
+  {"id": "org.openrewind.media-engine", "source": "media-engine/plugin.ts", "preinstall": true},
+  {"id": "org.openrewind.player", "source": "player/plugin.ts", "preinstall": true},
+  {"id": "org.openrewind.playlists", "source": "playlists/plugin.ts", "preinstall": true},
   {"id": "org.openrewind.queue", "source": "queue/source.ts", "preinstall": true},
   {"id": "org.openrewind.local", "source": "local/source.ts", "preinstall": true},
   {"id": "org.openrewind.media-sample", "source": "../templates/music-source/source.ts"}

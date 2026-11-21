@@ -88,7 +88,7 @@ export default class Player extends PlayerController {
 
   render() {
     const {expanded, playerStyle, hidePlayer} = this.state;
-    if (hidePlayer || !isActiveQueue(this.props)) return null;
+    if (hidePlayer || this.props.showControls === false || !isActiveQueue(this.props)) return null;
     const {
       settings,
       bottomPaddingValue = 0,

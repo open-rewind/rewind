@@ -35,7 +35,7 @@ openssl genpkey -algorithm RSA -pkeyopt rsa_keygen_bits:2048 -out .cache/plugins
 node packages/plugin-sdk/pack.mjs templates/music-source/source.ts .cache/plugins/source.orp .cache/plugins/test.pem
 ```
 
-将两个文件放入 Android 的 Download 目录，经「音源插件」导入。同一身份的单文件与签名包可分别在两个全新应用数据目录中验收。覆盖安装会检查原签名指纹。首次 Android 构建需要下载 [CMake 配置](../android/app/src/main/jni/CMakeLists.txt) 固定的 QuickJS 源码。
+将两个文件放入 Android 的 Download 目录，经「插件管理」导入。同一身份的单文件与签名包可分别在两个全新应用数据目录中验收。覆盖安装会检查原签名指纹。首次 Android 构建需要下载 [CMake 配置](../android/app/src/main/jni/CMakeLists.txt) 固定的 QuickJS 源码。
 
 作者复制整个 [music-source 模板](../templates/music-source/)，包括隐藏的 `.github` 目录。模板按固定版本的 GitHub Release 附件 URL 引用 SDK；本地验收时把该依赖改为生成的 `.tgz` 路径。安装依赖后运行 `npm run check`，再运行 `npm run build -- /path/to/test.pem openrewind-index.json v1.0.0`。索引列出插件 ID、版本和附件名，签名覆盖声明与可执行代码。保管原私钥以签署同一插件的后续版本。
 

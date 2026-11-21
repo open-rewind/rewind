@@ -2,7 +2,8 @@
 // SPDX-License-Identifier: GPL-3.0-only
 export interface SourceManifest {
   readonly id: string;
-  readonly role?: 'source' | 'queue';
+  readonly role?: 'source' | 'queue' | 'engine' | 'player' | 'playlist';
+  readonly component?: 'media3' | 'player-controls' | 'local-playlists';
   readonly name: string;
   readonly version: string;
   readonly updateRepository?: string;

@@ -388,7 +388,7 @@ class Playlists extends React.PureComponent<
   };
   componentDidMount() {
     this.active = true;
-    this.loadLocalPlaylist();
+    if (this.props.apisOrder.includes('custom')) this.loadLocalPlaylist();
   }
   componentWillUnmount() {
     this.active = false;

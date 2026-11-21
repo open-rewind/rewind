@@ -3,7 +3,12 @@
 import {NativeModules} from 'react-native';
 import {storage} from '../storage';
 import keys from '../storage/keys';
-import playlistFiles from '../storage/playlistFiles';
+import {
+  playlistOwners,
+  readDocument,
+  writeDocument,
+  deleteDocument,
+} from '../storage/playlistFiles';
 import type {SavedQueue, SearchHistoryEntry} from '../storage/models';
 import {sourceFilter} from './cleanup';
 import {registryChanged} from './registryEvents';
@@ -37,19 +42,28 @@ export async function resumeRemoval() {
   const ids: string[] = JSON.parse(await native.pendingRemoval());
   if (!ids.length) return;
   const filter = sourceFilter(ids);
-  const document = await playlistFiles.getPlaylist();
-  let changed = false;
-  for (const list of document.playlists) {
-    const tracks = list.tracks.filter(filter.keep);
-    if (tracks.length !== list.tracks.length) {
-      list.tracks = tracks;
-      changed = true;
+  for (const owner of await playlistOwners()) {
+    if (ids.includes(owner)) {
+      await deleteDocument(owner);
+      continue;
     }
+    const document = await readDocument(owner);
+    if (!document) continue;
+    let changed = false;
+    for (const list of document.playlists) {
+      const tracks = list.tracks.filter(filter.keep);
+      if (tracks.length !== list.tracks.length) {
+        list.tracks = tracks;
+        changed = true;
+      }
+    }
+    if (changed) await writeDocument(owner, document);
   }
-  if (changed) await playlistFiles.toPlaylist(document);
   const queue = await load<SavedQueue>(keys.lastPlayedTracks);
   if (queue) {
-    const next = filter.queue(queue);
+    const next = ids.includes(queue.owner || 'org.openrewind.queue')
+      ? {queue: null, resetTime: true}
+      : filter.queue(queue);
     if (next.resetTime) await storage.save({key: keys.lastPlayedTime, data: 0});
     if (!next.queue) await storage.remove({key: keys.lastPlayedTracks});
     else if (next.queue !== queue)

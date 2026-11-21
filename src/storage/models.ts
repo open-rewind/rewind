@@ -53,6 +53,7 @@ export interface PlaylistDocument {
   playlists: CustomPlaylist[];
 }
 export interface SavedQueue {
+  owner?: string;
   tracks: readonly TrackFields[];
   index: number;
   api: Provider;

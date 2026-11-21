@@ -52,7 +52,7 @@ class DrawerActions extends React.PureComponent<Props, {netEaseLogined: boolean}
     const props = this.props;
     const {envelop, about, settings, update, timer, cloud, feature} = props;
     switch (e.name) {
-      case '音源插件':
+      case '插件管理':
         props.plugins();
         break;
       case locales.INBOX:
