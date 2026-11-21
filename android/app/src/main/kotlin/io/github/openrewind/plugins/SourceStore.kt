@@ -25,7 +25,7 @@ internal data class SourceCandidate(val manifest: JSONObject, val code: String, 
         require(manifest.keys().asSequence().all { it in setOf("id","role","component","name","apiVersion","version","permissions","updateRepository","requires","migrationSignerSha256","pages") }) { "不支持的声明字段" }
         val component = when (role) {
             "source","queue" -> ""
-            "engine" -> "media3"
+            "engine" -> if (origin.startsWith("android-engine:") && signer.isNotEmpty()) "native-media3" else "media3"
             "player" -> "player-controls"
             "playlist" -> "local-playlists"
             else -> error("未知插件角色")
@@ -145,7 +145,7 @@ internal class SourceStore(context: Context, database: String? = "sources.db") :
     }
 
     fun field(id: String, column: String): String {
-        require(column in setOf("code", "manifest", "source", "origin","role"))
+        require(column in setOf("code", "manifest", "source", "origin","role","signer"))
         return readableDatabase.query("sources", arrayOf(column), "id = ?", arrayOf(id), null,null,null).use {
             require(it.moveToFirst()) { "音源未安装：$id" }
             it.getString(0)

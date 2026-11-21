@@ -13,6 +13,8 @@ interface SourceModule {
   pick(): Promise<string | null>;
   list(): Promise<string>;
   catalog(): Promise<string>;
+  engineCatalog(): Promise<string>;
+  inspectEngine(id: string): Promise<string>;
   inspectBundled(id: string): Promise<string>;
   inspect(uri: string): Promise<string>;
   install(token: string, migrate: boolean): Promise<void>;
@@ -42,6 +44,7 @@ export interface Candidate extends Omit<InstalledSource, 'enabled' | 'active'> {
   token: string;
   migrationOrigin?: string;
   previous?: SourceManifest;
+  systemPermissions?: string[];
   before?: string;
   after?: string;
 }
@@ -77,6 +80,12 @@ export async function listSources(): Promise<InstalledSource[]> {
 export const applyDefaults = () => native.applyDefaults();
 export async function catalogSources(): Promise<SourceManifest[]> {
   return JSON.parse(await native.catalog());
+}
+export async function engineCatalog(): Promise<{id: string; name: string}[]> {
+  return JSON.parse(await native.engineCatalog());
+}
+export async function inspectEngine(id: string): Promise<Candidate> {
+  return JSON.parse(await native.inspectEngine(id));
 }
 export async function inspectBundled(id: string): Promise<Candidate> {
   return JSON.parse(await native.inspectBundled(id));

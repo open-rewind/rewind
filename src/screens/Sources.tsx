@@ -7,6 +7,8 @@ import SongSearchResults from '../features/search/SongSearchResults';
 import {
   availableUpdate,
   catalogSources,
+  engineCatalog,
+  inspectEngine,
   inspectBundled,
   changes,
   discover,
@@ -85,6 +87,15 @@ export default function Sources({navigation}: ScreenProps<'Sources'>) {
     if (selection.action !== 'positive') return null;
     return inspectBundled(catalog[selection.selectedItem.index].id);
   }
+  async function androidEngine() {
+    const engines = await engineCatalog();
+    if (!engines.length) throw new Error('系统中没有已安装的原生播放引擎');
+    const selection = await dialogs.showPicker('Android 播放引擎', null, {
+      items: engines.map(({id, name}) => ({label: name, id})),
+    });
+    if (selection.action !== 'positive') return null;
+    return inspectEngine(selection.selectedItem.id);
+  }
   async function choose(load: () => Promise<Candidate | null>) {
     if (busy) return;
     setBusy(true);
@@ -98,6 +109,9 @@ export default function Sources({navigation}: ScreenProps<'Sources'>) {
           [
             manifest.id + ' · ' + manifest.version,
             roles[manifest.role || 'source'],
+            ...(candidate.systemPermissions
+              ? ['读取当前音频', 'Android 权限\n' + candidate.systemPermissions.join('\n')]
+              : []),
             ...(candidate.origin ? [candidate.origin] : []),
             ...(candidate.migrationOrigin
               ? ['原来源\n' + candidate.migrationOrigin, '迁移后保留歌单与依赖，账号需要重新授权。']
@@ -214,6 +228,7 @@ export default function Sources({navigation}: ScreenProps<'Sources'>) {
         <SettingItem title="官方目录" onPress={() => choose(bundled)} />
         <SettingItem title={busy ? '正在导入…' : '导入插件'} onPress={() => choose(pickSource)} />
         <SettingItem title="从 GitHub 安装" onPress={() => choose(github)} />
+        <SettingItem title="连接 Android 播放引擎" onPress={() => choose(androidEngine)} />
         {sources.map((source) => {
           const {manifest, enabled} = source;
           return (

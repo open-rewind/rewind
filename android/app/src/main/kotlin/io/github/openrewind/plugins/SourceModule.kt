@@ -68,7 +68,10 @@ internal class SourceModule(private val context: ReactApplicationContext) : Reac
         SourceRuntime.call(store.field(id,"code"), "order", JSONArray().put(JSONObject(input)), AtomicBoolean(),role="queue")
     }
     @ReactMethod fun removalPlan(id: String, promise: Promise) = run(promise) { JSONArray(store.removalPlan(id)).toString() }
-    @ReactMethod fun pendingRemoval(promise: Promise) = run(promise) { JSONArray(store.pendingRemoval()).toString() }
+    @ReactMethod fun pendingRemoval(promise: Promise) = run(promise) {
+        NativeEngines(context).reconcile(store)
+        JSONArray(store.pendingRemoval()).toString()
+    }
     private fun ids(json: String) = JSONArray(json).let { array -> (0 until array.length()).map(array::getString) }
     @ReactMethod fun beginRemoval(id: String, confirmed: String, promise: Promise) = run(promise) {
         store.beginRemoval(id,ids(confirmed))
@@ -85,6 +88,11 @@ internal class SourceModule(private val context: ReactApplicationContext) : Reac
 
     private fun asset(name: String) = context.assets.open(name).bufferedReader().use { it.readText() }
     @ReactMethod fun catalog(promise: Promise) = run(promise) { asset("source-catalog.json") }
+    @ReactMethod fun engineCatalog(promise: Promise) = run(promise) { NativeEngines(context).catalog().toString() }
+    @ReactMethod fun inspectEngine(id: String, promise: Promise) = run(promise) {
+        val candidate = NativeEngines(context).inspect(id)
+        JSONObject(stage(candidate, id)).put("systemPermissions",JSONArray(candidate.code)).toString()
+    }
     @ReactMethod fun inspectBundled(id: String, promise: Promise) = run(promise) {
         val catalog = JSONArray(asset("source-catalog.json"))
         require((0 until catalog.length()).any { catalog.getJSONObject(it).getString("id") == id }) { "目录中没有此音源" }
@@ -172,7 +180,11 @@ internal class SourceModule(private val context: ReactApplicationContext) : Reac
         val (expected, candidate) = pending ?: error("请重新选择音源")
         require(token == expected) { "待安装音源已改变" }
         pending = null
-        SourceRuntime.call(candidate.code, null, JSONArray(), AtomicBoolean(),role=candidate.role)
+        if (candidate.origin.startsWith("android-engine:")) {
+            val actual = NativeEngines(context).inspect(candidate.id)
+            require(actual.origin == candidate.origin && actual.manifest.toString() == candidate.manifest.toString() &&
+                actual.signer == candidate.signer && actual.code == candidate.code) { "Android 引擎已改变，请重新确认" }
+        } else SourceRuntime.call(candidate.code, null, JSONArray(), AtomicBoolean(),role=candidate.role)
         store.install(candidate,migrate)
         null
     }
