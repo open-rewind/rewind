@@ -21,7 +21,8 @@ internal data class SourceCandidate(val manifest: JSONObject, val code: String, 
     val id = manifest.getString("id")
     init {
         require(code.toByteArray().size <= 1024 * 1024) { "编译结果超过 1 MiB" }
-        require(manifest.keys().asSequence().all { it in setOf("id","name","apiVersion","version","permissions","updateRepository") }) { "不支持的声明字段" }
+        require(manifest.keys().asSequence().all { it in setOf("id","name","apiVersion","version","permissions","updateRepository","requires") }) { "不支持的声明字段" }
+        if (manifest.has("requires")) require(manifest.getJSONArray("requires").length() <= 64) { "插件依赖过多" }
         if (manifest.has("updateRepository")) require(manifest.getString("updateRepository").matches(Regex("https://github\\.com/[A-Za-z0-9_-]+/[A-Za-z0-9_.-]+"))) { "无效的更新仓库" }
         require(manifest.get("apiVersion") == 1) { "音源接口版本不兼容" }
         require(id.matches(Regex("[a-z][a-z0-9-]*(\\.[a-z][a-z0-9-]*)+")) && id.length <= 128) { "无效的音源标识" }
@@ -30,6 +31,10 @@ internal data class SourceCandidate(val manifest: JSONObject, val code: String, 
         val permissions = manifest.getJSONObject("permissions")
         require(permissions.has("mediaHosts")) { "缺少媒体域名声明" }
         for (permission in permissions.keys()) {
+            if (permission in setOf("storage","session","references")) {
+                require(permissions.get(permission) is Boolean) { "无效的存储权限" }
+                continue
+            }
             require(permission in setOf("mediaHosts", "requestHosts")) { "不支持的音源权限" }
             val hosts = permissions.getJSONArray(permission)
             for (i in 0 until hosts.length()) {
@@ -60,10 +65,12 @@ internal data class SourceCandidate(val manifest: JSONObject, val code: String, 
     }
 }
 
-internal class SourceStore(context: Context, database: String? = "sources.db") : SQLiteOpenHelper(context, database, null, 2) {
+internal class SourceStore(context: Context, database: String? = "sources.db") : SQLiteOpenHelper(context, database, null, 3) {
+    override fun onConfigure(db: SQLiteDatabase) { db.setForeignKeyConstraintsEnabled(true) }
     override fun onCreate(db: SQLiteDatabase) {
         db.execSQL("CREATE TABLE sources (id TEXT PRIMARY KEY, manifest TEXT NOT NULL, code TEXT NOT NULL, signer TEXT NOT NULL)")
         addOrigins(db)
+        db.createPluginData()
     }
     private fun addOrigins(db: SQLiteDatabase) {
         for (field in listOf("origin","revision","blob","source")) {
@@ -71,14 +78,14 @@ internal class SourceStore(context: Context, database: String? = "sources.db") :
         }
     }
     override fun onUpgrade(db: SQLiteDatabase, from: Int, to: Int) {
-        require(from == 1 && to == 2)
-        addOrigins(db)
+        if (from < 2) addOrigins(db)
+        if (from < 3) db.createPluginData()
     }
 
     fun list() = JSONArray().apply {
-        readableDatabase.rawQuery("SELECT manifest, signer, origin, revision, blob FROM sources ORDER BY id", null).use { cursor ->
+        readableDatabase.rawQuery("SELECT manifest, signer, origin, revision, blob, enabled FROM sources WHERE removing=0 ORDER BY id", null).use { cursor ->
             while (cursor.moveToNext()) put(JSONObject().put("manifest", JSONObject(cursor.getString(0))).put("signer", cursor.getString(1))
-                .put("origin",cursor.getString(2)).put("commit",cursor.getString(3)).put("blob",cursor.getString(4)))
+                .put("origin",cursor.getString(2)).put("commit",cursor.getString(3)).put("blob",cursor.getString(4)).put("enabled",cursor.getInt(5) == 1))
         }
     }
 
@@ -91,13 +98,16 @@ internal class SourceStore(context: Context, database: String? = "sources.db") :
     }
 
     fun hosts(id: String, permission: String): Set<String> {
+        requireActive(id)
         val values = JSONObject(field(id, "manifest")).getJSONObject("permissions").optJSONArray(permission) ?: return emptySet()
         return (0 until values.length()).mapTo(mutableSetOf()) { values.getString(it) }
     }
 
     fun checkIdentity(candidate: SourceCandidate): JSONObject? {
-        return readableDatabase.rawQuery("SELECT signer, origin, manifest FROM sources WHERE id = ?", arrayOf(candidate.id)).use {
+        dependencies(candidate)
+        return readableDatabase.rawQuery("SELECT signer, origin, manifest, removing FROM sources WHERE id = ?", arrayOf(candidate.id)).use {
             if (!it.moveToFirst()) return@use null
+            require(it.getInt(3) == 0) { "插件正在卸载" }
             require(it.getString(0) == candidate.signer) { "此身份已由其他安装来源使用" }
             if (candidate.signer.isEmpty()) require(candidate.origin == it.getString(1)) { "单文件安装来源不匹配" }
             val old = JSONObject(it.getString(2))
@@ -117,11 +127,15 @@ internal class SourceStore(context: Context, database: String? = "sources.db") :
         db.beginTransaction()
         try {
             checkIdentity(candidate)
-            db.replaceOrThrow("sources", null, ContentValues().apply {
+            val values = ContentValues().apply {
                 put("id", candidate.id); put("manifest", candidate.manifest.toString())
                 put("code", candidate.code); put("signer", candidate.signer)
                 put("origin",candidate.origin); put("revision",candidate.commit); put("blob",candidate.blob); put("source",candidate.source)
-            })
+            }
+            if (db.update("sources",values,"id=?",arrayOf(candidate.id)) == 0) db.insertOrThrow("sources",null,values)
+            db.delete("plugin_deps","owner=?", arrayOf(candidate.id))
+            for (target in dependencies(candidate))
+                db.execSQL("INSERT INTO plugin_deps(owner,target) VALUES(?,?)", arrayOf(candidate.id,target))
             db.setTransactionSuccessful()
         } finally { db.endTransaction() }
     }

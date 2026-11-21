@@ -147,7 +147,7 @@ internal class SourceModule(private val context: ReactApplicationContext) : Reac
     }
 
     @ReactMethod fun invoke(id: String, method: String, args: String, request: String, promise: Promise) {
-        val http = SourceHttp()
+        val http = SourceHttp(PluginData(store,id))
         val cancelled = http.cancelled
         calls[request] = http
         try {
@@ -156,8 +156,8 @@ internal class SourceModule(private val context: ReactApplicationContext) : Reac
                     check(!cancelled.get()) { "音源请求已取消" }
                     val start = SystemClock.elapsedRealtime()
                     val hosts = store.hosts(id, "requestHosts")
-                    val capability = http.takeIf { hosts.isNotEmpty() }?.apply { allow(hosts) }
-                    val result = SourceRuntime.call(store.field(id, "code"), method, JSONArray(args), cancelled, capability)
+                    if (hosts.isNotEmpty()) http.allow(hosts)
+                    val result = SourceRuntime.call(store.field(id, "code"), method, JSONArray(args), cancelled, http)
                     Log.i("RewindSource", "cachedCallMs=${SystemClock.elapsedRealtime()-start} method=$method")
                     check(!cancelled.get()) { "音源请求已取消" }
                     val output = if (method == "resolve") {

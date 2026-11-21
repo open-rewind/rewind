@@ -13,6 +13,7 @@ typedef struct {
     int64_t deadline;
     jobject http;
     jmethodID get;
+    jmethodID storage;
 } Execution;
 
 static int64_t millis(void) {
@@ -27,14 +28,14 @@ static int interrupted(JSRuntime *runtime, void *opaque) {
         (*run->env)->CallBooleanMethod(run->env, run->cancellation, run->is_cancelled);
 }
 
-static JSValue http_get(JSContext *ctx, JSValueConst self, int argc, JSValueConst *argv) {
+static JSValue host_call(JSContext *ctx, JSValueConst self, int argc, JSValueConst *argv, int storage) {
     Execution *run = JS_GetContextOpaque(ctx);
     JNIEnv *env = run->env;
-    if (argc != 1 || !JS_IsString(argv[0])) return JS_ThrowTypeError(ctx, "expected URL string");
+    if (argc != 1 || !JS_IsString(argv[0])) return JS_ThrowTypeError(ctx, "expected string");
     size_t length;
     const char *url = JS_ToCStringLen(ctx, &length, argv[0]);
     if (!url) return JS_EXCEPTION;
-    if (length > 8192 || interrupted(JS_GetRuntime(ctx), run)) {
+    if (length > (storage ? 4 * 1024 * 1024 : 8192) || interrupted(JS_GetRuntime(ctx), run)) {
         JS_FreeCString(ctx, url);
         return JS_ThrowRangeError(ctx, "request too long or interrupted");
     }
@@ -42,7 +43,7 @@ static JSValue http_get(JSContext *ctx, JSValueConst self, int argc, JSValueCons
     if (!input) { JS_FreeCString(ctx, url); return JS_ThrowOutOfMemory(ctx); }
     (*env)->SetByteArrayRegion(env, input, 0, (jsize)length, (const jbyte *)url);
     JS_FreeCString(ctx, url);
-    jbyteArray response = (*env)->CallObjectMethod(env, run->http, run->get, input);
+    jbyteArray response = (*env)->CallObjectMethod(env, run->http, storage ? run->storage : run->get, input);
     (*env)->DeleteLocalRef(env, input);
     if (!response || (*env)->ExceptionCheck(env)) {
         (*env)->ExceptionClear(env);
@@ -63,7 +64,7 @@ Java_io_github_openrewind_plugins_SourceRuntime_evaluate(JNIEnv *env, jobject se
     jclass error = (*env)->FindClass(env, "java/lang/IllegalArgumentException");
     jclass flag = (*env)->GetObjectClass(env, cancellation);
     Execution run = {env, cancellation, (*env)->GetMethodID(env, flag, "get", "()Z"),
-                     millis() + timeout_ms, http, NULL};
+                     millis() + timeout_ms, http, NULL, NULL};
     JSRuntime *rt = JS_NewRuntime();
     if (!rt) { (*env)->ThrowNew(env, error, "QuickJS runtime allocation failed"); return NULL; }
     JS_SetMemoryLimit(rt, 96 * 1024 * 1024);
@@ -77,10 +78,13 @@ Java_io_github_openrewind_plugins_SourceRuntime_evaluate(JNIEnv *env, jobject se
         goto cleanup;
     }
     if (http) {
-        run.get = (*env)->GetMethodID(env, (*env)->GetObjectClass(env, http), "get", "([B)[B");
+        jclass bridge = (*env)->GetObjectClass(env, http);
+        run.get = (*env)->GetMethodID(env, bridge, "get", "([B)[B");
+        run.storage = (*env)->GetMethodID(env, bridge, "storage", "([B)[B");
         JS_SetContextOpaque(ctx, &run);
         JSValue global = JS_GetGlobalObject(ctx);
-        JS_SetPropertyStr(ctx, global, "__rewindHttpGet", JS_NewCFunction(ctx, http_get, "get", 1));
+        JS_SetPropertyStr(ctx, global, "__rewindHttpGet", JS_NewCFunctionMagic(ctx, host_call, "get", 1, JS_CFUNC_generic_magic, 0));
+        JS_SetPropertyStr(ctx, global, "__rewindStorage", JS_NewCFunctionMagic(ctx, host_call, "storage", 1, JS_CFUNC_generic_magic, 1));
         JS_FreeValue(ctx, global);
     }
     (*env)->GetByteArrayRegion(env, input, 0, size, (jbyte *)script);

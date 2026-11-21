@@ -26,6 +26,8 @@ export function inspectSource(ts, source, standalone) {
     if (ts.isAsExpression(node) || ts.isSatisfiesExpression(node)) return literal(node.expression);
     if (ts.isStringLiteral(node)) return node.text;
     if (ts.isNumericLiteral(node)) return Number(node.text);
+    if (node.kind === ts.SyntaxKind.TrueKeyword) return true;
+    if (node.kind === ts.SyntaxKind.FalseKeyword) return false;
     if (ts.isArrayLiteralExpression(node)) return node.elements.map(literal);
     if (ts.isObjectLiteralExpression(node)) {
       const result = Object.create(null);

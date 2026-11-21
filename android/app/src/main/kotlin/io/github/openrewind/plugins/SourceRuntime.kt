@@ -32,7 +32,15 @@ internal object SourceRuntime {
         val script = """
             (async () => {
               const module = {exports:{}};
-              const host = {async get(url) {
+              const namespace = scope => {
+                const access = (op, key, value) => {
+                  const response = JSON.parse(__rewindStorage(JSON.stringify([scope, op, key, value])));
+                  if (response.error) throw Error(response.error);
+                  return response.value;
+                };
+                return {get: key => access('get',key), set: (key,value) => access('set',key,value), delete: key => access('delete',key)};
+              };
+              const host = {storage: namespace('storage'), session: namespace('session'), references: namespace('references'), async get(url) {
                 if (typeof __rewindHttpGet !== 'function') throw Error('音源未获准发送网络请求');
                 const response = JSON.parse(__rewindHttpGet(url));
                 if (response.error) throw Error(response.error);

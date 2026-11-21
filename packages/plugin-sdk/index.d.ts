@@ -5,10 +5,14 @@ export interface SourceManifest {
   readonly name: string;
   readonly version: string;
   readonly updateRepository?: string;
+  readonly requires?: readonly string[];
   readonly apiVersion: 1;
   readonly permissions: {
     readonly mediaHosts: readonly string[];
     readonly requestHosts?: readonly string[];
+    readonly storage?: boolean;
+    readonly session?: boolean;
+    readonly references?: boolean;
   };
 }
 
@@ -27,6 +31,15 @@ export interface SourcePage {
 
 export interface SourceHost {
   get(url: string): Promise<{status: number; text: string}>;
+  readonly storage: PluginStorage<string | null>;
+  readonly session: PluginStorage<string | null>;
+  readonly references: PluginStorage<readonly {plugin: string; id: string}[]>;
+}
+
+export interface PluginStorage<T> {
+  get(key: string): T;
+  set(key: string, value: NonNullable<T>): void;
+  delete(key: string): void;
 }
 
 /** 每次调用有独立执行上下文。切歌或取消请求时宿主可终止该次执行。 */

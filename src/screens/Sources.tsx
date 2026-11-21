@@ -111,6 +111,20 @@ export default function Sources({navigation}: ScreenProps<'Sources'>) {
                 : [];
             }),
             ...(candidate.commit ? ['提交 ' + candidate.commit] : []),
+            ...(manifest.requires?.length ? ['必需插件\n' + manifest.requires.join('\n')] : []),
+            ...(
+              [
+                ['storage', '私有存储'],
+                ['references', '保存资源引用'],
+                ['session', '账号会话'],
+              ] as const
+            )
+              .filter(([key]) => manifest.permissions[key])
+              .map(([key, label]) =>
+                candidate.previous && !candidate.previous.permissions[key]
+                  ? '新增权限 · ' + label
+                  : label,
+              ),
             ...(candidate.before !== undefined && candidate.after !== undefined
               ? ['源码差异\n' + (changes(candidate.before, candidate.after) || '内容相同')]
               : []),

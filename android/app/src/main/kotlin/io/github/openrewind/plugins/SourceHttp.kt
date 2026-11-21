@@ -34,12 +34,18 @@ internal object SourceNetwork {
     }.build()
 }
 
-internal class SourceHttp {
+internal class SourceHttp(private val data: PluginData? = null) {
     val cancelled = AtomicBoolean()
     @Volatile private var active: Call? = null
     private var client: OkHttpClient? = null
 
     fun allow(hosts: Set<String>) { client = SourceNetwork.client(hosts) }
+    fun storage(input: ByteArray): ByteArray {
+        val response = try {
+            JSONObject().put("value", requireNotNull(data) { "未授权插件存储" }.access(org.json.JSONArray(input.decodeToString())))
+        } catch (error: Exception) { JSONObject().put("error",error.message ?: error.javaClass.simpleName) }
+        return response.toString().toByteArray()
+    }
     fun cancel() {
         cancelled.set(true)
         active?.cancel()
