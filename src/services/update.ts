@@ -49,11 +49,5 @@ ${response.log}`,
       toast(`检查更新失败：${error instanceof Error ? error.message : String(error)}`);
     }
   },
-  onlyCheck: async function () {
-    const response = await c();
-    if (response.log) {
-      toast(locales.UPDATE_READY);
-    }
-  },
 };
 export default l;

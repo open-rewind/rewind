@@ -20,7 +20,7 @@ import * as events from '../../events/index';
 import * as utils from '../../utils/index';
 import playlists from '../../storage/playlists';
 import users from '../../storage/users';
-import Playlists from './Playlists';
+import Playlists, {type PlaylistTab} from './Playlists';
 import PlaylistHeader from './PlaylistHeader';
 import _netinfo from '@react-native-community/netinfo';
 import type {Navigation} from '../../navigation/types';
@@ -37,7 +37,6 @@ interface State {
   netEase: Playlist[];
   qqMusic: Playlist[];
   showList: boolean;
-  isConnected: boolean | null;
   userId: TrackId;
   autoSetPlaylistOrder: boolean;
   pagesOrder: typeof pagesModule.pages;
@@ -50,6 +49,8 @@ class Home extends React.PureComponent<
   static contextType = ComponentsContext;
   context: React.ContextType<typeof ComponentsContext> = {};
   active = false;
+  selectedTab: PlaylistTab = 'custom';
+  checkedNetease = false;
   loginTimer?: ReturnType<typeof setTimeout>;
   loginedListener?: Subscription;
   playlistSetOrderListener?: Subscription;
@@ -59,7 +60,6 @@ class Home extends React.PureComponent<
     netEase: [],
     qqMusic: [],
     showList: true,
-    isConnected: true,
     userId: 0,
     autoSetPlaylistOrder: defaults.defaultSettings.autoSetPlaylistOrder.on,
     pagesOrder: pagesModule.pages,
@@ -142,43 +142,41 @@ class Home extends React.PureComponent<
       },
     ]);
   };
-  loadStorage = async () => {
+  selectTab = (tab: PlaylistTab) => {
+    if (tab === this.selectedTab) return;
+    this.selectedTab = tab;
+    if (tab === 'custom') return;
+    this.props.onProviderChange(tab);
+    this.loadStorage(tab);
+  };
+  loadStorage = async (api: OnlineProvider) => {
     try {
       const stored = await users.getUserPlayList();
-      if (!this.active) return;
-      if (stored) {
-        if (stored.netEase) {
-          this.setState({
-            netEase: stored.netEase,
-          });
-        }
-        if (stored.qqMusic) {
-          this.setState({
-            qqMusic: stored.qqMusic,
-          });
-        }
-      } else {
-        await this.loadPlaylistById();
-      }
+      if (!this.active || this.selectedTab !== api) return;
+      if (api === 'netEase') this.setState({netEase: stored?.netEase ?? []});
+      else this.setState({qqMusic: stored?.qqMusic ?? []});
+      await this.loadPlaylistById(api);
     } catch (error) {
       if (this.active) toast('读取歌单失败：' + errorMessage(error));
     }
   };
-  loadPlaylistById = async (api?: OnlineProvider, list?: LargeList<Playlist>) => {
+  loadPlaylistById = async (api: OnlineProvider, list?: LargeList<Playlist>) => {
     try {
-      if (this.state.isConnected !== true) {
+      const network = await _netinfo.fetch();
+      if (!network.isConnected || !this.active || this.selectedTab !== api) {
         return;
       }
       const accounts = await users.getUserInfo();
-      if (!accounts) {
+      if (!accounts?.[api] || !this.active || this.selectedTab !== api) {
         return;
       }
-      if (api) {
-        await (api === 'netEase' ? this.loadPlaylist_netEase : this.loadPlaylist_qqMusic)(accounts);
-      } else {
-        await this.loadPlaylist_netEase(accounts);
-        await this.loadPlaylist_qqMusic(accounts);
+      if (api === 'netEase' && !this.checkedNetease) {
+        this.checkedNetease = true;
+        this.happyBirthday().catch((error) => log('生日检查失败', errorMessage(error)));
+        this.netEaseRefreshLogin();
+        this.dailySignin();
       }
+      await (api === 'netEase' ? this.loadPlaylist_netEase : this.loadPlaylist_qqMusic)(accounts);
     } catch (error) {
       if (this.active) toast(`歌单加载失败：${errorMessage(error)}`);
     } finally {
@@ -209,17 +207,14 @@ class Home extends React.PureComponent<
       netEase: [],
       qqMusic: [],
       showList: true,
-      isConnected: true,
       userId: 0,
     });
   };
   netEaseRefreshLogin = async () => {
-    if (this.state.isConnected === true) {
-      try {
-        return await services.Netease.login_refresh();
-      } catch (error) {
-        log('刷新登录失败', errorMessage(error));
-      }
+    try {
+      return await services.Netease.login_refresh();
+    } catch (error) {
+      log('刷新登录失败', errorMessage(error));
     }
   };
   netEaselikelist = async (id: TrackId) => {
@@ -429,24 +424,11 @@ class Home extends React.PureComponent<
       .catch((error) => {
         if (this.active) toast(errorMessage(error));
       });
-    _netinfo.fetch().then(({isConnected}) => {
-      if (!this.active) return;
-      this.setState(
-        {
-          isConnected,
-        },
-        () => {
-          this.loadStorage();
-          this.loadPlaylistById();
-          this.dailySignin();
-        },
-      );
-    });
     this.loginedListener = events.emitter.addListener(names.UserLogined, () => {
       clearTimeout(this.loginTimer);
+      this.checkedNetease = false;
       this.loginTimer = setTimeout(() => {
-        this.loadStorage();
-        this.loadPlaylistById();
+        if (this.selectedTab !== 'custom') this.loadStorage(this.selectedTab);
       }, 500);
     });
     this.playlistSetOrderListener = events.emitter.addListener(
@@ -464,8 +446,6 @@ class Home extends React.PureComponent<
       this.setState(t);
     });
     this.loadOrder();
-    this.happyBirthday().catch((error) => log('生日检查失败', errorMessage(error)));
-    this.netEaseRefreshLogin();
   }
   componentWillUnmount() {
     this.active = false;
@@ -483,7 +463,7 @@ class Home extends React.PureComponent<
         {this.renderHeader()}
         <FadingEdge top={0}>
           <Playlists
-            key={this.context.playlist}
+            key={JSON.stringify([this.context.playlist, apisOrder])}
             apisOrder={
               this.context.playlist ? apisOrder : apisOrder.filter((tab) => tab !== 'custom')
             }
@@ -492,7 +472,7 @@ class Home extends React.PureComponent<
             qqMusic={qqMusic}
             Playlist={this.Playlist}
             onRefresh={this.loadPlaylistById}
-            onProviderChange={this.props.onProviderChange}
+            onProviderChange={this.selectTab}
           />
         </FadingEdge>
       </ReactNative.View>

@@ -17,7 +17,6 @@ import navigationBar from './native/navigationBar';
 import orientation from './native/orientation';
 import permissions from './native/permissions';
 import lastQueue from './storage/lastQueue';
-import update from './services/update';
 import Navigation from './navigation';
 import type {Settings} from './settings/defaults';
 import type {QueueSnapshot, QueueUpdate, PlayerProps} from './player/types';
@@ -79,7 +78,6 @@ export default class App extends React.PureComponent<{components?: HostComponent
       orientation.lockToPortrait();
       navigationBar.transparentStatusBar();
       this.setState({checkPermissionDone: true}, this.loadSettings);
-      update.onlyCheck();
     } catch (error) {
       toast('初始化失败：' + errorMessage(error));
     }

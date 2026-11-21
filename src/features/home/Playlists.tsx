@@ -30,7 +30,7 @@ interface Props {
   qqMusic: Playlist[];
   navigation: Navigation;
   Playlist: OpenPlaylist;
-  onProviderChange(api: OnlineProvider): void;
+  onProviderChange(api: PlaylistTab): void;
   onRefresh(api: OnlineProvider, list?: reactNativeLargelist.LargeList<Playlist>): Promise<void>;
 }
 const b = {
@@ -53,7 +53,7 @@ class Playlists extends React.PureComponent<
   state: {custom: CustomPlaylist[]; showModal: boolean; page: number} = {
     custom: [],
     showModal: false,
-    page: 1,
+    page: Math.max(0, this.props.apisOrder.indexOf('custom')),
   };
   renderPagerContent = () => {
     return this.props.apisOrder.map((e) => this.renderContent(e));
@@ -439,12 +439,12 @@ class Playlists extends React.PureComponent<
             style: {
               flex: 1,
             },
-            initialPage: 1,
+            initialPage: Math.max(0, this.props.apisOrder.indexOf('custom')),
             ref: this.pager,
             onPageSelected: ({nativeEvent}) => {
               this.setState({page: nativeEvent.position});
               const api = this.props.apisOrder[nativeEvent.position];
-              if (api !== 'custom') this.props.onProviderChange(api);
+              if (api) this.props.onProviderChange(api);
             },
           },
           this.renderPagerContent(),
