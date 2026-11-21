@@ -52,6 +52,8 @@ node packages/plugin-sdk/pack.mjs templates/music-source/source.ts .cache/plugin
 
 用同样的步骤独立打包[电台笔记](../templates/extension/station-notes.ts)。两个包均已加载时，从「电台目录」点「记录本次收听」，再打开「电台笔记」核对记录。卸载「独立电台」时先取消一次，确认收藏仍在。确认卸载后，电台入口撤回，笔记仍可读。重新导入电台包，目录应显示未收藏并恢复一个笔记操作。
 
+验证必需插槽时，在笔记声明中把同一目标加到 `requiresSlots`，提高笔记版本并用原密钥签名更新。尝试将电台改为不兼容的插槽大版本，安装器应指出依赖它的笔记包。卸载电台时核对确认范围同时列出笔记和电台。
+
 ## 原生引擎验收
 
 在仓库根目录运行以下命令，为 ARM64 设备构建宿主、Android 仪器测试及独立的 MIDI 引擎 APK。

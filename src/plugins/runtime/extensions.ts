@@ -35,7 +35,10 @@ function compareActions(a: InstalledSlotAction, b: InstalledSlotAction) {
 
 export class ExtensionRuntime {
   private readonly context = new Context();
-  private readonly installed = new Map<string, {manifest: ExtensionManifest; fiber: Fiber}>();
+  private readonly installed = new Map<
+    string,
+    {manifest: ExtensionManifest; fiber: Fiber; available(): boolean}
+  >();
   private readonly events = createEmitter<{changed: undefined}>();
   private revision = 0;
   private transition = Promise.resolve();
@@ -73,8 +76,10 @@ export class ExtensionRuntime {
     for (const manifest of manifests) {
       const {id} = manifest;
       if (this.installed.has(id)) continue;
+      let active = false;
       const fiber = this.context.use({
         name: id,
+        inject: [...new Set(manifest.requiresSlots?.map(slotKey))],
         apply: (ctx) => {
           for (const page of manifest.pages) {
             for (const target of pageSlots(id, page)) {
@@ -96,9 +101,15 @@ export class ExtensionRuntime {
               };
             });
           }
+          active = true;
+          this.changed();
+          return () => {
+            active = false;
+            this.changed();
+          };
         },
       });
-      this.installed.set(id, {manifest, fiber});
+      this.installed.set(id, {manifest, fiber, available: () => active});
       started.push(fiber.await());
     }
     await Promise.all(started);
@@ -117,7 +128,8 @@ export class ExtensionRuntime {
   getRevision = () => this.revision;
 
   manifest(id: string) {
-    return this.installed.get(id)?.manifest;
+    const scope = this.installed.get(id);
+    if (scope?.available()) return scope.manifest;
   }
 
   actions(target: PageSlotAddress): InstalledSlotAction[] {
@@ -127,12 +139,14 @@ export class ExtensionRuntime {
 
   open(manifest: ExtensionManifest) {
     const scope = this.installed.get(manifest.id);
-    if (scope?.manifest.version !== manifest.version) throw new Error('页面扩展已改变');
+    if (!scope?.available() || scope.manifest.version !== manifest.version)
+      throw new Error('页面扩展已改变');
     const abort = new AbortController();
     const close = scope.fiber.ctx.effect(() => () => abort.abort(), 'page request');
     return {
       signal: abort.signal,
-      isCurrent: () => !abort.signal.aborted && this.installed.get(manifest.id) === scope,
+      isCurrent: () =>
+        scope.available() && !abort.signal.aborted && this.installed.get(manifest.id) === scope,
       close,
     };
   }

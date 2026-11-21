@@ -37,6 +37,8 @@ export interface ExtensionManifest {
   };
   readonly pages: readonly ExtensionPageDeclaration[];
   readonly contributes?: readonly PageSlotAction[];
+  /** 加载此扩展所需的指定页面插槽。 */
+  readonly requiresSlots?: readonly PageSlotAddress[];
 }
 
 export interface ExtensionPageDeclaration {

@@ -57,6 +57,27 @@ internal fun JSONObject.extensionSlots(): Map<String, Int> {
     }
 }
 
+internal fun JSONObject.objectList(key: String): List<JSONObject> {
+    if (!has(key)) return emptyList()
+    val values = getJSONArray(key)
+    return (0 until values.length()).map(values::getJSONObject)
+}
+
+internal fun JSONObject.providesSlot(target: JSONObject): Boolean =
+    optString("role") == "extension" && getString("id") == target.getString("pluginId") &&
+        objectList("pages").any { page ->
+            page.getString("id") == target.getString("pageId") &&
+                page.extensionSlots()[target.getString("slotId")] == target.slotVersion()
+        }
+
+private fun JSONObject.validateSlotAddress() {
+    require(keys().asSequence().all { it in setOf("pluginId", "pageId", "slotId", "version") }
+        && getString("pluginId").let { it.length <= 128 && it.matches(pluginId) }
+        && getString("pageId").matches(contributionId)
+        && getString("slotId").matches(contributionId)) { "无效的插槽地址" }
+    slotVersion()
+}
+
 internal data class SourceCandidate(val manifest: JSONObject, val code: String, val signer: String,
     val origin: String = "", val commit: String = "", val blob: String = "", val source: String = "") {
     val id = manifest.getString("id")
@@ -70,7 +91,7 @@ internal data class SourceCandidate(val manifest: JSONObject, val code: String, 
     } ?: false
     init {
         require(code.toByteArray().size <= 1024 * 1024) { "编译结果超过 1 MiB" }
-        require(manifest.keys().asSequence().all { it in setOf("id","role","component","name","apiVersion","version","permissions","updateRepository","requires","migrationSignerSha256","pages","contributes") }) { "不支持的声明字段" }
+        require(manifest.keys().asSequence().all { it in setOf("id","role","component","name","apiVersion","version","permissions","updateRepository","requires","migrationSignerSha256","pages","contributes","requiresSlots") }) { "不支持的声明字段" }
         val component = when (role) {
             "source","queue","extension" -> ""
             "engine" -> if (origin.startsWith("android-engine:") && signer.isNotEmpty()) "native-media3" else "media3"
@@ -84,6 +105,14 @@ internal data class SourceCandidate(val manifest: JSONObject, val code: String, 
         if (extension) {
             require(signer.isNotEmpty() && !manifest.has("requires") && !manifest.has("migrationSignerSha256")) { "页面扩展需要独立签名包" }
             require(manifest.getJSONArray("pages").length() in 1..16) { "页面扩展须声明 1 至 16 个页面" }
+            val required = manifest.objectList("requiresSlots")
+            require(required.size <= 16) { "必需插槽过多" }
+            val targets = mutableSetOf<List<Any>>()
+            for (target in required) {
+                target.validateSlotAddress()
+                val address = listOf(target.getString("pluginId"),target.getString("pageId"),target.getString("slotId"),target.slotVersion())
+                require(targets.add(address)) { "必需插槽重复" }
+            }
             if (manifest.has("contributes")) {
                 val contributions = manifest.getJSONArray("contributes")
                 val actions = mutableSetOf<String>()
@@ -95,16 +124,11 @@ internal data class SourceCandidate(val manifest: JSONObject, val code: String, 
                     val title = item.get("title")
                     require(id is String && id.matches(contributionId) && actions.add(id)) { "插槽动作标识无效或重复" }
                     require(title is String && title.isNotBlank() && title.length <= 64) { "无效的动作标题" }
-                    val target = item.getJSONObject("target")
-                    require(target.keys().asSequence().all { it in setOf("pluginId", "pageId", "slotId", "version") }
-                        && target.getString("pluginId").let { it.length <= 128 && it.matches(pluginId) }
-                        && target.getString("pageId").matches(contributionId)
-                        && target.getString("slotId").matches(contributionId)) { "无效的插槽地址" }
-                    target.slotVersion()
+                    item.getJSONObject("target").validateSlotAddress()
                 }
             }
         } else {
-            require(!manifest.has("contributes")) { "插件接口不支持插槽贡献" }
+            require(!manifest.has("contributes") && !manifest.has("requiresSlots")) { "插件接口不支持插槽声明" }
         }
         if (manifest.has("pages")) {
             val pages = manifest.getJSONArray("pages")
@@ -252,6 +276,7 @@ internal class SourceStore(context: Context, database: String? = "sources.db") :
 
     fun checkIdentity(candidate: SourceCandidate, migrate: Boolean = false): JSONObject? {
         dependencies(candidate)
+        checkRequiredSlots(candidate)
         return readableDatabase.rawQuery("SELECT signer, origin, manifest, removing FROM sources WHERE id = ?", arrayOf(candidate.id)).use {
             if (!it.moveToFirst()) return@use null
             require(it.getInt(3) == 0) { "插件正在卸载" }

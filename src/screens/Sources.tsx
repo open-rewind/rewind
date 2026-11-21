@@ -149,6 +149,17 @@ export default function Sources({navigation}: ScreenProps<'Sources'>) {
             }),
             ...(candidate.commit ? ['提交 ' + candidate.commit] : []),
             ...(manifest.requires?.length ? ['必需插件\n' + manifest.requires.join('\n')] : []),
+            ...(manifest.role === 'extension' && manifest.requiresSlots?.length
+              ? [
+                  '必需插槽\n' +
+                    manifest.requiresSlots
+                      .map(
+                        ({pluginId, pageId, slotId, version = 1}) =>
+                          `${pluginId}/${pageId}/${slotId}@${version}`,
+                      )
+                      .join('\n'),
+                ]
+              : []),
             ...(
               [
                 ['storage', '私有存储'],

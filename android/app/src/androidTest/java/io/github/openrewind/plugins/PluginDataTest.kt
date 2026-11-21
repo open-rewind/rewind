@@ -18,6 +18,14 @@ class PluginDataTest {
         .put("requires",JSONArray(dependencies.toList())).put("permissions",JSONObject().put("storage",true)
             .put("mediaHosts",JSONArray()).put("references",true)), "exports.default = {}", "")
 
+    private fun extension(id: String, pages: JSONArray, required: JSONArray = JSONArray(), version: String = "1.0.0") =
+        SourceCandidate(JSONObject().put("id",id).put("name",id).put("role","extension").put("version",version)
+            .put("apiVersion",2).put("pages",pages).put("requiresSlots",required)
+            .put("permissions",JSONObject().put("storage",true).put("mediaHosts",JSONArray())),
+            "exports.default={page(){ return {text:'page'} }}","ab".repeat(32))
+
+    private fun pages() = JSONArray().put(JSONObject().put("id","page").put("title","Page"))
+
     @Test fun storageIsBoundToCallerAndUpgradesKeepData() {
         val db = SourceStore(context,null)
         try {
@@ -163,13 +171,8 @@ class PluginDataTest {
 
     @Test fun extensionRemovalBlocksUpdatesAndRecoversWithoutClearingIndependentData() {
         val database = "plugin-test-" + UUID.randomUUID() + ".db"
-        fun extension(id: String) = SourceCandidate(JSONObject()
-            .put("id", id).put("name",id).put("role","extension").put("version","1.0.0").put("apiVersion",2)
-            .put("pages",JSONArray().put(JSONObject().put("id","page").put("title","Page")))
-            .put("permissions",JSONObject().put("storage",true).put("mediaHosts",JSONArray())),
-            "exports.default={page(){ return {text:'page'} }}","ab".repeat(32))
-        val owner = extension("tests.station")
-        val independent = extension("tests.notes")
+        val owner = extension("tests.station",pages())
+        val independent = extension("tests.notes",pages())
         val legacy = candidate("tests.legacy")
         var db = SourceStore(context,database)
         fun write(id: String) = PluginData(db,id).access(JSONArray(listOf("storage","set","saved",id)))
@@ -205,6 +208,37 @@ class PluginDataTest {
             db.finishExtensionRemoval(plan)
             assertTrue(db.pendingRemoval().isEmpty())
         } finally { db.close(); context.deleteDatabase(database) }
+    }
+
+    @Test fun hardSlotDependenciesGuardInstallUpgradeAndConfirmedRemoval() {
+        fun ownerPages(major: Int) = pages().also { pages ->
+            pages.getJSONObject(0).put("slots",JSONArray().put(JSONObject().put("id","actions").put("version",major)))
+        }
+        val target = JSONObject().put("pluginId","tests.owner").put("pageId","page").put("slotId","actions").put("version",2)
+        val old = extension("tests.owner",ownerPages(1))
+        val provider = extension(old.id,ownerPages(2),version="2.0.0")
+        val consumer = extension("tests.consumer",ownerPages(2),JSONArray().put(target))
+        val db = SourceStore(context,null)
+        try {
+            db.install(old)
+            assertThrows(IllegalArgumentException::class.java) { db.install(consumer) }
+            db.install(provider)
+            db.install(consumer)
+            val incompatible = extension(old.id,ownerPages(3),version="3.0.0")
+            assertThrows(IllegalArgumentException::class.java) { db.install(incompatible) }
+            assertEquals(provider.manifest.toString(),db.field(old.id,"manifest"))
+            val cycle = extension(old.id,ownerPages(2),
+                JSONArray().put(JSONObject(target.toString()).put("pluginId",consumer.id)),version="3.0.0")
+            assertThrows(IllegalArgumentException::class.java) { db.install(cycle) }
+            assertThrows(IllegalArgumentException::class.java) {
+                db.beginRemoval(old.id,listOf(old.id),extensionsOnly = true)
+            }
+            val plan = listOf(consumer.id,old.id)
+            assertEquals(plan,db.removalPlan(old.id))
+            db.beginRemoval(old.id,plan,extensionsOnly = true)
+            db.finishExtensionRemoval(plan)
+            assertEquals(0,db.list().length())
+        } finally { db.close() }
     }
 
     @Test fun migrationBindsOriginalFingerprintAndClearsOnlySession() {

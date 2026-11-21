@@ -39,14 +39,41 @@ internal fun SourceStore.removalPlan(id: String): List<String> = ids("""
 """.trimIndent(), arrayOf(id))
 
 internal fun SourceStore.dependencies(candidate: SourceCandidate): List<String> {
-    val required = candidate.manifest.optJSONArray("requires") ?: return emptyList()
+    val required = candidate.manifest.optJSONArray("requires") ?: JSONArray()
+    val slots = candidate.manifest.objectList("requiresSlots")
+    if (required.length() == 0 && slots.isEmpty()) return emptyList()
     val downstream = removalPlan(candidate.id).toSet()
-    return (0 until required.length()).map {
+    val direct = (0 until required.length()).map {
         val target = required.get(it) as String
         require(target != candidate.id && target !in downstream) { "插件依赖形成循环" }
         requireActive(target)
         target
     }.also { require(it.distinct().size == it.size) { "插件依赖重复" } }
+    val slotOwners = slots.map { slot ->
+        val target = slot.getString("pluginId")
+        require(target != candidate.id && target !in downstream) { "插件依赖形成循环" }
+        requireActive(target)
+        val manifest = JSONObject(field(target,"manifest"))
+        require(manifest.providesSlot(slot)) {
+            "缺少必需插槽：$target/${slot.getString("pageId")}/${slot.getString("slotId")}@${slot.slotVersion()}"
+        }
+        target
+    }
+    return (direct + slotOwners).distinct()
+}
+
+internal fun SourceStore.checkRequiredSlots(candidate: SourceCandidate) {
+    if (candidate.role != "extension") return
+    val consumers = ids("SELECT owner FROM plugin_deps WHERE target=? ORDER BY owner", arrayOf(candidate.id))
+    for (owner in consumers) {
+        val required = JSONObject(field(owner,"manifest")).objectList("requiresSlots")
+        for (target in required) {
+            if (target.getString("pluginId") != candidate.id) continue
+            require(candidate.manifest.providesSlot(target)) {
+                "$owner 仍需要插槽 ${target.getString("pageId")}/${target.getString("slotId")}@${target.slotVersion()}"
+            }
+        }
+    }
 }
 
 internal fun SourceStore.setEnabled(id: String, enabled: Boolean) = writableDatabase.atomic {

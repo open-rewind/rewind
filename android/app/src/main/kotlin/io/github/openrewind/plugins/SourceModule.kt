@@ -262,8 +262,7 @@ internal class SourceModule(private val context: ReactApplicationContext) : Reac
             require(ownerManifest.getString("version") == args.get(2) && ownerManifest.optString("role") == "extension") {
                 "插槽拥有者已改变"
             }
-            val page = extensionPage(ownerManifest, target.getString("pageId"))
-            require(page.extensionSlots()[target.getString("slotId")] == target.slotVersion()) {
+            require(ownerManifest.providesSlot(target)) {
                 "插槽已撤回或契约版本不兼容"
             }
             return

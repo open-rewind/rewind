@@ -135,3 +135,22 @@ test('更新插槽大版本时撤销旧贡献并绑定兼容贡献', async () =>
   expect(runtime.actions(second).map(({manifest}) => manifest.id)).toEqual([newer.id]);
   await runtime.reconcile([]);
 });
+
+test('必需插槽不可用时暂停消费者，恢复后才重新开放作用域', async () => {
+  const runtime = new ExtensionRuntime();
+  const target = {pluginId: station.id, pageId: 'stations', slotId: 'station-actions'};
+  const owner = {...station, pages: [{...station.pages[0], slots: [target.slotId]}]};
+  const consumer = {...station, id: 'test.consumer', requiresSlots: [target]};
+  await runtime.reconcile([consumer]);
+  expect(runtime.manifest(consumer.id)).toBeUndefined();
+  await runtime.reconcile([consumer, owner]);
+  const page = runtime.open(consumer);
+  expect(page.isCurrent()).toBe(true);
+  await runtime.withdraw([owner.id]);
+  expect(page.signal.aborted).toBe(true);
+  expect(runtime.manifest(consumer.id)).toBeUndefined();
+  await runtime.reconcile([owner, consumer]);
+  expect(runtime.open(consumer).isCurrent()).toBe(true);
+  await runtime.withdraw([owner.id, consumer.id]);
+  expect(runtime.manifest(owner.id)).toBeUndefined();
+});
