@@ -3,4 +3,6 @@ plugins { id('com.facebook.react.settings') }
 extensions.configure(com.facebook.react.ReactSettingsExtension) { ex -> ex.autolinkLibrariesFromCommand() }
 rootProject.name = 'rewind'
 include ':app'
+include ':midi-engine'
+project(':midi-engine').projectDir = file('../plugins/midi-engine/android')
 includeBuild('../node_modules/@react-native/gradle-plugin')

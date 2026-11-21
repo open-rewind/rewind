@@ -1,0 +1,26 @@
+apply plugin: 'com.android.application'
+apply plugin: 'org.jetbrains.kotlin.android'
+
+android {
+    namespace 'io.github.openrewind.midiengine'
+    compileSdk rootProject.ext.compileSdkVersion
+    defaultConfig {
+        applicationId 'io.github.openrewind.midiengine'
+        minSdk 24
+        targetSdk rootProject.ext.targetSdkVersion
+        versionCode 1
+        versionName '1.0.0'
+    }
+}
+
+repositories {
+    exclusiveContent {
+        forRepository { maven { url 'https://jitpack.io' } }
+        filter { includeModule 'com.github.philburk', 'jsyn' }
+    }
+}
+
+dependencies {
+    implementation 'androidx.media3:media3-session:1.11.1'
+    implementation 'androidx.media3:media3-exoplayer-midi:1.11.1'
+}
