@@ -1,4 +1,5 @@
 [
+  {"id": "org.openrewind.qqmusic", "source": "qqmusic/source.ts"},
   {"id": "org.openrewind.netease", "source": "netease/source.ts"},
   {"id": "org.openrewind.media-engine", "source": "media-engine/plugin.ts", "preinstall": true},
   {"id": "org.openrewind.player", "source": "player/plugin.ts", "preinstall": true},
