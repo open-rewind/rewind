@@ -15,6 +15,7 @@ async function controller() {
   jest.resetModules();
   const calls: {
     prepared: string[];
+    trackKeys: string[];
     play: number;
     pause: number;
     release: number;
@@ -29,6 +30,7 @@ async function controller() {
     preferences: unknown[];
   } = {
     prepared: [],
+    trackKeys: [],
     play: 0,
     pause: 0,
     release: 0,
@@ -44,8 +46,9 @@ async function controller() {
   const scheduled = new Map<number, () => void>();
   const readiness = new WeakMap<object, (error: PlayerError | null) => void>();
   class Audio {
-    constructor(source: string, callback: (error: PlayerError | null) => void) {
+    constructor(source: string, trackKey: string, callback: (error: PlayerError | null) => void) {
       calls.prepared.push(source);
+      calls.trackKeys.push(trackKey);
       readiness.set(this, callback);
     }
     play() {
@@ -284,7 +287,19 @@ test('快速切歌时跨来源相同 ID 与同曲重选都丢弃旧音源响应'
   requests[1]('https://audio/old-qq');
   await tick();
   assert.deepEqual(calls.prepared, ['https://audio/current']);
+  assert.deepEqual(calls.trackKeys, ['qqMusic:1']);
   assert.equal(player.props.api, 'qqMusic');
+});
+test('同一插件曲目重新解析地址时传给原生的曲目标识保持稳定', async () => {
+  const {player, calls, requests} = await controller();
+  play(player, 1, 'plugin:test.source');
+  requests[0]('https://audio/temporary-1');
+  await tick();
+  play(player, 1, 'plugin:test.source');
+  requests[1]('https://audio/temporary-2');
+  await tick();
+  assert.deepEqual(calls.prepared, ['https://audio/temporary-1', 'https://audio/temporary-2']);
+  assert.deepEqual(calls.trackKeys, ['plugin:test.source:1', 'plugin:test.source:1']);
 });
 test('清空队列后迟到的音源不会开始播放，已准备音频被释放', async () => {
   const {player, calls, requests, getReady} = await controller();

@@ -22,6 +22,7 @@ import com.google.common.util.concurrent.ListenableFuture
 class MidiService : MediaSessionService() {
     private lateinit var session: MediaSession
     private val host = "io.github.openrewind"
+    private val trackReference = Regex("rewind-track:[0-9a-f]{64}")
 
     override fun onCreate() {
         super.onCreate()
@@ -47,17 +48,25 @@ class MidiService : MediaSessionService() {
             override fun onConnect(session: MediaSession, controller: MediaSession.ControllerInfo): MediaSession.ConnectionResult {
                 if (controller.packageName != host) return super.onConnect(session,controller)
                 return MediaSession.ConnectionResult.AcceptedResultBuilder(session,controller)
-                    .setAvailablePlayerCommands(MediaSession.ConnectionResult.DEFAULT_PLAYER_COMMANDS).build()
+                    .setAvailablePlayerCommands(MediaSession.ConnectionResult.DEFAULT_PLAYER_COMMANDS)
+                    .setSessionExtras(Bundle().apply { putBoolean("io.github.openrewind.engine.fileReference", true) })
+                    .build()
             }
             override fun onAddMediaItems(session: MediaSession, controller: MediaSession.ControllerInfo,
                 mediaItems: List<MediaItem>): ListenableFuture<List<MediaItem>> {
                 if (controller.packageName != host) return Futures.immediateFailedFuture(SecurityException("仅宿主可选曲"))
-                val items = mediaItems.map { item ->
-                    val uri = Uri.parse(item.mediaId)
-                    require(uri.scheme == "content" && uri.authority == "$host.engine-audio")
-                    item.buildUpon().setUri(uri).build()
+                return try {
+                    val items = mediaItems.map { item ->
+                        val fileReference = item.mediaId.matches(trackReference)
+                        val uri = if (fileReference) requireNotNull(item.requestMetadata.mediaUri) else Uri.parse(item.mediaId)
+                        require(uri.scheme == "content" && uri.authority == "$host.engine-audio" && uri.pathSegments.size == 1)
+                        if (fileReference) android.util.Log.i("RewindEngine", "已接收文件曲目标识和临时读权")
+                        item.buildUpon().setUri(uri).build()
+                    }
+                    Futures.immediateFuture(items)
+                } catch (error: IllegalArgumentException) {
+                    Futures.immediateFailedFuture(error)
                 }
-                return Futures.immediateFuture(items)
             }
             override fun onDisconnected(session: MediaSession, controller: MediaSession.ControllerInfo) {
                 if (controller.packageName == host) {

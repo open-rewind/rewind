@@ -20,6 +20,7 @@ import providers from '../services/providers';
 import names from '../events/names';
 import locales from '../locales';
 import {extractFullInfo} from '../services/trackInfo';
+import {getTrackKey} from '../services/trackFields';
 import parseArtist from '../utils/parseArtist';
 import AudioPlayer from '../native/audioPlayer';
 import timer from '../native/timer';
@@ -383,7 +384,7 @@ export default class PlayerController extends React.PureComponent<PlayerProps, P
       }
       if (request !== this.playbackRequest) return;
       if (typeof source !== 'string' || !source) throw new Error('未取得可播放地址');
-      this.preparePlay(source, request);
+      this.preparePlay(source, getTrackKey(command.song, api), request);
     } catch (error) {
       if (request !== this.playbackRequest) return;
       this.setState({loadState: 'failed'});
@@ -391,8 +392,8 @@ export default class PlayerController extends React.PureComponent<PlayerProps, P
       toast('音源加载失败：' + errorMessage(error));
     }
   };
-  preparePlay = (source: string, request = this.playbackRequest) => {
-    this.audio = new AudioPlayer(source, (error) => {
+  preparePlay = (source: string, trackKey: string, request = this.playbackRequest) => {
+    this.audio = new AudioPlayer(source, trackKey, (error) => {
       if (request !== this.playbackRequest) return;
       if (error) return this.errorWhenPlay(error);
       this.setState(

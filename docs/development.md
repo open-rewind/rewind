@@ -68,6 +68,8 @@ adb shell am instrument -w -e onlineUrl https://api.github.com/repos/open-rewind
 
 在 Android 系统安装器确认安装 MIDI 引擎后，进入「插件管理 → 连接 Android 播放引擎」，核对权限及签名，再将其设为当前引擎。在本地音乐库播放同一 MIDI 文件，用 `adb shell dumpsys media_session` 核对活动服务和播放位置。锁屏后通过 `adb shell media dispatch next` 检查切歌。停止引擎进程后从播放界面重试，在 Android 应用信息中卸载引擎后核对下游插件和歌单。[设备记录](validation-history.md#2026-11-21--官方插件与独立-midi-引擎)
 
+API 36 使用 `adb shell cmd media_session dispatch next`。核对新版文件曲目标识时，用新版宿主依次连接旧、新两份引擎。新版引擎接收标识并验证请求元数据中的 URI，可从 `RewindEngine` 日志核对入口。用 `dumpsys audio` 检查焦点所在 UID，用 `dumpsys activity` 核对系统 URI 授权。[文件引擎验收](validation-history.md#独立文件引擎)
+
 ## 覆盖安装与签名
 
 APK 内的插件和独立签名包共用 SDK 签名格式。本地构建首次在 `.cache/plugins/bundled-development.pem` 创建开发密钥。测试随附插件独立升级时，使用同一密钥签署更高版本并从页面导入。也可通过 Gradle 参数 `-PopenRewindPluginKey=/path/to/key.pem` 指定插件密钥。此密钥独立于 APK 签名。

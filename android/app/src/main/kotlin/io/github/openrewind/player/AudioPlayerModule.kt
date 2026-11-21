@@ -24,6 +24,7 @@ import com.facebook.react.bridge.*
 import com.google.common.util.concurrent.ListenableFuture
 import com.google.common.util.concurrent.Futures
 import java.io.File
+import java.security.MessageDigest
 import io.github.openrewind.plugins.SourceStore
 import io.github.openrewind.plugins.NativeEngines
 import io.github.openrewind.plugins.EngineAudioProvider
@@ -99,7 +100,7 @@ class AudioPlayerModule(private val context: ReactApplicationContext) : ReactCon
     }
 
     @ReactMethod
-    fun prepare(source: String, callback: Callback) {
+    fun prepare(source: String, trackKey: String, callback: Callback) {
         if (plugins.value.active("engine") == null || plugins.value.active("queue") == null) {
             callback.invoke(Arguments.createMap().apply { putInt("type",1);putString("message","请先选择播放引擎和队列") },null)
             return
@@ -131,11 +132,18 @@ class AudioPlayerModule(private val context: ReactApplicationContext) : ReactCon
             controller.addListener(listener)
             val uri = if (source.startsWith("/")) Uri.fromFile(File(source)) else Uri.parse(source)
             val target = requireNotNull(endpoint)
-            val item = MediaItem.Builder().setMediaMetadata(metadata)
+            val digest = MessageDigest.getInstance("SHA-256").digest(trackKey.toByteArray())
+            val mediaId = "rewind-track:" + digest.joinToString("") { "%02x".format(it) }
+            val item = MediaItem.Builder().setMediaId(mediaId).setMediaMetadata(metadata)
             if (target == bundled) item.setUri(uri)
             else {
                 val granted = EngineAudioProvider.allow(context,target.packageName,uri)
-                item.setUri(granted).setMediaId(granted.toString()).setMediaMetadata(metadata.buildUpon().setArtworkUri(null).build())
+                if (controller.sessionExtras.getBoolean("io.github.openrewind.engine.fileReference")) {
+                    item.setRequestMetadata(MediaItem.RequestMetadata.Builder().setMediaUri(granted).build())
+                } else {
+                    item.setUri(granted).setMediaId(granted.toString())
+                }
+                item.setMediaMetadata(metadata.buildUpon().setArtworkUri(null).build())
             }
             controller.setMediaItem(item.build())
             controller.prepare()

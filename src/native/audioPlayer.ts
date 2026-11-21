@@ -17,6 +17,7 @@ export interface NativeAudioPlayer {
   resetEngine(): void;
   prepare(
     source: string,
+    trackKey: string,
     callback: (error: PlayerError | null, info: {duration: number} | null) => void,
   ): void;
   play(callback: (completed: boolean) => void): void;
@@ -51,12 +52,16 @@ export default class AudioPlayer {
   loaded: boolean;
   duration: number;
   volume: number;
-  constructor(source: string | number, callback?: (error: PlayerError | null) => void) {
+  constructor(
+    source: string | number,
+    trackKey: string,
+    callback?: (error: PlayerError | null) => void,
+  ) {
     this.loaded = false;
     this.duration = -1;
     this.volume = 1;
     const uri = typeof source === 'number' ? Image.resolveAssetSource(source)!.uri : source;
-    native.prepare(uri, (error, info) => {
+    native.prepare(uri, trackKey, (error, info) => {
       if (info) this.duration = info.duration;
       this.loaded = error === null;
       callback?.(error);
