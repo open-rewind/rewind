@@ -61,6 +61,8 @@ SOFTWARE.
 
 开发检查工具 [Oxlint 与 Oxfmt](https://github.com/oxc-project/oxc) 使用 MIT 许可，已核对安装包内的 `LICENSE`；两者作为开发依赖使用。
 
+音源 SDK 使用 [TypeScript](https://github.com/microsoft/TypeScript)（Apache-2.0）解析声明和编译单文件，模板使用 [esbuild](https://github.com/evanw/esbuild)（MIT）打包入口与运行时依赖。
+
 以下 Android 依赖已核对发布材料中的声明：
 
 | Android 依赖                       | 许可与证据                                                                                                                                                                                                              |

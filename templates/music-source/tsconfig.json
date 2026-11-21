@@ -1,0 +1,4 @@
+{
+  "compilerOptions": {"strict": true, "target": "ES2020", "module": "NodeNext", "lib": ["ES2020"]},
+  "include": ["source.ts"]
+}

@@ -1,5 +1,8 @@
+packages:
+  - packages/*
 allowBuilds:
   core-js: false
+  esbuild: true
   react-native-storage: false
 minimumReleaseAgeExclude:
   - '@oxlint/binding-android-arm-eabi@1.94.0'

@@ -1,0 +1,26 @@
+{
+  "name": "@openrewind/plugin-sdk",
+  "version": "0.1.0",
+  "type": "module",
+  "license": "GPL-3.0-only",
+  "types": "./index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./index.d.ts"
+    },
+    "./compiler": "./compiler.mjs"
+  },
+  "bin": {
+    "rewind-pack": "./pack.mjs"
+  },
+  "files": [
+    "index.d.ts",
+    "compiler.mjs",
+    "pack.mjs",
+    "LICENSE"
+  ],
+  "dependencies": {
+    "esbuild": "0.25.12",
+    "typescript": "5.9.3"
+  }
+}

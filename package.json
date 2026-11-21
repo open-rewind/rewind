@@ -21,7 +21,7 @@
     "format": "oxfmt .",
     "format:check": "oxfmt . --check",
     "typecheck": "tsc --noEmit && tsc --noEmit -p tsconfig.test.json",
-    "check": "pnpm lint && pnpm format:check && pnpm typecheck && pnpm test --runInBand",
+    "check": "pnpm lint && pnpm format:check && pnpm typecheck && node --test packages/plugin-sdk/compiler.test.mjs && pnpm test --runInBand",
     "test": "node --experimental-vm-modules node_modules/jest/bin/jest.js"
   },
   "dependencies": {
