@@ -197,3 +197,10 @@ export const invokeExtension = (
     [actionId ? {pageId, actionId} : pageId, manifest.version],
     signal,
   );
+
+export const invokeSlotAction = (
+  contributor: ExtensionManifest,
+  actionId: string,
+  owner: ExtensionManifest,
+  signal: AbortSignal,
+) => invoke(contributor.id, 'slotAction', [actionId, contributor.version, owner.version], signal);

@@ -28,11 +28,15 @@ internal object SourceRuntime {
         return call(store.field(id, "code"), "order", JSONArray().put(input), bridge.cancelled, bridge, role = "queue")
     }
 
-    fun call(code: String, method: String?, args: JSONArray, cancelled: AtomicBoolean, http: SourceHttp? = null, role: String = "source", account: Boolean = false, actions: Boolean = false): String {
+    fun call(code: String, method: String?, args: JSONArray, cancelled: AtomicBoolean, http: SourceHttp? = null, role: String = "source", account: Boolean = false, actions: Boolean = false, slotActions: Boolean = false): String {
         val methods = when (role) {
             "queue" -> listOf("order")
             "source" -> if (account) listOf("search","resolve","account") else listOf("search","resolve")
-            "extension" -> if (actions) listOf("page", "action") else listOf("page")
+            "extension" -> buildList {
+                add("page")
+                if (actions) add("action")
+                if (slotActions) add("slotAction")
+            }
             else -> emptyList()
         }
         require(method == null || method in methods)

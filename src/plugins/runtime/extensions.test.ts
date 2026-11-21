@@ -36,10 +36,53 @@ test('升级撤销旧作用域，迟到结果无法进入同 ID 的新版页面'
   await runtime.reconcile([station]);
   const first = runtime.open(station);
   const upgrade = {...station, version: '1.0.1'};
-  const disposal = runtime.reconcile([upgrade]);
+  await runtime.reconcile([upgrade]);
   expect(first.isCurrent()).toBe(false);
   expect(runtime.open(upgrade).isCurrent()).toBe(true);
-  await disposal;
   expect(first.signal.aborted).toBe(true);
   await runtime.reconcile([]);
+});
+
+test('可选插槽按拥有者注册并撤销，重新加载后恢复一个动作', async () => {
+  const runtime = new ExtensionRuntime();
+  const target = {pluginId: station.id, pageId: 'stations', slotId: 'station-actions'};
+  const owner = {...station, pages: [{...station.pages[0], slots: [target.slotId]}]};
+  const action = {id: 'remember', title: 'Remember', target};
+  const contributor = {...station, id: 'test.contributor', contributes: [action]};
+  await runtime.reconcile([contributor]);
+  expect(runtime.actions(target)).toEqual([]);
+  await runtime.reconcile([contributor, owner]);
+  const [first] = runtime.actions(target);
+  expect(first?.action).toEqual(action);
+  const ownPage = runtime.open(contributor);
+  await runtime.reconcile([contributor]);
+  expect(first?.signal.aborted).toBe(true);
+  expect(ownPage.isCurrent()).toBe(true);
+  expect(runtime.actions(target)).toEqual([]);
+  await runtime.reconcile([owner, contributor]);
+  expect(runtime.actions(target)).toHaveLength(1);
+  await runtime.reconcile([owner]);
+  expect(runtime.actions(target)).toEqual([]);
+  await runtime.reconcile([]);
+});
+
+test('可选动作在相反加载顺序下按同一标识排序', async () => {
+  const target = {pluginId: station.id, pageId: 'stations', slotId: 'station-actions'};
+  const owner = {...station, pages: [{...station.pages[0], slots: [target.slotId]}]};
+  const contributor = (id: string) => ({
+    ...station,
+    id,
+    contributes: [{id: 'open', title: id, target}],
+  });
+  const alpha = contributor('test.alpha');
+  const beta = contributor('test.beta');
+  for (const order of [
+    [owner, beta, alpha],
+    [alpha, beta, owner],
+  ]) {
+    const runtime = new ExtensionRuntime();
+    await runtime.reconcile(order);
+    expect(runtime.actions(target).map(({manifest}) => manifest.id)).toEqual([alpha.id, beta.id]);
+    await runtime.reconcile([]);
+  }
 });

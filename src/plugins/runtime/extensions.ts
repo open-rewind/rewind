@@ -1,31 +1,110 @@
 // Copyright 2026 Sanjeever
 // SPDX-License-Identifier: GPL-3.0-only
 import {Context, type Fiber} from 'cordis';
-import type {ExtensionManifest} from '../../../packages/plugin-sdk';
+import type {
+  ExtensionManifest,
+  PageSlotAction,
+  PageSlotAddress,
+} from '../../../packages/plugin-sdk';
+import createEmitter from '../../events/Emitter';
+
+export interface InstalledSlotAction {
+  manifest: ExtensionManifest;
+  action: PageSlotAction;
+  signal: AbortSignal;
+}
+
+type ActionSlot = Set<InstalledSlotAction>;
+const slotKey = ({pluginId, pageId, slotId}: PageSlotAddress) =>
+  `page-slot/${pluginId}/${pageId}/${slotId}`;
+
+function compareActions(a: InstalledSlotAction, b: InstalledSlotAction) {
+  const first = a.manifest.id + '/' + a.action.id;
+  const second = b.manifest.id + '/' + b.action.id;
+  return first < second ? -1 : first > second ? 1 : 0;
+}
 
 export class ExtensionRuntime {
   private readonly context = new Context();
-  private readonly installed = new Map<string, {version: string; fiber: Fiber}>();
+  private readonly installed = new Map<string, {manifest: ExtensionManifest; fiber: Fiber}>();
+  private readonly events = createEmitter<{changed: undefined}>();
+  private revision = 0;
+  private transition = Promise.resolve();
 
-  async reconcile(manifests: readonly ExtensionManifest[]) {
+  reconcile(manifests: readonly ExtensionManifest[]) {
+    const transition = this.transition.then(() => this.apply(manifests));
+    this.transition = transition.catch(() => undefined);
+    return transition;
+  }
+
+  private async apply(manifests: readonly ExtensionManifest[]) {
     const next = new Map(manifests.map(({id, version}) => [id, version]));
     const disposed: Promise<void>[] = [];
     for (const [id, scope] of this.installed) {
-      if (next.get(id) === scope.version) continue;
+      if (next.get(id) === scope.manifest.version) continue;
       this.installed.delete(id);
       disposed.push(scope.fiber.dispose());
     }
-    for (const {id, version} of manifests) {
-      if (this.installed.has(id)) continue;
-      const fiber = this.context.use({name: id, apply() {}});
-      this.installed.set(id, {version, fiber});
-    }
     await Promise.all(disposed);
+    const started = [];
+    for (const manifest of manifests) {
+      const {id} = manifest;
+      if (this.installed.has(id)) continue;
+      const fiber = this.context.use({
+        name: id,
+        apply: (ctx) => {
+          for (const page of manifest.pages) {
+            for (const slotId of page.slots ?? []) {
+              ctx.provide(slotKey({pluginId: id, pageId: page.id, slotId}), new Set());
+            }
+          }
+          for (const action of manifest.contributes ?? []) {
+            const key = slotKey(action.target);
+            ctx.inject([key], (bound) => {
+              const slot: ActionSlot = bound.get(key);
+              const abort = new AbortController();
+              const entry = {manifest, action, signal: abort.signal};
+              slot.add(entry);
+              this.changed();
+              return () => {
+                abort.abort();
+                slot.delete(entry);
+                this.changed();
+              };
+            });
+          }
+        },
+      });
+      this.installed.set(id, {manifest, fiber});
+      started.push(fiber.await());
+    }
+    await Promise.all(started);
+    this.changed();
+  }
+
+  private changed() {
+    this.revision += 1;
+    this.events.emit('changed');
+  }
+
+  subscribe = (listener: () => void) => {
+    return this.events.addListener('changed', listener).remove;
+  };
+
+  getRevision = () => this.revision;
+
+  manifest(id: string) {
+    return this.installed.get(id)?.manifest;
+  }
+
+  actions(target: PageSlotAddress): InstalledSlotAction[] {
+    const slot: ActionSlot | undefined = this.context.get(slotKey(target));
+    return slot ? [...slot].sort(compareActions) : [];
   }
 
   open(manifest: ExtensionManifest) {
     const scope = this.installed.get(manifest.id);
-    if (scope?.version !== manifest.version) throw new Error('页面扩展已改变');
+    if (scope?.manifest.version !== manifest.version) throw new Error('页面扩展已改变');
     const abort = new AbortController();
     const close = scope.fiber.ctx.effect(() => () => abort.abort(), 'page request');
     return {

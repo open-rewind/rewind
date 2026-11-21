@@ -16,10 +16,25 @@ import java.security.Signature
 import java.security.interfaces.RSAPublicKey
 import java.security.spec.X509EncodedKeySpec
 
+private val pluginId = Regex("[a-z][a-z0-9-]*(\\.[a-z][a-z0-9-]*)+")
+private val contributionId = Regex("[a-z][a-z0-9-]{0,63}")
+
+private fun JSONObject.validateIds(key: String) {
+    if (!has(key)) return
+    val ids = getJSONArray(key)
+    val seen = mutableSetOf<String>()
+    require(ids.length() <= 16) { "$key 声明过多" }
+    for (i in 0 until ids.length()) {
+        val id = ids.get(i)
+        require(id is String && id.matches(contributionId) && seen.add(id)) { "$key 标识无效或重复" }
+    }
+}
+
 internal data class SourceCandidate(val manifest: JSONObject, val code: String, val signer: String,
     val origin: String = "", val commit: String = "", val blob: String = "", val source: String = "") {
     val id = manifest.getString("id")
     val role = manifest.optString("role","source")
+    val hasSlotActions = (manifest.optJSONArray("contributes")?.length() ?: 0) > 0
     val hasActions = manifest.optJSONArray("pages")?.let { pages ->
         (0 until pages.length()).any { (pages.getJSONObject(it).optJSONArray("actions")?.length() ?: 0) > 0 }
     } ?: false
@@ -28,7 +43,7 @@ internal data class SourceCandidate(val manifest: JSONObject, val code: String, 
     } ?: false
     init {
         require(code.toByteArray().size <= 1024 * 1024) { "编译结果超过 1 MiB" }
-        require(manifest.keys().asSequence().all { it in setOf("id","role","component","name","apiVersion","version","permissions","updateRepository","requires","migrationSignerSha256","pages") }) { "不支持的声明字段" }
+        require(manifest.keys().asSequence().all { it in setOf("id","role","component","name","apiVersion","version","permissions","updateRepository","requires","migrationSignerSha256","pages","contributes") }) { "不支持的声明字段" }
         val component = when (role) {
             "source","queue","extension" -> ""
             "engine" -> if (origin.startsWith("android-engine:") && signer.isNotEmpty()) "native-media3" else "media3"
@@ -42,6 +57,26 @@ internal data class SourceCandidate(val manifest: JSONObject, val code: String, 
         if (extension) {
             require(signer.isNotEmpty() && !manifest.has("requires") && !manifest.has("migrationSignerSha256")) { "页面扩展需要独立签名包" }
             require(manifest.getJSONArray("pages").length() in 1..16) { "页面扩展须声明 1 至 16 个页面" }
+            if (manifest.has("contributes")) {
+                val contributions = manifest.getJSONArray("contributes")
+                val actions = mutableSetOf<String>()
+                require(contributions.length() <= 16) { "插槽贡献过多" }
+                for (i in 0 until contributions.length()) {
+                    val item = contributions.getJSONObject(i)
+                    require(item.keys().asSequence().toSet() == setOf("target", "id", "title")) { "无效的插槽贡献字段" }
+                    val id = item.get("id")
+                    val title = item.get("title")
+                    require(id is String && id.matches(contributionId) && actions.add(id)) { "插槽动作标识无效或重复" }
+                    require(title is String && title.isNotBlank() && title.length <= 64) { "无效的动作标题" }
+                    val target = item.getJSONObject("target")
+                    require(target.keys().asSequence().toSet() == setOf("pluginId", "pageId", "slotId")
+                        && target.getString("pluginId").let { it.length <= 128 && it.matches(pluginId) }
+                        && target.getString("pageId").matches(contributionId)
+                        && target.getString("slotId").matches(contributionId)) { "无效的插槽地址" }
+                }
+            }
+        } else {
+            require(!manifest.has("contributes")) { "插件接口不支持插槽贡献" }
         }
         if (manifest.has("pages")) {
             val pages = manifest.getJSONArray("pages")
@@ -49,20 +84,13 @@ internal data class SourceCandidate(val manifest: JSONObject, val code: String, 
             require(pages.length() <= 16)
             for (i in 0 until pages.length()) {
                 val page = pages.getJSONObject(i)
-                require(page.getString("id").matches(Regex("[a-z][a-z0-9-]{0,63}")) && ids.add(page.getString("id"))) { "无效的页面标识" }
+                require(page.getString("id").matches(contributionId) && ids.add(page.getString("id"))) { "无效的页面标识" }
                 val title = page.get("title")
                 require(title is String && title.isNotBlank() && title.length <= 64) { "无效的页面标题" }
                 if (extension) {
-                    require(page.keys().asSequence().all { it in setOf("id", "title", "actions") }) { "未知页面字段" }
-                    if (page.has("actions")) {
-                        val actions = page.getJSONArray("actions")
-                        val actionIds = mutableSetOf<String>()
-                        require(actions.length() <= 16) { "页面操作过多" }
-                        for (j in 0 until actions.length()) {
-                            val action = actions.get(j)
-                            require(action is String && action.matches(Regex("[a-z][a-z0-9-]{0,63}")) && actionIds.add(action)) { "无效的操作标识" }
-                        }
-                    }
+                    require(page.keys().asSequence().all { it in setOf("id", "title", "actions", "slots") }) { "未知页面字段" }
+                    page.validateIds("actions")
+                    page.validateIds("slots")
                 } else {
                     require(page.getString("view") in setOf("search","library","account")) { "不支持的页面类型" }
                 }
@@ -71,7 +99,7 @@ internal data class SourceCandidate(val manifest: JSONObject, val code: String, 
         if (manifest.has("migrationSignerSha256")) require(manifest.getString("migrationSignerSha256").matches(Regex("[0-9a-f]{64}"))) { "迁移公钥指纹无效" }
         if (manifest.has("requires")) require(manifest.getJSONArray("requires").length() <= 64) { "插件依赖过多" }
         if (manifest.has("updateRepository")) require(manifest.getString("updateRepository").matches(Regex("https://github\\.com/[A-Za-z0-9_-]+/[A-Za-z0-9_.-]+"))) { "无效的更新仓库" }
-        require(id.matches(Regex("[a-z][a-z0-9-]*(\\.[a-z][a-z0-9-]*)+")) && id.length <= 128) { "无效的音源标识" }
+        require(id.matches(pluginId) && id.length <= 128) { "无效的音源标识" }
         require(manifest.get("name") is String && manifest.getString("name").isNotBlank() && manifest.getString("name").length <= 100)
         require(manifest.getString("version").matches(Regex("[0-9]+\\.[0-9]+\\.[0-9]+"))) { "无效的音源版本" }
         val permissions = manifest.getJSONObject("permissions")

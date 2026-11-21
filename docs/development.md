@@ -50,6 +50,8 @@ node packages/plugin-sdk/pack.mjs templates/music-source/source.ts .cache/plugin
 
 将[电台示例](../templates/extension/source.ts)复制到独立作者项目，安装本地打出的 SDK 压缩包和 TypeScript 5.9.3。使用 pnpm 11 时，安装 SDK 可对 esbuild 指定 `--allow-build=esbuild`。运行 `pnpm exec tsc --noEmit --strict --module nodenext source.ts`，再运行 `pnpm exec rewind-pack source.ts station.orp /绝对路径/test.pem`。从「插件管理 → 导入插件」安装签名包，点「独立电台」打开页面并收藏电台。关闭并重新打开页面可以读回收藏。升级时提高声明版本并复用签名密钥。
 
+用同样的步骤独立打包[电台笔记](../templates/extension/station-notes.ts)。两个包均已加载时，从「电台目录」点「记录本次收听」，再打开「电台笔记」核对记录。停用「独立电台」后仍可读笔记。重新启用后，电台目录应恢复一个笔记操作。
+
 ## 原生引擎验收
 
 在仓库根目录运行以下命令，为 ARM64 设备构建宿主、Android 仪器测试及独立的 MIDI 引擎 APK。

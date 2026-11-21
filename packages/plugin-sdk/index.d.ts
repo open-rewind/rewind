@@ -36,12 +36,26 @@ export interface ExtensionManifest {
     readonly localAudio?: never;
   };
   readonly pages: readonly ExtensionPageDeclaration[];
+  readonly contributes?: readonly PageSlotAction[];
 }
 
 export interface ExtensionPageDeclaration {
   readonly id: string;
   readonly title: string;
   readonly actions?: readonly string[];
+  readonly slots?: readonly string[];
+}
+
+export interface PageSlotAddress {
+  readonly pluginId: string;
+  readonly pageId: string;
+  readonly slotId: string;
+}
+
+export interface PageSlotAction {
+  readonly target: PageSlotAddress;
+  readonly id: string;
+  readonly title: string;
 }
 
 export interface ExtensionView {
@@ -61,6 +75,7 @@ export interface ExtensionPlugin {
     input: {pageId: string; actionId: string},
     host: ExtensionHost,
   ): ExtensionView | Promise<ExtensionView>;
+  slotAction?(actionId: string, host: ExtensionHost): string | Promise<string>;
 }
 
 export type PluginManifest = SourceManifest | ExtensionManifest;
