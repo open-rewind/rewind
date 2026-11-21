@@ -20,6 +20,8 @@ Metro、React Native Gradle 插件和自动链接负责将声明的依赖纳入�
 
 音源可通过第三个参数的 `host.get(url)` 读取已声明的 `requestHosts`，取得 HTTP 状态和文本。宿主使用独立的无 Cookie 客户端，逐跳校验 HTTPS 域名，限制每次响应为 1 MiB。媒体读取域名与接口请求域名单独授权。取消播放解析时，宿主同时取消正在执行的 HTTP 请求。[请求实现](../android/app/src/main/kotlin/io/github/openrewind/plugins/SourceHttp.kt)
 
+GitHub 仓库入口读取最新发行记录中的 `openrewind-index.json`，索引、签名包的身份和版本必须一致。分支文件先解析为提交，再从同一提交取文件内容和 blob 标识。打开音源管理页时按 blob 检查分支更新，固定提交链接保持固定。用户确认源码差异、版本和权限后替换安装记录。直接导入的签名包可在签名声明中通过 `updateRepository` 指定更新仓库。[GitHub 来源解析](../src/plugins/github.ts)
+
 ## 播放归属与生命周期
 
 - **业务队列只有一份。** JS 管理队列、歌曲选择与播放顺序，原生 Media3 服务管理当前音频、媒体会话与音频焦点。通知和页面共用业务队列，避免各自维护后出现不同步。队列变换基于最新状态，不原地修改输入歌曲；加载歌曲使用提交后的结果。

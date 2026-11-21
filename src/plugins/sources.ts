@@ -4,12 +4,22 @@ import {NativeModules} from 'react-native';
 import * as z from 'zod/mini';
 import type {SourceManifest} from '../../packages/plugin-sdk';
 import type {PluginProvider} from '../services/providers';
+import {discoverGithub, readText, type RemoteSource} from './github';
 
 interface SourceModule {
   pick(): Promise<string | null>;
   list(): Promise<string>;
   inspect(uri: string): Promise<string>;
   install(token: string): Promise<void>;
+  githubRead(url: string, raw: boolean): Promise<string>;
+  inspectRemote(
+    name: string,
+    text: string,
+    origin: string,
+    commit: string,
+    blob: string,
+    expectedId: string,
+  ): Promise<string>;
   invoke(id: string, method: string, args: string, request: string): Promise<string>;
   cancel(request: string): void;
 }
@@ -17,6 +27,15 @@ const native = NativeModules.RewindSources as SourceModule;
 export interface InstalledSource {
   manifest: SourceManifest;
   signer: string;
+  origin: string;
+  commit: string;
+  blob: string;
+}
+export interface Candidate extends InstalledSource {
+  token: string;
+  previous?: SourceManifest;
+  before?: string;
+  after?: string;
 }
 const page = z.object({
   tracks: z
@@ -47,9 +66,57 @@ async function invoke(api: PluginProvider, method: string, args: unknown[], sign
 export async function listSources(): Promise<InstalledSource[]> {
   return JSON.parse(await native.list());
 }
-export async function pickSource(): Promise<(InstalledSource & {token: string}) | null> {
+export async function pickSource(): Promise<Candidate | null> {
   const uri = await native.pick();
   return uri ? JSON.parse(await native.inspect(uri)) : null;
+}
+const readGithub = async (url: string, raw = false): Promise<{status: number; text: string}> =>
+  JSON.parse(await native.githubRead(url, raw));
+export const discover = (url: string) => discoverGithub(url, readGithub);
+export async function inspectRemote(entry: RemoteSource, expectedId?: string): Promise<Candidate> {
+  const text = await readText(readGithub, entry.url, entry.kind === 'ts');
+  const candidate: Candidate = JSON.parse(
+    await native.inspectRemote(
+      'source.' + entry.kind,
+      text,
+      entry.origin,
+      entry.commit || '',
+      entry.blob || '',
+      expectedId || entry.id || '',
+    ),
+  );
+  if (entry.version && candidate.manifest.version !== entry.version)
+    throw new Error('签名包版本与索引不符');
+  return candidate;
+}
+export async function availableUpdate(source: InstalledSource) {
+  if (!source.origin || (source.origin.includes('/blob/' + source.commit + '/') && source.commit))
+    return;
+  const options = await discover(source.origin);
+  if (!source.signer) {
+    const entry = options[0];
+    if (entry.kind === 'ts' && !entry.fixed && entry.blob !== source.blob) return entry;
+  } else {
+    const entry = options.find((item) => item.id === source.manifest.id);
+    if (!entry) throw new Error('发行索引缺少已安装的音源');
+    if (entry.version !== source.manifest.version) return entry;
+  }
+}
+export function changes(before: string, after: string) {
+  const oldLines = before.split('\n'),
+    newLines = after.split('\n');
+  let first = 0,
+    endOld = oldLines.length,
+    endNew = newLines.length;
+  while (first < endOld && first < endNew && oldLines[first] === newLines[first]) first++;
+  while (endOld > first && endNew > first && oldLines[endOld - 1] === newLines[endNew - 1]) {
+    endOld--;
+    endNew--;
+  }
+  return [
+    ...oldLines.slice(first, endOld).map((line) => '- ' + line),
+    ...newLines.slice(first, endNew).map((line) => '+ ' + line),
+  ].join('\n');
 }
 export const installSource = (token: string) => native.install(token);
 export async function searchSource(

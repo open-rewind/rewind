@@ -16,11 +16,13 @@ import java.security.Signature
 import java.security.interfaces.RSAPublicKey
 import java.security.spec.X509EncodedKeySpec
 
-internal data class SourceCandidate(val manifest: JSONObject, val code: String, val signer: String) {
+internal data class SourceCandidate(val manifest: JSONObject, val code: String, val signer: String,
+    val origin: String = "", val commit: String = "", val blob: String = "", val source: String = "") {
     val id = manifest.getString("id")
     init {
         require(code.toByteArray().size <= 1024 * 1024) { "编译结果超过 1 MiB" }
-        require(manifest.keys().asSequence().toSet() == setOf("id","name","apiVersion","version","permissions")) { "不支持的声明字段" }
+        require(manifest.keys().asSequence().all { it in setOf("id","name","apiVersion","version","permissions","updateRepository") }) { "不支持的声明字段" }
+        if (manifest.has("updateRepository")) require(manifest.getString("updateRepository").matches(Regex("https://github\\.com/[A-Za-z0-9_-]+/[A-Za-z0-9_.-]+"))) { "无效的更新仓库" }
         require(manifest.get("apiVersion") == 1) { "音源接口版本不兼容" }
         require(id.matches(Regex("[a-z][a-z0-9-]*(\\.[a-z][a-z0-9-]*)+")) && id.length <= 128) { "无效的音源标识" }
         require(manifest.get("name") is String && manifest.getString("name").isNotBlank() && manifest.getString("name").length <= 100)
@@ -37,7 +39,7 @@ internal data class SourceCandidate(val manifest: JSONObject, val code: String, 
         }
     }
 
-    fun summary() = JSONObject().put("manifest", manifest).put("signer", signer)
+    fun summary() = JSONObject().put("manifest", manifest).put("signer", signer).put("origin",origin).put("commit",commit).put("blob",blob)
 
     companion object {
         fun signed(text: String): SourceCandidate {
@@ -58,20 +60,30 @@ internal data class SourceCandidate(val manifest: JSONObject, val code: String, 
     }
 }
 
-internal class SourceStore(context: Context, database: String? = "sources.db") : SQLiteOpenHelper(context, database, null, 1) {
+internal class SourceStore(context: Context, database: String? = "sources.db") : SQLiteOpenHelper(context, database, null, 2) {
     override fun onCreate(db: SQLiteDatabase) {
         db.execSQL("CREATE TABLE sources (id TEXT PRIMARY KEY, manifest TEXT NOT NULL, code TEXT NOT NULL, signer TEXT NOT NULL)")
+        addOrigins(db)
     }
-    override fun onUpgrade(db: SQLiteDatabase, from: Int, to: Int) = error("未知音源数据库版本 $from → $to")
+    private fun addOrigins(db: SQLiteDatabase) {
+        for (field in listOf("origin","revision","blob","source")) {
+            db.execSQL("ALTER TABLE sources ADD COLUMN $field TEXT NOT NULL DEFAULT ''")
+        }
+    }
+    override fun onUpgrade(db: SQLiteDatabase, from: Int, to: Int) {
+        require(from == 1 && to == 2)
+        addOrigins(db)
+    }
 
     fun list() = JSONArray().apply {
-        readableDatabase.rawQuery("SELECT manifest, signer FROM sources ORDER BY id", null).use { cursor ->
-            while (cursor.moveToNext()) put(JSONObject().put("manifest", JSONObject(cursor.getString(0))).put("signer", cursor.getString(1)))
+        readableDatabase.rawQuery("SELECT manifest, signer, origin, revision, blob FROM sources ORDER BY id", null).use { cursor ->
+            while (cursor.moveToNext()) put(JSONObject().put("manifest", JSONObject(cursor.getString(0))).put("signer", cursor.getString(1))
+                .put("origin",cursor.getString(2)).put("commit",cursor.getString(3)).put("blob",cursor.getString(4)))
         }
     }
 
     fun field(id: String, column: String): String {
-        require(column in setOf("code", "manifest"))
+        require(column in setOf("code", "manifest", "source", "origin"))
         return readableDatabase.query("sources", arrayOf(column), "id = ?", arrayOf(id), null,null,null).use {
             require(it.moveToFirst()) { "音源未安装：$id" }
             it.getString(0)
@@ -83,9 +95,20 @@ internal class SourceStore(context: Context, database: String? = "sources.db") :
         return (0 until values.length()).mapTo(mutableSetOf()) { values.getString(it) }
     }
 
-    fun checkIdentity(candidate: SourceCandidate) {
-        readableDatabase.rawQuery("SELECT signer FROM sources WHERE id = ?", arrayOf(candidate.id)).use {
-            require(!it.moveToFirst() || it.getString(0) == candidate.signer) { "此身份已由其他安装来源使用" }
+    fun checkIdentity(candidate: SourceCandidate): JSONObject? {
+        return readableDatabase.rawQuery("SELECT signer, origin, manifest FROM sources WHERE id = ?", arrayOf(candidate.id)).use {
+            if (!it.moveToFirst()) return@use null
+            require(it.getString(0) == candidate.signer) { "此身份已由其他安装来源使用" }
+            if (candidate.signer.isEmpty()) require(candidate.origin == it.getString(1)) { "单文件安装来源不匹配" }
+            val old = JSONObject(it.getString(2))
+            if (candidate.signer.isNotEmpty()) {
+                val before = old.getString("version").split('.').map(String::toBigInteger)
+                val after = candidate.manifest.getString("version").split('.').map(String::toBigInteger)
+                val different = before.indices.firstOrNull { i -> before[i] != after[i] }
+                require(different == null || after[different] > before[different]) { "签名包版本低于已安装版本" }
+                if (different == null) require(field(candidate.id,"code") == candidate.code && old.toString() == candidate.manifest.toString()) { "相同版本的签名包内容已改变" }
+            }
+            old
         }
     }
 
@@ -97,6 +120,7 @@ internal class SourceStore(context: Context, database: String? = "sources.db") :
             db.replaceOrThrow("sources", null, ContentValues().apply {
                 put("id", candidate.id); put("manifest", candidate.manifest.toString())
                 put("code", candidate.code); put("signer", candidate.signer)
+                put("origin",candidate.origin); put("revision",candidate.commit); put("blob",candidate.blob); put("source",candidate.source)
             })
             db.setTransactionSuccessful()
         } finally { db.endTransaction() }

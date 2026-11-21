@@ -4,7 +4,19 @@ import React, {useEffect, useState} from 'react';
 import {Alert, Keyboard, ScrollView} from 'react-native';
 import {PageContainer, SettingItem} from '../components';
 import SongSearchResults from '../features/search/SongSearchResults';
-import {installSource, listSources, pickSource, type InstalledSource} from '../plugins/sources';
+import {
+  availableUpdate,
+  changes,
+  discover,
+  inspectRemote,
+  installSource,
+  listSources,
+  pickSource,
+  type Candidate,
+  type InstalledSource,
+} from '../plugins/sources';
+import type {RemoteSource} from '../plugins/github';
+import dialogs from '../native/dialogs';
 import type {ScreenProps} from '../navigation/types';
 import {errorMessage} from '../utils/types';
 
@@ -12,14 +24,52 @@ const report = (error: unknown) => Alert.alert('音源操作失败', errorMessag
 export default function Sources({navigation}: ScreenProps<'Sources'>) {
   const [sources, setSources] = useState<InstalledSource[]>([]);
   const [busy, setBusy] = useState(false);
+  const [updates, setUpdates] = useState<Record<string, RemoteSource | string>>({});
   useEffect(() => {
     listSources().then(setSources).catch(report);
   }, []);
-  async function choose() {
+  useEffect(() => {
+    let active = true;
+    async function check() {
+      setUpdates({});
+      for (const source of sources) {
+        if (!active) return;
+        let result: RemoteSource | string | undefined;
+        try {
+          result = await availableUpdate(source);
+        } catch (error) {
+          result = errorMessage(error);
+        }
+        if (active && result) {
+          const update = result;
+          setUpdates((previous) => ({...previous, [source.manifest.id]: update}));
+        }
+      }
+    }
+    void check();
+    return () => {
+      active = false;
+    };
+  }, [sources]);
+  async function github() {
+    const input = await dialogs.prompt('从 GitHub 安装', '仓库首页或 .ts 文件页', {});
+    if (input.action !== 'positive') return null;
+    const entries = await discover(input.text);
+    let entry = entries[0];
+    if (entries.length > 1) {
+      const result = await dialogs.showPicker('选择音源', null, {
+        items: entries.map((item, index) => ({label: item.name + ' · ' + item.version, index})),
+      });
+      if (result.action !== 'positive') return null;
+      entry = entries[result.selectedItem.index];
+    }
+    return inspectRemote(entry);
+  }
+  async function choose(load: () => Promise<Candidate | null>) {
     if (busy) return;
     setBusy(true);
     try {
-      const candidate = await pickSource();
+      const candidate = await load();
       if (!candidate) return;
       const {manifest, signer} = candidate;
       const approval = await new Promise<boolean>((resolve) =>
@@ -27,10 +77,28 @@ export default function Sources({navigation}: ScreenProps<'Sources'>) {
           '安装' + manifest.name,
           [
             manifest.id + ' · ' + manifest.version,
-            signer ? '签名 SHA-256\n' + signer : '本地 TypeScript 文件',
+            ...(candidate.origin ? [candidate.origin] : []),
+            signer ? '签名 SHA-256\n' + signer : 'TypeScript 单文件',
             '媒体域名\n' + (manifest.permissions.mediaHosts.join('\n') || '无'),
             ...(manifest.permissions.requestHosts?.length
               ? ['请求域名\n' + manifest.permissions.requestHosts.join('\n')]
+              : []),
+            ...(['mediaHosts', 'requestHosts'] as const).flatMap((key) => {
+              if (!candidate.previous) return [];
+              const added = manifest.permissions[key]?.filter(
+                (host) => !candidate.previous?.permissions[key]?.includes(host),
+              );
+              return added?.length
+                ? [
+                    (key === 'mediaHosts' ? '新增媒体权限' : '新增请求权限') +
+                      '\n' +
+                      added.join('\n'),
+                  ]
+                : [];
+            }),
+            ...(candidate.commit ? ['提交 ' + candidate.commit] : []),
+            ...(candidate.before !== undefined && candidate.after !== undefined
+              ? ['源码差异\n' + (changes(candidate.before, candidate.after) || '内容相同')]
               : []),
           ].join('\n\n'),
           [
@@ -53,16 +121,33 @@ export default function Sources({navigation}: ScreenProps<'Sources'>) {
   return (
     <PageContainer title="音源插件" goBack={navigation.goBack}>
       <ScrollView>
-        <SettingItem title={busy ? '正在导入…' : '导入音源'} onPress={choose} />
+        <SettingItem title={busy ? '正在导入…' : '导入音源'} onPress={() => choose(pickSource)} />
+        <SettingItem title="从 GitHub 安装" onPress={() => choose(github)} />
         {sources.map(({manifest}) => (
-          <SettingItem
-            key={manifest.id}
-            title={manifest.name}
-            subtitle={manifest.version}
-            onPress={() =>
-              navigation.navigate('SourceSearch', {id: manifest.id, name: manifest.name})
-            }
-          />
+          <React.Fragment key={manifest.id}>
+            <SettingItem
+              title={manifest.name}
+              subtitle={manifest.version}
+              onPress={() =>
+                navigation.navigate('SourceSearch', {id: manifest.id, name: manifest.name})
+              }
+            />
+            {updates[manifest.id] && (
+              <SettingItem
+                title={typeof updates[manifest.id] === 'string' ? '重新检查更新' : '查看更新'}
+                subtitle={
+                  typeof updates[manifest.id] === 'string'
+                    ? String(updates[manifest.id])
+                    : undefined
+                }
+                onPress={() => {
+                  const value = updates[manifest.id];
+                  if (typeof value === 'string') listSources().then(setSources).catch(report);
+                  else choose(() => inspectRemote(value, manifest.id));
+                }}
+              />
+            )}
+          </React.Fragment>
         ))}
       </ScrollView>
     </PageContainer>

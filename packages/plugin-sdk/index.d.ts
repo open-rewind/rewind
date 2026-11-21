@@ -4,6 +4,7 @@ export interface SourceManifest {
   readonly id: string;
   readonly name: string;
   readonly version: string;
+  readonly updateRepository?: string;
   readonly apiVersion: 1;
   readonly permissions: {
     readonly mediaHosts: readonly string[];

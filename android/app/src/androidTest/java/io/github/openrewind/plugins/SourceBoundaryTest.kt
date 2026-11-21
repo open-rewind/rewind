@@ -5,6 +5,9 @@ package io.github.openrewind.plugins
 import androidx.test.platform.app.InstrumentationRegistry
 import org.json.JSONArray
 import org.json.JSONObject
+import android.util.Base64
+import java.security.KeyPairGenerator
+import java.security.Signature
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertThrows
 import org.junit.Test
@@ -61,5 +64,22 @@ class SourceBoundaryTest {
             "exports.default = { async search(url, cursor, host) { const response = await host.get(url); return JSON.parse(response.text).full_name } }",
             "search", JSONArray().put(url), http.cancelled, http)
         assertEquals("\"open-rewind/rewind\"", result)
+    }
+
+    @Test fun changedPackageFailsSignatureVerificationAndKeepsInstalledVersion() {
+        val keys = KeyPairGenerator.getInstance("RSA").apply { initialize(2048) }.generateKeyPair()
+        fun encode(bytes: ByteArray) = Base64.encodeToString(bytes, Base64.NO_WRAP)
+        val declaration = JSONObject("""{"id":"test.signed","name":"测试","version":"1.0.0","apiVersion":1,"permissions":{"mediaHosts":[]}}""")
+        val payload = JSONObject().put("manifest", declaration).put("code", "exports.default={}").toString().toByteArray()
+        val signature = Signature.getInstance("SHA256withRSA").run { initSign(keys.private); update(payload); sign() }
+        val envelope = JSONObject().put("format",1).put("payload",encode(payload)).put("publicKey",encode(keys.public.encoded)).put("signature",encode(signature))
+        val candidate = SourceCandidate.signed(envelope.toString())
+        val store = SourceStore(InstrumentationRegistry.getInstrumentation().targetContext, database = null)
+        try {
+            store.install(candidate)
+            envelope.put("payload",encode(payload + 32.toByte()))
+            assertThrows(IllegalArgumentException::class.java) { SourceCandidate.signed(envelope.toString()) }
+            assertEquals(candidate.code,store.field(candidate.id,"code"))
+        } finally { store.close() }
     }
 }

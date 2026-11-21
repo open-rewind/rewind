@@ -12,6 +12,7 @@ import com.facebook.react.bridge.*
 import org.json.JSONArray
 import org.json.JSONObject
 import org.json.JSONTokener
+import okhttp3.Request
 import java.io.ByteArrayOutputStream
 import java.util.UUID
 import java.util.concurrent.ArrayBlockingQueue
@@ -24,6 +25,9 @@ internal class SourceModule(private val context: ReactApplicationContext) : Reac
     override fun getName() = "RewindSources"
     private val store = SourceStore(context)
     private val worker = ThreadPoolExecutor(1, 1, 0, TimeUnit.SECONDS, ArrayBlockingQueue<Runnable>(16))
+    private val downloads = ThreadPoolExecutor(1, 1, 0, TimeUnit.SECONDS, ArrayBlockingQueue<Runnable>(16))
+    private val github = SourceNetwork.client(setOf("api.github.com","github.com","raw.githubusercontent.com",
+        "release-assets.githubusercontent.com","objects.githubusercontent.com")).newBuilder().callTimeout(15, TimeUnit.SECONDS).build()
     private var pending: Pair<String, SourceCandidate>? = null
     private val calls = ConcurrentHashMap<String, SourceHttp>()
     private var picker: Promise? = null
@@ -48,9 +52,9 @@ internal class SourceModule(private val context: ReactApplicationContext) : Reac
         }
     }
 
-    private fun run(promise: Promise, block: () -> Any?) {
+    private fun run(promise: Promise, executor: ThreadPoolExecutor = worker, block: () -> Any?) {
         try {
-            worker.execute {
+            executor.execute {
                 try { promise.resolve(block()) }
                 catch (error: Exception) { promise.reject("E_SOURCE", error.message, error) }
             }
@@ -77,15 +81,46 @@ internal class SourceModule(private val context: ReactApplicationContext) : Reac
             }
             out.toString("UTF-8")
         }
+        prepare(name,text,"","","","")
+    }
+
+    @ReactMethod fun githubRead(url: String, raw: Boolean, promise: Promise) = run(promise, downloads) {
+        val accept = if (raw) "application/vnd.github.raw+json" else "application/json"
+        github.newCall(Request.Builder().url(url).header("Accept", accept).header("User-Agent","OpenRewind").build()).execute().use {
+            val body = requireNotNull(it.body).source()
+            require(!body.request(4L * 1024 * 1024 + 1)) { "GitHub 返回的文件超过 4 MiB" }
+            JSONObject().put("status",it.code).put("text",body.readUtf8()).toString()
+        }
+    }
+
+    @ReactMethod fun inspectRemote(name: String, text: String, origin: String, commit: String, blob: String,
+        expectedId: String, promise: Promise) = run(promise) { prepare(name,text,origin,commit,blob,expectedId) }
+
+    private fun prepare(name: String, text: String, origin: String, revision: String, blob: String, expectedId: String): String {
         val candidate = when {
-            name.endsWith(".ts") -> SourceRuntime.compile(context, text).let { SourceCandidate(it.getJSONObject("manifest"), it.getString("code"), "") }
-            name.endsWith(".orp") -> SourceCandidate.signed(text)
+            name.endsWith(".ts") -> {
+                require(text.toByteArray().size <= 1024*1024) { "音源源码超过 1 MiB" }
+                val payload = SourceRuntime.compile(context,text)
+                SourceCandidate(payload.getJSONObject("manifest"),payload.getString("code"),"",origin,revision,blob,text)
+            }
+            name.endsWith(".orp") -> SourceCandidate.signed(text).let {
+                it.copy(origin = origin.ifEmpty { it.manifest.optString("updateRepository").lowercase() })
+            }
             else -> error("请选择 .ts 或 .orp 文件")
         }
-        store.checkIdentity(candidate)
+        require(expectedId.isEmpty() || candidate.id == expectedId) { "更新包与目标音源身份不符" }
+        val previous = store.checkIdentity(candidate)
         val token = UUID.randomUUID().toString()
         pending = token to candidate
-        candidate.summary().put("token", token).toString()
+        return candidate.summary().put("token", token).apply {
+            if (previous != null) {
+                put("previous",previous)
+                if (candidate.signer.isEmpty()) {
+                    put("before",store.field(candidate.id,"source"))
+                    put("after",candidate.source)
+                }
+            }
+        }.toString()
     }
 
     @ReactMethod fun install(token: String, promise: Promise) = run(promise) {
@@ -130,6 +165,7 @@ internal class SourceModule(private val context: ReactApplicationContext) : Reac
         context.removeActivityEventListener(listener)
         calls.values.forEach { it.cancel() }
         worker.shutdown()
+        downloads.shutdown()
         super.invalidate()
     }
 }
