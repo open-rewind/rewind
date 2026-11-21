@@ -1,4 +1,4 @@
-import providers from './providers';
+import providers, {isPluginProvider} from './providers';
 import artwork from './artistInfo';
 import type {ArtworkSize, TrackFields} from './track';
 import type {Provider} from './providers';
@@ -40,5 +40,6 @@ export function getTrackKey(song: TrackFields, api: Provider = getApi(song)) {
 }
 
 export function getImg(song: TrackFields, size: ArtworkSize, api: Provider) {
+  if (isPluginProvider(api)) return '';
   return artwork[api](song, size) || 'https://s1.ax1x.com/2020/04/01/G8Tdx0.png';
 }

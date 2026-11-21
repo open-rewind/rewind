@@ -307,7 +307,7 @@ class AlbumPage extends React.PureComponent<
     const params = this.props.route.params;
     if (params) {
       const {item, api} = params;
-      if (api && api !== 'local') {
+      if (api === 'qqMusic' || api === 'netEase') {
         this.setState({
           api,
         });

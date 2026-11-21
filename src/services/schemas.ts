@@ -37,7 +37,9 @@ export const album = z.looseObject({
 });
 const trackAlbum = z.extend(album, {name: z.optional(z.nullable(z.string()))});
 export const track = z.looseObject({
-  api: z.optional(z.enum(['netEase', 'qqMusic', 'local'])),
+  api: z.optional(
+    z.union([z.enum(['netEase', 'qqMusic', 'local']), z.templateLiteral(['plugin:', z.string()])]),
+  ),
   id: z.optional(id),
   mid: string,
   songmid: string,

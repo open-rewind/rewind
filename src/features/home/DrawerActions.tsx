@@ -12,6 +12,7 @@ import * as events from '../../events/index';
 import type {Subscription} from '../../events/Emitter';
 import {errorMessage} from '../../utils/types';
 interface Props {
+  plugins(): void;
   envelop(): void;
   about(): void;
   settings(): void;
@@ -51,6 +52,9 @@ class DrawerActions extends React.PureComponent<Props, {netEaseLogined: boolean}
     const props = this.props;
     const {envelop, about, settings, update, timer, cloud, feature} = props;
     switch (e.name) {
+      case '音源插件':
+        props.plugins();
+        break;
       case locales.INBOX:
         envelop();
         break;

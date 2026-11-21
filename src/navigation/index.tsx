@@ -3,6 +3,7 @@ import {NavigationContainer, DarkTheme} from '@react-navigation/native';
 import {createNativeStackNavigator} from '@react-navigation/native-stack';
 import {navigationRef} from '../utils/universalNavigator';
 import Home from '../screens/Home';
+import Sources, {SourceSearch} from '../screens/Sources';
 import Skin from '../screens/Skin';
 import About from '../screens/About';
 import SearchPage from '../screens/SearchPage';
@@ -67,6 +68,8 @@ export default function Navigation({
         }}
       >
         <Stack.Screen name="Home" component={Home} />
+        <Stack.Screen name="Sources" component={Sources} />
+        <Stack.Screen name="SourceSearch" component={SourceSearch} />
         <Stack.Screen name="Skin" component={Skin} />
         <Stack.Screen name="About" component={About} />
         <Stack.Screen name="SearchPage" component={SearchPage} />

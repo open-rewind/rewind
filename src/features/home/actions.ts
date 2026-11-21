@@ -20,6 +20,10 @@ const f = [
     },
   },
   {
+    name: '音源插件',
+    icon: {name: icons.MAGNIFY},
+  },
+  {
     name: locales.FEATURE,
     icon: {
       name: icons.FLASK_EMPTY_OUTLINE,

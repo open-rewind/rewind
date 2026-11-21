@@ -3,7 +3,7 @@ import {insertTracks, playTracks} from '../player/commands';
 import SongRow from '../features/tracks/SongRow';
 import type {Navigation} from '../navigation/types';
 import type {TrackFields} from '../services/track';
-import type {Provider} from '../services/providers';
+import type {BuiltinProvider as Provider} from '../services/providers';
 import type {ProviderTracks, SelectedIndices} from '../features/library/HistorySelection';
 import {toast} from '../native/toast';
 import {errorMessage} from '../utils/types';

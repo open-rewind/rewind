@@ -1,4 +1,4 @@
-import {showTrackDetails} from '../../modals/commands';
+import {collectTracks, showTrackDetails} from '../../modals/commands';
 import SongRow from '../tracks/SongRow';
 import React from 'react';
 import {StyleSheet, View} from 'react-native';
@@ -12,11 +12,11 @@ import {getAlias} from '../../services/trackFields';
 
 import {playTracks, insertTracks} from '../../player/commands';
 import type {DisplayTrack} from '../../services/track';
-import type {OnlineProvider} from '../../services/providers';
+import {isPluginProvider, type OnlineProvider, type PluginProvider} from '../../services/providers';
 import type {QQSearchCursor} from '../../services/qqmusic/search';
 interface Props {
   search: string;
-  api: OnlineProvider;
+  api: OnlineProvider | PluginProvider;
 }
 interface State {
   tracks: DisplayTrack[];
@@ -31,7 +31,8 @@ export default class SongSearchResults extends React.PureComponent<Props, State>
   requestId = 0;
   offset = 0;
   pending = false;
-  cursor?: QQSearchCursor;
+  cursor?: QQSearchCursor | string;
+  cancellation?: AbortController;
 
   componentDidMount() {
     this.search();
@@ -42,10 +43,13 @@ export default class SongSearchResults extends React.PureComponent<Props, State>
   }
 
   componentWillUnmount() {
+    this.cancellation?.abort();
     this.requestId++;
   }
 
   search = () => {
+    this.cancellation?.abort();
+    this.cancellation = new AbortController();
     const requestId = ++this.requestId;
     this.offset = 0;
     this.cursor = undefined;
@@ -60,6 +64,7 @@ export default class SongSearchResults extends React.PureComponent<Props, State>
     const {search: query, api} = this.props;
     try {
       const result = await searchSongs({
+        signal: this.cancellation?.signal,
         query,
         api,
         offset: this.offset,
@@ -123,7 +128,11 @@ export default class SongSearchResults extends React.PureComponent<Props, State>
         round
         alias={getAlias(track.source)}
         onPress={() => this.play(track, row)}
-        detail={() => showTrackDetails({song: track.source, index: row, api: track.api})}
+        detail={() =>
+          isPluginProvider(track.api)
+            ? collectTracks({song: track.source, api: track.api})
+            : showTrackDetails({song: track.source, index: row, api: track.api})
+        }
         addToQueue={() => insertTracks({tracks: [track.source], api: track.api})}
       />
     );

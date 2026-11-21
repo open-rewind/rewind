@@ -90,6 +90,7 @@ export default class PlayerController extends React.PureComponent<PlayerProps, P
   restoreRequest: number | null = null;
   resumeAfterFocus = false;
   playbackRequest = 0;
+  private resolution?: AbortController;
   audioFocusType: string | null = null;
   state: PlayerState = {
     url: '',
@@ -174,6 +175,7 @@ export default class PlayerController extends React.PureComponent<PlayerProps, P
     }
   }
   componentWillUnmount() {
+    this.resolution?.abort();
     this.mounted = false;
     this.playbackRequest++;
     this.resources.cancelLyrics();
@@ -235,6 +237,7 @@ export default class PlayerController extends React.PureComponent<PlayerProps, P
     );
   };
   switchSong = () => {
+    this.resolution?.abort();
     this.resources.cancelLyrics();
     this.audio?.release();
     this.audio = null;
@@ -306,7 +309,7 @@ export default class PlayerController extends React.PureComponent<PlayerProps, P
       },
     );
     this.resources.loadLikes(song, api, request);
-    this.resources.loadLyrics(api, info, song);
+    if (!api.startsWith('plugin:')) this.resources.loadLyrics(api, info, song);
   };
   prepareMusic = async (
     command: {
@@ -323,7 +326,16 @@ export default class PlayerController extends React.PureComponent<PlayerProps, P
       else if (api === providers.local) {
         source = command.song.path;
         this.resources.loadArtwork(info.localAlbumId, command.song, request);
-      } else source = await trackUrl.getUrl(api, command, this.props.settings.defaultHighQuality);
+      } else {
+        this.resolution?.abort();
+        this.resolution = new AbortController();
+        source = await trackUrl.getUrl(
+          api,
+          command,
+          this.props.settings.defaultHighQuality,
+          this.resolution.signal,
+        );
+      }
       if (request !== this.playbackRequest) return;
       if (typeof source !== 'string' || !source) throw new Error('未取得可播放地址');
       this.preparePlay(source, request);

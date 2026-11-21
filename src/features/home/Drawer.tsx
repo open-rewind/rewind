@@ -32,6 +32,7 @@ class Drawer extends React.PureComponent<{navigation: Navigation}> {
             nativeOffset={this._nativeOffset}
           />
           <DrawerActions
+            plugins={() => navigation.navigate('Sources')}
             envelop={function () {
               return navigation.navigate('Msg');
             }}

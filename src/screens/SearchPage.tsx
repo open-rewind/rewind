@@ -120,7 +120,7 @@ export default class SearchPage extends React.PureComponent<ScreenProps<'SearchP
   };
   selectSuggestion = (item: SuggestionItem, section: SectionKey) => {
     if ('text' in item) {
-      if (item.api === 'local') return;
+      if (item.api !== 'qqMusic' && item.api !== 'netEase') return;
       this.setState(
         {
           text: item.text,

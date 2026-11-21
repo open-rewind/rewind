@@ -48,6 +48,7 @@ async function screen(
       getAlias: undefined,
     },
     '../../modals/commands': {
+      collectTracks: undefined,
       showTrackDetails: undefined,
     },
     '../../player/commands': {

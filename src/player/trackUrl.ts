@@ -1,4 +1,4 @@
-import providers from '../services/providers';
+import providers, {isPluginProvider} from '../services/providers';
 import {Netease, QQMusic, provider} from '../services';
 import type {TrackFields} from '../services/track';
 import type {Provider} from '../services/providers';
@@ -17,7 +17,17 @@ async function neteaseUrl(song: TrackFields, highQuality: boolean) {
 }
 
 export default {
-  async getUrl(api: Provider, {song}: {song: TrackFields}, highQuality = false) {
+  async getUrl(
+    api: Provider,
+    {song}: {song: TrackFields},
+    highQuality = false,
+    signal?: AbortSignal,
+  ) {
+    if (isPluginProvider(api)) {
+      const {resolveSource} = await import('../plugins/sources');
+      if (typeof song.id !== 'string') throw new Error('插件曲目缺少来源内标识');
+      return resolveSource(api, song.id, highQuality, signal);
+    }
     let primaryError;
     try {
       let url;

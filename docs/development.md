@@ -24,6 +24,19 @@ pnpm android:install:standalone
 
 Wrapper 的换行规则见 [.gitattributes](../.gitattributes)。`gradlew` 在 Git 中保留可执行权限。
 
+## 本地音源包
+
+在仓库根目录执行以下命令。两个输入文件分别是模板的 `source.ts` 和生成的 `.orp` 包。测试密钥、SDK 压缩包与签名包保存在忽略目录中。
+
+```sh
+mkdir -p .cache/plugins
+pnpm --filter @openrewind/plugin-sdk pack --pack-destination "$PWD/.cache/plugins"
+openssl genpkey -algorithm RSA -pkeyopt rsa_keygen_bits:2048 -out .cache/plugins/test.pem
+node packages/plugin-sdk/pack.mjs templates/music-source/source.ts .cache/plugins/source.orp .cache/plugins/test.pem
+```
+
+将两个文件放入 Android 的 Download 目录，经「音源插件」导入。同一身份的单文件与签名包可分别在两个全新应用数据目录中验收。覆盖安装会检查原签名指纹。首次 Android 构建需要下载 [CMake 配置](../android/app/src/main/jni/CMakeLists.txt) 固定的 QuickJS 源码。
+
 ## 覆盖安装与签名
 
 回听与原版倒带、旧开发包 `com.kuss.rewind.dev` 可并存。旧应用的本地歌单、设置和登录状态保存在各自的私有目录，首次安装回听时需重新登录。

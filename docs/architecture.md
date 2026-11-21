@@ -10,7 +10,13 @@
 
 Metro、React Native Gradle 插件和自动链接负责将声明的依赖纳入实际产物，避免兼容包固化第三方实现。应用使用新架构与 Hermes，自有原生模块通过互操作保留 JS 接口，支持业务与原生实现分开迁移。
 
-禁止重新引入兼容 ZIP、旧 Java/JNI 实现、自定义模块映射、专用 JS 打包、运行库注入或手工恢复 Babel 辅助函数及生成的异步状态机。业务逻辑使用显式导入、普通类和 async/await。图片使用 Metro 支持的静态资源导入。JS 注册入口只负责引导。[应用引导](../src/bootstrap/Root.tsx)先完成存储校验与迁移，再动态导入应用，防止业务模块提前读取数据。
+宿主应用继续使用 Metro，不引入兼容 ZIP、旧 Java/JNI 实现、自定义模块映射、运行库注入或手工恢复的 Babel 辅助函数及异步状态机。业务逻辑使用显式导入、普通类和 async/await。图片使用 Metro 支持的静态资源导入。JS 注册入口只负责引导。[应用引导](../src/bootstrap/Root.tsx)先完成存储校验与迁移，再动态导入应用，防止业务模块提前读取数据。
+
+### TypeScript 音源
+
+单文件导入在设备上解析字面量声明并转译源码，签名包在作者端打包。安装前展示身份、签名和媒体域名，签名包先验证签名。确认后，宿主在独立的 QuickJS 上下文检查音源入口，再用 SQLite 事务保存声明、签名指纹和编译结果。同 ID 覆盖安装须匹配原签名状态与指纹。插件列表直接读取静态声明。[安装与调用](../android/app/src/main/kotlin/io/github/openrewind/plugins/SourceModule.kt)
+
+搜索和地址解析每次创建独立的 QuickJS 上下文。脚本通过 JSON 收发参数和结果，无法访问 RN 原生模块、文件、全局 Cookie 或其他音源实例。宿主按当前音源的授权校验 HTTPS 媒体地址和每一跳重定向，并通过独立的 HTTP 客户端向 Media3 提供音频。歌单和队列以插件标识及来源内曲目 ID 定位歌曲，每次播放重新解析地址。[音源接口](../packages/plugin-sdk/index.d.ts) · [媒体授权](../android/app/src/main/kotlin/io/github/openrewind/plugins/PluginMedia.kt)
 
 ## 播放归属与生命周期
 
