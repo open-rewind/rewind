@@ -59,9 +59,13 @@ internal fun SourceStore.setEnabled(id: String, enabled: Boolean) = writableData
     require(db.update("sources", ContentValues().apply { put("enabled", if (enabled) 1 else 0) }, "id=? AND removing=0", arrayOf(id)) == 1)
 }
 
-internal fun SourceStore.beginRemoval(id: String, confirmed: List<String>) = writableDatabase.atomic {
+internal fun SourceStore.beginRemoval(id: String, confirmed: List<String>, extensionsOnly: Boolean = false) = writableDatabase.atomic {
     val plan = removalPlan(id)
     require(plan.isNotEmpty() && plan == confirmed) { "卸载范围已改变，请重新确认" }
+    if (extensionsOnly) {
+        require(plan.none { it in pendingRemoval() }) { "插件正在卸载" }
+        require(plan.all { field(it,"role") == "extension" }) { "卸载需要重启，请重新确认" }
+    }
     for (item in plan) writableDatabase.execSQL("UPDATE sources SET removing=1 WHERE id=?", arrayOf(item))
 }
 
@@ -70,6 +74,15 @@ internal fun SourceStore.pendingRemoval() = ids("SELECT id FROM sources WHERE re
 internal fun SourceStore.finishRemoval(confirmed: List<String>) = writableDatabase.atomic {
     require(pendingRemoval() == confirmed) { "待清理插件已改变" }
     writableDatabase.delete("sources", "removing=1", null)
+}
+
+// 页面扩展的持久资源均由 SQLite 外键管理，其他待卸载计划由启动恢复处理。
+internal fun SourceStore.finishExtensionRemoval(confirmed: List<String>) = writableDatabase.atomic {
+    for (id in confirmed) {
+        require(writableDatabase.delete("sources", "id=? AND role='extension' AND removing=1", arrayOf(id)) == 1) {
+            "待卸载的页面扩展已改变：$id"
+        }
+    }
 }
 
 /** owner 由宿主绑定。资源引用以外键保存，删除目标时保留其他条目的原有顺序。 */

@@ -161,6 +161,52 @@ class PluginDataTest {
         } finally { db.close(); context.deleteDatabase(name) }
     }
 
+    @Test fun extensionRemovalBlocksUpdatesAndRecoversWithoutClearingIndependentData() {
+        val database = "plugin-test-" + UUID.randomUUID() + ".db"
+        fun extension(id: String) = SourceCandidate(JSONObject()
+            .put("id", id).put("name",id).put("role","extension").put("version","1.0.0").put("apiVersion",2)
+            .put("pages",JSONArray().put(JSONObject().put("id","page").put("title","Page")))
+            .put("permissions",JSONObject().put("storage",true).put("mediaHosts",JSONArray())),
+            "exports.default={page(){ return {text:'page'} }}","ab".repeat(32))
+        val owner = extension("tests.station")
+        val independent = extension("tests.notes")
+        val legacy = candidate("tests.legacy")
+        var db = SourceStore(context,database)
+        fun write(id: String) = PluginData(db,id).access(JSONArray(listOf("storage","set","saved",id)))
+        fun read(id: String) = PluginData(db,id).access(JSONArray(listOf("storage","get","saved")))
+        val plan = listOf(owner.id)
+        try {
+            for (entry in listOf(owner,independent,legacy)) {
+                db.install(entry)
+                write(entry.id)
+            }
+            val dependent = candidate("tests.consumer",owner.id)
+            db.install(dependent)
+            assertThrows(IllegalArgumentException::class.java) {
+                db.beginRemoval(owner.id,db.removalPlan(owner.id),extensionsOnly = true)
+            }
+            assertEquals(owner.id,read(owner.id))
+            db.beginRemoval(dependent.id,listOf(dependent.id))
+            db.finishRemoval(listOf(dependent.id))
+
+            db.beginRemoval(owner.id,plan,extensionsOnly = true)
+            assertThrows(IllegalArgumentException::class.java) { db.install(owner) }
+            assertThrows(IllegalArgumentException::class.java) { write(owner.id) }
+            assertThrows(IllegalArgumentException::class.java) { db.finishExtensionRemoval(plan + legacy.id) }
+            assertEquals(plan,db.pendingRemoval())
+            db.close()
+            db = SourceStore(context,database)
+            db.finishRemoval(db.pendingRemoval())
+            db.install(owner)
+            assertEquals(JSONObject.NULL,read(owner.id))
+            assertEquals(independent.id,read(independent.id))
+            assertEquals(legacy.id,read(legacy.id))
+            db.beginRemoval(owner.id,plan,extensionsOnly = true)
+            db.finishExtensionRemoval(plan)
+            assertTrue(db.pendingRemoval().isEmpty())
+        } finally { db.close(); context.deleteDatabase(database) }
+    }
+
     @Test fun migrationBindsOriginalFingerprintAndClearsOnlySession() {
         val db = SourceStore(context,null)
         val signer = "ab".repeat(32)

@@ -81,6 +81,14 @@ internal class SourceModule(private val context: ReactApplicationContext) : Reac
         store.finishRemoval(ids(confirmed))
         null
     }
+    @ReactMethod fun beginExtensionRemoval(id: String, confirmed: String, promise: Promise) = run(promise) {
+        store.beginRemoval(id, ids(confirmed), extensionsOnly = true)
+        null
+    }
+    @ReactMethod fun finishExtensionRemoval(confirmed: String, promise: Promise) = run(promise) {
+        store.finishExtensionRemoval(ids(confirmed))
+        null
+    }
     @ReactMethod fun setEnabled(id: String, enabled: Boolean, promise: Promise) = run(promise) {
         store.setEnabled(id,enabled)
         null

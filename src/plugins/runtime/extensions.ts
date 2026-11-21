@@ -32,7 +32,21 @@ export class ExtensionRuntime {
   private transition = Promise.resolve();
 
   reconcile(manifests: readonly ExtensionManifest[]) {
-    const transition = this.transition.then(() => this.apply(manifests));
+    return this.schedule(() => this.apply(manifests));
+  }
+
+  withdraw(ids: readonly string[]) {
+    return this.schedule(() =>
+      this.apply(
+        [...this.installed.values()]
+          .map(({manifest}) => manifest)
+          .filter(({id}) => !ids.includes(id)),
+      ),
+    );
+  }
+
+  private schedule(apply: () => Promise<void>) {
+    const transition = this.transition.then(apply);
     this.transition = transition.catch(() => undefined);
     return transition;
   }

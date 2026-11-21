@@ -13,12 +13,15 @@ import type {SavedQueue, SearchHistoryEntry} from '../storage/models';
 import {sourceFilter} from './cleanup';
 import {registryChanged} from './registryEvents';
 import type {Provider} from '../services/providers';
+import {extensions} from './runtime/extensions';
 
 const native = NativeModules.RewindSources as {
   removalPlan(id: string): Promise<string>;
   beginRemoval(id: string, confirmed: string): Promise<void>;
   pendingRemoval(): Promise<string>;
   finishRemoval(confirmed: string): Promise<void>;
+  beginExtensionRemoval(id: string, confirmed: string): Promise<void>;
+  finishExtensionRemoval(confirmed: string): Promise<void>;
   setEnabled(id: string, enabled: boolean): Promise<void>;
 };
 export const removalPlan = async (id: string): Promise<string[]> =>
@@ -27,8 +30,26 @@ export const beginRemoval = (id: string, plan: string[]) =>
   native.beginRemoval(id, JSON.stringify(plan));
 export const setEnabled = (id: string, enabled: boolean) =>
   native.setEnabled(id, enabled).then(registryChanged);
-export const pendingRemoval = async (): Promise<string[]> =>
-  JSON.parse(await native.pendingRemoval());
+const liveRemoval = new Set<string>();
+export async function pendingRemoval(): Promise<string[]> {
+  const ids: string[] = JSON.parse(await native.pendingRemoval());
+  return ids.filter((id) => !liveRemoval.has(id));
+}
+
+export async function unloadExtensions(id: string, plan: string[]) {
+  if (plan.some((owner) => liveRemoval.has(owner))) throw new Error('插件正在卸载');
+  plan.forEach((owner) => liveRemoval.add(owner));
+  try {
+    const confirmed = JSON.stringify(plan);
+    await native.beginExtensionRemoval(id, confirmed);
+    const withdrawn = extensions.withdraw(plan);
+    registryChanged();
+    await withdrawn;
+    await native.finishExtensionRemoval(confirmed);
+  } finally {
+    plan.forEach((owner) => liveRemoval.delete(owner));
+  }
+}
 
 async function load<T>(key: string): Promise<T | undefined> {
   try {

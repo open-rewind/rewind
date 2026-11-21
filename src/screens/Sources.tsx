@@ -23,7 +23,7 @@ import {
 import type {RemoteSource} from '../plugins/github';
 import dialogs from '../native/dialogs';
 import restart from '../native/restart';
-import {setEnabled, beginRemoval, removalPlan} from '../plugins/removal';
+import {setEnabled, beginRemoval, removalPlan, unloadExtensions} from '../plugins/removal';
 import type {ScreenProps} from '../navigation/types';
 import {errorMessage} from '../utils/types';
 import SourceAccountPage from '../plugins/SourceAccountPage';
@@ -208,21 +208,29 @@ export default function Sources({navigation}: ScreenProps<'Sources'>) {
       return;
     }
     const plan = await removalPlan(id);
-    const affected = plan.map(
-      (target) => sources.find((s) => s.manifest.id === target)?.manifest.name || target,
-    );
+    const targets = plan.map((target) => sources.find((s) => s.manifest.id === target)?.manifest);
+    const live = plan.length > 0 && targets.every((manifest) => manifest?.role === 'extension');
+    const affected = targets.map((manifest, index) => manifest?.name ?? plan[index]);
     Alert.alert(
-      '卸载并重启应用',
-      affected.join('\n') + '\n\n这些插件的数据、账号会话及歌单和队列中的关联曲目将被删除。',
+      live ? '卸载页面扩展' : '卸载并重启应用',
+      affected.join('\n') +
+        '\n\n' +
+        (live
+          ? '这些页面扩展的私有数据和关联引用将被删除。'
+          : '这些插件的数据、账号会话及歌单和队列中的关联曲目将被删除。'),
       [
         {text: '取消'},
         {
           text: '卸载',
           style: 'destructive',
           onPress: () => {
-            beginRemoval(id, plan)
-              .then(() => restart.restart())
-              .catch(report);
+            if (live) {
+              unloadExtensions(id, plan).then(listSources).then(setSources).catch(report);
+            } else {
+              beginRemoval(id, plan)
+                .then(() => restart.restart())
+                .catch(report);
+            }
           },
         },
       ],

@@ -86,3 +86,23 @@ test('可选动作在相反加载顺序下按同一标识排序', async () => {
     await runtime.reconcile([]);
   }
 });
+
+test('注册过程中撤回拥有者时没有残留作用域或插槽动作', async () => {
+  const runtime = new ExtensionRuntime();
+  const target = {pluginId: station.id, pageId: 'stations', slotId: 'station-actions'};
+  const owner = {...station, pages: [{...station.pages[0], slots: [target.slotId]}]};
+  const contributor = {
+    ...station,
+    id: 'test.notes',
+    contributes: [{id: 'remember', title: 'Remember', target}],
+  };
+  const registering = runtime.reconcile([owner, contributor]);
+  const removing = runtime.withdraw([owner.id]);
+  await Promise.all([registering, removing]);
+  expect(runtime.manifest(owner.id)).toBeUndefined();
+  expect(runtime.actions(target)).toEqual([]);
+  expect(runtime.open(contributor).isCurrent()).toBe(true);
+  await runtime.reconcile([contributor, owner]);
+  expect(runtime.actions(target)).toHaveLength(1);
+  await runtime.reconcile([]);
+});
