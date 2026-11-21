@@ -5,7 +5,7 @@ import type {MusicSource, SourceManifest, SourceHost} from '../../packages/plugi
 export const manifest = {
   id: 'org.openrewind.netease',
   name: '网易云音乐',
-  version: '1.0.0',
+  version: '1.0.1',
   apiVersion: 1,
   pages: [{id: 'search', title: '网易云音乐搜索', view: 'search'}],
   updateRepository: 'https://github.com/open-rewind/rewind',
@@ -16,7 +16,12 @@ async function read<T>(host: SourceHost, path: string): Promise<T> {
   const result = await host.get('https://music.163.com' + path);
   if (result.status !== 200) throw new Error('网易云音乐 HTTP ' + result.status);
   const data = JSON.parse(result.text);
-  if (data.code !== 200) throw new Error('网易云音乐业务码 ' + data.code);
+  if (data.code !== 200)
+    throw new Error(
+      '网易云音乐业务码 ' +
+        data.code +
+        (typeof data.message === 'string' ? ' · ' + data.message : ''),
+    );
   return data;
 }
 type Song = {
