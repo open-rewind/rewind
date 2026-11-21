@@ -93,13 +93,41 @@ class PluginDataTest {
             db.install(second)
             assertEquals(first.id,db.active("queue"))
             db.selectRole(second.id)
-            val id = db.active("queue")!!
-            val args = JSONArray().put(JSONObject().put("keys",JSONArray(listOf("test:a","test:b","test:c"))))
-            assertEquals("[2,1,0]",SourceRuntime.call(db.field(id,"code"),"order",args,java.util.concurrent.atomic.AtomicBoolean(),role="queue"))
+            val input = JSONObject().put("keys",JSONArray(listOf("test:a","test:b","test:c")))
+            assertEquals("[2,1,0]",SourceRuntime.queueOrder(db,input))
             db.setEnabled(second.id,false)
             assertNull(db.active("queue"))
             db.selectRole(first.id)
             assertEquals(first.id,db.active("queue"))
+        } finally { db.close() }
+    }
+
+    @Test fun queueRetainsItsOwnReferencesWhenSwitchingRoles() {
+        val db = SourceStore(context, null)
+        val target = candidate("tests.track")
+        try {
+            db.install(target)
+            val code = """exports.default = {order(input,host){
+                if(Object.keys(host).sort().join(',') !== 'references,storage') throw Error('队列授权错误');
+                if(input.mode === 'random') host.references.set('queue',[{plugin:'tests.track',id:'track-1'}]);
+                return host.references.get('queue').some(item => item.id === 'track-1') ? [1,0] : [0,1];
+            }}"""
+            for (id in listOf("tests.queue-a","tests.queue-b")) {
+                val manifest = candidate(id).manifest.put("role","queue")
+                    .put("permissions", JSONObject().put("mediaHosts",JSONArray()).put("references",true))
+                db.install(SourceCandidate(manifest,code,""))
+            }
+            val input = JSONObject().put("keys",JSONArray(listOf("plugin:tests.track:track-1","plugin:tests.track:track-2")))
+                .put("mode","random").put("random",JSONArray(listOf(1,0)))
+            assertEquals("[1,0]",SourceRuntime.queueOrder(db,input))
+            input.put("mode","list")
+            db.selectRole("tests.queue-b")
+            assertEquals("[0,1]",SourceRuntime.queueOrder(db,input))
+            db.selectRole("tests.queue-a")
+            assertEquals("[1,0]",SourceRuntime.queueOrder(db,input))
+            db.beginRemoval(target.id, db.removalPlan(target.id))
+            db.finishRemoval(db.pendingRemoval())
+            assertEquals("[0,1]",SourceRuntime.queueOrder(db,input))
         } finally { db.close() }
     }
 

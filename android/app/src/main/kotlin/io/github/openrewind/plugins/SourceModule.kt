@@ -65,8 +65,7 @@ internal class SourceModule(private val context: ReactApplicationContext) : Reac
     @ReactMethod fun list(promise: Promise) = run(promise) { store.list().toString() }
     @ReactMethod fun selectRole(id: String, promise: Promise) = run(promise) { store.selectRole(id); null }
     @ReactMethod fun queueOrder(input: String, promise: Promise) = run(promise) {
-        val id = requireNotNull(store.active("queue")) { "请先启用并选择播放队列" }
-        SourceRuntime.call(store.field(id,"code"), "order", JSONArray().put(JSONObject(input)), AtomicBoolean(),role="queue")
+        SourceRuntime.queueOrder(store, JSONObject(input))
     }
     @ReactMethod fun removalPlan(id: String, promise: Promise) = run(promise) { JSONArray(store.removalPlan(id)).toString() }
     @ReactMethod fun pendingRemoval(promise: Promise) = run(promise) {

@@ -22,6 +22,12 @@ internal object SourceRuntime {
         return payload
     }
 
+    fun queueOrder(store: SourceStore, input: JSONObject): String {
+        val id = requireNotNull(store.active("queue")) { "请先启用并选择播放队列" }
+        val bridge = SourceHttp(PluginData(store, id))
+        return call(store.field(id, "code"), "order", JSONArray().put(input), bridge.cancelled, bridge, role = "queue")
+    }
+
     fun call(code: String, method: String?, args: JSONArray, cancelled: AtomicBoolean, http: SourceHttp? = null, role: String = "source", account: Boolean = false): String {
         val methods = when (role) {
             "queue" -> listOf("order")
@@ -31,6 +37,8 @@ internal object SourceRuntime {
         require(method == null || method in methods)
         val action = if (method == null) {
             "for(const name of ${JSONArray(methods)}) if(typeof source?.[name] !== 'function') throw Error('插件缺少入口 '+name); return true;"
+        } else if (role == "queue") {
+            "return JSON.stringify(await source.order(($args)[0], {storage:host.storage, references:host.references}));"
         } else {
             "const args = $args; return JSON.stringify(await source.$method(args[0], args[1], host));"
         }
@@ -62,6 +70,6 @@ internal object SourceRuntime {
               $action
             })()
         """.trimIndent()
-        return evaluate(script.toByteArray(), cancelled, if (http == null) 3_000 else 12_000, http).decodeToString()
+        return evaluate(script.toByteArray(), cancelled, if (http == null || role == "queue") 3_000 else 12_000, http).decodeToString()
     }
 }

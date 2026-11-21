@@ -69,9 +69,12 @@ export type SourceAccount =
 
 /** 返回所有下标的排列。队列可读取曲目标识，播放资源由宿主交给引擎。 */
 export interface QueuePlugin {
-  order(input: {
-    keys: readonly string[];
-    mode: 'list' | 'circulate' | 'random';
-    random: readonly number[];
-  }): number[];
+  order(
+    input: {
+      keys: readonly string[];
+      mode: 'list' | 'circulate' | 'random';
+      random: readonly number[];
+    },
+    host: Pick<SourceHost, 'storage' | 'references'>,
+  ): number[];
 }

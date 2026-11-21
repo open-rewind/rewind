@@ -40,7 +40,7 @@ GitHub 仓库入口读取最新发行记录中的 `openrewind-index.json`，索�
 
 本地播放随 APK 提供 Media3 引擎声明、基础播放器控件、歌单、队列及本地音源。空壳从插件注册表启动管理页面，选择引擎后再配置音频缓存。播放控制器只在队列与引擎均可用时挂载。歌单文件按活动歌单插件分开保存，官方歌单沿用原有文件路径。卸载时一并清理停用歌单中的跨插件曲目引用。[启动入口](../src/bootstrap/Root.tsx) · [随附插件目录](../plugins/catalog.json)
 
-应用通过已选队列插件的 `order` 入口计算播放顺序。入参包含曲目标识、播放模式和已协调的随机序列。宿主检查返回下标是否构成完整排列，播放器翻页、上一首、下一首和系统媒体指令共用该结果。安装其他队列后可在管理页切换，当前曲目与列表保留。[默认队列](../plugins/queue/source.ts) · [顺序校验](../src/plugins/queue.ts)
+应用通过已选队列插件的 `order` 入口计算播放顺序。入参包含曲目标识、播放模式和已协调的随机序列。队列可按声明读写自己的私有数据及有序资源引用。宿主检查返回下标是否构成完整排列，播放器翻页、上一首、下一首和系统媒体指令共用该结果。安装其他队列后可在管理页切换，当前曲目与列表保留。[默认队列](../plugins/queue/source.ts) · [顺序校验](../src/plugins/queue.ts)
 
 原生引擎以独立 Android 包运行 Media3 服务。宿主检查包签名、服务、接口及系统权限后展示授权。播放时授予活动引擎读取当前音频的 URI，切歌或切换引擎会撤回旧授权。系统媒体指令沿用宿主队列。系统卸载原生包后，宿主通过卸载广播及启动时核对包清单恢复依赖清理。[引擎发现与核验](../android/app/src/main/kotlin/io/github/openrewind/plugins/NativeEngines.kt) · [媒体读取授权](../android/app/src/main/kotlin/io/github/openrewind/plugins/EngineAudioProvider.kt) · [MIDI 引擎](../plugins/midi-engine/android/)
 
