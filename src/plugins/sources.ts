@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 import {NativeModules} from 'react-native';
 import * as z from 'zod/mini';
-import type {SourceManifest} from '../../packages/plugin-sdk';
+import type {ExtensionManifest, PluginManifest, SourceManifest} from '../../packages/plugin-sdk';
 import type {PluginProvider} from '../services/providers';
 import {discoverGithub, findGithubUpdate, readText, type RemoteSource} from './github';
 import {registryChanged} from './registryEvents';
@@ -35,7 +35,7 @@ const native = NativeModules.RewindSources as SourceModule;
 export interface InstalledSource {
   active: boolean;
   enabled: boolean;
-  manifest: SourceManifest;
+  manifest: PluginManifest;
   signer: string;
   origin: string;
   commit: string;
@@ -44,7 +44,7 @@ export interface InstalledSource {
 export interface Candidate extends Omit<InstalledSource, 'enabled' | 'active'> {
   token: string;
   migrationOrigin?: string;
-  previous?: SourceManifest;
+  previous?: PluginManifest;
   systemPermissions?: string[];
   before?: string;
   after?: string;
@@ -64,13 +64,13 @@ const page = z.object({
   cursor: z.optional(z.string().check(z.minLength(1))),
 });
 let nextRequest = 0;
-async function invoke(api: PluginProvider, method: string, args: unknown[], signal?: AbortSignal) {
+async function invoke(id: string, method: string, args: unknown[], signal?: AbortSignal) {
   const request = String(++nextRequest);
   const cancel = () => native.cancel(request);
   if (signal?.aborted) throw new Error('音源请求已取消');
   signal?.addEventListener('abort', cancel);
   try {
-    return await native.invoke(api.slice('plugin:'.length), method, JSON.stringify(args), request);
+    return await native.invoke(id, method, JSON.stringify(args), request);
   } finally {
     signal?.removeEventListener('abort', cancel);
   }
@@ -92,7 +92,7 @@ export async function sourceAccount(
   signal?: AbortSignal,
 ) {
   return accountResult.parse(
-    JSON.parse(await invoke(`plugin:${id}`, 'account', key ? [action, key] : [action], signal)),
+    JSON.parse(await invoke(id, 'account', key ? [action, key] : [action], signal)),
   );
 }
 export async function catalogSources(): Promise<SourceManifest[]> {
@@ -157,7 +157,14 @@ export async function searchSource(
   signal?: AbortSignal,
 ) {
   const data = page.parse(
-    JSON.parse(await invoke(api, 'search', cursor ? [query, cursor] : [query], signal)),
+    JSON.parse(
+      await invoke(
+        api.slice('plugin:'.length),
+        'search',
+        cursor ? [query, cursor] : [query],
+        signal,
+      ),
+    ),
   );
   return {
     cursor: data.cursor,
@@ -176,4 +183,17 @@ export const resolveSource = (
   id: string,
   quality: boolean,
   signal?: AbortSignal,
-) => invoke(api, 'resolve', [id, quality], signal);
+) => invoke(api.slice('plugin:'.length), 'resolve', [id, quality], signal);
+
+export const invokeExtension = (
+  manifest: ExtensionManifest,
+  pageId: string,
+  actionId: string | undefined,
+  signal: AbortSignal,
+) =>
+  invoke(
+    manifest.id,
+    actionId ? 'action' : 'page',
+    [actionId ? {pageId, actionId} : pageId, manifest.version],
+    signal,
+  );

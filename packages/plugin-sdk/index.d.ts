@@ -21,6 +21,50 @@ export interface SourceManifest {
   };
 }
 
+export interface ExtensionManifest {
+  readonly id: string;
+  readonly role: 'extension';
+  readonly name: string;
+  readonly version: string;
+  readonly updateRepository?: string;
+  readonly apiVersion: 2;
+  readonly requires?: never;
+  readonly permissions: Pick<SourceManifest['permissions'], 'storage' | 'requestHosts'> & {
+    readonly mediaHosts: readonly [];
+    readonly references?: never;
+    readonly session?: never;
+    readonly localAudio?: never;
+  };
+  readonly pages: readonly ExtensionPageDeclaration[];
+}
+
+export interface ExtensionPageDeclaration {
+  readonly id: string;
+  readonly title: string;
+  readonly actions?: readonly string[];
+}
+
+export interface ExtensionView {
+  text: string;
+  actions?: readonly {id: string; title: string}[];
+}
+
+export interface ExtensionHost {
+  get(url: string): ReturnType<SourceHost['get']>;
+  readonly storage: SourceHost['storage'];
+}
+
+/** 宿主在独立上下文中打开页面和分发动作。两次调用之间可通过已授权存储共享状态。 */
+export interface ExtensionPlugin {
+  page(pageId: string, host: ExtensionHost): ExtensionView | Promise<ExtensionView>;
+  action?(
+    input: {pageId: string; actionId: string},
+    host: ExtensionHost,
+  ): ExtensionView | Promise<ExtensionView>;
+}
+
+export type PluginManifest = SourceManifest | ExtensionManifest;
+
 export interface SourceTrack {
   id: string;
   title: string;

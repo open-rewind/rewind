@@ -1,10 +1,18 @@
 // Copyright 2026 Sanjeever
 // SPDX-License-Identifier: GPL-3.0-only
-import type {SourceManifest} from '../../packages/plugin-sdk';
-import type {Navigation} from '../navigation/types';
+import type {PluginManifest} from '../../packages/plugin-sdk';
+import type {AppRoutes, Navigation} from '../navigation/types';
 import dialogs from '../native/dialogs';
 
-export function sourcePages(manifest: SourceManifest) {
+export function sourcePages(manifest: PluginManifest): AppRoutes['SourceSearch'][] {
+  if (manifest.role === 'extension') {
+    return manifest.pages.map(({id, title}) => ({
+      id: manifest.id,
+      pageId: id,
+      name: title,
+      view: 'custom',
+    }));
+  }
   const pages = manifest.pages?.length
     ? manifest.pages
     : [{title: manifest.name, view: 'search' as const}];

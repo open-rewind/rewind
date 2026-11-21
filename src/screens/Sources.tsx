@@ -28,6 +28,7 @@ import type {ScreenProps} from '../navigation/types';
 import {errorMessage} from '../utils/types';
 import SourceAccountPage from '../plugins/SourceAccountPage';
 import {openSourcePage, sourcePages} from '../plugins/pages';
+import ExtensionPage from '../plugins/runtime/ExtensionPage';
 
 const report = (error: unknown) => Alert.alert('音源操作失败', errorMessage(error));
 const roles = {
@@ -36,6 +37,7 @@ const roles = {
   engine: '播放引擎',
   player: '播放界面',
   playlist: '歌单',
+  extension: '页面扩展',
 } as const;
 export default function Sources({navigation}: ScreenProps<'Sources'>) {
   const [sources, setSources] = useState<InstalledSource[]>([]);
@@ -118,7 +120,7 @@ export default function Sources({navigation}: ScreenProps<'Sources'>) {
             ...(candidate.migrationOrigin
               ? ['原来源\n' + candidate.migrationOrigin, '迁移后保留歌单与依赖，账号需要重新授权。']
               : []),
-            ...(manifest.migrationSignerSha256 && !signer
+            ...(manifest.role !== 'extension' && manifest.migrationSignerSha256 && !signer
               ? ['允许迁移至公钥 SHA-256\n' + manifest.migrationSignerSha256]
               : []),
             signer
@@ -132,8 +134,10 @@ export default function Sources({navigation}: ScreenProps<'Sources'>) {
               : []),
             ...(['mediaHosts', 'requestHosts'] as const).flatMap((key) => {
               if (!candidate.previous) return [];
+              const previousHosts: readonly string[] | undefined =
+                candidate.previous.permissions[key];
               const added = manifest.permissions[key]?.filter(
-                (host) => !candidate.previous?.permissions[key]?.includes(host),
+                (host) => !previousHosts?.includes(host),
               );
               return added?.length
                 ? [
@@ -185,7 +189,7 @@ export default function Sources({navigation}: ScreenProps<'Sources'>) {
     const role = source.manifest.role || 'source';
     const selection = await dialogs.showPicker(name, null, {
       items: [
-        ...(source.enabled && !source.active && role !== 'source'
+        ...(source.enabled && !source.active && role !== 'source' && role !== 'extension'
           ? [{label: '设为当前' + roles[role], action: 'select'}]
           : []),
         {label: source.enabled ? '停用插件' : '启用插件', action: 'toggle'},
@@ -245,7 +249,8 @@ export default function Sources({navigation}: ScreenProps<'Sources'>) {
                       : manifest.version + ' · 已停用'
                 }
                 onPress={() =>
-                  enabled && (manifest.role || 'source') === 'source'
+                  enabled &&
+                  (!manifest.role || manifest.role === 'source' || manifest.role === 'extension')
                     ? openSourcePage(navigation, sourcePages(manifest)).catch(report)
                     : manage(source).catch(report)
                 }
@@ -280,6 +285,9 @@ export default function Sources({navigation}: ScreenProps<'Sources'>) {
 export function SourceSearch({route, navigation}: ScreenProps<'SourceSearch'>) {
   const [text, edit] = useState('');
   const [query, submit] = useState('');
+  if (route.params.view === 'custom') {
+    return <ExtensionPage params={route.params} goBack={navigation.goBack} />;
+  }
   if (route.params.view === 'account')
     return (
       <SourceAccountPage

@@ -62,6 +62,7 @@ internal class SourceHttp(private val data: PluginData? = null, private val libr
     fun allow(hosts: Set<String>) { client = SourceNetwork.client(hosts) }
     fun storage(input: ByteArray): ByteArray {
         val response = try {
+            check(!cancelled.get()) { "请求已取消" }
             val args = org.json.JSONArray(input.decodeToString())
             val value = if (args.getString(0) == "localAudio") requireNotNull(library).search(args)
                 else requireNotNull(data) { "未授权插件存储" }.access(args)

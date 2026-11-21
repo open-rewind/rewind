@@ -20,6 +20,9 @@ internal data class SourceCandidate(val manifest: JSONObject, val code: String, 
     val origin: String = "", val commit: String = "", val blob: String = "", val source: String = "") {
     val id = manifest.getString("id")
     val role = manifest.optString("role","source")
+    val hasActions = manifest.optJSONArray("pages")?.let { pages ->
+        (0 until pages.length()).any { (pages.getJSONObject(it).optJSONArray("actions")?.length() ?: 0) > 0 }
+    } ?: false
     val hasAccount = manifest.optJSONArray("pages")?.let { pages ->
         (0 until pages.length()).any { pages.getJSONObject(it).optString("view") == "account" }
     } ?: false
@@ -27,13 +30,19 @@ internal data class SourceCandidate(val manifest: JSONObject, val code: String, 
         require(code.toByteArray().size <= 1024 * 1024) { "编译结果超过 1 MiB" }
         require(manifest.keys().asSequence().all { it in setOf("id","role","component","name","apiVersion","version","permissions","updateRepository","requires","migrationSignerSha256","pages") }) { "不支持的声明字段" }
         val component = when (role) {
-            "source","queue" -> ""
+            "source","queue","extension" -> ""
             "engine" -> if (origin.startsWith("android-engine:") && signer.isNotEmpty()) "native-media3" else "media3"
             "player" -> "player-controls"
             "playlist" -> "local-playlists"
             else -> error("未知插件角色")
         }
         require(manifest.optString("component") == component) { "插件组件与角色不匹配" }
+        val extension = role == "extension"
+        require(manifest.get("apiVersion") == if (extension) 2 else 1) { "插件接口版本不兼容" }
+        if (extension) {
+            require(signer.isNotEmpty() && !manifest.has("requires") && !manifest.has("migrationSignerSha256")) { "页面扩展需要独立签名包" }
+            require(manifest.getJSONArray("pages").length() in 1..16) { "页面扩展须声明 1 至 16 个页面" }
+        }
         if (manifest.has("pages")) {
             val pages = manifest.getJSONArray("pages")
             val ids = mutableSetOf<String>()
@@ -41,20 +50,36 @@ internal data class SourceCandidate(val manifest: JSONObject, val code: String, 
             for (i in 0 until pages.length()) {
                 val page = pages.getJSONObject(i)
                 require(page.getString("id").matches(Regex("[a-z][a-z0-9-]{0,63}")) && ids.add(page.getString("id"))) { "无效的页面标识" }
-                require(page.getString("title").isNotBlank() && page.getString("title").length <= 64)
-                require(page.getString("view") in setOf("search","library","account")) { "不支持的页面类型" }
+                val title = page.get("title")
+                require(title is String && title.isNotBlank() && title.length <= 64) { "无效的页面标题" }
+                if (extension) {
+                    require(page.keys().asSequence().all { it in setOf("id", "title", "actions") }) { "未知页面字段" }
+                    if (page.has("actions")) {
+                        val actions = page.getJSONArray("actions")
+                        val actionIds = mutableSetOf<String>()
+                        require(actions.length() <= 16) { "页面操作过多" }
+                        for (j in 0 until actions.length()) {
+                            val action = actions.get(j)
+                            require(action is String && action.matches(Regex("[a-z][a-z0-9-]{0,63}")) && actionIds.add(action)) { "无效的操作标识" }
+                        }
+                    }
+                } else {
+                    require(page.getString("view") in setOf("search","library","account")) { "不支持的页面类型" }
+                }
             }
         }
         if (manifest.has("migrationSignerSha256")) require(manifest.getString("migrationSignerSha256").matches(Regex("[0-9a-f]{64}"))) { "迁移公钥指纹无效" }
         if (manifest.has("requires")) require(manifest.getJSONArray("requires").length() <= 64) { "插件依赖过多" }
         if (manifest.has("updateRepository")) require(manifest.getString("updateRepository").matches(Regex("https://github\\.com/[A-Za-z0-9_-]+/[A-Za-z0-9_.-]+"))) { "无效的更新仓库" }
-        require(manifest.get("apiVersion") == 1) { "音源接口版本不兼容" }
         require(id.matches(Regex("[a-z][a-z0-9-]*(\\.[a-z][a-z0-9-]*)+")) && id.length <= 128) { "无效的音源标识" }
         require(manifest.get("name") is String && manifest.getString("name").isNotBlank() && manifest.getString("name").length <= 100)
         require(manifest.getString("version").matches(Regex("[0-9]+\\.[0-9]+\\.[0-9]+"))) { "无效的音源版本" }
         val permissions = manifest.getJSONObject("permissions")
         require(!hasAccount || permissions.opt("session") == true) { "账号页面需要会话授权" }
-        if (role != "source") {
+        if (extension) {
+            require(permissions.keys().asSequence().all { it in setOf("storage", "requestHosts", "mediaHosts") }
+                && permissions.getJSONArray("mediaHosts").length() == 0) { "页面扩展申请了不支持的权限" }
+        } else if (role != "source") {
             require(!manifest.has("pages") && permissions.getJSONArray("mediaHosts").length() == 0 && !permissions.has("requestHosts")
                 && !permissions.has("localAudio") && !permissions.has("session")) { "此角色仅可处理资源引用及私有数据" }
         }
@@ -127,7 +152,7 @@ internal class SourceStore(context: Context, database: String? = "sources.db") :
     fun selectRole(id: String) = writableDatabase.atomic {
         requireActive(id)
         val role = field(id,"role")
-        require(role != "source") { "此插件无需全局选择" }
+        require(role != "source" && role != "extension") { "此插件无需全局选择" }
         writableDatabase.execSQL("INSERT OR REPLACE INTO active_roles(role,plugin) VALUES(?,?)", arrayOf(role,id))
     }
 
@@ -215,7 +240,7 @@ internal class SourceStore(context: Context, database: String? = "sources.db") :
                 put("origin",candidate.origin); put("revision",candidate.commit); put("blob",candidate.blob); put("source",candidate.source)
             }
             if (db.update("sources",values,"id=?",arrayOf(candidate.id)) == 0) db.insertOrThrow("sources",null,values)
-            if (previous == null && candidate.role != "source" && active(candidate.role) == null) selectRole(candidate.id)
+            if (previous == null && candidate.role !in setOf("source", "extension") && active(candidate.role) == null) selectRole(candidate.id)
             db.delete("plugin_deps","owner=?", arrayOf(candidate.id))
             for (target in dependencies(candidate))
                 db.execSQL("INSERT INTO plugin_deps(owner,target) VALUES(?,?)", arrayOf(candidate.id,target))

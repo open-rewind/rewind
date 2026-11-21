@@ -184,7 +184,8 @@ internal class SourceModule(private val context: ReactApplicationContext) : Reac
             val actual = NativeEngines(context).inspect(candidate.id)
             require(actual.origin == candidate.origin && actual.manifest.toString() == candidate.manifest.toString() &&
                 actual.signer == candidate.signer && actual.code == candidate.code) { "Android 引擎已改变，请重新确认" }
-        } else SourceRuntime.call(candidate.code, null, JSONArray(), AtomicBoolean(),role=candidate.role,account=candidate.hasAccount)
+        } else SourceRuntime.call(candidate.code, null, JSONArray(), AtomicBoolean(),role=candidate.role,
+            account=candidate.hasAccount,actions=candidate.hasActions)
         store.install(candidate,migrate)
         null
     }
@@ -203,16 +204,22 @@ internal class SourceModule(private val context: ReactApplicationContext) : Reac
             worker.execute {
                 try {
                     check(!cancelled.get()) { "音源请求已取消" }
-                    require(store.field(id,"role") == "source") { "此插件不是音源" }
+                    val role = store.field(id,"role")
+                    require(role == "source" || role == "extension") { "插件不支持此入口" }
                     val start = SystemClock.elapsedRealtime()
                     val hosts = store.hosts(id, "requestHosts")
                     if (hosts.isNotEmpty()) http.allow(hosts)
                     val account = method == "account"
+                    val argsArray = JSONArray(args)
+                    val hasActions = if (role == "extension") {
+                        extensionCall(JSONObject(store.field(id,"manifest")), method, argsArray)
+                    } else false
                     if (account) {
                         val pages = JSONObject(store.field(id,"manifest")).optJSONArray("pages") ?: JSONArray()
                         require((0 until pages.length()).any { pages.getJSONObject(it).getString("view") == "account" }) { "音源未声明账号页面" }
                     }
-                    val result = SourceRuntime.call(store.field(id, "code"), method, JSONArray(args), cancelled, http,account=account)
+                    val result = SourceRuntime.call(store.field(id, "code"), method, argsArray, cancelled, http,
+                        role=role,account=account,actions=hasActions)
                     if (account) JSONObject(result).optString("url").takeIf { it.isNotEmpty() }?.let { SourceNetwork.authorize(hosts,it.toHttpUrl()) }
                     Log.i("RewindSource", "cachedCallMs=${SystemClock.elapsedRealtime()-start} method=$method")
                     check(!cancelled.get()) { "音源请求已取消" }
@@ -221,13 +228,29 @@ internal class SourceModule(private val context: ReactApplicationContext) : Reac
                         PluginMedia.location(store, id, url)
                     } else result
                     promise.resolve(output)
-                } catch (error: Exception) { promise.reject("E_SOURCE", error.message, error) }
+                } catch (error: Exception) {
+                    promise.reject("E_SOURCE", "$id/$method: ${error.message}", error)
+                }
                 finally { calls.remove(request) }
             }
         } catch (error: java.util.concurrent.RejectedExecutionException) {
             calls.remove(request)
             promise.reject("E_SOURCE_BUSY", "音源任务繁忙", error)
         }
+    }
+
+    private fun extensionCall(manifest: JSONObject, method: String, args: JSONArray): Boolean {
+        require(method == "page" || method == "action") { "未知页面入口" }
+        require(args.length() == 2 && args.get(1) == manifest.getString("version")) { "页面版本已改变" }
+        val action = if (method == "action") args.getJSONObject(0) else null
+        val pageId = if (action != null) action.get("pageId") else args.get(0)
+        val pages = manifest.getJSONArray("pages")
+        val page = (0 until pages.length()).map(pages::getJSONObject).firstOrNull { it.getString("id") == pageId }
+            ?: error("页面未声明")
+        if (action == null) return false
+        val actions = page.optJSONArray("actions") ?: JSONArray()
+        require((0 until actions.length()).any { actions.getString(it) == action.get("actionId") }) { "动作未声明" }
+        return true
     }
 
     @ReactMethod fun cancel(request: String) { calls[request]?.cancel() }

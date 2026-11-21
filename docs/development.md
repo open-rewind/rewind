@@ -46,6 +46,10 @@ node packages/plugin-sdk/pack.mjs templates/music-source/source.ts .cache/plugin
 
 [模板工作流](../templates/music-source/.github/workflows/plugin.yml)用于作者自己的仓库。推送与声明版本匹配的 `v` 前缀标签后，工作流使用仓库 secret `PLUGIN_SIGNING_KEY` 中的 PEM 私钥签名，并为该标签创建附带签名包和索引的 GitHub Release。
 
+### 页面扩展
+
+将[电台示例](../templates/extension/source.ts)复制到独立作者项目，安装本地打出的 SDK 压缩包和 TypeScript 5.9.3。使用 pnpm 11 时，安装 SDK 可对 esbuild 指定 `--allow-build=esbuild`。运行 `pnpm exec tsc --noEmit --strict --module nodenext source.ts`，再运行 `pnpm exec rewind-pack source.ts station.orp /绝对路径/test.pem`。从「插件管理 → 导入插件」安装签名包，点「独立电台」打开页面并收藏电台。关闭并重新打开页面可以读回收藏。升级时提高声明版本并复用签名密钥。
+
 ## 原生引擎验收
 
 在仓库根目录运行以下命令，为 ARM64 设备构建宿主、Android 仪器测试及独立的 MIDI 引擎 APK。

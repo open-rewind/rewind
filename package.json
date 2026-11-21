@@ -34,6 +34,7 @@
     "@react-navigation/native-stack": "7.21.0",
     "axios": "1.13.2",
     "base-64": "1.0.0",
+    "cordis": "4.0.0-rc.13",
     "dayjs": "1.11.19",
     "highlight-words-core": "1.2.3",
     "immer": "10.1.1",
@@ -64,6 +65,7 @@
   },
   "devDependencies": {
     "@babel/core": "7.26.10",
+    "@babel/plugin-transform-class-static-block": "7.29.7",
     "@jest/globals": "29.7.0",
     "@react-native-community/cli": "20.2.0",
     "@react-native-community/cli-platform-android": "20.2.0",

@@ -34,6 +34,8 @@ GitHub 仓库安装要求最新发行中的索引与签名包身份、版本一�
 
 首页按已启用音源的声明提供搜索、音乐库与账号入口。在本地歌单标签打开歌单或菜单时，无需执行在线音源或读取平台账号。选中已启用平台的歌单标签后，才读取平台缓存和加载账号歌单。[首页](../src/screens/Home.tsx) · [页面声明与导航](../src/plugins/pages.ts)
 
+签名的 v2 页面扩展用插件 ID 和页面 ID 寻址。宿主按需在 QuickJS 中执行页面及已声明的操作，校验结果后用原生控件显示文本和按钮。Hermes 中的 [Cordis 适配](../src/plugins/runtime/extensions.ts)试管扩展和页面实例，页面关闭或扩展换版时取消该实例的请求。持久数据沿用宿主绑定所有者的私有存储。
+
 本地音源凭插件授权和系统媒体权限读取 MediaStore，以媒体记录 ID 定位曲目。卸载音源保留设备音乐文件，重启后可从目录手动装回。[本地音源](../plugins/local/source.ts) · [本地音乐库](../android/app/src/main/kotlin/io/github/openrewind/plugins/LocalAudio.kt)
 
 [网易云音源](../plugins/netease/source.ts)使用独立的扫码会话申请播放授权并拒绝试听。[QQ 音源](../plugins/qqmusic/source.ts)以访客身份搜索与取流。平台歌单、综合搜索和收藏仍沿用各平台原有账号接口。

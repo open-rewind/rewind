@@ -65,6 +65,8 @@ SOFTWARE.
 
 音源运行库链接 [QuickJS](https://bellard.org/quickjs/) 的核心解释器，采用 [MIT 许可](LICENSES/QuickJS.txt)。Android 构建固定源码版本和摘要。设备端 TypeScript 编译器随附原包的许可及第三方声明。
 
+页面扩展作用域试用 [Cordis core](https://github.com/cordiverse/cordis/tree/bc9fae7a92de7f74417e54eaf3decdecf71f937a/packages/core)。Cordis、Cosmokit 和 Standard Schema 采用 MIT，许可正文分别见 [Cordis](LICENSES/Cordis.txt)、[Cosmokit](LICENSES/Cosmokit.txt)及 [Standard Schema](LICENSES/StandardSchema.txt)。Cordis 发布包的许可正文取自对应源码提交，另两份取自锁定的 npm 包。
+
 独立 MIDI 引擎引入 Media3 MIDI 解码模块，其 POM 列出 JSyn 运行时依赖。此次核对的两个组件 POM 均声明 Apache-2.0。构建来源见[引擎依赖](plugins/midi-engine/android/build.gradle)和[对应的 JSyn 源码](https://github.com/philburk/jsyn/tree/3f6b44b853bccc0d2e3027104d575fcc5ccb6d4e)。
 
 宿主的 [Android 依赖](android/app/build.gradle)及已核对的发布材料如下。

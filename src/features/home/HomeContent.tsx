@@ -391,6 +391,7 @@ class Home extends React.PureComponent<
   hasProvider = (api: OnlineProvider) => hasBuiltinSource(this.context.sources, api);
   libraryPage = () => {
     for (const manifest of this.context.sources || []) {
+      if (manifest.role === 'extension') continue;
       const page = manifest.pages?.find(({view}) => view === 'library');
       if (page) return {id: manifest.id, name: page.title, view: page.view};
     }

@@ -8,6 +8,7 @@ import {activeComponents, ComponentsContext, type HostComponents} from '../plugi
 import {onRegistryChanged} from '../plugins/registryEvents';
 import {selectPlaylistOwner} from '../storage/playlistFiles';
 import {selectQueueOwner} from '../storage/lastQueue';
+import {extensions} from '../plugins/runtime/extensions';
 
 export default function Root() {
   const [App, setApp] = useState<ComponentType<{components?: HostComponents}> | null>(null);
@@ -28,8 +29,15 @@ export default function Root() {
         await applyDefaults();
         async function refresh() {
           const current = ++generation;
-          const next = activeComponents(await listSources());
+          const installed = await listSources();
           if (!active || generation !== current) return;
+          await extensions.reconcile(
+            installed.flatMap(({enabled, manifest}) =>
+              enabled && manifest.role === 'extension' ? [manifest] : [],
+            ),
+          );
+          if (!active || generation !== current) return;
+          const next = activeComponents(installed);
           selectPlaylistOwner(next.playlist);
           selectQueueOwner(next.queue);
           if (next.engine && configuredEngine !== next.engine) await configureAudioCache();
@@ -67,6 +75,7 @@ export default function Root() {
       subscription?.remove();
       foreground?.remove();
       removal?.remove();
+      void extensions.reconcile([]);
     };
   }, []);
   return (
