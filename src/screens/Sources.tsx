@@ -305,7 +305,13 @@ export function SourceSearch({route, navigation}: ScreenProps<'SourceSearch'>) {
   const [text, edit] = useState('');
   const [query, submit] = useState('');
   if (route.params.view === 'custom') {
-    return <ExtensionPage params={route.params} goBack={navigation.goBack} />;
+    return (
+      <ExtensionPage
+        params={route.params}
+        goBack={navigation.goBack}
+        open={(params) => navigation.push('SourceSearch', params)}
+      />
+    );
   }
   if (route.params.view === 'account')
     return (

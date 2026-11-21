@@ -140,7 +140,8 @@ internal data class SourceCandidate(val manifest: JSONObject, val code: String, 
                 val title = page.get("title")
                 require(title is String && title.isNotBlank() && title.length <= 64) { "无效的页面标题" }
                 if (extension) {
-                    require(page.keys().asSequence().all { it in setOf("id", "title", "actions", "slots") }) { "未知页面字段" }
+                    require(page.keys().asSequence().all { it in setOf("id", "title", "actions", "slots", "entry") }) { "未知页面字段" }
+                    require(!page.has("entry") || page.get("entry") is Boolean) { "页面入口须为布尔值" }
                     page.validateIds("actions")
                     page.extensionSlots()
                 } else {

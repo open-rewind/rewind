@@ -44,6 +44,8 @@ export interface ExtensionManifest {
 export interface ExtensionPageDeclaration {
   readonly id: string;
   readonly title: string;
+  /** 设为 false 时，页面可由同一扩展的列表导航打开。 */
+  readonly entry?: boolean;
   readonly actions?: readonly string[];
   /** 字符串声明沿用第 1 版插槽。 */
   readonly slots?: readonly (string | PageSlotDeclaration)[];
@@ -71,6 +73,19 @@ export interface PageSlotAction {
 export interface ExtensionView {
   text: string;
   actions?: readonly {id: string; title: string}[];
+  sections?: readonly ExtensionSection[];
+}
+
+export interface ExtensionSection {
+  id: string;
+  title: string;
+  links: readonly ExtensionPageLink[];
+}
+
+export interface ExtensionPageLink {
+  id: string;
+  title: string;
+  pageId: string;
 }
 
 export interface ExtensionHost {

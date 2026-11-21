@@ -1,7 +1,7 @@
 // Copyright 2026 Sanjeever
 // SPDX-License-Identifier: GPL-3.0-only
 import React, {useEffect, useRef, useState, useSyncExternalStore} from 'react';
-import {ActivityIndicator, ScrollView} from 'react-native';
+import {ActivityIndicator, SectionList, View} from 'react-native';
 import * as z from 'zod/mini';
 import type {
   ExtensionManifest,
@@ -14,24 +14,20 @@ import type {AppRoutes} from '../../navigation/types';
 import {errorMessage} from '../../utils/types';
 import {invokeExtension, invokeSlotAction} from '../sources';
 import {extensions, pageSlots, type InstalledSlotAction} from './extensions';
+import {parseExtensionView} from './view';
 
 type Params = Extract<AppRoutes['SourceSearch'], {view: 'custom'}>;
-const viewSchema = z.strictObject({
-  text: z.string().check(z.maxLength(8192)),
-  actions: z.optional(
-    z
-      .array(
-        z.strictObject({
-          id: z.string(),
-          title: z.string().check(z.minLength(1), z.maxLength(64)),
-        }),
-      )
-      .check(z.maxLength(16)),
-  ),
-});
 const actionResult = z.string().check(z.minLength(1), z.maxLength(8192));
 
-export default function ExtensionPage({params, goBack}: {params: Params; goBack(): void}) {
+export default function ExtensionPage({
+  params,
+  goBack,
+  open,
+}: {
+  params: Params;
+  goBack(): void;
+  open(params: Params): void;
+}) {
   useSyncExternalStore(extensions.subscribe, extensions.getRevision);
   const manifest = extensions.manifest(params.id);
   const page = manifest?.pages.find(({id}) => id === params.pageId);
@@ -42,6 +38,13 @@ export default function ExtensionPage({params, goBack}: {params: Params; goBack(
           key={manifest.id + '/' + manifest.version + '/' + page.id}
           manifest={manifest}
           page={page}
+          open={(pageId) => {
+            const current = extensions.manifest(params.id);
+            if (current !== manifest) return;
+            const destination = current.pages.find(({id}) => id === pageId);
+            if (destination)
+              open({id: current.id, pageId, name: destination.title, view: 'custom'});
+          }}
         />
       ) : (
         <Text>此页面已撤回</Text>
@@ -50,7 +53,15 @@ export default function ExtensionPage({params, goBack}: {params: Params; goBack(
   );
 }
 
-function PageBody({manifest, page}: {manifest: ExtensionManifest; page: ExtensionPageDeclaration}) {
+function PageBody({
+  manifest,
+  page,
+  open,
+}: {
+  manifest: ExtensionManifest;
+  page: ExtensionPageDeclaration;
+  open(pageId: string): void;
+}) {
   const [view, setView] = useState<ExtensionView>();
   const [feedback, setFeedback] = useState<{text: string; signal: AbortSignal}>();
   const [error, setError] = useState<string>();
@@ -94,12 +105,7 @@ function PageBody({manifest, page}: {manifest: ExtensionManifest; page: Extensio
             setFeedback({text: actionResult.parse(JSON.parse(result)), signal: contributed.signal});
             return;
           }
-          const next = viewSchema.parse(JSON.parse(result));
-          const ids = next.actions?.map(({id}) => id) ?? [];
-          if (new Set(ids).size !== ids.length || ids.some((id) => !page.actions?.includes(id))) {
-            throw new Error('页面返回了重复或未声明的动作');
-          }
-          setView(next);
+          setView(parseExtensionView(JSON.parse(result), manifest, page));
         })
         .catch((reason: unknown) => {
           if (acceptsResult()) setError(errorMessage(reason));
@@ -119,27 +125,42 @@ function PageBody({manifest, page}: {manifest: ExtensionManifest; page: Extensio
     };
   }, [manifest, page]);
   return (
-    <ScrollView contentContainerStyle={{paddingHorizontal: 16}}>
-      {view && <Text>{view.text}</Text>}
-      {busy && <ActivityIndicator />}
-      {error && <Text selectable>{error}</Text>}
-      {feedback && !feedback.signal.aborted && (
-        <Text accessibilityLiveRegion="polite">{feedback.text}</Text>
+    <SectionList
+      contentContainerStyle={{paddingHorizontal: 16}}
+      sections={view?.sections?.map(({id, title, links}) => ({key: id, title, data: links})) ?? []}
+      keyExtractor={({id}) => id}
+      renderSectionHeader={({section}) => (
+        <Text accessibilityRole="header" style={{fontSize: 16, marginTop: 12}}>
+          {section.title}
+        </Text>
       )}
-      {!busy && error && <SettingItem title="重新加载" onPress={() => run.current?.()} />}
-      {!busy &&
-        view?.actions?.map(({id, title}) => (
-          <SettingItem key={id} title={title} onPress={() => run.current?.(id)} />
-        ))}
-      {!busy &&
-        view &&
-        slotActions?.map((entry) => (
-          <SettingItem
-            key={entry.manifest.id + '/' + entry.action.id}
-            title={entry.action.title}
-            onPress={() => run.current?.(entry)}
-          />
-        ))}
-    </ScrollView>
+      renderItem={({item}) => (
+        <SettingItem title={item.title} showChevron onPress={() => open(item.pageId)} />
+      )}
+      ListHeaderComponent={
+        <View>
+          {view && <Text>{view.text}</Text>}
+          {busy && <ActivityIndicator />}
+          {error && <Text selectable>{error}</Text>}
+          {feedback && !feedback.signal.aborted && (
+            <Text accessibilityLiveRegion="polite">{feedback.text}</Text>
+          )}
+          {!busy && error && <SettingItem title="重新加载" onPress={() => run.current?.()} />}
+          {!busy &&
+            view?.actions?.map(({id, title}) => (
+              <SettingItem key={id} title={title} onPress={() => run.current?.(id)} />
+            ))}
+          {!busy &&
+            view &&
+            slotActions?.map((entry) => (
+              <SettingItem
+                key={entry.manifest.id + '/' + entry.action.id}
+                title={entry.action.title}
+                onPress={() => run.current?.(entry)}
+              />
+            ))}
+        </View>
+      }
+    />
   );
 }

@@ -6,12 +6,14 @@ import dialogs from '../native/dialogs';
 
 export function sourcePages(manifest: PluginManifest): AppRoutes['SourceSearch'][] {
   if (manifest.role === 'extension') {
-    return manifest.pages.map(({id, title}) => ({
-      id: manifest.id,
-      pageId: id,
-      name: title,
-      view: 'custom',
-    }));
+    return manifest.pages
+      .filter(({entry}) => entry !== false)
+      .map(({id, title}) => ({
+        id: manifest.id,
+        pageId: id,
+        name: title,
+        view: 'custom',
+      }));
   }
   const pages = manifest.pages?.length
     ? manifest.pages
