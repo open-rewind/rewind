@@ -17,6 +17,12 @@ object PlayerBridge {
     var closeController: (() -> Unit)? = null
     var stopService: (() -> Unit)? = null
 
+    fun engineDisconnected() {
+        val react = context ?: return
+        if (react.hasActiveReactInstance())
+            react.getJSModule(DeviceEventManagerModule.RCTDeviceEventEmitter::class.java).emit("rewind.engineDisconnected", null)
+    }
+
     fun playback(playing: Boolean) {
         val react = context ?: return
         if (react.hasActiveReactInstance()) {

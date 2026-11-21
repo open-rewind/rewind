@@ -26,6 +26,7 @@ export function isActiveQueue<
   return queue.songItem !== null && queue.api !== null && queue.playingIndex !== null;
 }
 export interface PlayerProps extends QueueSnapshot {
+  engine?: string;
   showControls?: boolean;
   settings: Settings;
   bottomPaddingValue?: number;

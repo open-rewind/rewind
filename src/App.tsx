@@ -159,6 +159,7 @@ export default class App extends React.PureComponent<{components?: HostComponent
             )}
             {this.props.components?.queue && this.props.components.engine && (
               <Player
+                engine={this.props.components.engine}
                 showControls={Boolean(this.props.components.player)}
                 {...playerInfo}
                 lyric={lyric}

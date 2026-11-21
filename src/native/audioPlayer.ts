@@ -14,6 +14,7 @@ export interface NowPlaying {
   elapsedTime?: number;
 }
 export interface NativeAudioPlayer {
+  resetEngine(): void;
   prepare(
     source: string,
     callback: (error: PlayerError | null, info: {duration: number} | null) => void,
@@ -44,6 +45,9 @@ DeviceEventEmitter.addListener(names.NATIVE_NOTIFICATION_ACTION_EVENT, (event: {
 );
 
 export default class AudioPlayer {
+  static resetEngine() {
+    native.resetEngine();
+  }
   loaded: boolean;
   duration: number;
   volume: number;

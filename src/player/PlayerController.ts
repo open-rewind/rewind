@@ -175,6 +175,12 @@ export default class PlayerController extends React.PureComponent<PlayerProps, P
       remove: this.queue.remove,
     });
     this.subscriptions = [
+      DeviceEventEmitter.addListener('rewind.engineDisconnected', () => {
+        this.playbackRequest++;
+        this.switchSong();
+        this.setState({loadState: 'failed'});
+        toast('播放引擎已断开，可重试播放');
+      }),
       subscribePlaybackEvent('HidePlayer', (event) =>
         this.setState({
           hidePlayer: !!event?.hide,
@@ -195,6 +201,13 @@ export default class PlayerController extends React.PureComponent<PlayerProps, P
     this.presentation.initialize();
   }
   componentDidUpdate(previous: PlayerProps, state: PlayerState) {
+    if (previous.engine !== this.props.engine) {
+      this.playbackRequest++;
+      this.restoreRequest = null;
+      this.switchSong();
+      AudioPlayer.resetEngine();
+      if (isActiveQueue(this.props)) this.setState({loadState: 'restored'});
+    }
     if (
       previous.tracks !== this.props.tracks ||
       state.playMode !== this.state.playMode ||

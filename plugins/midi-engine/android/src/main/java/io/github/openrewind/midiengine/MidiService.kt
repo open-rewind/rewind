@@ -11,6 +11,7 @@ import androidx.media3.common.MediaItem
 import androidx.media3.common.Player
 import androidx.media3.exoplayer.DefaultRenderersFactory
 import androidx.media3.exoplayer.ExoPlayer
+import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
 import androidx.media3.session.MediaSession
 import androidx.media3.session.MediaSessionService
 import androidx.media3.session.SessionCommand
@@ -26,7 +27,8 @@ class MidiService : MediaSessionService() {
         super.onCreate()
         val renderers = DefaultRenderersFactory(this)
             .setExtensionRendererMode(DefaultRenderersFactory.EXTENSION_RENDERER_MODE_ON)
-        val player = ExoPlayer.Builder(this, renderers).build().apply {
+        val player = ExoPlayer.Builder(this, renderers)
+            .setMediaSourceFactory(DefaultMediaSourceFactory { CurrentAudio(contentResolver) }).build().apply {
             setAudioAttributes(AudioAttributes.DEFAULT, true)
             setHandleAudioBecomingNoisy(true)
             setWakeMode(C.WAKE_MODE_LOCAL)
@@ -42,6 +44,11 @@ class MidiService : MediaSessionService() {
             override fun seekToPreviousMediaItem() = step("previousTrack")
         }
         session = MediaSession.Builder(this, controls).setCallback(object : MediaSession.Callback {
+            override fun onConnect(session: MediaSession, controller: MediaSession.ControllerInfo): MediaSession.ConnectionResult {
+                if (controller.packageName != host) return super.onConnect(session,controller)
+                return MediaSession.ConnectionResult.AcceptedResultBuilder(session,controller)
+                    .setAvailablePlayerCommands(MediaSession.ConnectionResult.DEFAULT_PLAYER_COMMANDS).build()
+            }
             override fun onAddMediaItems(session: MediaSession, controller: MediaSession.ControllerInfo,
                 mediaItems: List<MediaItem>): ListenableFuture<List<MediaItem>> {
                 if (controller.packageName != host) return Futures.immediateFailedFuture(SecurityException("仅宿主可选曲"))

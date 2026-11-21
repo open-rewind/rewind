@@ -17,17 +17,24 @@ import androidx.media3.common.MediaMetadata
 import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player
 import androidx.media3.session.MediaController
+import androidx.media3.session.SessionCommand
+import androidx.media3.session.SessionResult
 import androidx.media3.session.SessionToken
 import com.facebook.react.bridge.*
 import com.google.common.util.concurrent.ListenableFuture
+import com.google.common.util.concurrent.Futures
 import java.io.File
 import io.github.openrewind.plugins.SourceStore
+import io.github.openrewind.plugins.NativeEngines
+import io.github.openrewind.plugins.EngineAudioProvider
 
 @androidx.annotation.OptIn(androidx.media3.common.util.UnstableApi::class)
 class AudioPlayerModule(private val context: ReactApplicationContext) : ReactContextBaseJavaModule(context) {
     private val main = Handler(Looper.getMainLooper())
     private val plugins = lazy { SourceStore(context) }
     private var future: ListenableFuture<MediaController>? = null
+    private val bundled = ComponentName(context, PlaybackService::class.java)
+    private var endpoint: ComponentName? = null
     private val volume = context.getSystemService(Context.AUDIO_SERVICE) as AudioManager
     private var prepareListener: Player.Listener? = null
     private var completionListener: Player.Listener? = null
@@ -36,24 +43,58 @@ class AudioPlayerModule(private val context: ReactApplicationContext) : ReactCon
 
     init {
         PlayerBridge.context = context
-        PlayerBridge.closeController = {
-            future?.let { pending ->
-                if (pending.isDone && !pending.isCancelled) pending.get().stop()
-                MediaController.releaseFuture(pending)
-            }
-            future = null
-        }
+        PlayerBridge.closeController = ::closeController
     }
 
-    private fun player(connect: Boolean = false, block: (MediaController) -> Unit) {
+    private fun closeController() {
+        val pending = future
+        future = null
+        endpoint = null
+        prepareListener = null
+        completionListener = null
+        EngineAudioProvider.revoke(context)
+        if (pending != null) {
+            if (pending.isDone && !pending.isCancelled) runCatching { pending.get().stop() }
+            MediaController.releaseFuture(pending)
+        }
+    }
+    private fun selectedEngine(): ComponentName {
+        val id = requireNotNull(plugins.value.active("engine")) { "请先选择播放引擎" }
+        return if (plugins.value.field(id,"origin").startsWith("android-engine:"))
+            NativeEngines(context).approved(plugins.value,id) else bundled
+    }
+    private val remoteListener = object : MediaController.Listener {
+        override fun onDisconnected(controller: MediaController) {
+            if (endpoint == null || future?.let { it.isDone && !it.isCancelled && runCatching { it.get() }.getOrNull() === controller } != true) return
+            closeController()
+            PlayerBridge.engineDisconnected()
+        }
+        override fun onCustomCommand(controller: MediaController, command: SessionCommand, args: Bundle): ListenableFuture<SessionResult> {
+            val name = command.customAction.removePrefix("io.github.openrewind.")
+            if (name in setOf("nextTrack","previousTrack") && future?.let { it.isDone && !it.isCancelled && it.get() === controller } == true)
+                PlayerBridge.action(name)
+            return Futures.immediateFuture(SessionResult(SessionResult.RESULT_SUCCESS))
+        }
+    }
+    private fun player(connect: Boolean = false,
+        failed: (Exception) -> Unit = { android.util.Log.w("RewindEngine","播放服务不可用",it) },
+        block: (MediaController) -> Unit) {
         main.post {
             if (!connect && future == null) return@post
-            val pending = future ?: MediaController.Builder(context, SessionToken(context, ComponentName(context, PlaybackService::class.java)))
-                .setApplicationLooper(Looper.getMainLooper())
-                .setConnectionHints(Bundle().apply { putBoolean("rewindJsController", true) }).buildAsync().also { future = it }
-            pending.addListener({
-                if (pending === future && !pending.isCancelled) block(pending.get())
-            }, ContextCompat.getMainExecutor(context))
+            try {
+                val target = if (connect) selectedEngine() else requireNotNull(endpoint)
+                if (target != endpoint) closeController()
+                endpoint = target
+                val pending = future ?: MediaController.Builder(context, SessionToken(context, target))
+                    .setListener(remoteListener).setApplicationLooper(Looper.getMainLooper())
+                    .setConnectionHints(Bundle().apply { putBoolean("rewindJsController", true) }).buildAsync().also { future = it }
+                pending.addListener({
+                    if (pending === future && !pending.isCancelled) {
+                        try { block(pending.get()) }
+                        catch (error: Exception) { closeController(); failed(error) }
+                    }
+                }, ContextCompat.getMainExecutor(context))
+            } catch (error: Exception) { failed(error) }
         }
     }
 
@@ -63,11 +104,16 @@ class AudioPlayerModule(private val context: ReactApplicationContext) : ReactCon
             callback.invoke(Arguments.createMap().apply { putInt("type",1);putString("message","请先选择播放引擎和队列") },null)
             return
         }
-        player(connect = true) { controller ->
+        player(connect = true, failed = { error ->
+            callback.invoke(Arguments.createMap().apply { putInt("type",1); putString("message",error.message) }, null)
+        }) { controller ->
             prepareListener?.let { controller.removeListener(it) }
             completionListener?.let { controller.removeListener(it) }
             controller.pause()
             val listener = object : Player.Listener {
+                override fun onIsPlayingChanged(isPlaying: Boolean) {
+                    if (endpoint != bundled) PlayerBridge.playback(isPlaying)
+                }
                 override fun onPlaybackStateChanged(state: Int) {
                     if (state == Player.STATE_READY) {
                         controller.removeListener(this)
@@ -84,7 +130,14 @@ class AudioPlayerModule(private val context: ReactApplicationContext) : ReactCon
             prepareListener = listener
             controller.addListener(listener)
             val uri = if (source.startsWith("/")) Uri.fromFile(File(source)) else Uri.parse(source)
-            controller.setMediaItem(MediaItem.Builder().setUri(uri).setMediaMetadata(metadata).build())
+            val target = requireNotNull(endpoint)
+            val item = MediaItem.Builder().setMediaMetadata(metadata)
+            if (target == bundled) item.setUri(uri)
+            else {
+                val granted = EngineAudioProvider.allow(context,target.packageName,uri)
+                item.setUri(granted).setMediaId(granted.toString()).setMediaMetadata(metadata.buildUpon().setArtworkUri(null).build())
+            }
+            controller.setMediaItem(item.build())
             controller.prepare()
         }
     }
@@ -94,6 +147,9 @@ class AudioPlayerModule(private val context: ReactApplicationContext) : ReactCon
         player { controller ->
             completionListener?.let { controller.removeListener(it) }
             val listener = object : Player.Listener {
+                override fun onIsPlayingChanged(isPlaying: Boolean) {
+                    if (endpoint != bundled) PlayerBridge.playback(isPlaying)
+                }
                 override fun onPlaybackStateChanged(state: Int) {
                     if (state == Player.STATE_ENDED) {
                         controller.removeListener(this)
@@ -114,7 +170,8 @@ class AudioPlayerModule(private val context: ReactApplicationContext) : ReactCon
     }
 
     @ReactMethod fun pause(callback: Callback) { player { it.pause(); callback.invoke() } }
-    @ReactMethod fun release() { player(connect = false) { it.pause(); it.clearMediaItems() } }
+    @ReactMethod fun release() { player(connect = false) { it.pause(); it.clearMediaItems(); EngineAudioProvider.revoke(context) } }
+    @ReactMethod fun resetEngine() { main.post { closeController() } }
     @ReactMethod fun getCurrentTime(callback: Callback) { player { callback.invoke(it.currentPosition.toDouble() / 1000, it.isPlaying) } }
     @ReactMethod fun setCurrentTime(seconds: Double, play: Boolean) { player { it.seekTo((seconds * 1000).toLong()); if (play) it.play() } }
     @ReactMethod fun setVolume(left: Double, right: Double) { player { it.volume = left.toFloat() } }
@@ -130,7 +187,8 @@ class AudioPlayerModule(private val context: ReactApplicationContext) : ReactCon
             metadata = builder.build()
             player { controller ->
                 val current = controller.currentMediaItem ?: return@player
-                controller.replaceMediaItem(controller.currentMediaItemIndex, current.buildUpon().setMediaMetadata(metadata).build())
+                val display = if (endpoint == bundled) metadata else metadata.buildUpon().setArtworkUri(null).build()
+                controller.replaceMediaItem(controller.currentMediaItemIndex, current.buildUpon().setMediaMetadata(display).build())
             }
         }
     }
@@ -179,8 +237,7 @@ class AudioPlayerModule(private val context: ReactApplicationContext) : ReactCon
         if (plugins.isInitialized()) plugins.value.close()
         PlayerBridge.context = null
         main.post {
-            future?.let { MediaController.releaseFuture(it) }
-            future = null
+            closeController()
             PlayerBridge.closeController = null
         }
         super.invalidate()
