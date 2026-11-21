@@ -44,6 +44,8 @@ class Playlists extends React.PureComponent<
 > {
   pager = React.createRef<React.ElementRef<typeof Pager>>();
   active = false;
+  revision = 0;
+  saved?: ReturnType<typeof playlistFiles.onSaved>;
   lists: Partial<Record<OnlineProvider, reactNativeLargelist.LargeList<Playlist>>> = {};
   _customScrollView: reactNativeLargelist.LargeList<CustomPlaylist> | null = null;
   _nativeOffset = {
@@ -185,9 +187,10 @@ class Playlists extends React.PureComponent<
     return this.loadLocalPlaylist();
   };
   loadLocalPlaylist = async () => {
+    const revision = ++this.revision;
     try {
       const {playlists} = await playlistFiles.getPlaylist();
-      if (!this.active) return;
+      if (!this.active || revision !== this.revision) return;
       this.setState({
         custom: playlists,
       });
@@ -388,10 +391,17 @@ class Playlists extends React.PureComponent<
   };
   componentDidMount() {
     this.active = true;
-    if (this.props.apisOrder.includes('custom')) this.loadLocalPlaylist();
+    if (this.props.apisOrder.includes('custom')) {
+      this.saved = playlistFiles.onSaved(({playlists}) => {
+        this.revision++;
+        this.setState({custom: playlists});
+      });
+      this.loadLocalPlaylist();
+    }
   }
   componentWillUnmount() {
     this.active = false;
+    this.saved?.remove();
   }
   render() {
     const labels = {

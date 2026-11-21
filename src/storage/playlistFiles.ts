@@ -1,11 +1,13 @@
 import BlobUtil from 'react-native-blob-util';
 import {nativeStorage, playlist_dir} from './paths';
 import type {PlaylistDocument} from './models';
+import createEmitter from '../events/Emitter';
 
 const official = 'org.openrewind.playlists';
 let selected: string | undefined;
 let writes = Promise.resolve();
 const documentOwner = Symbol('playlistOwner');
+const changes = createEmitter<{saved: PlaylistDocument}>();
 export function selectPlaylistOwner(owner?: string) {
   selected = owner;
 }
@@ -52,6 +54,9 @@ export async function deleteDocument(owner: string) {
     if (await BlobUtil.fs.exists(path)) await BlobUtil.fs.unlink(path);
 }
 export default {
+  onSaved(listener: (document: PlaylistDocument) => void) {
+    return changes.addListener('saved', listener);
+  },
   async validate() {
     await readDocument(official);
   },
@@ -67,6 +72,8 @@ export default {
       (data as PlaylistDocument & {[documentOwner]?: string})[documentOwner] !== selected
     )
       throw new Error('歌单插件已改变，请重新打开歌单');
-    await writeDocument(selected, data);
+    const owner = selected;
+    await writeDocument(owner, data);
+    if (selected === owner) changes.emit('saved', data);
   },
 };
