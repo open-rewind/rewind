@@ -14,6 +14,7 @@ interface SourceModule {
   list(): Promise<string>;
   catalog(): Promise<string>;
   engineCatalog(): Promise<string>;
+  clearSession(id: string): Promise<void>;
   inspectEngine(id: string): Promise<string>;
   inspectBundled(id: string): Promise<string>;
   inspect(uri: string): Promise<string>;
@@ -78,6 +79,22 @@ export async function listSources(): Promise<InstalledSource[]> {
   return JSON.parse(await native.list());
 }
 export const applyDefaults = () => native.applyDefaults();
+export const clearSession = (id: string) => native.clearSession(id);
+const accountResult = z.object({
+  state: z.enum(['signedOut', 'authorized', 'confirm', 'expired', 'waiting']),
+  key: z.optional(z.string().check(z.minLength(1), z.maxLength(1024))),
+  url: z.optional(z.string().check(z.maxLength(2048))),
+});
+export async function sourceAccount(
+  id: string,
+  action: 'status' | 'begin' | 'poll',
+  key?: string,
+  signal?: AbortSignal,
+) {
+  return accountResult.parse(
+    JSON.parse(await invoke(`plugin:${id}`, 'account', key ? [action, key] : [action], signal)),
+  );
+}
 export async function catalogSources(): Promise<SourceManifest[]> {
   return JSON.parse(await native.catalog());
 }

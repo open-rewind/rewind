@@ -31,7 +31,7 @@ export interface PlaylistParams {
 export type AppRoutes = {
   Home: undefined;
   Sources: undefined;
-  SourceSearch: {id: string; name: string; view?: 'search' | 'library'};
+  SourceSearch: {id: string; name: string; view?: 'search' | 'library' | 'account'};
   Skin: undefined;
   About: undefined;
   SearchPage: {text?: string; api?: OnlineProvider} | undefined;

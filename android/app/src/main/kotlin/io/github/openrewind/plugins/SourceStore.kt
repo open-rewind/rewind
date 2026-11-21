@@ -20,6 +20,9 @@ internal data class SourceCandidate(val manifest: JSONObject, val code: String, 
     val origin: String = "", val commit: String = "", val blob: String = "", val source: String = "") {
     val id = manifest.getString("id")
     val role = manifest.optString("role","source")
+    val hasAccount = manifest.optJSONArray("pages")?.let { pages ->
+        (0 until pages.length()).any { pages.getJSONObject(it).optString("view") == "account" }
+    } ?: false
     init {
         require(code.toByteArray().size <= 1024 * 1024) { "编译结果超过 1 MiB" }
         require(manifest.keys().asSequence().all { it in setOf("id","role","component","name","apiVersion","version","permissions","updateRepository","requires","migrationSignerSha256","pages") }) { "不支持的声明字段" }
@@ -39,7 +42,7 @@ internal data class SourceCandidate(val manifest: JSONObject, val code: String, 
                 val page = pages.getJSONObject(i)
                 require(page.getString("id").matches(Regex("[a-z][a-z0-9-]{0,63}")) && ids.add(page.getString("id"))) { "无效的页面标识" }
                 require(page.getString("title").isNotBlank() && page.getString("title").length <= 64)
-                require(page.getString("view") in setOf("search","library")) { "不支持的页面类型" }
+                require(page.getString("view") in setOf("search","library","account")) { "不支持的页面类型" }
             }
         }
         if (manifest.has("migrationSignerSha256")) require(manifest.getString("migrationSignerSha256").matches(Regex("[0-9a-f]{64}"))) { "迁移公钥指纹无效" }
@@ -50,6 +53,7 @@ internal data class SourceCandidate(val manifest: JSONObject, val code: String, 
         require(manifest.get("name") is String && manifest.getString("name").isNotBlank() && manifest.getString("name").length <= 100)
         require(manifest.getString("version").matches(Regex("[0-9]+\\.[0-9]+\\.[0-9]+"))) { "无效的音源版本" }
         val permissions = manifest.getJSONObject("permissions")
+        require(!hasAccount || permissions.opt("session") == true) { "账号页面需要会话授权" }
         if (role != "source") {
             require(!manifest.has("pages") && permissions.getJSONArray("mediaHosts").length() == 0 && !permissions.has("requestHosts")
                 && !permissions.has("localAudio") && !permissions.has("session")) { "此角色仅可处理资源引用及私有数据" }

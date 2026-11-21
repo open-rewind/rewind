@@ -22,10 +22,10 @@ internal object SourceRuntime {
         return payload
     }
 
-    fun call(code: String, method: String?, args: JSONArray, cancelled: AtomicBoolean, http: SourceHttp? = null, role: String = "source"): String {
+    fun call(code: String, method: String?, args: JSONArray, cancelled: AtomicBoolean, http: SourceHttp? = null, role: String = "source", account: Boolean = false): String {
         val methods = when (role) {
             "queue" -> listOf("order")
-            "source" -> listOf("search","resolve")
+            "source" -> if (account) listOf("search","resolve","account") else listOf("search","resolve")
             else -> emptyList()
         }
         require(method == null || method in methods)

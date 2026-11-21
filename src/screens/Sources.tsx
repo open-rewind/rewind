@@ -26,6 +26,7 @@ import restart from '../native/restart';
 import {setEnabled, beginRemoval, removalPlan} from '../plugins/removal';
 import type {ScreenProps} from '../navigation/types';
 import {errorMessage} from '../utils/types';
+import SourceAccountPage from '../plugins/SourceAccountPage';
 
 const report = (error: unknown) => Alert.alert('音源操作失败', errorMessage(error));
 const roles = {
@@ -278,6 +279,14 @@ export default function Sources({navigation}: ScreenProps<'Sources'>) {
 export function SourceSearch({route, navigation}: ScreenProps<'SourceSearch'>) {
   const [text, edit] = useState('');
   const [query, submit] = useState('');
+  if (route.params.view === 'account')
+    return (
+      <SourceAccountPage
+        id={route.params.id}
+        title={route.params.name}
+        goBack={navigation.goBack}
+      />
+    );
   return (
     <PageContainer
       title={route.params.name}

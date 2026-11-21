@@ -13,6 +13,7 @@ import org.json.JSONArray
 import org.json.JSONObject
 import org.json.JSONTokener
 import okhttp3.Request
+import okhttp3.HttpUrl.Companion.toHttpUrl
 import java.io.ByteArrayOutputStream
 import java.util.UUID
 import java.util.concurrent.ArrayBlockingQueue
@@ -184,8 +185,14 @@ internal class SourceModule(private val context: ReactApplicationContext) : Reac
             val actual = NativeEngines(context).inspect(candidate.id)
             require(actual.origin == candidate.origin && actual.manifest.toString() == candidate.manifest.toString() &&
                 actual.signer == candidate.signer && actual.code == candidate.code) { "Android 引擎已改变，请重新确认" }
-        } else SourceRuntime.call(candidate.code, null, JSONArray(), AtomicBoolean(),role=candidate.role)
+        } else SourceRuntime.call(candidate.code, null, JSONArray(), AtomicBoolean(),role=candidate.role,account=candidate.hasAccount)
         store.install(candidate,migrate)
+        null
+    }
+
+    @ReactMethod fun clearSession(id: String, promise: Promise) = run(promise) {
+        store.requireActive(id)
+        store.writableDatabase.delete("plugin_data","owner=? AND scope IN ('session','cookies')",arrayOf(id))
         null
     }
 
@@ -201,7 +208,13 @@ internal class SourceModule(private val context: ReactApplicationContext) : Reac
                     val start = SystemClock.elapsedRealtime()
                     val hosts = store.hosts(id, "requestHosts")
                     if (hosts.isNotEmpty()) http.allow(hosts)
-                    val result = SourceRuntime.call(store.field(id, "code"), method, JSONArray(args), cancelled, http)
+                    val account = method == "account"
+                    if (account) {
+                        val pages = JSONObject(store.field(id,"manifest")).optJSONArray("pages") ?: JSONArray()
+                        require((0 until pages.length()).any { pages.getJSONObject(it).getString("view") == "account" }) { "音源未声明账号页面" }
+                    }
+                    val result = SourceRuntime.call(store.field(id, "code"), method, JSONArray(args), cancelled, http,account=account)
+                    if (account) JSONObject(result).optString("url").takeIf { it.isNotEmpty() }?.let { SourceNetwork.authorize(hosts,it.toHttpUrl()) }
                     Log.i("RewindSource", "cachedCallMs=${SystemClock.elapsedRealtime()-start} method=$method")
                     check(!cancelled.get()) { "音源请求已取消" }
                     val output = if (method == "resolve") {
