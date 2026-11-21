@@ -176,6 +176,7 @@ internal class SourceModule(private val context: ReactApplicationContext) : Reac
             if (migrationOrigin != null) put("migrationOrigin",migrationOrigin)
             if (previous != null) {
                 put("previous",previous)
+                put("addedPermissions",store.addedPermissions(candidate,previous))
                 if (candidate.source.isNotEmpty()) {
                     put("before",store.field(candidate.id,"source"))
                     put("after",candidate.source)
@@ -184,10 +185,14 @@ internal class SourceModule(private val context: ReactApplicationContext) : Reac
         }.toString()
     }
 
-    @ReactMethod fun install(token: String, migrate: Boolean, promise: Promise) = run(promise) {
+    @ReactMethod fun install(token: String, migrate: Boolean, approvedPermissions: String, promise: Promise) = run(promise) {
         val (expected, candidate) = pending ?: error("请重新选择音源")
         require(token == expected) { "待安装音源已改变" }
         pending = null
+        val previous = store.checkIdentity(candidate,migrate)
+        require(approvedPermissions == store.addedPermissions(candidate,previous).toString()) {
+            "请重新确认新增权限"
+        }
         if (candidate.origin.startsWith("android-engine:")) {
             val actual = NativeEngines(context).inspect(candidate.id)
             require(actual.origin == candidate.origin && actual.manifest.toString() == candidate.manifest.toString() &&

@@ -24,6 +24,8 @@ Metro、React Native Gradle 插件和自动链接负责打包宿主源码、静�
 
 宿主从静态声明展示身份、权限与依赖，签名包先验签。确认安装后校验入口，再以事务替换记录，校验失败时旧版仍可用。单文件更新核对原来源，签名更新核对原公钥、角色和版本。单文件转签名版需要显式迁移。[安装入口](../android/app/src/main/kotlin/io/github/openrewind/plugins/SourceModule.kt) · [安装与身份校验](../android/app/src/main/kotlin/io/github/openrewind/plugins/SourceStore.kt)
 
+更新扩大授权时，宿主另行列出新增权限并确认。安装前重新核对已授权范围与候选版本的差异，避免把先前的确认用于其它权限。取消确认保留原安装与其数据。
+
 GitHub 仓库安装要求最新发行中的索引与签名包身份、版本一致，更新检查只提示更高版本。分支文件按 blob 标识检查变化，固定提交链接保持固定。APK 随附的插件与作者提供的包使用相同签名格式；直接导入或随附的签名包可通过声明指定更新仓库。随附项目与首次预装项目均以[官方目录](../plugins/catalog.json)为准。[GitHub 来源解析](../src/plugins/github.ts) · [更新回归](../src/plugins/github.test.ts)
 
 插件数据按标识隔离，停用和普通升级保留数据。卸载时，声明了必需依赖的下游插件须一并卸载。其他歌单和队列即使引用了该音源，也只移除相应曲目，其余顺序保留。宿主先持久化用户确认的卸载范围，再跨歌单文件、播放记录与插件数据库清理，包括已停用插件的引用。清理中断后，下次启动必须先完成清理，再打开页面或恢复播放。[插件存储](../android/app/src/main/kotlin/io/github/openrewind/plugins/PluginData.kt) · [启动清理](../src/plugins/removal.ts) · [数据隔离与卸载回归](../android/app/src/androidTest/java/io/github/openrewind/plugins/PluginDataTest.kt)

@@ -268,6 +268,30 @@ internal class SourceStore(context: Context, database: String? = "sources.db") :
         return (0 until values.length()).mapTo(mutableSetOf()) { values.getString(it) }
     }
 
+    fun addedPermissions(candidate: SourceCandidate, previous: JSONObject?) = JSONObject().apply {
+        if (previous == null) return@apply
+        val before = previous.getJSONObject("permissions")
+        val after = candidate.manifest.getJSONObject("permissions")
+        for (key in listOf("storage","session","references","localAudio")) {
+            if (before.opt(key) != true && after.opt(key) == true) put(key,true)
+        }
+        fun strings(values: JSONArray?) =
+            if (values == null) emptyList() else (0 until values.length()).map(values::getString)
+        for (key in listOf("mediaHosts","requestHosts")) {
+            val approved = strings(before.optJSONArray(key))
+            val added = strings(after.optJSONArray(key)).filter { host ->
+                approved.none { allowed ->
+                    allowed == host || (allowed.startsWith("*.") && host.removePrefix("*.").endsWith(allowed.drop(1)))
+                }
+            }
+            if (added.isNotEmpty()) put(key,JSONArray(added))
+        }
+        if (candidate.origin.startsWith("android-engine:")) {
+            val added = strings(JSONArray(candidate.code)) - strings(JSONArray(field(candidate.id,"code"))).toSet()
+            if (added.isNotEmpty()) put("systemPermissions",JSONArray(added))
+        }
+    }
+
     fun migrationOrigin(candidate: SourceCandidate): String? {
         if (candidate.signer.isEmpty()) return null
         return readableDatabase.rawQuery("SELECT origin FROM sources WHERE id=? AND signer='' AND source<>'' AND removing=0", arrayOf(candidate.id)).use {

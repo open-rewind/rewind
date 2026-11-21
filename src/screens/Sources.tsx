@@ -39,6 +39,26 @@ const roles = {
   playlist: '歌单',
   extension: '页面扩展',
 } as const;
+const permissionLabels = [
+  ['storage', '私有存储'],
+  ['references', '保存资源引用'],
+  ['session', '账号会话'],
+  ['localAudio', '读取设备音乐库'],
+] as const;
+
+function confirm(title: string, message: string, label: string): Promise<boolean> {
+  return new Promise((resolve) =>
+    Alert.alert(
+      title,
+      message,
+      [
+        {text: '取消', onPress: () => resolve(false)},
+        {text: label, onPress: () => resolve(true)},
+      ],
+      {cancelable: true, onDismiss: () => resolve(false)},
+    ),
+  );
+}
 export default function Sources({navigation}: ScreenProps<'Sources'>) {
   const [sources, setSources] = useState<InstalledSource[]>([]);
   const [busy, setBusy] = useState(false);
@@ -107,88 +127,78 @@ export default function Sources({navigation}: ScreenProps<'Sources'>) {
       const candidate = await load();
       if (!candidate) return;
       const {manifest, signer} = candidate;
-      const approval = await new Promise<boolean>((resolve) =>
-        Alert.alert(
-          (candidate.migrationOrigin ? '迁移至签名版 · ' : '安装') + manifest.name,
-          [
-            manifest.id + ' · ' + manifest.version,
-            roles[manifest.role || 'source'],
-            ...(candidate.systemPermissions
-              ? ['读取当前音频', 'Android 权限\n' + candidate.systemPermissions.join('\n')]
-              : []),
-            ...(candidate.origin ? [candidate.origin] : []),
-            ...(candidate.migrationOrigin
-              ? ['原来源\n' + candidate.migrationOrigin, '迁移后保留歌单与依赖，账号需要重新授权。']
-              : []),
-            ...(manifest.role !== 'extension' && manifest.migrationSignerSha256 && !signer
-              ? ['允许迁移至公钥 SHA-256\n' + manifest.migrationSignerSha256]
-              : []),
-            signer
-              ? '签名 SHA-256\n' + signer
-              : candidate.origin.startsWith('apk:')
-                ? 'APK 随附音源'
-                : 'TypeScript 单文件',
-            '媒体域名\n' + (manifest.permissions.mediaHosts.join('\n') || '无'),
-            ...(manifest.permissions.requestHosts?.length
-              ? ['请求域名\n' + manifest.permissions.requestHosts.join('\n')]
-              : []),
-            ...(['mediaHosts', 'requestHosts'] as const).flatMap((key) => {
-              if (!candidate.previous) return [];
-              const previousHosts: readonly string[] | undefined =
-                candidate.previous.permissions[key];
-              const added = manifest.permissions[key]?.filter(
-                (host) => !previousHosts?.includes(host),
-              );
-              return added?.length
-                ? [
-                    (key === 'mediaHosts' ? '新增媒体权限' : '新增请求权限') +
-                      '\n' +
-                      added.join('\n'),
-                  ]
-                : [];
-            }),
-            ...(candidate.commit ? ['提交 ' + candidate.commit] : []),
-            ...(manifest.requires?.length ? ['必需插件\n' + manifest.requires.join('\n')] : []),
-            ...(manifest.role === 'extension' && manifest.requiresSlots?.length
-              ? [
-                  '必需插槽\n' +
-                    manifest.requiresSlots
-                      .map(
-                        ({pluginId, pageId, slotId, version = 1}) =>
-                          `${pluginId}/${pageId}/${slotId}@${version}`,
-                      )
-                      .join('\n'),
-                ]
-              : []),
-            ...(
-              [
-                ['storage', '私有存储'],
-                ['references', '保存资源引用'],
-                ['session', '账号会话'],
-                ['localAudio', '读取设备音乐库'],
-              ] as const
-            )
-              .filter(([key]) => manifest.permissions[key])
-              .map(([key, label]) =>
-                candidate.previous && !candidate.previous.permissions[key]
-                  ? '新增权限 · ' + label
-                  : label,
-              ),
-            ...(candidate.before !== undefined && candidate.after !== undefined
-              ? ['源码差异\n' + (changes(candidate.before, candidate.after) || '内容相同')]
-              : []),
-          ].join('\n\n'),
-          [
-            {text: '取消', onPress: () => resolve(false)},
-            {text: candidate.migrationOrigin ? '确认迁移' : '安装', onPress: () => resolve(true)},
-          ],
-          {cancelable: true, onDismiss: () => resolve(false)},
-        ),
+      const approval = await confirm(
+        (candidate.migrationOrigin ? '迁移至签名版 · ' : '安装') + manifest.name,
+        [
+          manifest.id + ' · ' + manifest.version,
+          roles[manifest.role || 'source'],
+          ...(candidate.systemPermissions
+            ? ['读取当前音频', 'Android 权限\n' + candidate.systemPermissions.join('\n')]
+            : []),
+          ...(candidate.origin ? [candidate.origin] : []),
+          ...(candidate.migrationOrigin
+            ? ['原来源\n' + candidate.migrationOrigin, '迁移后保留歌单与依赖，账号需要重新授权。']
+            : []),
+          ...(manifest.role !== 'extension' && manifest.migrationSignerSha256 && !signer
+            ? ['允许迁移至公钥 SHA-256\n' + manifest.migrationSignerSha256]
+            : []),
+          signer
+            ? '签名 SHA-256\n' + signer
+            : candidate.origin.startsWith('apk:')
+              ? 'APK 随附音源'
+              : 'TypeScript 单文件',
+          '媒体域名\n' + (manifest.permissions.mediaHosts.join('\n') || '无'),
+          ...(manifest.permissions.requestHosts?.length
+            ? ['请求域名\n' + manifest.permissions.requestHosts.join('\n')]
+            : []),
+          ...(candidate.commit ? ['提交 ' + candidate.commit] : []),
+          ...(manifest.requires?.length ? ['必需插件\n' + manifest.requires.join('\n')] : []),
+          ...(manifest.role === 'extension' && manifest.requiresSlots?.length
+            ? [
+                '必需插槽\n' +
+                  manifest.requiresSlots
+                    .map(
+                      ({pluginId, pageId, slotId, version = 1}) =>
+                        `${pluginId}/${pageId}/${slotId}@${version}`,
+                    )
+                    .join('\n'),
+              ]
+            : []),
+          ...permissionLabels
+            .filter(([key]) => manifest.permissions[key])
+            .map(([, label]) => label),
+          ...(candidate.before !== undefined && candidate.after !== undefined
+            ? ['源码差异\n' + (changes(candidate.before, candidate.after) || '内容相同')]
+            : []),
+        ].join('\n\n'),
+        candidate.migrationOrigin ? '确认迁移' : '安装',
       );
-      if (approval) {
-        await installSource(candidate.token, Boolean(candidate.migrationOrigin));
-        setSources(await listSources());
+      if (!approval) return;
+      const added = candidate.addedPermissions;
+      if (added && Object.keys(added).length) {
+        const requested = [
+          ...permissionLabels.filter(([key]) => added[key]).map(([, label]) => label),
+          ...(
+            [
+              ['mediaHosts', '媒体域名'],
+              ['requestHosts', '请求域名'],
+              ['systemPermissions', 'Android 权限'],
+            ] as const
+          ).flatMap(([key, label]) =>
+            added[key]?.length ? [label + '\n' + added[key].join('\n')] : [],
+          ),
+        ];
+        if (
+          !(await confirm(
+            '授权新增权限',
+            manifest.name + '\n\n' + requested.join('\n\n'),
+            '授权并安装',
+          ))
+        )
+          return;
       }
+      await installSource(candidate, added);
+      setSources(await listSources());
     } catch (error) {
       report(error);
     } finally {

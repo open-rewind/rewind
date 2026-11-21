@@ -18,7 +18,7 @@ interface SourceModule {
   inspectEngine(id: string): Promise<string>;
   inspectBundled(id: string): Promise<string>;
   inspect(uri: string): Promise<string>;
-  install(token: string, migrate: boolean): Promise<void>;
+  install(token: string, migrate: boolean, approvedPermissions: string): Promise<void>;
   githubRead(url: string, raw: boolean): Promise<string>;
   inspectRemote(
     name: string,
@@ -45,6 +45,7 @@ export interface Candidate extends Omit<InstalledSource, 'enabled' | 'active'> {
   token: string;
   migrationOrigin?: string;
   previous?: PluginManifest;
+  addedPermissions?: Partial<PluginManifest['permissions']> & {systemPermissions?: string[]};
   systemPermissions?: string[];
   before?: string;
   after?: string;
@@ -147,8 +148,17 @@ export function changes(before: string, after: string) {
     ...newLines.slice(first, endNew).map((line) => '+ ' + line),
   ].join('\n');
 }
-export const installSource = (token: string, migrate: boolean) =>
-  native.install(token, migrate).then(registryChanged);
+export const installSource = (
+  candidate: Candidate,
+  approvedPermissions: Candidate['addedPermissions'],
+) =>
+  native
+    .install(
+      candidate.token,
+      Boolean(candidate.migrationOrigin),
+      JSON.stringify(approvedPermissions ?? {}),
+    )
+    .then(registryChanged);
 export const selectRole = (id: string) => native.selectRole(id).then(registryChanged);
 export async function searchSource(
   api: PluginProvider,

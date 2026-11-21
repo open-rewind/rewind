@@ -16,6 +16,25 @@ import java.util.concurrent.atomic.AtomicBoolean
 import okhttp3.HttpUrl.Companion.toHttpUrl
 
 class SourceBoundaryTest {
+    @Test fun updatePermissionReviewDistinguishesNewDomainsFromNarrowedDomains() {
+        fun candidate(version: String, permissions: String) = SourceCandidate(JSONObject()
+            .put("id","test.permissions").put("name","Permissions").put("apiVersion",1)
+            .put("version",version).put("permissions",JSONObject(permissions)), "exports.default={}", "test-signer")
+        val installed = candidate("1.0.0", """{"mediaHosts":["*.example.org"],"requestHosts":["api.example.org"]}""")
+        val updated = candidate("1.1.0", """{"mediaHosts":["cdn.example.org","example.org"],"requestHosts":["api.example.org","new.example.org"],"storage":true}""")
+        val store = SourceStore(InstrumentationRegistry.getInstrumentation().targetContext, database = null)
+        try {
+            assertEquals(0,store.addedPermissions(installed,null).length())
+            store.install(installed)
+            val additions = store.addedPermissions(updated,store.checkIdentity(updated))
+            assertEquals(3,additions.length())
+            assertEquals("example.org",additions.getJSONArray("mediaHosts").getString(0))
+            assertEquals("new.example.org",additions.getJSONArray("requestHosts").getString(0))
+            assertEquals(true,additions.getBoolean("storage"))
+            assertEquals(installed.manifest.toString(),store.field(installed.id,"manifest"))
+        } finally { store.close() }
+    }
+
     @Test fun declaredSlotVersionsKeepTheOriginalStringFormatAndRejectDuplicates() {
         assertEquals(mapOf("old" to 1, "new" to 2),
             JSONObject("""{"slots":["old",{"id":"new","version":2}]}""").extensionSlots())
