@@ -4,7 +4,7 @@ import {NativeModules} from 'react-native';
 import * as z from 'zod/mini';
 import type {SourceManifest} from '../../packages/plugin-sdk';
 import type {PluginProvider} from '../services/providers';
-import {discoverGithub, readText, type RemoteSource} from './github';
+import {discoverGithub, findGithubUpdate, readText, type RemoteSource} from './github';
 import {registryChanged} from './registryEvents';
 
 interface SourceModule {
@@ -130,26 +130,7 @@ export async function inspectRemote(entry: RemoteSource, expectedId?: string): P
     throw new Error('签名包版本与索引不符');
   return candidate;
 }
-export async function availableUpdate(source: InstalledSource) {
-  const origin =
-    source.origin.startsWith('apk:') && source.signer
-      ? source.manifest.updateRepository || ''
-      : source.origin;
-  if (
-    !origin.startsWith('https://github.com/') ||
-    (origin.includes('/blob/' + source.commit + '/') && source.commit)
-  )
-    return;
-  const options = await discover(origin);
-  if (!source.signer) {
-    const entry = options[0];
-    if (entry.kind === 'ts' && !entry.fixed && entry.blob !== source.blob) return entry;
-  } else {
-    const entry = options.find((item) => item.id === source.manifest.id);
-    if (!entry) throw new Error('发行索引缺少已安装的音源');
-    if (entry.version !== source.manifest.version) return entry;
-  }
-}
+export const availableUpdate = (source: InstalledSource) => findGithubUpdate(source, discover);
 export function changes(before: string, after: string) {
   const oldLines = before.split('\n'),
     newLines = after.split('\n');

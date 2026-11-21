@@ -1,6 +1,7 @@
 // Copyright 2026 Sanjeever
 // SPDX-License-Identifier: GPL-3.0-only
 import * as z from 'zod/mini';
+import type {InstalledSource} from './sources';
 
 type Read = (url: string, raw?: boolean) => Promise<{status: number; text: string}>;
 export interface RemoteSource {
@@ -22,7 +23,7 @@ const index = z.object({
       z.object({
         id: z.string(),
         name: z.string(),
-        version: z.string(),
+        version: z.string().check(z.regex(/^\d+\.\d+\.\d+$/)),
         asset: z.string().check(z.regex(/^[\w.-]+\.orp$/)),
       }),
     )
@@ -31,6 +32,32 @@ const index = z.object({
 const release = z.object({tag_name: z.string(), assets: z.array(z.object({name: z.string()}))});
 const reference = z.object({object: z.object({sha: checksum, type: z.literal('commit')})});
 const file = z.object({sha: checksum, type: z.literal('file')});
+
+export async function findGithubUpdate(
+  source: InstalledSource,
+  discover: (origin: string) => Promise<RemoteSource[]>,
+) {
+  const {manifest, signer, commit, blob} = source;
+  const origin =
+    source.origin.startsWith('apk:') && signer ? manifest.updateRepository : source.origin;
+  if (
+    !origin?.startsWith('https://github.com/') ||
+    (commit && origin.includes('/blob/' + commit + '/'))
+  )
+    return;
+  const options = await discover(origin);
+  if (!signer) {
+    const entry = options[0];
+    if (entry?.kind === 'ts' && !entry.fixed && entry.blob !== blob) return entry;
+    return;
+  }
+  const entry = options.find((item) => item.id === manifest.id);
+  if (!entry?.version) throw new Error('发行索引缺少已安装的音源');
+  const current = manifest.version.split('.').map(BigInt);
+  const next = entry.version.split('.').map(BigInt);
+  const difference = next.findIndex((part, i) => part !== current[i]);
+  if (difference >= 0 && next[difference] > current[difference]) return entry;
+}
 
 export async function readText(read: Read, url: string, raw = false) {
   const response = await read(url, raw);
