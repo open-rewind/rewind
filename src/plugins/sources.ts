@@ -7,6 +7,7 @@ import type {PluginProvider} from '../services/providers';
 import {discoverGithub, readText, type RemoteSource} from './github';
 
 interface SourceModule {
+  applyDefaults(): Promise<void>;
   pick(): Promise<string | null>;
   list(): Promise<string>;
   catalog(): Promise<string>;
@@ -70,6 +71,7 @@ async function invoke(api: PluginProvider, method: string, args: unknown[], sign
 export async function listSources(): Promise<InstalledSource[]> {
   return JSON.parse(await native.list());
 }
+export const applyDefaults = () => native.applyDefaults();
 export async function catalogSources(): Promise<SourceManifest[]> {
   return JSON.parse(await native.catalog());
 }

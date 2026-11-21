@@ -59,6 +59,7 @@ class SourceBoundaryTest {
             PluginMedia.location(store, first.id, "https://first.example/music")
             assertThrows(IOException::class.java) { PluginMedia.location(store, second.id, "https://first.example/music") }
             assertThrows(IOException::class.java) { PluginMedia.location(store, first.id, "http://first.example/music") }
+            assertThrows(IllegalArgumentException::class.java) { PluginMedia.location(store, first.id, "local-audio:1") }
             assertThrows(IllegalArgumentException::class.java) { store.install(first.copy(signer = "different", code = "changed")) }
             assertEquals(first.code, store.field(first.id, "code"))
         } finally { store.close() }

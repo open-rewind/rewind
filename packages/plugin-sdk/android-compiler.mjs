@@ -12,14 +12,17 @@ const output = process.argv[2];
 await mkdir(output, {recursive: true});
 const catalogUrl = new URL('../../plugins/catalog.json', import.meta.url);
 const catalog = [];
-for (const {id, source} of JSON.parse(await readFile(catalogUrl, 'utf8'))) {
+const defaults = [];
+for (const {id, source, preinstall} of JSON.parse(await readFile(catalogUrl, 'utf8'))) {
   const compiled = compileSource(ts, await readFile(new URL(source, catalogUrl), 'utf8'));
   if (compiled.manifest.id !== id || catalog.some((entry) => entry.id === id))
     throw new Error('随附音源标识不匹配或重复：' + id);
   catalog.push(compiled.manifest);
+  if (preinstall) defaults.push(id);
   await writeFile(path.join(output, id + '.json'), JSON.stringify(compiled));
 }
 await writeFile(path.join(output, 'source-catalog.json'), JSON.stringify(catalog));
+await writeFile(path.join(output, 'source-defaults.json'), JSON.stringify(defaults));
 await copyFile(
   new URL('../../LICENSES/QuickJS.txt', import.meta.url),
   path.join(output, 'QuickJS-LICENSE.txt'),

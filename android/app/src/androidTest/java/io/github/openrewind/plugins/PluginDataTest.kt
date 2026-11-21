@@ -38,6 +38,21 @@ class PluginDataTest {
         } finally { db.close() }
     }
 
+    @Test fun removedDefaultRequiresManualReinstall() {
+        val db = SourceStore(context,null)
+        val source = candidate("tests.default")
+        try {
+            db.applyDefault(source.id) { source }
+            val plan = db.removalPlan(source.id)
+            db.beginRemoval(source.id,plan)
+            db.finishRemoval(plan)
+            db.applyDefault(source.id) { error("已卸载的预装插件不能自动重装") }
+            assertEquals(0,db.list().length())
+            db.install(source)
+            assertEquals(1,db.list().length())
+        } finally { db.close() }
+    }
+
     @Test fun pendingRemovalSurvivesRestartAndCleansDisabledOwnersInOrder() {
         val name = "plugin-test-" + UUID.randomUUID() + ".db"
         val a = candidate("tests.source")

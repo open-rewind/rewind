@@ -7,6 +7,6 @@
     "forceConsistentCasingInFileNames": true,
     "types": ["react"]
   },
-  "include": ["src/**/*.ts", "src/**/*.tsx"],
+  "include": ["src/**/*.ts", "src/**/*.tsx", "plugins/**/*.ts"],
   "exclude": ["node_modules", ".cache", "android", "src/**/*.test.ts", "src/**/*.test.tsx"]
 }

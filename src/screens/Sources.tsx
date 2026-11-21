@@ -125,6 +125,7 @@ export default function Sources({navigation}: ScreenProps<'Sources'>) {
                 ['storage', '私有存储'],
                 ['references', '保存资源引用'],
                 ['session', '账号会话'],
+                ['localAudio', '读取设备音乐库'],
               ] as const
             )
               .filter(([key]) => manifest.permissions[key])
@@ -247,7 +248,9 @@ export function SourceSearch({route, navigation}: ScreenProps<'SourceSearch'>) {
         Keyboard.dismiss();
       }}
     >
-      {query ? <SongSearchResults api={`plugin:${route.params.id}`} search={query} /> : null}
+      {query || route.params.view === 'library' ? (
+        <SongSearchResults api={`plugin:${route.params.id}`} search={query} />
+      ) : null}
     </PageContainer>
   );
 }

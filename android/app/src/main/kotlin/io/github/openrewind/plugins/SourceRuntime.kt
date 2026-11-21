@@ -40,7 +40,12 @@ internal object SourceRuntime {
                 };
                 return {get: key => access('get',key), set: (key,value) => access('set',key,value), delete: key => access('delete',key)};
               };
-              const host = {storage: namespace('storage'), session: namespace('session'), references: namespace('references'), async get(url) {
+              const localAudio = {search(query, cursor = "0") {
+                const result = JSON.parse(__rewindStorage(JSON.stringify(["localAudio",query,cursor])));
+                if (result.error) throw Error(result.error);
+                return result.value;
+              }};
+              const host = {localAudio, storage: namespace('storage'), session: namespace('session'), references: namespace('references'), async get(url) {
                 if (typeof __rewindHttpGet !== 'function') throw Error('音源未获准发送网络请求');
                 const response = JSON.parse(__rewindHttpGet(url));
                 if (response.error) throw Error(response.error);

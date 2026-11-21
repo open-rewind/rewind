@@ -7,6 +7,7 @@ export interface SourceManifest {
   readonly updateRepository?: string;
   readonly requires?: readonly string[];
   readonly migrationSignerSha256?: string;
+  readonly pages?: readonly {id: string; title: string; view: 'search' | 'library'}[];
   readonly apiVersion: 1;
   readonly permissions: {
     readonly mediaHosts: readonly string[];
@@ -14,6 +15,7 @@ export interface SourceManifest {
     readonly storage?: boolean;
     readonly session?: boolean;
     readonly references?: boolean;
+    readonly localAudio?: boolean;
   };
 }
 
@@ -31,6 +33,7 @@ export interface SourcePage {
 }
 
 export interface SourceHost {
+  readonly localAudio: {search(query: string, cursor?: string): SourcePage};
   get(url: string): Promise<{status: number; text: string}>;
   readonly storage: PluginStorage<string | null>;
   readonly session: PluginStorage<string | null>;

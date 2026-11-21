@@ -1,1 +1,4 @@
-[{"id": "org.openrewind.media-sample", "source": "../templates/music-source/source.ts"}]
+[
+  {"id": "org.openrewind.local", "source": "local/source.ts", "preinstall": true},
+  {"id": "org.openrewind.media-sample", "source": "../templates/music-source/source.ts"}
+]

@@ -34,7 +34,7 @@ internal object SourceNetwork {
     }.build()
 }
 
-internal class SourceHttp(private val data: PluginData? = null) {
+internal class SourceHttp(private val data: PluginData? = null, private val library: LocalAudio? = null) {
     val cancelled = AtomicBoolean()
     @Volatile private var active: Call? = null
     private var client: OkHttpClient? = null
@@ -42,7 +42,10 @@ internal class SourceHttp(private val data: PluginData? = null) {
     fun allow(hosts: Set<String>) { client = SourceNetwork.client(hosts) }
     fun storage(input: ByteArray): ByteArray {
         val response = try {
-            JSONObject().put("value", requireNotNull(data) { "未授权插件存储" }.access(org.json.JSONArray(input.decodeToString())))
+            val args = org.json.JSONArray(input.decodeToString())
+            val value = if (args.getString(0) == "localAudio") requireNotNull(library).search(args)
+                else requireNotNull(data) { "未授权插件存储" }.access(args)
+            JSONObject().put("value",value)
         } catch (error: Exception) { JSONObject().put("error",error.message ?: error.javaClass.simpleName) }
         return response.toString().toByteArray()
     }

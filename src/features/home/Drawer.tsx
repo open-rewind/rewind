@@ -6,6 +6,7 @@ import * as utils from '../../utils/index';
 import updateModule from '../../services/update';
 import ProfileHeader from '../account/ProfileHeader';
 import DrawerActions from './DrawerActions';
+import NavigationEntries from '../../plugins/NavigationEntries';
 import type {Navigation} from '../../navigation/types';
 class Drawer extends React.PureComponent<{navigation: Navigation}> {
   _nativeOffset = {
@@ -31,6 +32,7 @@ class Drawer extends React.PureComponent<{navigation: Navigation}> {
             }}
             nativeOffset={this._nativeOffset}
           />
+          <NavigationEntries navigation={navigation} />
           <DrawerActions
             plugins={() => navigation.navigate('Sources')}
             envelop={function () {

@@ -83,9 +83,15 @@ internal class SourceModule(private val context: ReactApplicationContext) : Reac
     @ReactMethod fun inspectBundled(id: String, promise: Promise) = run(promise) {
         val catalog = JSONArray(asset("source-catalog.json"))
         require((0 until catalog.length()).any { catalog.getJSONObject(it).getString("id") == id }) { "目录中没有此音源" }
+        stage(bundle(id), id)
+    }
+    private fun bundle(id: String): SourceCandidate {
         val compiled = JSONObject(asset("$id.json"))
-        val candidate = SourceCandidate(compiled.getJSONObject("manifest"), compiled.getString("code"), "", "apk:$id")
-        stage(candidate, id)
+        return SourceCandidate(compiled.getJSONObject("manifest"), compiled.getString("code"), "", "apk:$id").also { require(it.id == id) }
+    }
+    @ReactMethod fun applyDefaults(promise: Promise) = run(promise) {
+        for (id in ids(asset("source-defaults.json"))) store.applyDefault(id) { bundle(id) }
+        null
     }
 
     @ReactMethod fun inspect(location: String, promise: Promise) = run(promise) {
@@ -168,7 +174,7 @@ internal class SourceModule(private val context: ReactApplicationContext) : Reac
     }
 
     @ReactMethod fun invoke(id: String, method: String, args: String, request: String, promise: Promise) {
-        val http = SourceHttp(PluginData(store,id))
+        val http = SourceHttp(PluginData(store,id), LocalAudio(context,store,id))
         val cancelled = http.cancelled
         calls[request] = http
         try {

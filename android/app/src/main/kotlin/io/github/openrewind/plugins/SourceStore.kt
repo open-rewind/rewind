@@ -21,7 +21,18 @@ internal data class SourceCandidate(val manifest: JSONObject, val code: String, 
     val id = manifest.getString("id")
     init {
         require(code.toByteArray().size <= 1024 * 1024) { "编译结果超过 1 MiB" }
-        require(manifest.keys().asSequence().all { it in setOf("id","name","apiVersion","version","permissions","updateRepository","requires","migrationSignerSha256") }) { "不支持的声明字段" }
+        require(manifest.keys().asSequence().all { it in setOf("id","name","apiVersion","version","permissions","updateRepository","requires","migrationSignerSha256","pages") }) { "不支持的声明字段" }
+        if (manifest.has("pages")) {
+            val pages = manifest.getJSONArray("pages")
+            val ids = mutableSetOf<String>()
+            require(pages.length() <= 16)
+            for (i in 0 until pages.length()) {
+                val page = pages.getJSONObject(i)
+                require(page.getString("id").matches(Regex("[a-z][a-z0-9-]{0,63}")) && ids.add(page.getString("id"))) { "无效的页面标识" }
+                require(page.getString("title").isNotBlank() && page.getString("title").length <= 64)
+                require(page.getString("view") in setOf("search","library")) { "不支持的页面类型" }
+            }
+        }
         if (manifest.has("migrationSignerSha256")) require(manifest.getString("migrationSignerSha256").matches(Regex("[0-9a-f]{64}"))) { "迁移公钥指纹无效" }
         if (manifest.has("requires")) require(manifest.getJSONArray("requires").length() <= 64) { "插件依赖过多" }
         if (manifest.has("updateRepository")) require(manifest.getString("updateRepository").matches(Regex("https://github\\.com/[A-Za-z0-9_-]+/[A-Za-z0-9_.-]+"))) { "无效的更新仓库" }
@@ -32,7 +43,7 @@ internal data class SourceCandidate(val manifest: JSONObject, val code: String, 
         val permissions = manifest.getJSONObject("permissions")
         require(permissions.has("mediaHosts")) { "缺少媒体域名声明" }
         for (permission in permissions.keys()) {
-            if (permission in setOf("storage","session","references")) {
+            if (permission in setOf("storage","session","references","localAudio")) {
                 require(permissions.get(permission) is Boolean) { "无效的存储权限" }
                 continue
             }
@@ -66,12 +77,13 @@ internal data class SourceCandidate(val manifest: JSONObject, val code: String, 
     }
 }
 
-internal class SourceStore(context: Context, database: String? = "sources.db") : SQLiteOpenHelper(context, database, null, 3) {
+internal class SourceStore(context: Context, database: String? = "sources.db") : SQLiteOpenHelper(context, database, null, 4) {
     override fun onConfigure(db: SQLiteDatabase) { db.setForeignKeyConstraintsEnabled(true) }
     override fun onCreate(db: SQLiteDatabase) {
         db.execSQL("CREATE TABLE sources (id TEXT PRIMARY KEY, manifest TEXT NOT NULL, code TEXT NOT NULL, signer TEXT NOT NULL)")
         addOrigins(db)
         db.createPluginData()
+        defaultLedger(db)
     }
     private fun addOrigins(db: SQLiteDatabase) {
         for (field in listOf("origin","revision","blob","source")) {
@@ -81,6 +93,18 @@ internal class SourceStore(context: Context, database: String? = "sources.db") :
     override fun onUpgrade(db: SQLiteDatabase, from: Int, to: Int) {
         if (from < 2) addOrigins(db)
         if (from < 3) db.createPluginData()
+        if (from < 4) defaultLedger(db)
+    }
+    private fun defaultLedger(db: SQLiteDatabase) = db.execSQL("CREATE TABLE applied_defaults(id TEXT PRIMARY KEY)")
+
+    fun applyDefault(id: String, candidate: () -> SourceCandidate) = writableDatabase.atomic {
+        val db = writableDatabase
+        val applied = db.rawQuery("SELECT 1 FROM applied_defaults WHERE id=?",arrayOf(id)).use { it.moveToFirst() }
+        if (!applied) {
+            val installed = db.rawQuery("SELECT 1 FROM sources WHERE id=?",arrayOf(id)).use { it.moveToFirst() }
+            if (!installed) install(candidate())
+            db.execSQL("INSERT INTO applied_defaults(id) VALUES(?)",arrayOf(id))
+        }
     }
 
     fun list() = JSONArray().apply {

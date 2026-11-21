@@ -13,6 +13,8 @@ export default function Root() {
       .then(async () => {
         const {resumeRemoval} = await import('../plugins/removal');
         await resumeRemoval();
+        const {applyDefaults} = await import('../plugins/sources');
+        await applyDefaults();
         const {default: Application} = await import('../App');
         if (active) setApp(() => Application);
       })

@@ -44,7 +44,7 @@ class PlaybackService : MediaSessionService() {
         }
         val player = ExoPlayer.Builder(this)
             .setMediaSourceFactory(DefaultMediaSourceFactory(DefaultDataSource.Factory(this, DataSource.Factory {
-                PluginMedia(sources.value, cached.createDataSource())
+                PluginMedia(sources.value, cached.createDataSource(),this)
             })))
             .build().apply {
             setAudioAttributes(AudioAttributes.Builder().setUsage(C.USAGE_MEDIA).setContentType(C.AUDIO_CONTENT_TYPE_MUSIC).build(), PlayerBridge.handleAudioFocus)
