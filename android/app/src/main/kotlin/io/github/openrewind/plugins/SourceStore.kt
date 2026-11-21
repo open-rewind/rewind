@@ -174,7 +174,10 @@ internal class SourceStore(context: Context, database: String? = "sources.db") :
                 require(migrationOrigin(candidate) != null && old.optString("migrationSignerSha256") == candidate.signer) { "原音源未授权此签名" }
                 val required = old.optJSONArray("requires") ?: JSONArray()
                 require(dependencies(candidate).containsAll((0 until required.length()).map(required::getString))) { "迁移包缺少原有必需依赖" }
-            } else require(it.getString(0) == candidate.signer) { "此身份已由其他安装来源使用" }
+            } else {
+                val previousApk = candidate.origin == "apk:${candidate.id}" && it.getString(1) == candidate.origin && it.getString(0).isEmpty()
+                require(it.getString(0) == candidate.signer || previousApk) { "此身份已由其他安装来源使用" }
+            }
             if (candidate.signer.isEmpty() && candidate.origin != it.getString(1)) {
                 // 早期本地记录缺少 URI，首次绑定需重选完全相同的代码和声明。
                 require(it.getString(1).isEmpty() && candidate.origin.startsWith("content:") && field(candidate.id,"code") == candidate.code && old.toString() == candidate.manifest.toString()) { "单文件安装来源不匹配" }

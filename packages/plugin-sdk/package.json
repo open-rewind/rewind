@@ -16,6 +16,7 @@
   "files": [
     "index.d.ts",
     "compiler.mjs",
+    "sign.mjs",
     "pack.mjs",
     "LICENSE"
   ],

@@ -35,15 +35,24 @@ android {
     }
 }
 
+def localPluginKey = rootProject.file('../.cache/plugins/bundled-development.pem')
+def pluginKey = providers.gradleProperty('openRewindPluginKey').map { file(it) }.getOrElse(localPluginKey)
+def developmentKey = tasks.register('generateDevelopmentPluginKey', Exec) {
+    onlyIf { pluginKey == localPluginKey && !localPluginKey.exists() }
+    outputs.file(localPluginKey)
+    doFirst { localPluginKey.parentFile.mkdirs() }
+    commandLine 'node',rootProject.file('../packages/plugin-sdk/development-key.mjs'), localPluginKey
+}
 def compilerAssets = tasks.register('generatePluginCompiler', Exec) {
+    if (pluginKey == localPluginKey) dependsOn(developmentKey)
     def sdk = rootProject.file('../packages/plugin-sdk')
     def output = layout.buildDirectory.dir('generated/pluginAssets').get().asFile
     def catalog = rootProject.file('../plugins/catalog.json')
-    inputs.file(catalog)
+    inputs.files(catalog,pluginKey,new File(sdk,'sign.mjs'))
     inputs.files(new groovy.json.JsonSlurper().parse(catalog).collect { new File(catalog.parentFile, it.source) })
     inputs.files(new File(sdk, 'compiler.mjs'), new File(sdk, 'android-compiler.mjs'), rootProject.file('../pnpm-lock.yaml'), rootProject.file('../LICENSES/QuickJS.txt'))
     outputs.dir(output)
-    commandLine 'node', new File(sdk, 'android-compiler.mjs'), output
+    commandLine 'node', new File(sdk, 'android-compiler.mjs'), output, pluginKey
 }
 tasks.named('preBuild').configure { dependsOn(compilerAssets) }
 

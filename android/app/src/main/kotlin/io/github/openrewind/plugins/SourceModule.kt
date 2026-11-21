@@ -91,8 +91,7 @@ internal class SourceModule(private val context: ReactApplicationContext) : Reac
         stage(bundle(id), id)
     }
     private fun bundle(id: String): SourceCandidate {
-        val compiled = JSONObject(asset("$id.json"))
-        return SourceCandidate(compiled.getJSONObject("manifest"), compiled.getString("code"), "", "apk:$id").also { require(it.id == id) }
+        return SourceCandidate.signed(asset("$id.orp")).copy(origin="apk:$id").also { require(it.id == id) }
     }
     @ReactMethod fun applyDefaults(promise: Promise) = run(promise) {
         for (id in ids(asset("source-defaults.json"))) store.applyDefault(id) { bundle(id) }

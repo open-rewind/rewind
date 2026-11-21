@@ -105,12 +105,16 @@ export async function inspectRemote(entry: RemoteSource, expectedId?: string): P
   return candidate;
 }
 export async function availableUpdate(source: InstalledSource) {
+  const origin =
+    source.origin.startsWith('apk:') && source.signer
+      ? source.manifest.updateRepository || ''
+      : source.origin;
   if (
-    !source.origin.startsWith('https://github.com/') ||
-    (source.origin.includes('/blob/' + source.commit + '/') && source.commit)
+    !origin.startsWith('https://github.com/') ||
+    (origin.includes('/blob/' + source.commit + '/') && source.commit)
   )
     return;
-  const options = await discover(source.origin);
+  const options = await discover(origin);
   if (!source.signer) {
     const entry = options[0];
     if (entry.kind === 'ts' && !entry.fixed && entry.blob !== source.blob) return entry;

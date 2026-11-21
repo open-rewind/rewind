@@ -43,6 +43,8 @@ node packages/plugin-sdk/pack.mjs templates/music-source/source.ts .cache/plugin
 
 ## 覆盖安装与签名
 
+APK 内的插件和独立签名包共用 SDK 签名格式。本地构建首次在 `.cache/plugins/bundled-development.pem` 创建开发密钥。测试随附插件独立升级时，使用同一密钥签署更高版本并从页面导入。也可通过 Gradle 参数 `-PopenRewindPluginKey=/path/to/key.pem` 指定插件密钥。此密钥独立于 APK 签名。
+
 回听与原版倒带、旧开发包 `com.kuss.rewind.dev` 可并存。旧应用的本地歌单、设置和登录状态保存在各自的私有目录，首次安装回听时需重新登录。
 
 回听版本间覆盖安装须使用相同的应用 ID 和签名，并检查 `versionCode`。更换开发机器时应保留原签名密钥。验收约束见[数据保护与升级](architecture.md#数据保护与升级)。

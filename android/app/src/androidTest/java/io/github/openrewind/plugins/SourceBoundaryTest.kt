@@ -23,14 +23,14 @@ class SourceBoundaryTest {
         val id = "org.openrewind.media-sample"
         val catalog = JSONArray(asset("source-catalog.json"))
         val manifest = (0 until catalog.length()).map(catalog::getJSONObject).single { it.getString("id") == id }
-        val compiled = JSONObject(asset("$id.json"))
-        val candidate = SourceCandidate(manifest, compiled.getString("code"), "", "apk:$id")
+        val candidate = SourceCandidate.signed(asset("$id.orp")).copy(origin="apk:$id")
+        assertEquals(manifest.toString(),candidate.manifest.toString())
         val store = SourceStore(context, database = null)
         try {
             store.install(candidate)
             val page = SourceRuntime.call(store.field(id, "code"), "search", JSONArray().put("Jazz"), AtomicBoolean())
             assertEquals("jazz", JSONObject(page).getJSONArray("tracks").getJSONObject(0).getString("id"))
-            assertThrows(IllegalArgumentException::class.java) { store.install(candidate.copy(origin = "")) }
+            assertThrows(IllegalArgumentException::class.java) { store.install(candidate.copy(origin = "", signer = "")) }
         } finally { store.close() }
     }
 
