@@ -21,7 +21,8 @@ internal data class SourceCandidate(val manifest: JSONObject, val code: String, 
     val id = manifest.getString("id")
     init {
         require(code.toByteArray().size <= 1024 * 1024) { "编译结果超过 1 MiB" }
-        require(manifest.keys().asSequence().all { it in setOf("id","name","apiVersion","version","permissions","updateRepository","requires") }) { "不支持的声明字段" }
+        require(manifest.keys().asSequence().all { it in setOf("id","name","apiVersion","version","permissions","updateRepository","requires","migrationSignerSha256") }) { "不支持的声明字段" }
+        if (manifest.has("migrationSignerSha256")) require(manifest.getString("migrationSignerSha256").matches(Regex("[0-9a-f]{64}"))) { "迁移公钥指纹无效" }
         if (manifest.has("requires")) require(manifest.getJSONArray("requires").length() <= 64) { "插件依赖过多" }
         if (manifest.has("updateRepository")) require(manifest.getString("updateRepository").matches(Regex("https://github\\.com/[A-Za-z0-9_-]+/[A-Za-z0-9_.-]+"))) { "无效的更新仓库" }
         require(manifest.get("apiVersion") == 1) { "音源接口版本不兼容" }
@@ -103,30 +104,48 @@ internal class SourceStore(context: Context, database: String? = "sources.db") :
         return (0 until values.length()).mapTo(mutableSetOf()) { values.getString(it) }
     }
 
-    fun checkIdentity(candidate: SourceCandidate): JSONObject? {
+    fun migrationOrigin(candidate: SourceCandidate): String? {
+        if (candidate.signer.isEmpty()) return null
+        return readableDatabase.rawQuery("SELECT origin FROM sources WHERE id=? AND signer='' AND source<>'' AND removing=0", arrayOf(candidate.id)).use {
+            if (it.moveToFirst()) it.getString(0).takeIf { origin -> origin.startsWith("content:") || origin.startsWith("https://github.com/") } else null
+        }
+    }
+
+    fun checkIdentity(candidate: SourceCandidate, migrate: Boolean = false): JSONObject? {
         dependencies(candidate)
         return readableDatabase.rawQuery("SELECT signer, origin, manifest, removing FROM sources WHERE id = ?", arrayOf(candidate.id)).use {
             if (!it.moveToFirst()) return@use null
             require(it.getInt(3) == 0) { "插件正在卸载" }
-            require(it.getString(0) == candidate.signer) { "此身份已由其他安装来源使用" }
-            if (candidate.signer.isEmpty()) require(candidate.origin == it.getString(1)) { "单文件安装来源不匹配" }
             val old = JSONObject(it.getString(2))
+            if (migrate) {
+                require(migrationOrigin(candidate) != null && old.optString("migrationSignerSha256") == candidate.signer) { "原音源未授权此签名" }
+                val required = old.optJSONArray("requires") ?: JSONArray()
+                require(dependencies(candidate).containsAll((0 until required.length()).map(required::getString))) { "迁移包缺少原有必需依赖" }
+            } else require(it.getString(0) == candidate.signer) { "此身份已由其他安装来源使用" }
+            if (candidate.signer.isEmpty() && candidate.origin != it.getString(1)) {
+                // 早期本地记录缺少 URI，首次绑定需重选完全相同的代码和声明。
+                require(it.getString(1).isEmpty() && candidate.origin.startsWith("content:") && field(candidate.id,"code") == candidate.code && old.toString() == candidate.manifest.toString()) { "单文件安装来源不匹配" }
+            }
             if (candidate.signer.isNotEmpty()) {
                 val before = old.getString("version").split('.').map(String::toBigInteger)
                 val after = candidate.manifest.getString("version").split('.').map(String::toBigInteger)
                 val different = before.indices.firstOrNull { i -> before[i] != after[i] }
                 require(different == null || after[different] > before[different]) { "签名包版本低于已安装版本" }
-                if (different == null) require(field(candidate.id,"code") == candidate.code && old.toString() == candidate.manifest.toString()) { "相同版本的签名包内容已改变" }
+                if (different == null && !migrate) require(field(candidate.id,"code") == candidate.code && old.toString() == candidate.manifest.toString()) { "相同版本的签名包内容已改变" }
             }
             old
         }
     }
 
-    fun install(candidate: SourceCandidate) {
+    fun install(candidate: SourceCandidate, migrate: Boolean = false) {
         val db = writableDatabase
         db.beginTransaction()
         try {
-            checkIdentity(candidate)
+            val previous = checkIdentity(candidate,migrate)
+            if (migrate) {
+                require(previous != null) { "原安装记录不存在" }
+                db.delete("plugin_data","owner=? AND scope='session'",arrayOf(candidate.id))
+            }
             val values = ContentValues().apply {
                 put("id", candidate.id); put("manifest", candidate.manifest.toString())
                 put("code", candidate.code); put("signer", candidate.signer)

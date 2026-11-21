@@ -106,7 +106,7 @@ internal class SourceModule(private val context: ReactApplicationContext) : Reac
             }
             out.toString("UTF-8")
         }
-        prepare(name,text,"","","","")
+        prepare(name,text,if (name.endsWith(".ts")) location else "","","","")
     }
 
     @ReactMethod fun githubRead(url: String, raw: Boolean, promise: Promise) = run(promise, downloads) {
@@ -138,10 +138,16 @@ internal class SourceModule(private val context: ReactApplicationContext) : Reac
 
     private fun stage(candidate: SourceCandidate, expectedId: String): String {
         require(expectedId.isEmpty() || candidate.id == expectedId) { "更新包与目标音源身份不符" }
-        val previous = store.checkIdentity(candidate)
+        val migrationOrigin = store.migrationOrigin(candidate)
+        val previous = store.checkIdentity(candidate,migrationOrigin != null)
+        if (migrationOrigin != null) {
+            val declaration = SourceRuntime.compile(context,store.field(candidate.id,"source")).getJSONObject("manifest")
+            require(declaration.getString("id") == candidate.id && declaration.optString("migrationSignerSha256") == candidate.signer) { "原来源的源码未声明此签名" }
+        }
         val token = UUID.randomUUID().toString()
         pending = token to candidate
         return candidate.summary().put("token", token).apply {
+            if (migrationOrigin != null) put("migrationOrigin",migrationOrigin)
             if (previous != null) {
                 put("previous",previous)
                 if (candidate.source.isNotEmpty()) {
@@ -152,12 +158,12 @@ internal class SourceModule(private val context: ReactApplicationContext) : Reac
         }.toString()
     }
 
-    @ReactMethod fun install(token: String, promise: Promise) = run(promise) {
+    @ReactMethod fun install(token: String, migrate: Boolean, promise: Promise) = run(promise) {
         val (expected, candidate) = pending ?: error("请重新选择音源")
         require(token == expected) { "待安装音源已改变" }
         pending = null
         SourceRuntime.call(candidate.code, null, JSONArray(), AtomicBoolean())
-        store.install(candidate)
+        store.install(candidate,migrate)
         null
     }
 

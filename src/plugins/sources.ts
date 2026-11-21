@@ -12,7 +12,7 @@ interface SourceModule {
   catalog(): Promise<string>;
   inspectBundled(id: string): Promise<string>;
   inspect(uri: string): Promise<string>;
-  install(token: string): Promise<void>;
+  install(token: string, migrate: boolean): Promise<void>;
   githubRead(url: string, raw: boolean): Promise<string>;
   inspectRemote(
     name: string,
@@ -36,6 +36,7 @@ export interface InstalledSource {
 }
 export interface Candidate extends Omit<InstalledSource, 'enabled'> {
   token: string;
+  migrationOrigin?: string;
   previous?: SourceManifest;
   before?: string;
   after?: string;
@@ -100,8 +101,7 @@ export async function inspectRemote(entry: RemoteSource, expectedId?: string): P
 }
 export async function availableUpdate(source: InstalledSource) {
   if (
-    !source.origin ||
-    source.origin.startsWith('apk:') ||
+    !source.origin.startsWith('https://github.com/') ||
     (source.origin.includes('/blob/' + source.commit + '/') && source.commit)
   )
     return;
@@ -131,7 +131,7 @@ export function changes(before: string, after: string) {
     ...newLines.slice(first, endNew).map((line) => '+ ' + line),
   ].join('\n');
 }
-export const installSource = (token: string) => native.install(token);
+export const installSource = (token: string, migrate: boolean) => native.install(token, migrate);
 export async function searchSource(
   api: PluginProvider,
   query: string,

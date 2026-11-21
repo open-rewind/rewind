@@ -67,4 +67,33 @@ class PluginDataTest {
             assertEquals(listOf("x","z"),(0 until kept.length()).map { kept.getJSONObject(it).getString("id") })
         } finally { db.close(); context.deleteDatabase(name) }
     }
+
+    @Test fun migrationBindsOriginalFingerprintAndClearsOnlySession() {
+        val db = SourceStore(context,null)
+        val signer = "ab".repeat(32)
+        try {
+            val original = candidate("tests.source").let {
+                it.manifest.put("migrationSignerSha256", signer)
+                it.manifest.getJSONObject("permissions").put("session",true)
+                it.copy(origin="content://documents/music.ts",source="approved source")
+            }
+            db.install(original)
+            db.install(candidate("tests.list",original.id))
+            fun access(scope: String, op: String, value: String = "") =
+                PluginData(db,original.id).access(JSONArray().put(scope).put(op).put("k").put(value))
+            access("storage","set","kept")
+            access("session","set","old account")
+            val signed = original.copy(code="new signed code",signer=signer,source="",origin="")
+            assertThrows(IllegalArgumentException::class.java) { db.install(signed) }
+            assertThrows(IllegalArgumentException::class.java) { db.install(signed.copy(signer="cd".repeat(32)),true) }
+            assertEquals("old account",access("session","get"))
+            db.install(signed,true)
+            assertEquals("kept",access("storage","get"))
+            assertEquals(JSONObject.NULL,access("session","get"))
+            assertEquals(listOf("tests.list","tests.source"),db.removalPlan(original.id))
+            assertThrows(IllegalArgumentException::class.java) { db.install(original) }
+            access("session","set","reauthorized")
+            assertEquals("reauthorized",access("session","get"))
+        } finally { db.close() }
+    }
 }

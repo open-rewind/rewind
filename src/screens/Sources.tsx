@@ -86,10 +86,16 @@ export default function Sources({navigation}: ScreenProps<'Sources'>) {
       const {manifest, signer} = candidate;
       const approval = await new Promise<boolean>((resolve) =>
         Alert.alert(
-          '安装' + manifest.name,
+          (candidate.migrationOrigin ? '迁移至签名版 · ' : '安装') + manifest.name,
           [
             manifest.id + ' · ' + manifest.version,
             ...(candidate.origin ? [candidate.origin] : []),
+            ...(candidate.migrationOrigin
+              ? ['原来源\n' + candidate.migrationOrigin, '迁移后保留歌单与依赖，账号需要重新授权。']
+              : []),
+            ...(manifest.migrationSignerSha256 && !signer
+              ? ['允许迁移至公钥 SHA-256\n' + manifest.migrationSignerSha256]
+              : []),
             signer
               ? '签名 SHA-256\n' + signer
               : candidate.origin.startsWith('apk:')
@@ -133,13 +139,13 @@ export default function Sources({navigation}: ScreenProps<'Sources'>) {
           ].join('\n\n'),
           [
             {text: '取消', onPress: () => resolve(false)},
-            {text: '安装', onPress: () => resolve(true)},
+            {text: candidate.migrationOrigin ? '确认迁移' : '安装', onPress: () => resolve(true)},
           ],
           {cancelable: true, onDismiss: () => resolve(false)},
         ),
       );
       if (approval) {
-        await installSource(candidate.token);
+        await installSource(candidate.token, Boolean(candidate.migrationOrigin));
         setSources(await listSources());
       }
     } catch (error) {

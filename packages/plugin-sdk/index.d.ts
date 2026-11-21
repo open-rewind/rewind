@@ -6,6 +6,7 @@ export interface SourceManifest {
   readonly version: string;
   readonly updateRepository?: string;
   readonly requires?: readonly string[];
+  readonly migrationSignerSha256?: string;
   readonly apiVersion: 1;
   readonly permissions: {
     readonly mediaHosts: readonly string[];
