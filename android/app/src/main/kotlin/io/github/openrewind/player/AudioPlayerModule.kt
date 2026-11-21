@@ -92,7 +92,7 @@ class AudioPlayerModule(private val context: ReactApplicationContext) : ReactCon
                     if (pending === future && !pending.isCancelled) {
                         try { block(pending.get()) }
                         catch (error: Exception) { closeController(); failed(error) }
-                    }
+                    } else failed(java.util.concurrent.CancellationException("播放引擎连接已切换"))
                 }, ContextCompat.getMainExecutor(context))
             } catch (error: Exception) { failed(error) }
         }
@@ -204,12 +204,14 @@ class AudioPlayerModule(private val context: ReactApplicationContext) : ReactCon
             else { PlayerBridge.maxCacheBytes = (megabytes * 1048576).toLong(); promise.resolve(null) }
         }
     }
-    @ReactMethod fun getCacheSize(promise: Promise) {
-        player(connect = true) { PlayerBridge.cacheSizeReader?.invoke(promise) ?: promise.reject("E_PLAYER_UNAVAILABLE", "播放服务不可用") }
+    private fun cache(promise: Promise, operation: () -> ((Promise) -> Unit)?) {
+        player(connect = true, failed = { promise.reject("E_PLAYER_UNAVAILABLE", it) }) {
+            if (endpoint != bundled) promise.reject("E_CACHE_UNSUPPORTED", "当前播放引擎未提供缓存管理")
+            else operation()?.invoke(promise) ?: promise.reject("E_PLAYER_UNAVAILABLE", "播放服务不可用")
+        }
     }
-    @ReactMethod fun clearCache(promise: Promise) {
-        player(connect = true) { PlayerBridge.cacheClearer?.invoke(promise) ?: promise.reject("E_PLAYER_UNAVAILABLE", "播放服务不可用") }
-    }
+    @ReactMethod fun getCacheSize(promise: Promise) = cache(promise) { PlayerBridge.cacheSizeReader }
+    @ReactMethod fun clearCache(promise: Promise) = cache(promise) { PlayerBridge.cacheClearer }
     @ReactMethod fun getSystemVolume(callback: Callback) { callback.invoke(null, Arguments.createMap().apply { putDouble("volume", volume.getStreamVolume(AudioManager.STREAM_MUSIC).toDouble()) }) }
     @ReactMethod fun setSystemVolume(value: Double) { volume.setStreamVolume(AudioManager.STREAM_MUSIC, value.toInt(), 0) }
     @ReactMethod fun showSystemStreamVolumeUI() { volume.adjustStreamVolume(AudioManager.STREAM_MUSIC, AudioManager.ADJUST_SAME, AudioManager.FLAG_SHOW_UI) }

@@ -16,11 +16,12 @@ interface State {
   caches: {type: string; name: string; size: number}[];
   maxCacheSize: number;
   deleted: boolean;
-  cacheSize: number;
+  cacheSize: number | null;
+  cacheError: string;
 }
 class CachePage extends React.PureComponent<{navigation: Pick<Navigation, 'goBack'>}, State> {
   mounted = false;
-  state = {
+  state: State = {
     caches: [
       {
         type: providers.netEase,
@@ -35,7 +36,8 @@ class CachePage extends React.PureComponent<{navigation: Pick<Navigation, 'goBac
     ],
     maxCacheSize: 200,
     deleted: false,
-    cacheSize: 0,
+    cacheSize: null,
+    cacheError: '',
   };
   saveStorageCacheSize = () => {
     const state = this.state;
@@ -70,9 +72,14 @@ class CachePage extends React.PureComponent<{navigation: Pick<Navigation, 'goBac
       if (this.mounted)
         this.setState({
           cacheSize,
+          cacheError: '',
         });
     } catch (error) {
-      toast('读取缓存大小失败：' + (error instanceof Error ? error.message : String(error)));
+      if (this.mounted)
+        this.setState({
+          cacheSize: null,
+          cacheError: error instanceof Error ? error.message : String(error),
+        });
     }
   };
   removeSettings = () => {
@@ -141,9 +148,9 @@ class CachePage extends React.PureComponent<{navigation: Pick<Navigation, 'goBac
           />
           <components.SettingItem
             title={locales.CACHE_SIZE}
-            subtitle={files.bytesToSize(cacheSize)}
-            onPress={this.onDelete}
-            showChevron={true}
+            subtitle={cacheSize === null ? state.cacheError : files.bytesToSize(cacheSize)}
+            onPress={cacheSize === null ? this.getCacheSize : this.onDelete}
+            showChevron={cacheSize !== null}
           />
         </reactNativeSpringScrollview.SpringScrollView>
       </components.PageContainer>

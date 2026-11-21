@@ -31,6 +31,16 @@ test('缓存设置缺失沿用默认值，其余读取、写入和重置错误�
   await page.removeSettings();
   expect(toast).toHaveBeenLastCalledWith('重置缓存设置失败：删除失败');
   size.mockRejectedValue(new Error('服务不可用'));
+  page.mounted = true;
+  page.setState = (update) => {
+    page.state = {
+      ...page.state,
+      ...(typeof update === 'function' ? update(page.state, page.props) : update),
+    };
+  };
   await page.getCacheSize();
-  expect(toast).toHaveBeenLastCalledWith('读取缓存大小失败：服务不可用');
+  expect(page.state).toMatchObject({cacheSize: null, cacheError: '服务不可用'});
+  size.mockResolvedValue(512);
+  await page.getCacheSize();
+  expect(page.state).toMatchObject({cacheSize: 512, cacheError: ''});
 });
