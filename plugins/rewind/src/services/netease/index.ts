@@ -1,21 +1,25 @@
 // Copyright 2026 Sanjeever
 // SPDX-License-Identifier: GPL-3.0-only
 import type {NeteaseCatalog} from '@openrewind/music';
-import {getContext} from '../../runtime';
+import {getContext, getConsumerSignal} from '../../runtime';
+
+let binding: {source: NeteaseCatalog; signal: AbortSignal; api: NeteaseCatalog} | undefined;
 
 function current() {
   const catalog = getContext().sources.get('org.openrewind.netease')?.catalog;
   if (catalog?.kind !== 'netease') throw new Error('网易云音源未启用');
-  return catalog.api;
+  const signal = getConsumerSignal();
+  if (binding?.source !== catalog.api || binding.signal !== signal)
+    binding = {source: catalog.api, signal, api: catalog.api.withSignal(signal)};
+  return binding.api;
 }
 const netease = new Proxy({} as NeteaseCatalog, {
   get(_target, property) {
-    const value: unknown = Reflect.get(current(), property);
+    const api = current();
+    const value: unknown = Reflect.get(api, property);
     if (typeof value !== 'function') return value;
     return (...args: unknown[]) => {
-      const api = current();
-      const method = Reflect.get(api, property) as (...parameters: unknown[]) => unknown;
-      return Reflect.apply(method, api, args);
+      return Reflect.apply(value, api, args);
     };
   },
 });

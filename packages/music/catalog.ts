@@ -26,6 +26,8 @@ type SubscribeRequest = {id: TrackId; op?: 'subscribe' | 'unsubscribe'};
 
 /** 网易云目录协议。认证和平台字段解释由实现该协议的音源负责。 */
 export interface NeteaseCatalog {
+  /** 绑定调用方生命周期；取消此信号不会停用音源或其他调用方。 */
+  withSignal(signal: AbortSignal): NeteaseCatalog;
   login_out: NetMethod<'login_out'>;
   login_cellphone: NetMethod<'login_cellphone', [phone: string, password: string]>;
   login_email: NetMethod<'login_email', [username: string, password: string]>;
@@ -142,6 +144,8 @@ type QQVideoFile = {format_id: number; host: string; filename: string; vid: Trac
 
 /** QQ 音乐目录协议；音乐会话与普通 QQ 身份信息分开。 */
 export interface QQMusicCatalog {
+  /** 绑定调用方生命周期；账号状态仍由音源实例统一维护。 */
+  withSignal(signal: AbortSignal): QQMusicCatalog;
   readonly searchTypeMap: {
     song: number;
     singer: number;

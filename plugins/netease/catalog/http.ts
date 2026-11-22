@@ -121,8 +121,9 @@ export function createNeteaseHttp(scope: RequestScope, external?: AbortSignal) {
     eapiRequest,
     getCsrfToken,
     async clearSession() {
+      scope.check();
       scope.cancel();
-      await clearPlatformCookies([origin, appOrigin]);
+      await scope.run(() => clearPlatformCookies([origin, appOrigin]));
     },
   };
 }

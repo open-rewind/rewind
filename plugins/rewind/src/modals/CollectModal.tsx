@@ -25,6 +25,7 @@ import type {TrackFields, TrackId} from '../services/track';
 import type {Playlist, CustomPlaylist} from '../storage/models';
 import type {Subscription} from '../events/Emitter';
 import {ReducedMotionContext} from '../theme/motion';
+import {getConsumerSignal} from '../runtime';
 interface State {
   api: Provider | null;
   data: TrackFields[];
@@ -145,7 +146,8 @@ class CollectModal extends React.PureComponent<Record<string, never>, State> {
           }),
         );
       } else if (online === providers.qqMusic && catalog.kind === 'qqmusic') {
-        const account = await catalog.api.getSession();
+        const catalogApi = catalog.api.withSignal(getConsumerSignal());
+        const account = await catalogApi.getSession();
         if (!account.musicKey) {
           throw new Error('请先登录 QQ 音乐');
         }
@@ -158,16 +160,16 @@ class CollectModal extends React.PureComponent<Record<string, never>, State> {
         if (!liked && playlist.dirid == null) throw new Error('歌单缺少目录标识');
         for (const songmid of mids) {
           if (platformCatalog(online) !== catalog) throw new Error('音源已变更，请重新收藏');
-          const current = await catalog.api.getSession();
+          const current = await catalogApi.getSession();
           if (current.musicId !== account.musicId || current.musicKey !== account.musicKey)
             throw new Error('QQ 音乐账号已切换，请重新收藏');
           const response = liked
-            ? await catalog.api.like({
+            ? await catalogApi.like({
                 songmid,
                 qq: account.musicId,
                 cookies: account.cookies,
               })
-            : await catalog.api.addToDir({
+            : await catalogApi.addToDir({
                 songmid,
                 dirid: playlist.dirid!,
                 qq: account.musicId,

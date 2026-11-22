@@ -221,6 +221,7 @@ test('QQ收藏从音源获取当前音乐会话，批处理中切换账号会中
     return {code: 0};
   });
   const api: Partial<QQMusicCatalog> = {
+    withSignal: () => api as QQMusicCatalog,
     getSession: async () => ({
       musicId: '2',
       musicKey,

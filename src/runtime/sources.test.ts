@@ -48,7 +48,11 @@ jest.unstable_mockModule('react-native', () => ({
 const local = await import('../../plugins/local');
 const netease = await import('../../plugins/netease');
 const qqmusic = await import('../../plugins/qqmusic');
+const uiRuntime = await import('../../plugins/rewind/src/runtime');
+const {default: neteaseFacade} = await import('../../plugins/rewind/src/services/netease');
+const {default: qqmusicFacade} = await import('../../plugins/rewind/src/services/qqmusic');
 const contexts: Context[] = [];
+const unbinders: (() => void)[] = [];
 
 beforeEach(() => {
   scan.mockReset();
@@ -65,6 +69,7 @@ beforeEach(() => {
   httpPost.mockReset();
 });
 afterEach(async () => {
+  for (const unbind of unbinders.splice(0)) unbind();
   for (const ctx of contexts.splice(0)) await ctx.fiber.dispose();
 });
 
@@ -441,7 +446,9 @@ test('QQ 切换账号取消旧账号目录请求，新账号仍可发起独立�
         began();
       }),
   );
-  const pending = expect(catalog.api.searchSongPage('歌曲')).rejects.toThrow('请求已取消');
+  const pending = expect(catalog.api.searchSongPage('歌曲')).rejects.toMatchObject({
+    name: 'AbortError',
+  });
   await entered;
   await catalog.api.acceptWebSession('qqmusic_uin=2; qm_keyst=second');
   await pending;
@@ -454,4 +461,139 @@ test('QQ 切换账号取消旧账号目录请求，新账号仍可发起独立�
     uin: '2',
     authst: 'second',
   });
+});
+
+test.each(['netease', 'qqmusic'] as const)(
+  '%s 目录随界面停用取消，独立消费者继续，重启后旧方法不能借用新作用域',
+  async (platform) => {
+    const ctx = await runtime();
+    const plugin = platform === 'netease' ? netease : qqmusic;
+    await ctx.use(plugin, {highQuality: false}).await();
+    const source = ctx.sources.get(plugin.manifest.id)!;
+    const catalog = source.catalog!;
+    const unbind = uiRuntime.bindContext(ctx);
+    unbinders.push(unbind);
+    const requests: {signal: AbortSignal; complete(): void}[] = [];
+    let entered!: () => void;
+    const bothEntered = new Promise<void>((resolve) => {
+      entered = resolve;
+    });
+    const emptyNetease = {data: {code: 200, result: {songCount: 0, songs: []}}};
+    const emptyQQ = () =>
+      qq({meta: {sid: 'search', nextpage: -1, nextpage_start: {song: -1}, ret: 0}, body: {}});
+    // 保留不响应 abort 的回调，验证取消后迟到结果也不能交付。
+    httpPost.mockImplementation(
+      (_url, _body, options) =>
+        new Promise((resolve) => {
+          requests.push({signal: options.signal, complete: () => resolve(emptyNetease)});
+          if (requests.length === 2) entered();
+        }),
+    );
+    const fetch = jest.spyOn(globalThis, 'fetch').mockImplementation(
+      (_url, options) =>
+        new Promise((resolve) => {
+          requests.push({
+            signal: options!.signal as AbortSignal,
+            complete: () => resolve(emptyQQ()),
+          });
+          if (requests.length === 2) entered();
+        }),
+    );
+    const oldMethod =
+      catalog.kind === 'netease' ? neteaseFacade.search : qqmusicFacade.searchSongPage;
+    const delivered = jest.fn();
+    const uiRequest =
+      catalog.kind === 'netease'
+        ? neteaseFacade.search({keywords: '界面'})
+        : qqmusicFacade.searchSongPage('界面');
+    const cancelled = expect(uiRequest.then(delivered)).rejects.toThrow('倒带界面插件已停用');
+    const other = new AbortController();
+    const independent =
+      catalog.kind === 'netease'
+        ? catalog.api.withSignal(other.signal).search({keywords: '另一个插件'})
+        : catalog.api.withSignal(other.signal).searchSongPage('另一个插件');
+    await bothEntered;
+    uiRuntime.abortConsumer();
+    await cancelled;
+    expect(requests[0].signal.aborted).toBe(true);
+    expect(requests[1].signal.aborted).toBe(false);
+    expect(other.signal.aborted).toBe(false);
+    expect(ctx.sources.get(plugin.manifest.id)).toBe(source);
+    requests.forEach((request) => request.complete());
+    await independent;
+    expect(delivered).not.toHaveBeenCalled();
+
+    unbind();
+    unbinders.push(uiRuntime.bindContext(ctx));
+    expect(() => Reflect.apply(oldMethod, undefined, [])).toThrow('倒带界面插件已停用');
+    httpPost.mockResolvedValueOnce(emptyNetease);
+    fetch.mockResolvedValueOnce(emptyQQ());
+    if (catalog.kind === 'netease') await neteaseFacade.search({keywords: '重启'});
+    else await qqmusicFacade.searchSongPage('重启');
+    expect(platform === 'netease' ? httpPost : fetch).toHaveBeenCalledTimes(3);
+  },
+);
+
+test('消费者在原生加密回调前取消时立即拒绝，晚到回调不能发出请求', async () => {
+  const ctx = await runtime();
+  await ctx.use(netease, {highQuality: false}).await();
+  const catalog = ctx.sources.get(netease.manifest.id)!.catalog;
+  if (catalog?.kind !== 'netease') throw new Error('网易目录未注册');
+  let complete!: (value: {params: string; encSecKey: string}) => void;
+  let entered!: () => void;
+  const began = new Promise<void>((resolve) => {
+    entered = resolve;
+  });
+  weapi.mockImplementationOnce(
+    () =>
+      new Promise((resolve) => {
+        complete = resolve;
+        entered();
+      }),
+  );
+  const consumer = new AbortController();
+  const child = new AbortController();
+  const api = catalog.api.withSignal(consumer.signal).withSignal(child.signal);
+  const cancelled = expect(api.search({keywords: '歌曲'})).rejects.toMatchObject({
+    name: 'AbortError',
+  });
+  await began;
+  consumer.abort();
+  await cancelled;
+  complete({params: 'late', encSecKey: 'late'});
+  await Promise.resolve();
+  expect(httpPost).not.toHaveBeenCalled();
+  expect(child.signal.aborted).toBe(false);
+  expect(() => api.search({keywords: '旧引用'})).toThrow();
+  httpPost.mockResolvedValueOnce({data: {code: 200, result: {songCount: 0, songs: []}}});
+  await catalog.api.search({keywords: '独立调用'});
+  expect(httpPost).toHaveBeenCalledTimes(1);
+});
+
+test('QQ 消费者退出后迟到的原生 Cookie 不能保存账号', async () => {
+  const ctx = await runtime();
+  await ctx.use(qqmusic, {highQuality: false}).await();
+  const catalog = ctx.sources.get(qqmusic.manifest.id)!.catalog;
+  if (catalog?.kind !== 'qqmusic') throw new Error('QQ 目录未注册');
+  const consumer = new AbortController();
+  const completions: ((value: Record<string, {name: string; value: string}>) => void)[] = [];
+  cookieGet.mockImplementation(
+    () =>
+      new Promise((resolve) => {
+        completions.push(resolve);
+      }),
+  );
+  const api = catalog.api.withSignal(consumer.signal);
+  const pending = expect(api.acceptWebSession()).rejects.toMatchObject({name: 'AbortError'});
+  consumer.abort();
+  await pending;
+  for (const complete of completions)
+    complete({
+      qqmusic_uin: {name: 'qqmusic_uin', value: '123'},
+      qm_keyst: {name: 'qm_keyst', value: 'late'},
+    });
+  await Promise.resolve();
+  cookieGet.mockResolvedValue({});
+  expect((await catalog.api.getSession()).musicKey).toBe('');
+  expect(cookieClear).not.toHaveBeenCalled();
 });

@@ -28,9 +28,19 @@ export function parseSession(header: string): QQSession {
     loginType: authenticated ? (musicKey.startsWith('W_X') ? 1 : 2) : 0,
   };
 }
-export function createQQSession(ctx: Context, scope: RequestScope) {
+export interface QQSessionStore {
+  getGuid(): Promise<string>;
+  getSession(): Promise<QQSession>;
+  getWebSession(): Promise<QQSession>;
+  parseSession(header: string): QQSession;
+  acceptWebSession(header?: string): Promise<QQSession>;
+  logout(): Promise<void>;
+  withScope(scope: RequestScope): QQSessionStore;
+}
+
+export function createQQSession(ctx: Context, scope: RequestScope): QQSessionStore {
   let guid: Promise<string> | undefined;
-  function getGuid() {
+  function sharedGuid() {
     scope.check();
     guid ??= ctx.storage.get<string | null>('guid', null).then(async (stored) => {
       if (stored) return stored;
@@ -41,43 +51,58 @@ export function createQQSession(ctx: Context, scope: RequestScope) {
     });
     return guid;
   }
-  async function getWebSession() {
-    return scope.run(async () => {
-      const [web, api] = await Promise.all(origins.map((origin) => cookies.get(origin)));
-      return parseSession(
-        Object.values({...web, ...api})
-          .map((cookie) => cookie.name + '=' + cookie.value)
-          .join('; '),
-      );
-    });
+  function bind(consumer: RequestScope): QQSessionStore {
+    const getGuid = () => consumer.run(() => sharedGuid());
+    async function getWebSession() {
+      return consumer.run(async () => {
+        const [web, api] = await Promise.all(origins.map((origin) => cookies.get(origin)));
+        return parseSession(
+          Object.values({...web, ...api})
+            .map((cookie) => cookie.name + '=' + cookie.value)
+            .join('; '),
+        );
+      });
+    }
+    async function getSession() {
+      return consumer.run(async (signal) => {
+        const current = await getWebSession();
+        signal.throwIfAborted();
+        if (current.musicKey) return current;
+        const stored = await ctx.storage.get<string>('session', '');
+        signal.throwIfAborted();
+        return parseSession(stored);
+      });
+    }
+    async function acceptWebSession(header?: string) {
+      consumer.check();
+      const session = header === undefined ? await getWebSession() : parseSession(header);
+      consumer.check();
+      if (!session.musicKey) throw new Error('QQ 音乐尚未建立音乐授权会话');
+      consumer.cancel();
+      await consumer.run(async (signal) => {
+        signal.throwIfAborted();
+        await ctx.storage.set('session', session.cookies);
+      });
+      return session;
+    }
+    async function logout() {
+      consumer.check();
+      consumer.cancel();
+      await consumer.run(async (signal) => {
+        await ctx.storage.set('session', '');
+        signal.throwIfAborted();
+        await clearPlatformCookies(origins);
+      });
+    }
+    return {
+      getGuid,
+      getSession,
+      getWebSession,
+      parseSession,
+      acceptWebSession,
+      logout,
+      withScope: bind,
+    };
   }
-  async function getSession() {
-    return scope.run(async (signal) => {
-      const current = await getWebSession();
-      if (current.musicKey) return current;
-      const stored = await ctx.storage.get<string>('session', '');
-      signal.throwIfAborted();
-      return parseSession(stored);
-    });
-  }
-  async function acceptWebSession(header?: string) {
-    const session = header === undefined ? await getWebSession() : parseSession(header);
-    if (!session.musicKey) throw new Error('QQ 音乐尚未建立音乐授权会话');
-    scope.cancel();
-    await scope.run(async (signal) => {
-      signal.throwIfAborted();
-      await ctx.storage.set('session', session.cookies);
-    });
-    return session;
-  }
-  async function logout() {
-    scope.check();
-    scope.cancel();
-    await scope.run(async () => {
-      await ctx.storage.set('session', '');
-      await clearPlatformCookies(origins);
-    });
-  }
-  return {getGuid, getSession, getWebSession, parseSession, acceptWebSession, logout};
+  return bind(scope);
 }
-export type QQSessionStore = ReturnType<typeof createQQSession>;

@@ -20,7 +20,9 @@ export function createQQCatalog(
   sessions: QQSessionStore,
   signal?: AbortSignal,
 ): QQMusicCatalog {
-  const qqHttp = createQQHttp(scope, sessions, signal);
+  if (signal) scope = scope.withSignal(signal);
+  sessions = sessions.withScope(scope);
+  const qqHttp = createQQHttp(scope, sessions);
   const {searchSongPage} = createSearch(qqHttp.call);
   const {getLyric} = createLyrics(qqHttp.call);
   const fetch = (url: string, options?: RequestInit) =>
@@ -82,7 +84,7 @@ export function createQQCatalog(
         statusText: response.statusText,
         headers: response.headers,
       });
-    }, signal);
+    });
   class QQMusicService {
     searchTypeMap = {
       song: 0,
@@ -513,5 +515,15 @@ export function createQQCatalog(
       return n;
     }
   }
-  return Object.assign(scope.guard(new QQMusicService(), ['acceptWebSession', 'logout']), sessions);
+  return scope.guard(
+    Object.assign(new QQMusicService(), {
+      getSession: sessions.getSession,
+      getWebSession: sessions.getWebSession,
+      parseSession: sessions.parseSession,
+      acceptWebSession: sessions.acceptWebSession,
+      logout: sessions.logout,
+      withSignal: (consumer: AbortSignal) => createQQCatalog(scope, sessions, consumer),
+    }),
+    ['acceptWebSession', 'logout'],
+  );
 }
