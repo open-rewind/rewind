@@ -2,13 +2,13 @@ import {useCallback, useEffect, useState, useSyncExternalStore} from 'react';
 import type {Context} from '@openrewind/core';
 import {z} from 'zod';
 import Player from './index';
-import type {Settings} from '../../rewind/src/settings/defaults';
-import type {LyricRow} from '../../rewind/src/utils/parseLyric';
-import {getPlayerQueue} from '../../rewind/src/services/cordisTracks';
+import type {Settings} from '../../shared/rewind-ui/settings/defaults';
+import type {LyricRow} from '../../shared/rewind-ui/utils/parseLyric';
+import {getPlayerQueue} from '../../shared/catalog-ui/services/cordisTracks';
 import NowPlayingModal from '../modals/NowPlayingModal';
 import ChangePlaylistModal from '../modals/ChangePlaylistModal';
-import {toast} from '../../rewind/src/native/toast';
-import {errorMessage} from '../../rewind/src/utils/types';
+import {toast} from '../../shared/rewind-ui/native/toast';
+import {errorMessage} from '../../shared/rewind-ui/utils/types';
 
 const parameters = z.object({
   settings: z.custom<Settings>((value) => !!value && typeof value === 'object'),

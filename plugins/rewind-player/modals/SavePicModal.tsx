@@ -1,15 +1,15 @@
-import {subscribeModal} from '../../rewind/src/modals/commands';
-import {toast} from '../../rewind/src/native/toast';
+import {subscribeModal} from '../../shared/rewind-ui/modals/commands';
+import {toast} from '../../shared/rewind-ui/native/toast';
 import * as React from 'react';
 import * as ReactNative from 'react-native';
 import * as ReactNativeAnimatable from 'react-native-animatable';
 import rnFetchBlob from 'react-native-blob-util';
-import * as constants from '../../rewind/src/theme/constants';
-import * as paths from '../../rewind/src/storage/paths';
-import locales from '../../rewind/src/locales/index';
-import _mediaStore from '../../rewind/src/native/mediaStore';
-import type {Subscription} from '../../rewind/src/events/Emitter';
-import {errorMessage} from '../../rewind/src/utils/types';
+import * as constants from '../../shared/rewind-ui/theme/constants';
+import * as paths from '../../shared/rewind-ui/storage/paths';
+import locales from '../../shared/rewind-ui/locales/index';
+import _mediaStore from '../../shared/rewind-ui/native/mediaStore';
+import type {Subscription} from '../../shared/rewind-ui/events/Emitter';
+import {errorMessage} from '../../shared/rewind-ui/utils/types';
 interface State {
   img?: string;
   song?: string;

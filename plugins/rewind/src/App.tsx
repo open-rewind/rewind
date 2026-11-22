@@ -5,16 +5,16 @@ import {ActivityIndicator, Pressable, StatusBar, Text, View} from 'react-native'
 import {SafeAreaProvider} from 'react-native-safe-area-context';
 import {MenuProvider} from 'react-native-popup-menu';
 import {PluginView, type Context} from '@openrewind/core';
-import {mergeSettings} from './settings/merge';
-import {storage} from './storage';
-import {defaultSettings} from './settings/defaults';
-import names from './events/names';
-import {emitter} from './events';
-import keys from './storage/keys';
-import {extractKeyValue} from './utils';
-import {errorMessage} from './utils/types';
+import {mergeSettings} from '../../shared/rewind-ui/settings/merge';
+import {storage} from '../../shared/rewind-ui/storage';
+import {defaultSettings} from '../../shared/rewind-ui/settings/defaults';
+import names from '../../shared/rewind-ui/events/names';
+import {emitter} from '../../shared/rewind-ui/events';
+import keys from '../../shared/rewind-ui/storage/keys';
+import {extractKeyValue} from '../../shared/rewind-ui/utils';
+import {errorMessage} from '../../shared/rewind-ui/utils/types';
 import Navigation from './navigation';
-import {MotionProvider} from './theme/motion';
+import {MotionProvider} from '../../shared/rewind-ui/theme/motion';
 
 export default function App({ctx}: {ctx: Context}) {
   const [settings, setSettings] = useState(defaultSettings);

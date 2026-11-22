@@ -3,15 +3,10 @@
 import type {Context} from '@openrewind/core';
 import type {Registry} from '@openrewind/music';
 import type Storage from 'react-native-storage';
-import type {OnlineProvider} from '../../rewind/src/services/providers';
-import type {TrackId} from '../../rewind/src/services/track';
-import type {
-  NeteaseAccount,
-  Playlist,
-  PlaylistCache,
-  QQProfile,
-} from '../../rewind/src/storage/models';
-import keys from '../../rewind/src/storage/keys';
+import type {OnlineProvider} from './services/providers';
+import type {TrackId} from './services/track';
+import type {NeteaseAccount, Playlist, PlaylistCache, QQProfile} from '../rewind-ui/storage/models';
+import keys from '../rewind-ui/storage/keys';
 
 export interface CatalogAccountState {
   profile?: NeteaseAccount;

@@ -1,13 +1,13 @@
-import {toast} from '../../native/toast';
+import {toast} from '../../../../shared/rewind-ui/native/toast';
 import * as React from 'react';
 import * as ReactNative from 'react-native';
-import * as components from '../../components/index';
-import * as constants from '../../theme/constants';
-import names from '../../events/names';
-import icons from '../../theme/icons';
-import * as events from '../../events/index';
-import type {Subscription} from '../../events/Emitter';
-import {getContext} from '../../runtime';
+import * as components from '../../../../shared/rewind-ui/components/index';
+import * as constants from '../../../../shared/rewind-ui/theme/constants';
+import names from '../../../../shared/rewind-ui/events/names';
+import icons from '../../../../shared/rewind-ui/theme/icons';
+import * as events from '../../../../shared/rewind-ui/events/index';
+import type {Subscription} from '../../../../shared/rewind-ui/events/Emitter';
+import {getContext} from '../../../../shared/rewind-ui/runtime';
 interface Profile {
   avatarUrl: string;
   nickname?: string;

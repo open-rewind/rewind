@@ -4,15 +4,15 @@ import renderer, {act} from 'react-test-renderer';
 const key = jest.fn<() => Promise<{code: number; unikey?: string}>>();
 const check = jest.fn<() => Promise<{code: number}>>();
 const account = jest.fn<() => Promise<{code: number; profile?: {userId: number}}>>();
-jest.unstable_mockModule('../../rewind/src/services', () => ({
+jest.unstable_mockModule('../../shared/catalog-ui/services', () => ({
   Netease: {login_qr_key: key, login_qr_check: check, acceptWebSession: account},
 }));
-jest.unstable_mockModule('../../rewind/src/components/Text', () => ({
+jest.unstable_mockModule('../../shared/rewind-ui/components/Text', () => ({
   default: ({children}: {children: React.ReactNode}) => React.createElement('Text', {}, children),
 }));
 jest.unstable_mockModule(
-  '../../rewind/src/locales/index',
-  () => import('../../rewind/src/locales/zh_CN'),
+  '../../shared/rewind-ui/locales/index',
+  () => import('../../shared/rewind-ui/locales/zh_CN'),
 );
 jest.unstable_mockModule('react-native', () => ({
   View: ({children}: {children: React.ReactNode}) => React.createElement('View', {}, children),

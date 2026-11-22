@@ -1,9 +1,9 @@
 // Copyright 2026 Sanjeever
 // SPDX-License-Identifier: GPL-3.0-only
-import {getApi, getTrackKey} from '../../rewind/src/services/trackFields';
-import type {Provider, OnlineProvider} from '../../rewind/src/services/providers';
-import type {TrackFields} from '../../rewind/src/services/track';
-import type {PlaylistDocument} from '../../rewind/src/storage/models';
+import {getApi, getTrackKey} from '../../shared/catalog-ui/services/trackFields';
+import type {Provider, OnlineProvider} from '../../shared/catalog-ui/services/providers';
+import type {TrackFields} from '../../shared/catalog-ui/services/track';
+import type {PlaylistDocument} from '../../shared/rewind-ui/storage/models';
 import {onlineProvider} from './trackCapabilities';
 
 export function onlineCollection(

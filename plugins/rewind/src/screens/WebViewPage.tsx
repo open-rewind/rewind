@@ -1,9 +1,9 @@
 import {WebView} from 'react-native-webview';
 import * as React from 'react';
 import * as ReactNative from 'react-native';
-import * as components from '../components/index';
-import * as constants from '../theme/constants';
-import type {ScreenProps} from '../navigation/types';
+import * as components from '../../../shared/rewind-ui/components/index';
+import * as constants from '../../../shared/rewind-ui/theme/constants';
+import type {ScreenProps} from '../../../shared/rewind-ui/navigation/types';
 const injectedJavaScript = `
   (function() {
     function changeFrame(){

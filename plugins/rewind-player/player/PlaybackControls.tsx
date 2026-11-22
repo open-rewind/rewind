@@ -6,10 +6,10 @@ import ControlIcon from './ControlIcon';
 import PlayButton from './PlayButton';
 import AnimatedPlayButton from './AnimatedPlayButton';
 import SeekBar from './SeekBar';
-import Text from '../../rewind/src/components/Text';
-import timeFormatter from '../../rewind/src/utils/timeFormatter';
+import Text from '../../shared/rewind-ui/components/Text';
+import timeFormatter from '../../shared/rewind-ui/utils/timeFormatter';
 import type {SeekBarProps} from './SeekBar';
-import type {PlayMode, PlayState, PlayerState} from '../../rewind/src/player/types';
+import type {PlayMode, PlayState, PlayerState} from '../../shared/rewind-ui/player/types';
 interface Props extends Pick<
   SeekBarProps,
   'duration' | 'currentTime' | 'slidingStart' | 'slidingEnd' | 'onSliderValueChange'

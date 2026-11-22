@@ -1,8 +1,8 @@
-import Text from '../../rewind/src/components/Text';
+import Text from '../../shared/rewind-ui/components/Text';
 import * as React from 'react';
 import * as ReactNative from 'react-native';
-import * as components from '../../rewind/src/components/index';
-import icons from '../../rewind/src/theme/icons';
+import * as components from '../../shared/rewind-ui/components/index';
+import icons from '../../shared/rewind-ui/theme/icons';
 class CustomPlaylistHeader extends React.PureComponent<{
   onPress(): void;
   title?: string;

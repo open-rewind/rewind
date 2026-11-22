@@ -1,20 +1,24 @@
-import {collectTracks, showTrackDetails, choosePlaylist} from '../../rewind/src/modals/commands';
+import {
+  collectTracks,
+  showTrackDetails,
+  choosePlaylist,
+} from '../../shared/rewind-ui/modals/commands';
 import {recordPlayed} from './playbackHistory';
-import stopTimer from '../../rewind/src/utils/stopTimer';
-import universalNavigator from '../../rewind/src/utils/universalNavigator';
-import providers from '../../rewind/src/services/providers';
-import locales from '../../rewind/src/locales';
-import {toast} from '../../rewind/src/native/toast';
+import stopTimer from '../../shared/rewind-ui/utils/stopTimer';
+import universalNavigator from '../../shared/rewind-ui/utils/universalNavigator';
+import providers from '../../shared/catalog-ui/services/providers';
+import locales from '../../shared/rewind-ui/locales';
+import {toast} from '../../shared/rewind-ui/native/toast';
 import {getLyricIndex} from './lyricPosition';
 import React from 'react';
 import {Animated, View} from 'react-native';
-import {DEVICE_HEIGHT} from '../../rewind/src/theme/constants';
-import {Background} from '../../rewind/src/components';
+import {DEVICE_HEIGHT} from '../../shared/rewind-ui/theme/constants';
+import {Background} from '../../shared/rewind-ui/components';
 import PlayerView, {MiniPlayerView} from './PlayerView';
 import PlayerController from './PlayerController';
 import styles, {BOTTOM_BAR_HEIGHT, SOFT_MENU_HEIGHT} from './styles';
-import {isActiveQueue} from '../../rewind/src/player/types';
-import {getPlayerQueue, sourceIds, toTrack} from '../../rewind/src/services/cordisTracks';
+import {isActiveQueue} from '../../shared/rewind-ui/player/types';
+import {getPlayerQueue, sourceIds, toTrack} from '../../shared/catalog-ui/services/cordisTracks';
 
 export default class Player extends PlayerController {
   likeRequest: number | null = null;

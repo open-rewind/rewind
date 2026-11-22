@@ -1,20 +1,20 @@
-import {toast} from '../native/toast';
-import Text from './../components/Text';
-import * as appStorage from './../storage/index';
+import {toast} from '../../../shared/rewind-ui/native/toast';
+import Text from '../../../shared/rewind-ui/components/Text';
+import * as appStorage from '../../../shared/rewind-ui/storage/index';
 import * as React from 'react';
 import * as ReactNative from 'react-native';
 import reactNativeImageCropPicker from 'react-native-image-crop-picker';
-import reactNativeSlider from '../components/Slider';
-import * as components from '../components/index';
-import * as constants from '../theme/constants';
-import names from '../events/names';
-import icons from '../theme/icons';
-import keys from '../storage/keys';
-import locales from '../locales/index';
-import * as events from '../events/index';
-import restartModule from '../native/restart';
-import * as files from '../storage/files';
-import type {ScreenProps} from '../navigation/types';
+import reactNativeSlider from '../../../shared/rewind-ui/components/Slider';
+import * as components from '../../../shared/rewind-ui/components/index';
+import * as constants from '../../../shared/rewind-ui/theme/constants';
+import names from '../../../shared/rewind-ui/events/names';
+import icons from '../../../shared/rewind-ui/theme/icons';
+import keys from '../../../shared/rewind-ui/storage/keys';
+import locales from '../../../shared/rewind-ui/locales/index';
+import * as events from '../../../shared/rewind-ui/events/index';
+import restartModule from '../../../shared/rewind-ui/native/restart';
+import * as files from '../../../shared/rewind-ui/storage/files';
+import type {ScreenProps} from '../../../shared/rewind-ui/navigation/types';
 class Skin extends React.Component<
   ScreenProps<'Skin'>,
   {img: string | null; value: number; blur: boolean}

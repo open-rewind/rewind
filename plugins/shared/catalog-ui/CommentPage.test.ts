@@ -1,31 +1,31 @@
 import {jest} from '@jest/globals';
-jest.unstable_mockModule('../../rewind/src/features/tracks/SongRow', () => ({default: undefined}));
+jest.unstable_mockModule('../rewind-ui/features/tracks/SongRow', () => ({default: undefined}));
 const search = jest.fn<() => Promise<unknown>>();
 const notices: unknown[] = [];
-jest.unstable_mockModule('../../rewind/src/services/index', () => ({
+jest.unstable_mockModule('./services/index', () => ({
   QQMusic: {song_comments: search},
   Netease: undefined,
 }));
-jest.unstable_mockModule('../../rewind/src/native/toast', () => ({
+jest.unstable_mockModule('../rewind-ui/native/toast', () => ({
   toast: (value: unknown) => notices.push(value),
 }));
-jest.unstable_mockModule('../../rewind/src/components/Text', () => ({default: undefined}));
-jest.unstable_mockModule('../../rewind/src/components/index', () => ({}));
-jest.unstable_mockModule('../../rewind/src/components/Scrolling', () => ({}));
-jest.unstable_mockModule('../../rewind/src/components/ParallaxList', () => ({default: undefined}));
-jest.unstable_mockModule('../../rewind/src/locales/index', () => ({default: {}}));
-jest.unstable_mockModule('../../rewind/src/utils/index', () => ({
+jest.unstable_mockModule('../rewind-ui/components/Text', () => ({default: undefined}));
+jest.unstable_mockModule('../rewind-ui/components/index', () => ({}));
+jest.unstable_mockModule('../rewind-ui/components/Scrolling', () => ({}));
+jest.unstable_mockModule('../rewind-ui/components/ParallaxList', () => ({default: undefined}));
+jest.unstable_mockModule('../rewind-ui/locales/index', () => ({default: {}}));
+jest.unstable_mockModule('../rewind-ui/utils/index', () => ({
   emojiStrip: (text: string) => text,
 }));
 const segment = jest.fn<(texts: string[]) => Promise<string[]>>();
-jest.unstable_mockModule('../../rewind/src/features/comments/commentSegmentation', () => ({
+jest.unstable_mockModule('./comments/commentSegmentation', () => ({
   default: {nlp: segment},
 }));
-jest.unstable_mockModule('../../rewind/src/services/trackInfo', () => ({}));
-jest.unstable_mockModule('../../rewind/src/features/comments/CommentCard', () => ({
+jest.unstable_mockModule('./services/trackInfo', () => ({}));
+jest.unstable_mockModule('./comments/CommentCard', () => ({
   default: undefined,
 }));
-jest.unstable_mockModule('../../rewind/src/features/comments/CommentAnalysis', () => ({
+jest.unstable_mockModule('./comments/CommentAnalysis', () => ({
   default: undefined,
 }));
 jest.unstable_mockModule('react-native', () => ({StyleSheet: {create: <T>(value: T) => value}}));

@@ -1,8 +1,8 @@
-import Text from '../../rewind/src/components/Text';
+import Text from '../../shared/rewind-ui/components/Text';
 import 'react';
 import * as ReactNative from 'react-native';
-import * as components from '../../rewind/src/components/index';
-import * as constants from '../../rewind/src/theme/constants';
+import * as components from '../../shared/rewind-ui/components/index';
+import * as constants from '../../shared/rewind-ui/theme/constants';
 interface Props {
   title?: string | null;
   subtitle?: string;

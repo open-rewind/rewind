@@ -1,5 +1,5 @@
-import {getSinger, getSong} from '../rewind/src/services/trackFields';
-import type {TrackFields} from '../rewind/src/services/track';
+import {getSinger, getSong} from '../shared/catalog-ui/services/trackFields';
+import type {TrackFields} from '../shared/catalog-ui/services/track';
 
 const normalize = (value: string) => value.normalize('NFKC').toLowerCase().replace(/\s+/g, '');
 const artists = (song: TrackFields) => {

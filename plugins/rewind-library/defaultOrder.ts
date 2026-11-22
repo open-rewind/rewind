@@ -1,6 +1,6 @@
-import tabIcons from '../rewind/src/theme/tabIcons';
-import locales from '../rewind/src/locales/index';
-import type {OnlineProvider} from '../rewind/src/services/providers';
+import tabIcons from '../shared/rewind-ui/theme/tabIcons';
+import locales from '../shared/rewind-ui/locales/index';
+import type {OnlineProvider} from '../shared/catalog-ui/services/providers';
 const f = {
   pages: [
     {

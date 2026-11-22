@@ -1,13 +1,13 @@
-import SongRow from '../features/tracks/SongRow';
+import SongRow from '../../../shared/rewind-ui/features/tracks/SongRow';
 import * as React from 'react';
 import * as ReactNative from 'react-native';
-import * as reactNativeSpringScrollview from './../components/Scrolling';
-import * as components from '../components/index';
-import icons from '../theme/icons';
-import locales from '../locales/index';
-import restartModule from '../native/restart';
-import languageModule from '../native/language';
-import type {ScreenProps} from '../navigation/types';
+import * as reactNativeSpringScrollview from '../../../shared/rewind-ui/components/Scrolling';
+import * as components from '../../../shared/rewind-ui/components/index';
+import icons from '../../../shared/rewind-ui/theme/icons';
+import locales from '../../../shared/rewind-ui/locales/index';
+import restartModule from '../../../shared/rewind-ui/native/restart';
+import languageModule from '../../../shared/rewind-ui/native/language';
+import type {ScreenProps} from '../../../shared/rewind-ui/navigation/types';
 const f = [
   {
     name: '中文/大陆',

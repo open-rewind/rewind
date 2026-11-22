@@ -50,9 +50,9 @@ jest.unstable_mockModule('react-native', () => ({
 const local = await import('../../plugins/local');
 const netease = await import('../../plugins/netease');
 const qqmusic = await import('../../plugins/qqmusic');
-const uiRuntime = await import('../../plugins/rewind/src/runtime');
-const {default: neteaseFacade} = await import('../../plugins/rewind/src/services/netease');
-const {default: qqmusicFacade} = await import('../../plugins/rewind/src/services/qqmusic');
+const uiRuntime = await import('../../plugins/shared/rewind-ui/runtime');
+const {default: neteaseFacade} = await import('../../plugins/shared/catalog-ui/services/netease');
+const {default: qqmusicFacade} = await import('../../plugins/shared/catalog-ui/services/qqmusic');
 const contexts: Context[] = [];
 const unbinders: (() => void)[] = [];
 

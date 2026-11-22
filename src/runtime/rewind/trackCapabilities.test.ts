@@ -3,9 +3,9 @@
 import {afterEach, expect, test} from '@jest/globals';
 import {Context} from '@openrewind/core';
 import * as music from '../../../plugins/music-services';
-import {bindContext} from '../../../plugins/rewind/src/runtime';
-import {getApi, getTrackKey} from '../../../plugins/rewind/src/services/trackFields';
-import {normalizeTrack} from '../../../plugins/rewind/src/services/trackInfo';
+import {bindContext} from '../../../plugins/shared/rewind-ui/runtime';
+import {getApi, getTrackKey} from '../../../plugins/shared/catalog-ui/services/trackFields';
+import {normalizeTrack} from '../../../plugins/shared/catalog-ui/services/trackInfo';
 import {
   trackActions,
   requireOnlineTrack,
@@ -14,7 +14,7 @@ import {
   onlineCollection,
   addToLocalPlaylist,
 } from '../../../plugins/rewind-player/modals/collectionActions';
-import type {TrackFields} from '../../../plugins/rewind/src/services/track';
+import type {TrackFields} from '../../../plugins/shared/catalog-ui/services/track';
 import type {NeteaseCatalog} from '@openrewind/music';
 
 const contexts: Context[] = [];

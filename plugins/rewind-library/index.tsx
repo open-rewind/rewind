@@ -1,15 +1,18 @@
 // Copyright 2026 Sanjeever
 // SPDX-License-Identifier: GPL-3.0-only
 import type {Context, PluginViewProps} from '@openrewind/core';
-import {registerRewindScreen, registerRewindViews} from '../rewind/src/navigation/contributions';
-import {MotionProvider} from '../rewind/src/theme/motion';
+import {
+  registerRewindScreen,
+  registerRewindViews,
+} from '../shared/rewind-ui/navigation/contributions';
+import {MotionProvider} from '../shared/rewind-ui/theme/motion';
 import HomeContent from './HomeContent';
 import MusicHistory from './MusicHistory';
 import Favs from './Favs';
 import OrderPage from './OrderPage';
 import {registerShortcut} from '../shared/catalog-ui/shortcuts';
-import tabIcons from '../rewind/src/theme/tabIcons';
-import locales from '../rewind/src/locales';
+import tabIcons from '../shared/rewind-ui/theme/tabIcons';
+import locales from '../shared/rewind-ui/locales';
 
 export const manifest = {
   id: 'org.openrewind.rewind-library',

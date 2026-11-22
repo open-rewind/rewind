@@ -1,4 +1,4 @@
-import type {PlayMode} from '../../rewind/src/player/types';
+import type {PlayMode} from '../../shared/rewind-ui/player/types';
 type Direction = 'pre' | 'next';
 const wrap = (index: number, length: number) => (length ? (index + length) % length : -1);
 

@@ -1,32 +1,40 @@
 import {jest} from '@jest/globals';
 import React from 'react';
 import renderer, {act} from 'react-test-renderer';
-import zhCN from '../locales/zh_CN';
+import zhCN from '../../../shared/rewind-ui/locales/zh_CN';
 Object.assign(globalThis, {IS_REACT_ACT_ENVIRONMENT: true});
 const Host = ({children}: {children?: React.ReactNode}) =>
   React.createElement('View', {}, children);
 const load = jest.fn<() => Promise<unknown>>();
 const save = jest.fn<(value: {key: string; data: unknown}) => Promise<void>>();
-jest.unstable_mockModule('../storage/index', () => ({storage: {load, save}}));
-jest.unstable_mockModule('../native/toast', () => ({toast() {}}));
-jest.unstable_mockModule('../native/restart', () => ({default: {restart() {}}}));
-jest.unstable_mockModule('../locales/index', () => ({default: zhCN}));
-jest.unstable_mockModule('../events/index', () => ({emitter: {emit() {}}}));
-jest.unstable_mockModule('../runtime', () => ({getContext: () => ({ui: {pages: () => []}})}));
-jest.unstable_mockModule('../components/Text', () => ({default: Host}));
-jest.unstable_mockModule('../theme/constants', () => ({
+jest.unstable_mockModule('../../../shared/rewind-ui/storage/index', () => ({
+  storage: {load, save},
+}));
+jest.unstable_mockModule('../../../shared/rewind-ui/native/toast', () => ({toast() {}}));
+jest.unstable_mockModule('../../../shared/rewind-ui/native/restart', () => ({
+  default: {restart() {}},
+}));
+jest.unstable_mockModule('../../../shared/rewind-ui/locales/index', () => ({default: zhCN}));
+jest.unstable_mockModule('../../../shared/rewind-ui/events/index', () => ({emitter: {emit() {}}}));
+jest.unstable_mockModule('../../../shared/rewind-ui/runtime', () => ({
+  getContext: () => ({ui: {pages: () => []}}),
+}));
+jest.unstable_mockModule('../../../shared/rewind-ui/components/Text', () => ({default: Host}));
+jest.unstable_mockModule('../../../shared/rewind-ui/theme/constants', () => ({
   DEVICE_HEIGHT: 800,
   COLORS: {primary: '#fff', primaryAlpha70: '#aaa', primaryAlpha10: '#333'},
 }));
-jest.unstable_mockModule('../components/Slider', () => ({default: Host}));
-jest.unstable_mockModule('../components/index', () => ({
+jest.unstable_mockModule('../../../shared/rewind-ui/components/Slider', () => ({default: Host}));
+jest.unstable_mockModule('../../../shared/rewind-ui/components/index', () => ({
   PageContainer: Host,
   Title: Host,
   SettingItem: Host,
   Icon: Host,
   Background: Host,
 }));
-jest.unstable_mockModule('../components/Scrolling', () => ({SpringScrollView: Host}));
+jest.unstable_mockModule('../../../shared/rewind-ui/components/Scrolling', () => ({
+  SpringScrollView: Host,
+}));
 jest.unstable_mockModule('../features/settings/NotificationOption', () => ({default: Host}));
 jest.unstable_mockModule('react-native', () => ({
   StyleSheet: {create: <T,>(value: T) => value},
@@ -38,8 +46,8 @@ jest.unstable_mockModule('react-native', () => ({
 }));
 const {default: Settings} = await import('./Settings');
 const {default: NotificationSettings} = await import('./MusicNotificationPage');
-const {defaultSettings} = await import('../settings/defaults');
-const {default: notification} = await import('../settings/notification');
+const {defaultSettings} = await import('../../../shared/rewind-ui/settings/defaults');
+const {default: notification} = await import('../../../shared/rewind-ui/settings/notification');
 
 test('设置滑块创建新配置，保存前不会修改原配置对象', async () => {
   load.mockResolvedValue(defaultSettings);

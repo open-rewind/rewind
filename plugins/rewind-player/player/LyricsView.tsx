@@ -3,7 +3,7 @@ import * as ReactNative from 'react-native';
 import styles from './styles';
 import LyricLine from './LyricLine';
 import {Menu, MenuTrigger, MenuOptions, MenuOption} from 'react-native-popup-menu';
-import Text from '../../rewind/src/components/Text';
+import Text from '../../shared/rewind-ui/components/Text';
 import type {LyricLineProps} from './LyricLine';
 type Props = Omit<LyricLineProps, 'fontSize' | 'getIndex'> & {
   animatedOpacity: ReactNative.Animated.Value | ReactNative.Animated.AnimatedInterpolation<number>;

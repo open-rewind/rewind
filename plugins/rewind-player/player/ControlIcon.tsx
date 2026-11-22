@@ -1,8 +1,8 @@
 import 'react';
-import TouchableScale from '../../rewind/src/components/TouchableScale';
+import TouchableScale from '../../shared/rewind-ui/components/TouchableScale';
 import {ActivityIndicator} from 'react-native';
-import * as components from '../../rewind/src/components/index';
-import type {IconProps} from '../../rewind/src/components/Icon';
+import * as components from '../../shared/rewind-ui/components/index';
+import type {IconProps} from '../../shared/rewind-ui/components/Icon';
 export type ControlIconProps = Pick<
   IconProps,
   | 'name'

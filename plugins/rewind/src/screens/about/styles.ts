@@ -1,5 +1,5 @@
 import * as ReactNative from 'react-native';
-import * as constants from '../../theme/constants';
+import * as constants from '../../../../shared/rewind-ui/theme/constants';
 const d = ReactNative.StyleSheet.create({
   container: {
     flex: 1,

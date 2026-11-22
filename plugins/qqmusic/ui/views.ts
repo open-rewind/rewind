@@ -1,8 +1,11 @@
 // Copyright 2026 Sanjeever
 // SPDX-License-Identifier: GPL-3.0-only
 import type {Context} from '@openrewind/core';
-import {registerRewindScreen, registerRewindViews} from '../../rewind/src/navigation/contributions';
-import locales from '../../rewind/src/locales';
+import {
+  registerRewindScreen,
+  registerRewindViews,
+} from '../../shared/rewind-ui/navigation/contributions';
+import locales from '../../shared/rewind-ui/locales';
 import {registerCatalogViews} from '../../shared/catalog-ui/views';
 import {openCatalogAccount} from '../../shared/catalog-ui/accounts';
 import {qqHome} from './home';

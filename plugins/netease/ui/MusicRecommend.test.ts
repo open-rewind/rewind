@@ -3,20 +3,26 @@ const dislike = jest.fn<() => Promise<unknown>>();
 const songs = jest.fn<() => Promise<unknown>>();
 const playlists = jest.fn<() => Promise<unknown>>();
 const toast = jest.fn();
-jest.unstable_mockModule('../../rewind/src/services/index', () => ({
+jest.unstable_mockModule('../../shared/catalog-ui/services/index', () => ({
   Netease: {recommend_dislike: dislike, recommend_songs: songs, recommend_playlists: playlists},
 }));
-jest.unstable_mockModule('../../rewind/src/native/toast', () => ({toast}));
-jest.unstable_mockModule('../../rewind/src/components/index', () => ({}));
-jest.unstable_mockModule('../../rewind/src/components/TrackListPlaceholder', () => ({
+jest.unstable_mockModule('../../shared/rewind-ui/native/toast', () => ({toast}));
+jest.unstable_mockModule('../../shared/rewind-ui/components/index', () => ({}));
+jest.unstable_mockModule('../../shared/rewind-ui/components/TrackListPlaceholder', () => ({
   default: undefined,
 }));
-jest.unstable_mockModule('../../rewind/src/features/tracks/SongRow', () => ({default: undefined}));
-jest.unstable_mockModule('../../rewind/src/components/Scrolling', () => ({}));
-jest.unstable_mockModule('../../rewind/src/native/TabbedViewPager', () => ({default: undefined}));
-jest.unstable_mockModule('../../rewind/src/locales/index', () => ({default: {ERROR: '失败'}}));
-jest.unstable_mockModule('../../rewind/src/utils/index', () => ({}));
-jest.unstable_mockModule('../../rewind/src/events/index', () => ({}));
+jest.unstable_mockModule('../../shared/rewind-ui/features/tracks/SongRow', () => ({
+  default: undefined,
+}));
+jest.unstable_mockModule('../../shared/rewind-ui/components/Scrolling', () => ({}));
+jest.unstable_mockModule('../../shared/rewind-ui/native/TabbedViewPager', () => ({
+  default: undefined,
+}));
+jest.unstable_mockModule('../../shared/rewind-ui/locales/index', () => ({
+  default: {ERROR: '失败'},
+}));
+jest.unstable_mockModule('../../shared/rewind-ui/utils/index', () => ({}));
+jest.unstable_mockModule('../../shared/rewind-ui/events/index', () => ({}));
 jest.unstable_mockModule('react-native', () => ({}));
 const {default: Recommend} = await import('./MusicRecommend');
 test('推荐歌曲失败时仍可读取推荐歌单并结束加载', async () => {

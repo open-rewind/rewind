@@ -1,4 +1,4 @@
-import Text from '../../rewind/src/components/Text';
+import Text from '../../shared/rewind-ui/components/Text';
 import * as React from 'react';
 import * as ReactNative from 'react-native';
 class QueuePosition extends React.PureComponent<{

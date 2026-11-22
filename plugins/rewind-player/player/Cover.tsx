@@ -1,15 +1,15 @@
-import {savePicture} from '../../rewind/src/modals/commands';
-import Pager from '../../rewind/src/components/Pager';
+import {savePicture} from '../../shared/rewind-ui/modals/commands';
+import Pager from '../../shared/rewind-ui/components/Pager';
 import * as React from 'react';
 import * as ReactNative from 'react-native';
-import * as components from '../../rewind/src/components/index';
-import * as constants from '../../rewind/src/theme/constants';
-import * as utils from '../../rewind/src/utils/index';
-import * as trackInfo from '../../rewind/src/services/trackInfo';
+import * as components from '../../shared/rewind-ui/components/index';
+import * as constants from '../../shared/rewind-ui/theme/constants';
+import * as utils from '../../shared/rewind-ui/utils/index';
+import * as trackInfo from '../../shared/catalog-ui/services/trackInfo';
 import * as playOrder from './playOrder';
 import TrackTitle from './TrackTitle';
-import type {TrackFields} from '../../rewind/src/services/track';
-import type {PlayMode, PlayState} from '../../rewind/src/player/types';
+import type {TrackFields} from '../../shared/catalog-ui/services/track';
+import type {PlayMode, PlayState} from '../../shared/rewind-ui/player/types';
 import type {PagerViewOnPageSelectedEvent} from 'react-native-pager-view';
 interface Props {
   onTap(): void;

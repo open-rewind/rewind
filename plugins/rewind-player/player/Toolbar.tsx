@@ -1,9 +1,9 @@
-import Text from '../../rewind/src/components/Text';
+import Text from '../../shared/rewind-ui/components/Text';
 import * as React from 'react';
 import * as ReactNative from 'react-native';
 import * as reactNativeAnimatable from 'react-native-animatable';
 import styles from './styles';
-import type {LyricRow} from '../../rewind/src/utils/parseLyric';
+import type {LyricRow} from '../../shared/rewind-ui/utils/parseLyric';
 interface Props {
   currentTime: number;
   getLyricIndex(lines: readonly LyricRow[], seconds: number): number | null;

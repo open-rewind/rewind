@@ -2,7 +2,7 @@ import React from 'react';
 import type {Context} from '@openrewind/core';
 import {NavigationContainer, DarkTheme} from '@react-navigation/native';
 import {createNativeStackNavigator} from '@react-navigation/native-stack';
-import {navigationRef} from '../utils/universalNavigator';
+import {navigationRef} from '../../../shared/rewind-ui/utils/universalNavigator';
 import Home from '../screens/Home';
 import Skin from '../screens/Skin';
 import About from '../screens/About';
@@ -15,8 +15,8 @@ import LanguagePage from '../screens/LanguagePage';
 import FeaturePage from '../screens/FeaturePage';
 import MusicNotificationPage from '../screens/MusicNotificationPage';
 
-import type {AppRoutes} from './types';
-import {ReducedMotionContext} from '../theme/motion';
+import type {AppRoutes} from '../../../shared/rewind-ui/navigation/types';
+import {ReducedMotionContext} from '../../../shared/rewind-ui/theme/motion';
 import {PluginPage, synchronizePluginStack, usePluginNavigation} from './PluginPages';
 const Stack = createNativeStackNavigator<AppRoutes>();
 

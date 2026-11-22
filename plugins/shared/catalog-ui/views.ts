@@ -1,8 +1,8 @@
 // Copyright 2026 Sanjeever
 // SPDX-License-Identifier: GPL-3.0-only
 import type {Context} from '@openrewind/core';
-import {registerRewindScreen} from '../../rewind/src/navigation/contributions';
-import type {OnlineProvider} from '../../rewind/src/services/providers';
+import {registerRewindScreen} from '../rewind-ui/navigation/contributions';
+import type {OnlineProvider} from './services/providers';
 import AlbumPage from './AlbumPage';
 import ArtistPage from './ArtistPage';
 import CommentPage from './CommentPage';

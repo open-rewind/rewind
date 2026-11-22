@@ -1,8 +1,8 @@
 import 'react';
-import * as components from '../../rewind/src/components/index';
+import * as components from '../rewind-ui/components/index';
 import {View} from 'react-native';
-import Text from '../../rewind/src/components/Text';
-import type {IconProps} from '../../rewind/src/components/Icon';
+import Text from '../rewind-ui/components/Text';
+import type {IconProps} from '../rewind-ui/components/Icon';
 const IComponent = function ({
   icon,
   title,

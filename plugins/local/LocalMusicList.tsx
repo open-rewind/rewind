@@ -1,7 +1,7 @@
-import SongRow from '../rewind/src/features/tracks/SongRow';
+import SongRow from '../shared/rewind-ui/features/tracks/SongRow';
 import * as React from 'react';
-import * as reactNativeSpringScrollview from '../rewind/src/components/Scrolling';
-import Spinkit from '../rewind/src/components/Spinkit';
+import * as reactNativeSpringScrollview from '../shared/rewind-ui/components/Scrolling';
+import Spinkit from '../shared/rewind-ui/components/Spinkit';
 import type {MediaTrack} from './LocalMusic';
 type Track = MediaTrack & {filename?: string; artist?: string};
 interface Props {

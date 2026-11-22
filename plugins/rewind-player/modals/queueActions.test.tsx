@@ -1,13 +1,13 @@
 import {jest} from '@jest/globals';
 import React from 'react';
 import renderer, {act} from 'react-test-renderer';
-import type {TrackFields} from '../../rewind/src/services/track';
-import type {PlayTracks} from '../../rewind/src/player/commands';
-import {collectTracks} from '../../rewind/src/modals/commands';
+import type {TrackFields} from '../../shared/catalog-ui/services/track';
+import type {PlayTracks} from '../../shared/rewind-ui/player/commands';
+import {collectTracks} from '../../shared/rewind-ui/modals/commands';
 import {Context} from '@openrewind/core';
 import type {NeteaseCatalog, QQMusicCatalog} from '@openrewind/music';
 import * as music from '../../music-services';
-import {bindContext} from '../../rewind/src/runtime';
+import {bindContext} from '../../shared/rewind-ui/runtime';
 import {createRequestScope, type RequestScope} from '../../shared/requests';
 Object.assign(globalThis, {IS_REACT_ACT_ENVIRONMENT: true});
 const Host = ({children}: {children?: React.ReactNode}) =>
@@ -51,9 +51,9 @@ jest.unstable_mockModule('react-native', () => ({
   LayoutAnimation: {configureNext() {}, Presets: {easeInEaseOut: {}}},
   StyleSheet: {create: <T,>(value: T) => value},
 }));
-jest.unstable_mockModule('../../rewind/src/components/Text', () => ({default: Host}));
-jest.unstable_mockModule('../../rewind/src/components/FadingEdge', () => ({default: Host}));
-jest.unstable_mockModule('../../rewind/src/components/index', () => ({
+jest.unstable_mockModule('../../shared/rewind-ui/components/Text', () => ({default: Host}));
+jest.unstable_mockModule('../../shared/rewind-ui/components/FadingEdge', () => ({default: Host}));
+jest.unstable_mockModule('../../shared/rewind-ui/components/index', () => ({
   Background: Host,
   Icon: Host,
   Input: Host,
@@ -62,48 +62,48 @@ jest.unstable_mockModule('../../rewind/src/components/index', () => ({
   EmptyFooter: Host,
   TouchableBorderless: Host,
 }));
-jest.unstable_mockModule('../../rewind/src/components/Scrolling', () => ({
+jest.unstable_mockModule('../../shared/rewind-ui/components/Scrolling', () => ({
   LargeList: List,
   SpringScrollView: Host,
 }));
-jest.unstable_mockModule('../../rewind/src/features/tracks/SongRow', () => ({default: Host}));
+jest.unstable_mockModule('../../shared/rewind-ui/features/tracks/SongRow', () => ({default: Host}));
 jest.unstable_mockModule('../../playlists/rewind/CustomPlaylistHeader', () => ({
   default: Host,
 }));
-jest.unstable_mockModule('../../rewind/src/features/playlists/PlaylistChoice', () => ({
+jest.unstable_mockModule('../../shared/catalog-ui/playlists/PlaylistChoice', () => ({
   default: Host,
 }));
-jest.unstable_mockModule('../../rewind/src/theme/constants', () => ({ITEM_HEIGHT: 70}));
-jest.unstable_mockModule('../../rewind/src/locales/index', () => ({default: {}}));
-jest.unstable_mockModule('../../rewind/src/native/toast', () => ({toast}));
-jest.unstable_mockModule('../../rewind/src/services/index', () => ({
+jest.unstable_mockModule('../../shared/rewind-ui/theme/constants', () => ({ITEM_HEIGHT: 70}));
+jest.unstable_mockModule('../../shared/rewind-ui/locales/index', () => ({default: {}}));
+jest.unstable_mockModule('../../shared/rewind-ui/native/toast', () => ({toast}));
+jest.unstable_mockModule('../../shared/catalog-ui/services/index', () => ({
   Netease: {playlist_tracks: collect},
   QQMusic: {like: qqLike},
 }));
-jest.unstable_mockModule('../../rewind/src/storage/playlistFiles', () => ({
+jest.unstable_mockModule('../../shared/rewind-ui/storage/playlistFiles', () => ({
   default: {getPlaylist: async () => document, toPlaylist: savePlaylist},
 }));
-jest.unstable_mockModule('../../rewind/src/storage/users', () => ({
+jest.unstable_mockModule('../../shared/catalog-ui/storage/users', () => ({
   default: {
     getUserPlayList: async () => ({}),
     getUserInfo: async () => ({qqMusic: {userId: 2, cookies: 'session=test'}}),
   },
 }));
-jest.unstable_mockModule('../../rewind/src/utils/index', () => ({
+jest.unstable_mockModule('../../shared/rewind-ui/utils/index', () => ({
   usable: (value: unknown) => value != null,
   filterHelper: {
     quickSearch: (items: TrackFields[], query: string) => filterHelper.quickSearch(items, query),
   },
   random: {getInt: (min: number, max: number) => Math.floor(0.99 * (max - min)) + min},
 }));
-jest.unstable_mockModule('../../rewind/src/player/commands', () => ({
+jest.unstable_mockModule('../../shared/rewind-ui/player/commands', () => ({
   playTracks: play,
   clearQueue() {},
   insertTracks() {},
   removeFromPlaybackQueue() {},
 }));
 const {default: NowPlaying} = await import('./NowPlayingModal');
-const {default: filterHelper} = await import('../../rewind/src/utils/filterHelper');
+const {default: filterHelper} = await import('../../shared/rewind-ui/utils/filterHelper');
 const {default: ChangePlaylist} = await import('./ChangePlaylistModal');
 const {default: Collect} = await import('./CollectModal');
 let ctx: Context;

@@ -1,16 +1,16 @@
-import {toast} from '../../rewind/src/native/toast';
+import {toast} from '../../shared/rewind-ui/native/toast';
 import * as React from 'react';
-import * as reactNativeSpringScrollview from '../../rewind/src/components/Scrolling';
-import * as components from '../../rewind/src/components/index';
-import providers from '../../rewind/src/services/providers';
-import locales from '../../rewind/src/locales/index';
-import * as services from '../../rewind/src/services/index';
-import '../../rewind/src/utils/index';
-import playlists from '../../rewind/src/storage/playlists';
-import users from '../../rewind/src/storage/users';
-import type {Playlist} from '../../rewind/src/storage/models';
-import type {ScreenProps} from '../../rewind/src/navigation/types';
-import {errorMessage} from '../../rewind/src/utils/types';
+import * as reactNativeSpringScrollview from '../../shared/rewind-ui/components/Scrolling';
+import * as components from '../../shared/rewind-ui/components/index';
+import providers from '../../shared/catalog-ui/services/providers';
+import locales from '../../shared/rewind-ui/locales/index';
+import * as services from '../../shared/catalog-ui/services/index';
+import '../../shared/rewind-ui/utils/index';
+import playlists from '../../shared/catalog-ui/storage/playlists';
+import users from '../../shared/catalog-ui/storage/users';
+import type {Playlist} from '../../shared/rewind-ui/storage/models';
+import type {ScreenProps} from '../../shared/rewind-ui/navigation/types';
+import {errorMessage} from '../../shared/rewind-ui/utils/types';
 class Charts extends React.PureComponent<
   ScreenProps<'Charts'>,
   {data: Playlist[]; loading: boolean}

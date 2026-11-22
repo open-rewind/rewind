@@ -4,8 +4,8 @@ import {expect, jest, test} from '@jest/globals';
 import {createContext} from 'react';
 import {Context} from '@openrewind/core';
 import * as queue from '../../plugins/queue';
-import {getPlayerQueue, toTrack} from '../../plugins/rewind/src/services/cordisTracks';
-import {subscribePlaybackCommands} from '../../plugins/rewind/src/player/commands';
+import {getPlayerQueue, toTrack} from '../../plugins/shared/catalog-ui/services/cordisTracks';
+import {subscribePlaybackCommands} from '../../plugins/shared/rewind-ui/player/commands';
 
 const details = jest.fn();
 jest.unstable_mockModule('react-native', () => ({
@@ -21,44 +21,48 @@ jest.unstable_mockModule('react-native', () => ({
   Modal: 'Modal',
   TouchableOpacity: 'TouchableOpacity',
 }));
-jest.unstable_mockModule('../../plugins/rewind/src/modals/commands', () => ({
+jest.unstable_mockModule('../../plugins/shared/rewind-ui/modals/commands', () => ({
   choosePlaylist: jest.fn(),
   savePicture: jest.fn(),
   showTrackDetails: details,
   subscribeModal: jest.fn(),
 }));
-jest.unstable_mockModule('../../plugins/rewind/src/features/tracks/SongRow', () => ({
+jest.unstable_mockModule('../../plugins/shared/rewind-ui/features/tracks/SongRow', () => ({
   default: 'SongRow',
 }));
-jest.unstable_mockModule('../../plugins/rewind/src/components/FadingEdge', () => ({
+jest.unstable_mockModule('../../plugins/shared/rewind-ui/components/FadingEdge', () => ({
   default: 'FadingEdge',
 }));
-jest.unstable_mockModule('../../plugins/rewind/src/components/Scrolling', () => ({
+jest.unstable_mockModule('../../plugins/shared/rewind-ui/components/Scrolling', () => ({
   LargeList: 'LargeList',
 }));
-jest.unstable_mockModule('../../plugins/rewind/src/components', () => ({
+jest.unstable_mockModule('../../plugins/shared/rewind-ui/components', () => ({
   Background: 'Background',
   HeaderBar: 'HeaderBar',
   Icon: 'Icon',
   Title: 'Title',
 }));
-jest.unstable_mockModule('../../plugins/rewind/src/components/Text', () => ({default: 'Text'}));
-jest.unstable_mockModule('../../plugins/rewind/src/theme/constants', () => ({
+jest.unstable_mockModule('../../plugins/shared/rewind-ui/components/Text', () => ({
+  default: 'Text',
+}));
+jest.unstable_mockModule('../../plugins/shared/rewind-ui/theme/constants', () => ({
   ITEM_HEIGHT: 50,
   STATUS_BAR_HEIGHT: 20,
 }));
-jest.unstable_mockModule('../../plugins/rewind/src/theme/motion', () => ({
+jest.unstable_mockModule('../../plugins/shared/rewind-ui/theme/motion', () => ({
   motion: {},
   ReducedMotionContext: createContext(true),
 }));
-jest.unstable_mockModule('../../plugins/rewind/src/utils', () => ({
+jest.unstable_mockModule('../../plugins/shared/rewind-ui/utils', () => ({
   filterHelper: {quickSearch: jest.fn()},
 }));
-jest.unstable_mockModule('../../plugins/rewind/src/storage', () => ({storage: {load: jest.fn()}}));
-jest.unstable_mockModule('../../plugins/rewind/src/native/dimensions', () => ({
+jest.unstable_mockModule('../../plugins/shared/rewind-ui/storage', () => ({
+  storage: {load: jest.fn()},
+}));
+jest.unstable_mockModule('../../plugins/shared/rewind-ui/native/dimensions', () => ({
   default: {get: () => 0},
 }));
-jest.unstable_mockModule('../../plugins/rewind/src/native/language', () => ({
+jest.unstable_mockModule('../../plugins/shared/rewind-ui/native/language', () => ({
   default: {language: 'zh_CN'},
 }));
 const {default: NowPlayingModal} =

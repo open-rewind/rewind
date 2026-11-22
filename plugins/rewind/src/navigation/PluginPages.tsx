@@ -2,11 +2,11 @@
 // SPDX-License-Identifier: GPL-3.0-only
 import {useEffect, useSyncExternalStore} from 'react';
 import {PluginView, type Context} from '@openrewind/core';
-import {navigationRef} from '../utils/universalNavigator';
+import {navigationRef} from '../../../shared/rewind-ui/utils/universalNavigator';
 import Home from '../screens/Home';
-import {getContext} from '../runtime';
-import type {AppRoutes, ScreenProps} from './types';
-import PageContainer from '../components/PageContainer';
+import {getContext} from '../../../shared/rewind-ui/runtime';
+import type {AppRoutes, ScreenProps} from '../../../shared/rewind-ui/navigation/types';
+import PageContainer from '../../../shared/rewind-ui/components/PageContainer';
 
 export const homePageId = 'rewind.home';
 

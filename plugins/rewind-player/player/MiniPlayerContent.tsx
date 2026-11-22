@@ -1,16 +1,16 @@
-import Pager from '../../rewind/src/components/Pager';
+import Pager from '../../shared/rewind-ui/components/Pager';
 import * as React from 'react';
 import * as ReactNative from 'react-native';
-import TouchableScale from '../../rewind/src/components/TouchableScale';
-import * as components from '../../rewind/src/components/index';
-import icons from '../../rewind/src/theme/icons';
-import * as utils from '../../rewind/src/utils/index';
-import * as types from '../../rewind/src/utils/types';
-import * as trackInfo from '../../rewind/src/services/trackInfo';
+import TouchableScale from '../../shared/rewind-ui/components/TouchableScale';
+import * as components from '../../shared/rewind-ui/components/index';
+import icons from '../../shared/rewind-ui/theme/icons';
+import * as utils from '../../shared/rewind-ui/utils/index';
+import * as types from '../../shared/rewind-ui/utils/types';
+import * as trackInfo from '../../shared/catalog-ui/services/trackInfo';
 import * as playOrder from './playOrder';
 import TrackTitle from './TrackTitle';
-import type {TrackFields} from '../../rewind/src/services/track';
-import type {PlayMode} from '../../rewind/src/player/types';
+import type {TrackFields} from '../../shared/catalog-ui/services/track';
+import type {PlayMode} from '../../shared/rewind-ui/player/types';
 import type {
   PagerViewOnPageSelectedEvent,
   PageScrollStateChangedNativeEventData,

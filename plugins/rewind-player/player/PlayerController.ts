@@ -7,33 +7,36 @@ import {
   getPlayerQueue,
   toTrack,
   type RewindTrack,
-} from '../../rewind/src/services/cordisTracks';
-import {extractFullInfo} from '../../rewind/src/services/trackInfo';
-import {toast} from '../../rewind/src/native/toast';
-import {errorMessage} from '../../rewind/src/utils/types';
+} from '../../shared/catalog-ui/services/cordisTracks';
+import {extractFullInfo} from '../../shared/catalog-ui/services/trackInfo';
+import {toast} from '../../shared/rewind-ui/native/toast';
+import {errorMessage} from '../../shared/rewind-ui/utils/types';
 import timer from './timer';
-import shutdown from '../../rewind/src/native/shutdown';
-import locales from '../../rewind/src/locales';
-import {ReducedMotionContext} from '../../rewind/src/theme/motion';
+import shutdown from '../../shared/rewind-ui/native/shutdown';
+import locales from '../../shared/rewind-ui/locales';
+import {ReducedMotionContext} from '../../shared/rewind-ui/theme/motion';
 import PersonalRadio from './PersonalRadio';
 import TrackResources from './TrackResources';
 import PlayerPresentation from './PlayerPresentation';
 import {getMiniLyric} from './lyricPosition';
 import lyricPreferences from './lyricPreferences';
-import {subscribePlaybackCommands, subscribePlaybackEvent} from '../../rewind/src/player/commands';
+import {
+  subscribePlaybackCommands,
+  subscribePlaybackEvent,
+} from '../../shared/rewind-ui/player/commands';
 import type {
   PlayerProps,
   PlayerState,
   PlaybackCommand,
   InsertCommand,
-} from '../../rewind/src/player/types';
-import type {TrackFields} from '../../rewind/src/services/track';
-import type {Provider} from '../../rewind/src/services/providers';
-import type {Subscription} from '../../rewind/src/events/Emitter';
-import AudioControls from '../../rewind/src/native/audioPlayer';
-import {storage} from '../../rewind/src/storage';
-import keys from '../../rewind/src/storage/keys';
-import notification from '../../rewind/src/settings/notification';
+} from '../../shared/rewind-ui/player/types';
+import type {TrackFields} from '../../shared/catalog-ui/services/track';
+import type {Provider} from '../../shared/catalog-ui/services/providers';
+import type {Subscription} from '../../shared/rewind-ui/events/Emitter';
+import AudioControls from '../../shared/rewind-ui/native/audioPlayer';
+import {storage} from '../../shared/rewind-ui/storage';
+import keys from '../../shared/rewind-ui/storage/keys';
+import notification from '../../shared/rewind-ui/settings/notification';
 import {recordPlayed} from './playbackHistory';
 
 export default class PlayerController extends React.PureComponent<PlayerProps, PlayerState> {

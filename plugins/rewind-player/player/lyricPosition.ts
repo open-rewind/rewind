@@ -1,4 +1,4 @@
-import type {LyricRow} from '../../rewind/src/utils/parseLyric';
+import type {LyricRow} from '../../shared/rewind-ui/utils/parseLyric';
 
 export function getLyricIndex(lines: readonly LyricRow[] | null, seconds: number) {
   if (!lines?.length) return null;

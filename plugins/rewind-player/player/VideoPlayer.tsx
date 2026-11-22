@@ -8,18 +8,18 @@ import type {
   OnVideoErrorData,
 } from 'react-native-video';
 import {SafeAreaView as _SafeAreaView} from 'react-native-safe-area-context';
-import Text from '../../rewind/src/components/Text';
-import Slider from '../../rewind/src/components/Slider';
+import Text from '../../shared/rewind-ui/components/Text';
+import Slider from '../../shared/rewind-ui/components/Slider';
 import padStart from 'lodash/padStart';
 import * as React from 'react';
 import * as ReactNative from 'react-native';
 import TextTicker from 'react-native-text-ticker';
 import VideoComponent from 'react-native-video';
-import * as constants from '../../rewind/src/theme/constants';
-import icons from '../../rewind/src/theme/icons';
-import * as Index from '../../rewind/src/components/index';
-import topVignette from '../../rewind/assets/images/top-vignette.png';
-import bottomVignette from '../../rewind/assets/images/bottom-vignette.png';
+import * as constants from '../../shared/rewind-ui/theme/constants';
+import icons from '../../shared/rewind-ui/theme/icons';
+import * as Index from '../../shared/rewind-ui/components/index';
+import topVignette from '../../shared/rewind-ui/assets/images/top-vignette.png';
+import bottomVignette from '../../shared/rewind-ui/assets/images/bottom-vignette.png';
 const defaults = {
   toggleResizeModeOnFullscreen: true,
   controlAnimationTiming: 500,

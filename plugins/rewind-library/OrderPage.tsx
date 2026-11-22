@@ -1,20 +1,20 @@
 import React from 'react';
 import {BackHandler, StyleSheet, View} from 'react-native';
 import type {NativeEventSubscription} from 'react-native';
-import {PageContainer, Icon} from '../rewind/src/components';
-import {SpringScrollView} from '../rewind/src/components/Scrolling';
-import TabbedViewPager from '../rewind/src/native/TabbedViewPager';
+import {PageContainer, Icon} from '../shared/rewind-ui/components';
+import {SpringScrollView} from '../shared/rewind-ui/components/Scrolling';
+import TabbedViewPager from '../shared/rewind-ui/native/TabbedViewPager';
 import ProviderSelector from './ProviderSelector';
 import pagesModule from './defaultOrder';
-import {storage} from '../rewind/src/storage';
-import keys from '../rewind/src/storage/keys';
-import icons from '../rewind/src/theme/icons';
-import locales from '../rewind/src/locales';
-import restart from '../rewind/src/native/restart';
-import {toast} from '../rewind/src/native/toast';
-import {errorMessage} from '../rewind/src/utils/types';
+import {storage} from '../shared/rewind-ui/storage';
+import keys from '../shared/rewind-ui/storage/keys';
+import icons from '../shared/rewind-ui/theme/icons';
+import locales from '../shared/rewind-ui/locales';
+import restart from '../shared/rewind-ui/native/restart';
+import {toast} from '../shared/rewind-ui/native/toast';
+import {errorMessage} from '../shared/rewind-ui/utils/types';
 import {Alert} from 'react-native';
-import type {Navigation} from '../rewind/src/navigation/types';
+import type {Navigation} from '../shared/rewind-ui/navigation/types';
 
 type Page = (typeof pagesModule.pages)[number];
 interface State {

@@ -1,9 +1,9 @@
-import Text from '../../../rewind/src/components/Text';
+import Text from '../../rewind-ui/components/Text';
 import * as React from 'react';
 import * as ReactNative from 'react-native';
-import * as components from '../../../rewind/src/components/index';
-import * as constants from '../../../rewind/src/theme/constants';
-import icons from '../../../rewind/src/theme/icons';
+import * as components from '../../rewind-ui/components/index';
+import * as constants from '../../rewind-ui/theme/constants';
+import icons from '../../rewind-ui/theme/icons';
 class Description extends React.PureComponent<{
   showModal: boolean;
   albumImg?: string;

@@ -1,8 +1,8 @@
-import Text from '../../../rewind/src/components/Text';
+import Text from '../../../shared/rewind-ui/components/Text';
 import 'react';
 import * as ReactNative from 'react-native';
-import * as components from '../../../rewind/src/components/index';
-import * as utils from '../../../rewind/src/utils/index';
+import * as components from '../../../shared/rewind-ui/components/index';
+import * as utils from '../../../shared/rewind-ui/utils/index';
 import type {MessagePayload} from './payload';
 const d = ReactNative.StyleSheet.create({
   msgItemCon: {

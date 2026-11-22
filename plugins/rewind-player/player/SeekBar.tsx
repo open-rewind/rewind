@@ -1,5 +1,5 @@
 import * as React from 'react';
-import reactNativeSlider from '../../rewind/src/components/Slider';
+import reactNativeSlider from '../../shared/rewind-ui/components/Slider';
 import styles from './styles';
 export interface SeekBarProps {
   inline?: boolean;

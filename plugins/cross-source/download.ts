@@ -1,9 +1,9 @@
-import providers from '../rewind/src/services/providers';
+import providers from '../shared/catalog-ui/services/providers';
 import type {NeteaseCatalog, QQMusicCatalog} from '@openrewind/music';
-import {getSong, getSinger} from '../rewind/src/services/trackFields';
+import {getSong, getSinger} from '../shared/catalog-ui/services/trackFields';
 import {findMatchingTrack} from './trackMatch';
-import type {TrackFields} from '../rewind/src/services/track';
-import type {Provider} from '../rewind/src/services/providers';
+import type {TrackFields} from '../shared/catalog-ui/services/track';
+import type {Provider} from '../shared/catalog-ui/services/providers';
 
 function describe(song: TrackFields) {
   const title = getSong(song);

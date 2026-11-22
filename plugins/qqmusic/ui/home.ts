@@ -3,8 +3,8 @@
 import type {Context} from '@openrewind/core';
 import type {CatalogHome} from '../../shared/catalog-ui/accounts';
 import {preservePlaylistOrder} from '../../shared/catalog-ui/accounts';
-import type {Playlist} from '../../rewind/src/storage/models';
-import locales from '../../rewind/src/locales';
+import type {Playlist} from '../../shared/rewind-ui/storage/models';
+import locales from '../../shared/rewind-ui/locales';
 import image from './qqmusic.png';
 
 function describe(item: Playlist) {

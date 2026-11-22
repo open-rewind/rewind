@@ -1,18 +1,18 @@
 import React from 'react';
-import {LargeList} from '../rewind/src/components/Scrolling';
-import {ListItem, Spinkit} from '../rewind/src/components';
-import {Netease} from '../rewind/src/services';
-import {emitter} from '../rewind/src/events';
-import names from '../rewind/src/events/names';
-import {ITEM_HEIGHT} from '../rewind/src/theme/constants';
-import {toast} from '../rewind/src/native/toast';
-import {errorMessage} from '../rewind/src/utils/types';
-import locales from '../rewind/src/locales';
-import type {Subscription} from '../rewind/src/events/Emitter';
-import type {Navigation} from '../rewind/src/navigation/types';
-import type {Provider} from '../rewind/src/services/providers';
-import type {SearchEntity} from '../rewind/src/services/searchEntities';
-import type {Artist} from '../rewind/src/services/track';
+import {LargeList} from '../shared/rewind-ui/components/Scrolling';
+import {ListItem, Spinkit} from '../shared/rewind-ui/components';
+import {Netease} from '../shared/catalog-ui/services';
+import {emitter} from '../shared/rewind-ui/events';
+import names from '../shared/rewind-ui/events/names';
+import {ITEM_HEIGHT} from '../shared/rewind-ui/theme/constants';
+import {toast} from '../shared/rewind-ui/native/toast';
+import {errorMessage} from '../shared/rewind-ui/utils/types';
+import locales from '../shared/rewind-ui/locales';
+import type {Subscription} from '../shared/rewind-ui/events/Emitter';
+import type {Navigation} from '../shared/rewind-ui/navigation/types';
+import type {Provider} from '../shared/catalog-ui/services/providers';
+import type {SearchEntity} from '../shared/catalog-ui/services/searchEntities';
+import type {Artist} from '../shared/catalog-ui/services/track';
 
 export interface SubscriptionItem extends SearchEntity {
   artists?: Artist[];

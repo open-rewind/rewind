@@ -1,16 +1,18 @@
 import {jest} from '@jest/globals';
-import type {QueueSelection} from '../../rewind/src/player/types';
-import type {responses} from '../../rewind/src/services/netease/responses';
+import type {QueueSelection} from '../../shared/rewind-ui/player/types';
+import type {responses} from '../../shared/catalog-ui/services/netease/responses';
 import type * as z from 'zod/mini';
 const load = jest.fn<() => Promise<z.output<typeof responses.personal_fm>>>();
 const navigate = jest.fn();
 const toast = jest.fn();
-jest.unstable_mockModule('../../rewind/src/services', () => ({Netease: {personal_fm: load}}));
-jest.unstable_mockModule('../../rewind/src/utils/universalNavigator', () => ({
+jest.unstable_mockModule('../../shared/catalog-ui/services', () => ({
+  Netease: {personal_fm: load},
+}));
+jest.unstable_mockModule('../../shared/rewind-ui/utils/universalNavigator', () => ({
   default: {navigate},
 }));
-jest.unstable_mockModule('../../rewind/src/native/toast', () => ({toast}));
-jest.unstable_mockModule('../../rewind/src/locales', () => ({
+jest.unstable_mockModule('../../shared/rewind-ui/native/toast', () => ({toast}));
+jest.unstable_mockModule('../../shared/rewind-ui/locales', () => ({
   default: {NETEASE_NOT_LOGIN: '未登录'},
 }));
 const {default: Radio} = await import('./PersonalRadio');

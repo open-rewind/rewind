@@ -1,12 +1,12 @@
-import type {Provider} from '../../rewind/src/services/providers';
-import type {TrackFields, TrackId} from '../../rewind/src/services/track';
-import {extractFullInfo} from '../../rewind/src/services/trackInfo';
-import providers from '../../rewind/src/services/providers';
-import users from '../../rewind/src/storage/users';
-import {errorMessage, hasErrorCode} from '../../rewind/src/utils/types';
-import {toast} from '../../rewind/src/native/toast';
-import mediaStore from '../../rewind/src/native/mediaStore';
-import type {PlayerProps} from '../../rewind/src/player/types';
+import type {Provider} from '../../shared/catalog-ui/services/providers';
+import type {TrackFields, TrackId} from '../../shared/catalog-ui/services/track';
+import {extractFullInfo} from '../../shared/catalog-ui/services/trackInfo';
+import providers from '../../shared/catalog-ui/services/providers';
+import users from '../../shared/catalog-ui/storage/users';
+import {errorMessage, hasErrorCode} from '../../shared/rewind-ui/utils/types';
+import {toast} from '../../shared/rewind-ui/native/toast';
+import mediaStore from '../../shared/rewind-ui/native/mediaStore';
+import type {PlayerProps} from '../../shared/rewind-ui/player/types';
 import lyrics from './lyrics';
 import playModeActions from './playMode';
 

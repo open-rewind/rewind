@@ -3,12 +3,12 @@
 import {useEffect, useState} from 'react';
 import type {PluginViewProps} from '@openrewind/core';
 import DrawerRow from '../../shared/catalog-ui/DrawerRow';
-import {emitter} from '../../rewind/src/events';
-import names from '../../rewind/src/events/names';
-import locales from '../../rewind/src/locales';
-import icons from '../../rewind/src/theme/icons';
-import {toast} from '../../rewind/src/native/toast';
-import {errorMessage} from '../../rewind/src/utils/types';
+import {emitter} from '../../shared/rewind-ui/events';
+import names from '../../shared/rewind-ui/events/names';
+import locales from '../../shared/rewind-ui/locales';
+import icons from '../../shared/rewind-ui/theme/icons';
+import {toast} from '../../shared/rewind-ui/native/toast';
+import {errorMessage} from '../../shared/rewind-ui/utils/types';
 
 export default function DrawerLinks({ctx, params}: PluginViewProps) {
   const {onClose} = params as {onClose(): void};

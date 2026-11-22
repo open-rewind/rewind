@@ -1,7 +1,7 @@
 import * as React from 'react';
 import * as ReactNative from 'react-native';
 import * as reactNativeAnimatable from 'react-native-animatable';
-import * as utils from '../../rewind/src/utils/index';
+import * as utils from '../../shared/rewind-ui/utils/index';
 class PlaybackTime extends React.PureComponent<{
   width: number;
   animatedOpacity: ReactNative.Animated.Value;

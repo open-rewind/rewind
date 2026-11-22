@@ -1,13 +1,13 @@
 import * as React from 'react';
-import * as reactNativeSpringScrollview from './../components/Scrolling';
-import * as components from '../components/index';
-import locales from '../locales/index';
-import audioPlayer from '../native/audioPlayer';
-import languageModule from '../native/language';
-import type {ScreenProps} from '../navigation/types';
-import {toast} from '../native/toast';
-import {errorMessage} from '../utils/types';
-import {getContext} from '../runtime';
+import * as reactNativeSpringScrollview from '../../../shared/rewind-ui/components/Scrolling';
+import * as components from '../../../shared/rewind-ui/components/index';
+import locales from '../../../shared/rewind-ui/locales/index';
+import audioPlayer from '../../../shared/rewind-ui/native/audioPlayer';
+import languageModule from '../../../shared/rewind-ui/native/language';
+import type {ScreenProps} from '../../../shared/rewind-ui/navigation/types';
+import {toast} from '../../../shared/rewind-ui/native/toast';
+import {errorMessage} from '../../../shared/rewind-ui/utils/types';
+import {getContext} from '../../../shared/rewind-ui/runtime';
 class FeaturePage extends React.PureComponent<ScreenProps<'FeaturePage'>> {
   openEqualizer = async () => {
     try {

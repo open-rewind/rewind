@@ -2,11 +2,11 @@
 // SPDX-License-Identifier: GPL-3.0-only
 import type {Context} from '@openrewind/core';
 import App from './src/App';
-import {abortConsumer, bindContext} from './src/runtime';
-import {initializeStorage} from './src/storage';
-import {emitter} from './src/events';
+import {abortConsumer, bindContext} from '../shared/rewind-ui/runtime';
+import {initializeStorage} from '../shared/rewind-ui/storage';
+import {emitter} from '../shared/rewind-ui/events';
 import {HomePage, homePageId} from './src/navigation/PluginPages';
-import {provideRewindUi} from './src/navigation/contributions';
+import {provideRewindUi} from '../shared/rewind-ui/navigation/contributions';
 
 export const manifest = {
   id: 'org.openrewind.rewind',

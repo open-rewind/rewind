@@ -1,6 +1,6 @@
 import {jest} from '@jest/globals';
-import type {Accounts, QQProfile} from '../../rewind/src/storage/models';
-import type QQMusicService from '../../rewind/src/services/qqmusic';
+import type {Accounts, QQProfile} from '../../shared/rewind-ui/storage/models';
+import type QQMusicService from '../../shared/catalog-ui/services/qqmusic';
 const session = {musicKey: 'key', musicId: '123', cookies: 'session=current'};
 const accept = jest.fn<(cookies?: string) => Promise<typeof session>>();
 const profile =
@@ -13,16 +13,16 @@ const account = jest.fn<() => Promise<Accounts | null>>();
 const save = jest.fn<(info: QQProfile, api: string) => Promise<void>>();
 const emit = jest.fn();
 const notice = jest.fn();
-jest.unstable_mockModule('../../rewind/src/services/index', () => ({
+jest.unstable_mockModule('../../shared/catalog-ui/services/index', () => ({
   QQMusic: {profile, disslist: async () => [{songlist: []}]},
 }));
-jest.unstable_mockModule('../../rewind/src/services/qqmusic/session', () => ({
+jest.unstable_mockModule('../../shared/catalog-ui/services/qqmusic/session', () => ({
   getWebSession: async () => session,
   getSession: async () => session,
   acceptWebSession: accept,
   parseSession: jest.fn(),
 }));
-jest.unstable_mockModule('../../rewind/src/storage/users', () => ({
+jest.unstable_mockModule('../../shared/catalog-ui/storage/users', () => ({
   default: {
     getUserInfo: account,
     saveUserStorage: save,
@@ -30,15 +30,15 @@ jest.unstable_mockModule('../../rewind/src/storage/users', () => ({
     saveUserLikeList: async () => {},
   },
 }));
-jest.unstable_mockModule('../../rewind/src/events/index', () => ({emitter: {emit}}));
-jest.unstable_mockModule('../../rewind/src/native/toast', () => ({toast: notice}));
-jest.unstable_mockModule('../../rewind/src/components/index', () => ({}));
-jest.unstable_mockModule('../../rewind/src/components/Scrolling', () => ({}));
-jest.unstable_mockModule('../../rewind/src/locales/index', () => ({
+jest.unstable_mockModule('../../shared/rewind-ui/events/index', () => ({emitter: {emit}}));
+jest.unstable_mockModule('../../shared/rewind-ui/native/toast', () => ({toast: notice}));
+jest.unstable_mockModule('../../shared/rewind-ui/components/index', () => ({}));
+jest.unstable_mockModule('../../shared/rewind-ui/components/Scrolling', () => ({}));
+jest.unstable_mockModule('../../shared/rewind-ui/locales/index', () => ({
   default: {PLAYLIST_FETCH_FAILED: '歌单获取失败'},
 }));
 jest.unstable_mockModule('react-native', () => ({}));
-jest.unstable_mockModule('../../rewind/src/features/account/LoginView', () => ({
+jest.unstable_mockModule('../../shared/rewind-ui/features/account/LoginView', () => ({
   default: undefined,
 }));
 jest.unstable_mockModule('react-native-webview', () => ({WebView: undefined}));

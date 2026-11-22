@@ -1,12 +1,12 @@
 import * as React from 'react';
 import * as ReactNative from 'react-native';
-import * as components from '../../rewind/src/components/index';
+import * as components from '../../shared/rewind-ui/components/index';
 import buttons from './buttons';
 import ControlIcon from './ControlIcon';
 import type {ControlIconProps} from './ControlIcon';
-import type {PlayerState, PlayState} from '../../rewind/src/player/types';
-import TouchableScale from '../../rewind/src/components/TouchableScale';
-import Text from '../../rewind/src/components/Text';
+import type {PlayerState, PlayState} from '../../shared/rewind-ui/player/types';
+import TouchableScale from '../../shared/rewind-ui/components/TouchableScale';
+import Text from '../../shared/rewind-ui/components/Text';
 const u = {
   playing: {
     name: buttons.PAUSE.name,

@@ -1,6 +1,6 @@
 import 'react';
 import * as ReactNative from 'react-native';
-import * as components from '../../components/index';
+import * as components from '../../../../shared/rewind-ui/components/index';
 const CComponent = function ({
   name,
   switched,

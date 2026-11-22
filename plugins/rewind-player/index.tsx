@@ -1,9 +1,9 @@
 // Copyright 2026 Sanjeever
 // SPDX-License-Identifier: GPL-3.0-only
 import type {Context, PluginViewProps} from '@openrewind/core';
-import {registerRewindViews} from '../rewind/src/navigation/contributions';
-import {MotionProvider} from '../rewind/src/theme/motion';
-import type {Settings} from '../rewind/src/settings/defaults';
+import {registerRewindViews} from '../shared/rewind-ui/navigation/contributions';
+import {MotionProvider} from '../shared/rewind-ui/theme/motion';
+import type {Settings} from '../shared/rewind-ui/settings/defaults';
 import {initializeTimers} from './player/timer';
 import PlayerLayer from './player/PlayerLayer';
 import LongPressModal from './modals/LongPressModal';

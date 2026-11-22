@@ -1,16 +1,16 @@
 import React from 'react';
 import {StyleSheet, View} from 'react-native';
-import {LargeList} from '../../rewind/src/components/Scrolling';
-import {ListItem, Spinkit, TextButton} from '../../rewind/src/components';
-import Text from '../../rewind/src/components/Text';
-import {ITEM_HEIGHT} from '../../rewind/src/theme/constants';
-import {searchEntities} from '../../rewind/src/services/searchEntities';
-import type {EntityKind, SearchEntity} from '../../rewind/src/services/searchEntities';
-import type {OnlineProvider} from '../../rewind/src/services/providers';
-import trackDescription from '../../rewind/src/services/trackDescription';
-import searchTypes from '../../rewind/src/services/searchTypes';
-import queue from '../../rewind/src/player/videoActions';
-import type {Navigation} from '../../rewind/src/navigation/types';
+import {LargeList} from '../rewind-ui/components/Scrolling';
+import {ListItem, Spinkit, TextButton} from '../rewind-ui/components';
+import Text from '../rewind-ui/components/Text';
+import {ITEM_HEIGHT} from '../rewind-ui/theme/constants';
+import {searchEntities} from './services/searchEntities';
+import type {EntityKind, SearchEntity} from './services/searchEntities';
+import type {OnlineProvider} from './services/providers';
+import trackDescription from './services/trackDescription';
+import searchTypes from './services/searchTypes';
+import queue from '../rewind-ui/player/videoActions';
+import type {Navigation} from '../rewind-ui/navigation/types';
 
 export interface EntitySearchProps {
   search: string;

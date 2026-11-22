@@ -2,13 +2,13 @@ import React, {useEffect, useMemo, useSyncExternalStore} from 'react';
 import {ActivityIndicator, SectionList, StyleSheet, View} from 'react-native';
 import type {MusicSource, Track} from '@openrewind/music';
 import {AggregateSearch} from './AggregateSearch';
-import {TextButton} from '../../rewind/src/components';
-import Text from '../../rewind/src/components/Text';
-import SongRow from '../../rewind/src/features/tracks/SongRow';
-import {fromTrack} from '../../rewind/src/services/cordisTracks';
-import {insertTracks, playTracks} from '../../rewind/src/player/commands';
-import {showTrackDetails} from '../../rewind/src/modals/commands';
-import {errorMessage} from '../../rewind/src/utils/types';
+import {TextButton} from '../../shared/rewind-ui/components';
+import Text from '../../shared/rewind-ui/components/Text';
+import SongRow from '../../shared/rewind-ui/features/tracks/SongRow';
+import {fromTrack} from '../../shared/catalog-ui/services/cordisTracks';
+import {insertTracks, playTracks} from '../../shared/rewind-ui/player/commands';
+import {showTrackDetails} from '../../shared/rewind-ui/modals/commands';
+import {errorMessage} from '../../shared/rewind-ui/utils/types';
 
 export default function AggregateSearchResults({
   query,

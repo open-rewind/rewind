@@ -1,23 +1,25 @@
 import {jest} from '@jest/globals';
 const save = jest.fn<() => Promise<void>>();
 const restart = jest.fn();
-jest.unstable_mockModule('../rewind/src/storage', () => ({storage: {save}}));
-jest.unstable_mockModule('../rewind/src/native/restart', () => ({default: {restart}}));
-jest.unstable_mockModule('../rewind/src/native/toast', () => ({toast: jest.fn()}));
+jest.unstable_mockModule('../shared/rewind-ui/storage', () => ({storage: {save}}));
+jest.unstable_mockModule('../shared/rewind-ui/native/restart', () => ({default: {restart}}));
+jest.unstable_mockModule('../shared/rewind-ui/native/toast', () => ({toast: jest.fn()}));
 jest.unstable_mockModule('react-native', () => ({
   StyleSheet: {create: <T>(value: T) => value},
   Alert: undefined,
   BackHandler: undefined,
   View: undefined,
 }));
-jest.unstable_mockModule('../rewind/src/components', () => ({
+jest.unstable_mockModule('../shared/rewind-ui/components', () => ({
   PageContainer: undefined,
   Icon: undefined,
 }));
-jest.unstable_mockModule('../rewind/src/components/Scrolling', () => ({
+jest.unstable_mockModule('../shared/rewind-ui/components/Scrolling', () => ({
   SpringScrollView: undefined,
 }));
-jest.unstable_mockModule('../rewind/src/native/TabbedViewPager', () => ({default: undefined}));
+jest.unstable_mockModule('../shared/rewind-ui/native/TabbedViewPager', () => ({
+  default: undefined,
+}));
 jest.unstable_mockModule('./ProviderSelector', () => ({default: undefined}));
 jest.unstable_mockModule('./defaultOrder', () => ({
   default: {
@@ -28,7 +30,7 @@ jest.unstable_mockModule('./defaultOrder', () => ({
     apis: ['custom', 'netEase', 'qqMusic'],
   },
 }));
-jest.unstable_mockModule('../rewind/src/locales', () => ({default: {}}));
+jest.unstable_mockModule('../shared/rewind-ui/locales', () => ({default: {}}));
 const {default: OrderPage} = await import('./OrderPage');
 test('排序按钮保持数组内容，保存完成后才重启，保存失败不重启', async () => {
   const page = new OrderPage({navigation: {goBack() {}}});

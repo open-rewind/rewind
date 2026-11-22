@@ -1,7 +1,7 @@
-import {storage} from '../../rewind/src/storage';
-import {toast} from '../../rewind/src/native/toast';
-import keys from '../../rewind/src/storage/keys';
-import type {PlayMode} from '../../rewind/src/player/types';
+import {storage} from '../../shared/rewind-ui/storage';
+import {toast} from '../../shared/rewind-ui/native/toast';
+import keys from '../../shared/rewind-ui/storage/keys';
+import type {PlayMode} from '../../shared/rewind-ui/player/types';
 interface Preferences {
   showTrans?: boolean;
   showTool?: boolean;

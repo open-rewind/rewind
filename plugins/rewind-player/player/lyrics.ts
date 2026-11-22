@@ -1,9 +1,9 @@
-import {Netease, QQMusic} from '../../rewind/src/services';
-import {getConsumerSignal, getContext} from '../../rewind/src/runtime';
+import {Netease, QQMusic} from '../../shared/catalog-ui/services';
+import {getConsumerSignal, getContext} from '../../shared/rewind-ui/runtime';
 import {emptyLyrics, readNeteaseLyrics, readQQLyrics} from '../../shared/catalog-ui/lyricData';
-import type {TrackFields} from '../../rewind/src/services/track';
-import type {Provider} from '../../rewind/src/services/providers';
-import type {extractFullInfo} from '../../rewind/src/services/trackInfo';
+import type {TrackFields} from '../../shared/catalog-ui/services/track';
+import type {Provider} from '../../shared/catalog-ui/services/providers';
+import type {extractFullInfo} from '../../shared/catalog-ui/services/trackInfo';
 
 function matchLyrics(song: TrackFields, api: Provider) {
   return getContext()

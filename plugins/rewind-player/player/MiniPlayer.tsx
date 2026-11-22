@@ -1,14 +1,14 @@
 import * as React from 'react';
 import * as ReactNative from 'react-native';
-import FadingEdge from '../../rewind/src/components/FadingEdge';
-import * as constants from '../../rewind/src/theme/constants';
+import FadingEdge from '../../shared/rewind-ui/components/FadingEdge';
+import * as constants from '../../shared/rewind-ui/theme/constants';
 import MiniPlayerContent from './MiniPlayerContent';
 import PlayButton from './PlayButton';
 import ControlIcon from './ControlIcon';
 import buttons from './buttons';
-import {motion, ReducedMotionContext} from '../../rewind/src/theme/motion';
-import type {TrackFields} from '../../rewind/src/services/track';
-import type {PlayMode, PlayState, PlayerState} from '../../rewind/src/player/types';
+import {motion, ReducedMotionContext} from '../../shared/rewind-ui/theme/motion';
+import type {TrackFields} from '../../shared/catalog-ui/services/track';
+import type {PlayMode, PlayState, PlayerState} from '../../shared/rewind-ui/player/types';
 interface Props {
   playingIndex: number;
   tracks: readonly TrackFields[];

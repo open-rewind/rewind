@@ -4,7 +4,7 @@ import type {Context} from '@openrewind/core';
 import type {CrossSourceMatching} from '@openrewind/music';
 import {emptyLyrics, readNeteaseLyrics, readQQLyrics} from '../shared/catalog-ui/lyricData';
 import {createRequestScope} from '../shared/requests';
-import {getSinger, getSong} from '../rewind/src/services/trackFields';
+import {getSinger, getSong} from '../shared/catalog-ui/services/trackFields';
 import {findMatchingTrack} from './trackMatch';
 import {resolveDownload} from './download';
 

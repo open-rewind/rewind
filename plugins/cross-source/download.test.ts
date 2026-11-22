@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import type {TrackId} from '../rewind/src/services/track';
+import type {TrackId} from '../shared/catalog-ui/services/track';
 import {resolveDownload} from './download';
 test('QQ 备用请求报错后仍尝试网易云同长度替代歌曲', async () => {
   const source = {

@@ -1,12 +1,12 @@
 import * as React from 'react';
 import * as ReactNative from 'react-native';
-import * as reactNativeSpringScrollview from '../../components/Scrolling';
-import * as components from '../../components/index';
-import * as utils from '../../utils/index';
+import * as reactNativeSpringScrollview from '../../../../shared/rewind-ui/components/Scrolling';
+import * as components from '../../../../shared/rewind-ui/components/index';
+import * as utils from '../../../../shared/rewind-ui/utils/index';
 import ProfileHeader from '../account/ProfileHeader';
 import DrawerActions from './DrawerActions';
-import type {Navigation} from '../../navigation/types';
-import {getContext} from '../../runtime';
+import type {Navigation} from '../../../../shared/rewind-ui/navigation/types';
+import {getContext} from '../../../../shared/rewind-ui/runtime';
 class Drawer extends React.PureComponent<{navigation: Navigation; onClose(): void}> {
   _nativeOffset = {
     x: new ReactNative.Animated.Value(0),

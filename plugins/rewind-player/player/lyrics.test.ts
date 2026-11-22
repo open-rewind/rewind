@@ -3,10 +3,10 @@ import {Context} from '@openrewind/core';
 import type {MusicSource, NeteaseCatalog, QQMusicCatalog} from '@openrewind/music';
 import * as music from '../../music-services';
 import * as crossSource from '../../cross-source';
-import parseLyric from '../../rewind/src/utils/parseLyric';
-import {bindContext} from '../../rewind/src/runtime';
-import type {TrackFields} from '../../rewind/src/services/track';
-import type {extractFullInfo} from '../../rewind/src/services/trackInfo';
+import parseLyric from '../../shared/rewind-ui/utils/parseLyric';
+import {bindContext} from '../../shared/rewind-ui/runtime';
+import type {TrackFields} from '../../shared/catalog-ui/services/track';
+import type {extractFullInfo} from '../../shared/catalog-ui/services/trackInfo';
 const search = jest.fn<() => Promise<{code: number; result: {songs: TrackFields[]}}>>();
 const lyric = jest.fn<() => Promise<unknown>>();
 const qqSearch = jest.fn<() => Promise<TrackFields[]>>();
@@ -14,11 +14,11 @@ const qqLyric =
   jest.fn<
     () => Promise<{lyric: ReturnType<typeof parseLyric>; trans: ReturnType<typeof parseLyric>}>
   >();
-jest.unstable_mockModule('../../rewind/src/services', () => ({
+jest.unstable_mockModule('../../shared/catalog-ui/services', () => ({
   Netease: {search, lyric},
   QQMusic: {searchSong: qqSearch, getLyric: qqLyric},
 }));
-jest.unstable_mockModule('../../rewind/src/utils', () => ({parseLyric}));
+jest.unstable_mockModule('../../shared/rewind-ui/utils', () => ({parseLyric}));
 const {default: lyrics} = await import('./lyrics');
 const info: ReturnType<typeof extractFullInfo> = {
   song: 'Hello',

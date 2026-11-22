@@ -2,9 +2,9 @@ import {useSyncExternalStore} from 'react';
 import {View, StyleSheet} from 'react-native';
 import {PluginView} from '@openrewind/core';
 import DrawerRow from '../../../../shared/catalog-ui/DrawerRow';
-import locales from '../../locales';
-import icons from '../../theme/icons';
-import {getContext} from '../../runtime';
+import locales from '../../../../shared/rewind-ui/locales';
+import icons from '../../../../shared/rewind-ui/theme/icons';
+import {getContext} from '../../../../shared/rewind-ui/runtime';
 
 interface Props {
   about(): void;

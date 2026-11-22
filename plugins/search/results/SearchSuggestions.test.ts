@@ -1,7 +1,7 @@
 import {jest} from '@jest/globals';
 import assert from 'node:assert/strict';
-import type {OnlineProvider} from '../../rewind/src/services/providers';
-import type {SearchHistoryEntry} from '../../rewind/src/storage/models';
+import type {OnlineProvider} from '../../shared/catalog-ui/services/providers';
+import type {SearchHistoryEntry} from '../../shared/rewind-ui/storage/models';
 async function suggestions(
   storage: {load(): Promise<SearchHistoryEntry[]>; remove(): Promise<void>} = {
     load: async () => [],
@@ -34,23 +34,23 @@ async function suggestions(
       Object.assign(callback, {
         cancel() {},
       }),
-    '../../rewind/src/components/FadingEdge': {},
-    '../../rewind/src/components/Scrolling': {
+    '../../shared/rewind-ui/components/FadingEdge': {},
+    '../../shared/rewind-ui/components/Scrolling': {
       SpringScrollView: undefined,
     },
-    '../../rewind/src/components': {
+    '../../shared/rewind-ui/components': {
       Icon: undefined,
     },
-    '../../rewind/src/components/Text': {},
-    '../../rewind/src/theme/constants': {
+    '../../shared/rewind-ui/components/Text': {},
+    '../../shared/rewind-ui/theme/constants': {
       STATUS_BAR_HEIGHT: undefined,
     },
-    '../../rewind/src/theme/icons': {},
-    '../../rewind/src/storage': {
+    '../../shared/rewind-ui/theme/icons': {},
+    '../../shared/rewind-ui/storage': {
       storage,
     },
-    '../../rewind/src/storage/keys': {},
-    '../../rewind/src/services': {
+    '../../shared/rewind-ui/storage/keys': {},
+    '../../shared/catalog-ui/services': {
       Netease: {
         search_suggest: () => request('netEase'),
       },

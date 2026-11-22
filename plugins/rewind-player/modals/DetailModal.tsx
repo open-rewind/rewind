@@ -3,34 +3,34 @@ import {
   closeNowPlaying,
   savePicture,
   subscribeModal,
-} from '../../rewind/src/modals/commands';
-import {closePlayer, insertTracks} from '../../rewind/src/player/commands';
-import {toast} from '../../rewind/src/native/toast';
+} from '../../shared/rewind-ui/modals/commands';
+import {closePlayer, insertTracks} from '../../shared/rewind-ui/player/commands';
+import {toast} from '../../shared/rewind-ui/native/toast';
 import * as React from 'react';
 import * as ReactNative from 'react-native';
 import {SafeAreaView} from 'react-native-safe-area-context';
-import * as Index from '../../rewind/src/components/index';
-import Text from '../../rewind/src/components/Text';
-import providers from '../../rewind/src/services/providers';
-import * as constants from '../../rewind/src/theme/constants';
+import * as Index from '../../shared/rewind-ui/components/index';
+import Text from '../../shared/rewind-ui/components/Text';
+import providers from '../../shared/catalog-ui/services/providers';
+import * as constants from '../../shared/rewind-ui/theme/constants';
 import TrackActions from './trackActions';
-import names from '../../rewind/src/events/names';
-import icons from '../../rewind/src/theme/icons';
-import locales from '../../rewind/src/locales/index';
-import downloadModule from '../../rewind/src/services/download';
-import * as events from '../../rewind/src/events/index';
-import * as utils from '../../rewind/src/utils/index';
-import * as trackInfo from '../../rewind/src/services/trackInfo';
-import queue from '../../rewind/src/player/videoActions';
-import ActionRow from '../../rewind/src/modals/ActionRow';
-import _mediaStore from '../../rewind/src/native/mediaStore';
-import type {Provider} from '../../rewind/src/services/providers';
-import type {TrackFields, TrackId, Artist} from '../../rewind/src/services/track';
-import type {TrackDetails} from '../../rewind/src/modals/types';
-import type {Subscription} from '../../rewind/src/events/Emitter';
-import type {NavigateArgs} from '../../rewind/src/navigation/types';
-import {errorMessage} from '../../rewind/src/utils/types';
-import {getApi} from '../../rewind/src/services/trackFields';
+import names from '../../shared/rewind-ui/events/names';
+import icons from '../../shared/rewind-ui/theme/icons';
+import locales from '../../shared/rewind-ui/locales/index';
+import downloadModule from '../../shared/catalog-ui/services/download';
+import * as events from '../../shared/rewind-ui/events/index';
+import * as utils from '../../shared/rewind-ui/utils/index';
+import * as trackInfo from '../../shared/catalog-ui/services/trackInfo';
+import queue from '../../shared/rewind-ui/player/videoActions';
+import ActionRow from '../../shared/rewind-ui/modals/ActionRow';
+import _mediaStore from '../../shared/rewind-ui/native/mediaStore';
+import type {Provider} from '../../shared/catalog-ui/services/providers';
+import type {TrackFields, TrackId, Artist} from '../../shared/catalog-ui/services/track';
+import type {TrackDetails} from '../../shared/rewind-ui/modals/types';
+import type {Subscription} from '../../shared/rewind-ui/events/Emitter';
+import type {NavigateArgs} from '../../shared/rewind-ui/navigation/types';
+import {errorMessage} from '../../shared/rewind-ui/utils/types';
+import {getApi} from '../../shared/catalog-ui/services/trackFields';
 import {
   onlineProvider,
   requireOnlineTrack,

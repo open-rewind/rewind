@@ -1,8 +1,8 @@
-import {Netease} from '../../rewind/src/services';
-import providers from '../../rewind/src/services/providers';
-import type {TrackFields} from '../../rewind/src/services/track';
-import {toast} from '../../rewind/src/native/toast';
-import {errorMessage} from '../../rewind/src/utils/types';
+import {Netease} from '../../shared/catalog-ui/services';
+import providers from '../../shared/catalog-ui/services/providers';
+import type {TrackFields} from '../../shared/catalog-ui/services/track';
+import {toast} from '../../shared/rewind-ui/native/toast';
+import {errorMessage} from '../../shared/rewind-ui/utils/types';
 
 export async function recordPlayed(song: TrackFields, enabled: boolean) {
   if (song.api !== providers.netEase || !enabled) return;

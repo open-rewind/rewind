@@ -1,15 +1,15 @@
-import {toast} from '../native/toast';
+import {toast} from '../../../shared/rewind-ui/native/toast';
 import * as React from 'react';
 import * as ReactNative from 'react-native';
-import * as reactNativeSpringScrollview from './../components/Scrolling';
-import * as components from '../components/index';
-import icons from '../theme/icons';
-import locales from '../locales/index';
-import * as utils from '../utils/index';
-import {errorMessage} from '../utils/types';
-import * as files from '../storage/files';
-import {native as audioControls} from '../native/audioPlayer';
-import type {Navigation} from '../navigation/types';
+import * as reactNativeSpringScrollview from '../../../shared/rewind-ui/components/Scrolling';
+import * as components from '../../../shared/rewind-ui/components/index';
+import icons from '../../../shared/rewind-ui/theme/icons';
+import locales from '../../../shared/rewind-ui/locales/index';
+import * as utils from '../../../shared/rewind-ui/utils/index';
+import {errorMessage} from '../../../shared/rewind-ui/utils/types';
+import * as files from '../../../shared/rewind-ui/storage/files';
+import {native as audioControls} from '../../../shared/rewind-ui/native/audioPlayer';
+import type {Navigation} from '../../../shared/rewind-ui/navigation/types';
 interface State {
   maxCacheSize: number | null;
   cacheSize: number;

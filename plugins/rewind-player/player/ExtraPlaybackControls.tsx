@@ -1,11 +1,11 @@
-import Pager from '../../rewind/src/components/Pager';
+import Pager from '../../shared/rewind-ui/components/Pager';
 import * as React from 'react';
 import * as ReactNative from 'react-native';
-import tabIcons from '../../rewind/src/theme/tabIcons';
+import tabIcons from '../../shared/rewind-ui/theme/tabIcons';
 import buttons from './buttons';
 import styles from './styles';
 import ControlIcon from './ControlIcon';
-import type {PlayState} from '../../rewind/src/player/types';
+import type {PlayState} from '../../shared/rewind-ui/player/types';
 interface Props {
   capabilities: {social: boolean; record: boolean; radio: boolean};
   animatedOpacity: ReactNative.Animated.Value;

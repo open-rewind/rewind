@@ -2,7 +2,7 @@ import 'react';
 import buttons from './buttons';
 import ControlIcon from './ControlIcon';
 import type {ControlIconProps} from './ControlIcon';
-import type {PlayMode} from '../../rewind/src/player/types';
+import type {PlayMode} from '../../shared/rewind-ui/player/types';
 type Props = Pick<ControlIconProps, 'onPress' | 'color' | 'size' | 'style'> & {playMode: PlayMode};
 const DComponent = function ({playMode, onPress, color, size, style}: Props) {
   let a;

@@ -1,22 +1,22 @@
 import React from 'react';
 import {ActivityIndicator, Image, Pressable, ScrollView, StyleSheet, View} from 'react-native';
-import type {ScreenProps, UserProfile} from '../../rewind/src/navigation/types';
-import type {NeteaseAccount} from '../../rewind/src/storage/models';
-import {PageContainer, Icon} from '../../rewind/src/components/index';
-import Text from '../../rewind/src/components/Text';
+import type {ScreenProps, UserProfile} from '../../shared/rewind-ui/navigation/types';
+import type {NeteaseAccount} from '../../shared/rewind-ui/storage/models';
+import {PageContainer, Icon} from '../../shared/rewind-ui/components/index';
+import Text from '../../shared/rewind-ui/components/Text';
 import NeteaseQrLogin from './NeteaseQrLogin';
-import {isPlatformEnabled} from '../../rewind/src/features/account/platforms';
+import {isPlatformEnabled} from '../../shared/rewind-ui/features/account/platforms';
 import SearchUser from './SearchUser';
-import {emitter} from '../../rewind/src/events/index';
-import names from '../../rewind/src/events/names';
-import locales from '../../rewind/src/locales/index';
-import {toast} from '../../rewind/src/native/toast';
-import {getContext} from '../../rewind/src/runtime';
-import {Netease} from '../../rewind/src/services/index';
-import users from '../../rewind/src/storage/users';
-import {COLORS} from '../../rewind/src/theme/constants';
-import icons from '../../rewind/src/theme/icons';
-import {errorMessage} from '../../rewind/src/utils/types';
+import {emitter} from '../../shared/rewind-ui/events/index';
+import names from '../../shared/rewind-ui/events/names';
+import locales from '../../shared/rewind-ui/locales/index';
+import {toast} from '../../shared/rewind-ui/native/toast';
+import {getContext} from '../../shared/rewind-ui/runtime';
+import {Netease} from '../../shared/catalog-ui/services/index';
+import users from '../../shared/catalog-ui/storage/users';
+import {COLORS} from '../../shared/rewind-ui/theme/constants';
+import icons from '../../shared/rewind-ui/theme/icons';
+import {errorMessage} from '../../shared/rewind-ui/utils/types';
 
 interface State {
   profile: NeteaseAccount | null;

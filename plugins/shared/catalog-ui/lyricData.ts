@@ -1,8 +1,8 @@
 // Copyright 2026 Sanjeever
 // SPDX-License-Identifier: GPL-3.0-only
 import type {LyricRow, NeteaseCatalog, QQMusicCatalog, TrackLyrics} from '@openrewind/music';
-import parseLyric from '../../rewind/src/utils/parseLyric';
-import type {TrackFields, TrackId} from '../../rewind/src/services/track';
+import parseLyric from '../rewind-ui/utils/parseLyric';
+import type {TrackFields, TrackId} from './services/track';
 
 export const emptyLyrics = (): TrackLyrics => ({lyric: [], hasTrans: false});
 

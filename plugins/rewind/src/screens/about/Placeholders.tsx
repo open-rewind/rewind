@@ -1,5 +1,5 @@
 import 'react';
-import PulsingPlaceholder from '../../components/PulsingPlaceholder';
+import PulsingPlaceholder from '../../../../shared/rewind-ui/components/PulsingPlaceholder';
 import type {TextProps, StyleProp, TextStyle} from 'react-native';
 const i = {
   PlaceHolder: function ({style}: {style?: StyleProp<TextStyle>}) {

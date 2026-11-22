@@ -1,10 +1,10 @@
 import {WebView} from 'react-native-webview';
 import * as React from 'react';
 import * as ReactNative from 'react-native';
-import * as components from '../components/index';
-import icons from '../theme/icons';
-import * as endpoints from '../services/endpoints';
-import type {ScreenProps} from '../navigation/types';
+import * as components from '../../../shared/rewind-ui/components/index';
+import icons from '../../../shared/rewind-ui/theme/icons';
+import * as endpoints from '../../../shared/catalog-ui/services/endpoints';
+import type {ScreenProps} from '../../../shared/rewind-ui/navigation/types';
 class Tip extends React.Component<ScreenProps<'Tip'>, {url: string}> {
   state = {
     url: `${endpoints.HOST_PAGE}/tutorial`,

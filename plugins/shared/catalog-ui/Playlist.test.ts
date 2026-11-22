@@ -1,44 +1,44 @@
 import {jest} from '@jest/globals';
-import type Actions from '../../rewind/src/features/playlists/actions';
+import type Actions from './playlists/actions';
 const heart = jest.fn<typeof Actions.onHeartMode>();
 const subscribe = jest.fn<typeof Actions.onSubscribe>();
 const toast = jest.fn();
 const loadCached = jest.fn<() => Promise<{id: number; name: string; tracks: {id: number}[]}[]>>();
 const loadPlaylist = jest.fn<typeof Actions.getFromNetease>();
-jest.unstable_mockModule('../../rewind/src/features/playlists/actions', () => ({
+jest.unstable_mockModule('./playlists/actions', () => ({
   default: {onHeartMode: heart, onSubscribe: subscribe, getFromNetease: loadPlaylist},
 }));
-jest.unstable_mockModule('../../rewind/src/player/commands', () => ({
+jest.unstable_mockModule('../rewind-ui/player/commands', () => ({
   subscribePlaybackEvent: () => ({remove() {}}),
 }));
-jest.unstable_mockModule('../../rewind/src/components/index', () => ({}));
-jest.unstable_mockModule('../../rewind/src/components/Scrolling', () => ({}));
-jest.unstable_mockModule('../../rewind/src/features/tracks/SongRow', () => ({default: undefined}));
-jest.unstable_mockModule('../../rewind/src/features/playlists/PlaylistForeground', () => ({
+jest.unstable_mockModule('../rewind-ui/components/index', () => ({}));
+jest.unstable_mockModule('../rewind-ui/components/Scrolling', () => ({}));
+jest.unstable_mockModule('../rewind-ui/features/tracks/SongRow', () => ({default: undefined}));
+jest.unstable_mockModule('./playlists/PlaylistForeground', () => ({
   default: undefined,
 }));
-jest.unstable_mockModule('../../rewind/src/features/playlists/PlaylistTabs', () => ({
+jest.unstable_mockModule('./playlists/PlaylistTabs', () => ({
   default: undefined,
 }));
-jest.unstable_mockModule('../../rewind/src/modals/index', () => ({}));
-jest.unstable_mockModule('../../rewind/src/utils/index', () => ({}));
-jest.unstable_mockModule('../../rewind/src/native/toast', () => ({toast}));
-jest.unstable_mockModule('../../rewind/src/runtime', () => ({
+jest.unstable_mockModule('../rewind-ui/modals/index', () => ({}));
+jest.unstable_mockModule('../rewind-ui/utils/index', () => ({}));
+jest.unstable_mockModule('../rewind-ui/native/toast', () => ({toast}));
+jest.unstable_mockModule('../rewind-ui/runtime', () => ({
   getContext: () => ({get: () => undefined}),
 }));
-jest.unstable_mockModule('../../rewind/src/storage/lastSong', () => ({
+jest.unstable_mockModule('../rewind-ui/storage/lastSong', () => ({
   default: {get: async () => null},
 }));
-jest.unstable_mockModule('../../rewind/src/storage/users', () => ({
+jest.unstable_mockModule('./storage/users', () => ({
   default: {getNeteasePlaylistCache: loadCached},
 }));
-jest.unstable_mockModule('../../rewind/src/components/Text', () => ({default: undefined}));
+jest.unstable_mockModule('../rewind-ui/components/Text', () => ({default: undefined}));
 jest.unstable_mockModule('@react-native-clipboard/clipboard', () => ({default: {}}));
-jest.unstable_mockModule('../../rewind/src/theme/constants', () => ({
+jest.unstable_mockModule('../rewind-ui/theme/constants', () => ({
   DEVICE_WIDTH: 400,
   ITEM_HEIGHT: 70,
 }));
-jest.unstable_mockModule('../../rewind/src/locales/index', () => ({default: {}}));
+jest.unstable_mockModule('../rewind-ui/locales/index', () => ({default: {}}));
 jest.unstable_mockModule('react-native', () => ({
   Animated: {Value: class {}},
   StyleSheet: {create: <T>(value: T) => value},

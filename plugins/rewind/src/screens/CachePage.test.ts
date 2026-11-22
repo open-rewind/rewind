@@ -11,17 +11,24 @@ const size = jest.fn<() => Promise<number>>();
 const clearCache = jest.fn<() => Promise<null>>();
 const picker = jest.fn<() => Promise<number | undefined>>();
 const toast = jest.fn();
-jest.unstable_mockModule('../native/audioPlayer', () => ({
+jest.unstable_mockModule('../../../shared/rewind-ui/native/audioPlayer', () => ({
   native: {getCacheLimit, configureCacheSize},
 }));
-jest.unstable_mockModule('../native/toast', () => ({toast}));
+jest.unstable_mockModule('../../../shared/rewind-ui/native/toast', () => ({toast}));
 jest.unstable_mockModule('react-native', () => ({StyleSheet: {create: <T>(value: T) => value}}));
-jest.unstable_mockModule('../components/Scrolling', () => ({SpringScrollView: Host}));
-jest.unstable_mockModule('../components/index', () => ({PageContainer: Host, SettingItem: Host}));
-jest.unstable_mockModule('../theme/icons', () => ({default: {}}));
-jest.unstable_mockModule('../locales/index', () => ({default: {}}));
-jest.unstable_mockModule('../utils/index', () => ({dialogs: {showCacheSizePicker: picker}}));
-jest.unstable_mockModule('../storage/files', () => ({
+jest.unstable_mockModule('../../../shared/rewind-ui/components/Scrolling', () => ({
+  SpringScrollView: Host,
+}));
+jest.unstable_mockModule('../../../shared/rewind-ui/components/index', () => ({
+  PageContainer: Host,
+  SettingItem: Host,
+}));
+jest.unstable_mockModule('../../../shared/rewind-ui/theme/icons', () => ({default: {}}));
+jest.unstable_mockModule('../../../shared/rewind-ui/locales/index', () => ({default: {}}));
+jest.unstable_mockModule('../../../shared/rewind-ui/utils/index', () => ({
+  dialogs: {showCacheSizePicker: picker},
+}));
+jest.unstable_mockModule('../../../shared/rewind-ui/storage/files', () => ({
   getCurrentCache: size,
   clearCache,
   bytesToSize: String,

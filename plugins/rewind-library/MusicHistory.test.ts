@@ -17,7 +17,7 @@ const history = {
   },
   remove,
 };
-jest.unstable_mockModule('../rewind/src/runtime', () => ({
+jest.unstable_mockModule('../shared/rewind-ui/runtime', () => ({
   getContext: () => ({
     get: () => (available ? history : undefined),
     on: (_event: string, callback: (name: string) => void) => {
@@ -27,16 +27,22 @@ jest.unstable_mockModule('../rewind/src/runtime', () => ({
     sources: {get: (id: string) => ({name: id === 'third.party' ? 'Third Party' : id})},
   }),
 }));
-jest.unstable_mockModule('../rewind/src/components', () => ({
+jest.unstable_mockModule('../shared/rewind-ui/components', () => ({
   PageContainer: undefined,
   Title: undefined,
 }));
 jest.unstable_mockModule('./history/HistorySelection', () => ({default: undefined}));
-jest.unstable_mockModule('../rewind/src/features/tracks/SongRow', () => ({default: undefined}));
-jest.unstable_mockModule('../rewind/src/components/Scrolling', () => ({LargeList: undefined}));
-jest.unstable_mockModule('../rewind/src/native/toast', () => ({toast}));
-jest.unstable_mockModule('../rewind/src/theme/constants', () => ({ITEM_HEIGHT: 70}));
-jest.unstable_mockModule('../rewind/src/locales', () => ({default: {NETEASE_MUSIC: '网易云音乐'}}));
+jest.unstable_mockModule('../shared/rewind-ui/features/tracks/SongRow', () => ({
+  default: undefined,
+}));
+jest.unstable_mockModule('../shared/rewind-ui/components/Scrolling', () => ({
+  LargeList: undefined,
+}));
+jest.unstable_mockModule('../shared/rewind-ui/native/toast', () => ({toast}));
+jest.unstable_mockModule('../shared/rewind-ui/theme/constants', () => ({ITEM_HEIGHT: 70}));
+jest.unstable_mockModule('../shared/rewind-ui/locales', () => ({
+  default: {NETEASE_MUSIC: '网易云音乐'},
+}));
 jest.unstable_mockModule('react-native', () => ({
   View: undefined,
   StyleSheet: {create: <T>(value: T) => value},

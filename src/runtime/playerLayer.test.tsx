@@ -9,7 +9,7 @@ import * as music from '../../plugins/music-services';
 import * as queue from '../../plugins/queue';
 import * as playback from '../../plugins/playback';
 import * as history from '../../plugins/history';
-import type {PlayerProps} from '../../plugins/rewind/src/player/types';
+import type {PlayerProps} from '../../plugins/shared/rewind-ui/player/types';
 import type {SessionSnapshot} from '@openrewind/music';
 
 Object.assign(globalThis, {IS_REACT_ACT_ENVIRONMENT: true});
@@ -44,7 +44,7 @@ jest.unstable_mockModule('../../plugins/rewind-player/modals/NowPlayingModal', (
 jest.unstable_mockModule('../../plugins/rewind-player/modals/ChangePlaylistModal', () => ({
   default: () => null,
 }));
-jest.unstable_mockModule('../../plugins/rewind/src/native/toast', () => ({toast: jest.fn()}));
+jest.unstable_mockModule('../../plugins/shared/rewind-ui/native/toast', () => ({toast: jest.fn()}));
 const {default: PlayerLayer} = await import('../../plugins/rewind-player/player/PlayerLayer');
 
 function Root({ctx, autoRestore = false}: {ctx: Context; autoRestore?: boolean}) {

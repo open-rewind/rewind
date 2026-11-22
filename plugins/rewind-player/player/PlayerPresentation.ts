@@ -4,19 +4,19 @@ import type {
   PanResponderGestureState,
   PanResponderInstance,
 } from 'react-native';
-import {DEVICE_WIDTH} from '../../rewind/src/theme/constants';
-import {motion} from '../../rewind/src/theme/motion';
-import {emitter} from '../../rewind/src/events';
-import names from '../../rewind/src/events/names';
-import keys from '../../rewind/src/storage/keys';
-import {extractFullInfo} from '../../rewind/src/services/trackInfo';
-import type {TrackFields} from '../../rewind/src/services/track';
+import {DEVICE_WIDTH} from '../../shared/rewind-ui/theme/constants';
+import {motion} from '../../shared/rewind-ui/theme/motion';
+import {emitter} from '../../shared/rewind-ui/events';
+import names from '../../shared/rewind-ui/events/names';
+import keys from '../../shared/rewind-ui/storage/keys';
+import {extractFullInfo} from '../../shared/catalog-ui/services/trackInfo';
+import type {TrackFields} from '../../shared/catalog-ui/services/track';
 import timer from './timer';
-import AudioPlayer from '../../rewind/src/native/audioPlayer';
-import wakeLock from '../../rewind/src/native/wakeLock';
+import AudioPlayer from '../../shared/rewind-ui/native/audioPlayer';
+import wakeLock from '../../shared/rewind-ui/native/wakeLock';
 import gestures from './gestures';
 import lyricPreferences from './lyricPreferences';
-import type {PlayerState, PlayState} from '../../rewind/src/player/types';
+import type {PlayerState, PlayState} from '../../shared/rewind-ui/player/types';
 
 type PresentationState = Pick<
   PlayerState,

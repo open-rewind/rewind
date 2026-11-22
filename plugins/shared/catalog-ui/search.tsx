@@ -1,8 +1,8 @@
 // Copyright 2026 Sanjeever
 // SPDX-License-Identifier: GPL-3.0-only
 import type {Context} from '@openrewind/core';
-import type {OnlineProvider} from '../../rewind/src/services/providers';
-import type {EntityKind} from '../../rewind/src/services/searchEntities';
+import type {OnlineProvider} from './services/providers';
+import type {EntityKind} from './services/searchEntities';
 import SearchSuggestions from '../../search/results/SearchSuggestions';
 import EntitySearchResults from './EntitySearchResults';
 

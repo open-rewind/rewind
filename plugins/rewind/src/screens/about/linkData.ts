@@ -1,5 +1,5 @@
-import icons from '../../theme/icons';
-import * as endpoints from '../../services/endpoints';
+import icons from '../../../../shared/rewind-ui/theme/icons';
+import * as endpoints from '../../../../shared/catalog-ui/services/endpoints';
 const qqAvatarUrl = (qq: string) => `https://q1.qlogo.cn/g?b=qq&nk=${qq}&s=640`;
 const r = {
   persons: [

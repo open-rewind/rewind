@@ -1,12 +1,12 @@
-import * as constants from '../theme/constants';
+import * as constants from '../../../shared/rewind-ui/theme/constants';
 import * as React from 'react';
 import * as ReactNative from 'react-native';
-import * as Scrolling from './../components/Scrolling';
-import * as Index from '../components/index';
-import Text from '../components/Text';
-import locales from '../locales/index';
-import type {ScreenProps} from '../navigation/types';
-import {getContext} from '../runtime';
+import * as Scrolling from '../../../shared/rewind-ui/components/Scrolling';
+import * as Index from '../../../shared/rewind-ui/components/index';
+import Text from '../../../shared/rewind-ui/components/Text';
+import locales from '../../../shared/rewind-ui/locales/index';
+import type {ScreenProps} from '../../../shared/rewind-ui/navigation/types';
+import {getContext} from '../../../shared/rewind-ui/runtime';
 class InitialLogin extends React.Component<ScreenProps<'InitialLogin'>> {
   unsubscribe?: () => void;
   componentDidMount() {

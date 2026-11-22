@@ -3,12 +3,12 @@ jest.unstable_mockModule('react-native', () => ({
   StyleSheet: {create: <T>(value: T) => value},
   FlatList: () => null,
 }));
-jest.unstable_mockModule('../../rewind/src/components/Text', () => ({default: () => null}));
-jest.unstable_mockModule('../../rewind/src/theme/constants', () => ({
+jest.unstable_mockModule('../../shared/rewind-ui/components/Text', () => ({default: () => null}));
+jest.unstable_mockModule('../../shared/rewind-ui/theme/constants', () => ({
   DEVICE_WIDTH: 400,
   STATUS_BAR_HEIGHT: 0,
 }));
-jest.unstable_mockModule('../../rewind/src/locales/index', () => ({default: {}}));
+jest.unstable_mockModule('../../shared/rewind-ui/locales/index', () => ({default: {}}));
 const {default: LyricLine} = await import('./LyricLine');
 test('歌词说明行不发送无效跳转，带时间行保留半秒提前量', () => {
   const seekTo = jest.fn();

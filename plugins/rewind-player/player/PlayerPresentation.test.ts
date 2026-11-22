@@ -40,12 +40,12 @@ jest.unstable_mockModule('react-native', () => ({
   LayoutAnimation: {create() {}, configureNext() {}, Types: {}, Properties: {}},
   PanResponder: {create: () => ({panHandlers: {}})},
 }));
-jest.unstable_mockModule('../../rewind/src/theme/constants', () => ({
+jest.unstable_mockModule('../../shared/rewind-ui/theme/constants', () => ({
   DEVICE_WIDTH: 400,
   DEVICE_HEIGHT: 800,
 }));
-jest.unstable_mockModule('../../rewind/src/native/audioPlayer', () => ({default: {}}));
-jest.unstable_mockModule('../../rewind/src/native/wakeLock', () => ({
+jest.unstable_mockModule('../../shared/rewind-ui/native/audioPlayer', () => ({default: {}}));
+jest.unstable_mockModule('../../shared/rewind-ui/native/wakeLock', () => ({
   default: {activate, deactivate},
 }));
 jest.unstable_mockModule('./timer', () => ({

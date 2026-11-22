@@ -3,30 +3,34 @@ import {
   savePicture,
   showTrackDetails,
   subscribeModal,
-} from '../../rewind/src/modals/commands';
-import {playTracks, removeFromPlaybackQueue, insertTracks} from '../../rewind/src/player/commands';
-import SongRow from '../../rewind/src/features/tracks/SongRow';
+} from '../../shared/rewind-ui/modals/commands';
+import {
+  playTracks,
+  removeFromPlaybackQueue,
+  insertTracks,
+} from '../../shared/rewind-ui/player/commands';
+import SongRow from '../../shared/rewind-ui/features/tracks/SongRow';
 import * as React from 'react';
 import * as ReactNative from 'react-native';
-import FadingEdge from '../../rewind/src/components/FadingEdge';
-import * as reactNativeLargelist from '../../rewind/src/components/Scrolling';
-import * as components from '../../rewind/src/components/index';
-import * as constants from '../../rewind/src/theme/constants';
-import icons from '../../rewind/src/theme/icons';
-import tabIcons from '../../rewind/src/theme/tabIcons';
-import locales from '../../rewind/src/locales/index';
-import * as utils from '../../rewind/src/utils/index';
-import '../../rewind/src/utils/types';
-import * as b from '../../rewind/src/services/trackInfo';
-import type {Provider} from '../../rewind/src/services/providers';
-import type {TrackFields} from '../../rewind/src/services/track';
-import type {Subscription} from '../../rewind/src/events/Emitter';
-import {clearQueue} from '../../rewind/src/player/commands';
-import Text from '../../rewind/src/components/Text';
-import {motion, ReducedMotionContext} from '../../rewind/src/theme/motion';
-import parseArtist from '../../rewind/src/utils/parseArtist';
-import type {RewindTrack} from '../../rewind/src/services/cordisTracks';
-import {getApi} from '../../rewind/src/services/trackFields';
+import FadingEdge from '../../shared/rewind-ui/components/FadingEdge';
+import * as reactNativeLargelist from '../../shared/rewind-ui/components/Scrolling';
+import * as components from '../../shared/rewind-ui/components/index';
+import * as constants from '../../shared/rewind-ui/theme/constants';
+import icons from '../../shared/rewind-ui/theme/icons';
+import tabIcons from '../../shared/rewind-ui/theme/tabIcons';
+import locales from '../../shared/rewind-ui/locales/index';
+import * as utils from '../../shared/rewind-ui/utils/index';
+import '../../shared/rewind-ui/utils/types';
+import * as b from '../../shared/catalog-ui/services/trackInfo';
+import type {Provider} from '../../shared/catalog-ui/services/providers';
+import type {TrackFields} from '../../shared/catalog-ui/services/track';
+import type {Subscription} from '../../shared/rewind-ui/events/Emitter';
+import {clearQueue} from '../../shared/rewind-ui/player/commands';
+import Text from '../../shared/rewind-ui/components/Text';
+import {motion, ReducedMotionContext} from '../../shared/rewind-ui/theme/motion';
+import parseArtist from '../../shared/rewind-ui/utils/parseArtist';
+import type {RewindTrack} from '../../shared/catalog-ui/services/cordisTracks';
+import {getApi} from '../../shared/catalog-ui/services/trackFields';
 
 function entryId(track: RewindTrack) {
   if (!track.queueEntryId) throw new Error('播放队列行缺少条目标识');

@@ -4,13 +4,17 @@ import {expect, jest, test} from '@jest/globals';
 import {Context} from '@openrewind/core';
 import type {Track} from '@openrewind/music';
 import * as queue from '../../plugins/queue';
-import {fromTrack, getPlayerQueue, toTrack} from '../../plugins/rewind/src/services/cordisTracks';
-import {bindContext} from '../../plugins/rewind/src/runtime';
+import {
+  fromTrack,
+  getPlayerQueue,
+  toTrack,
+} from '../../plugins/shared/catalog-ui/services/cordisTracks';
+import {bindContext} from '../../plugins/shared/rewind-ui/runtime';
 
-jest.unstable_mockModule('../../plugins/rewind/src/storage', () => ({storage: {}}));
-const {default: lastSong} = await import('../../plugins/rewind/src/storage/lastSong');
-const {default: lastQueue} = await import('../../plugins/rewind/src/storage/lastQueue');
-const {default: lastTime} = await import('../../plugins/rewind/src/storage/lastTime');
+jest.unstable_mockModule('../../plugins/shared/rewind-ui/storage', () => ({storage: {}}));
+const {default: lastSong} = await import('../../plugins/shared/rewind-ui/storage/lastSong');
+const {default: lastQueue} = await import('../../plugins/shared/rewind-ui/storage/lastQueue');
+const {default: lastTime} = await import('../../plugins/shared/rewind-ui/storage/lastTime');
 
 test('原播放器投影保留混合来源、重复队列条目与第三方曲目标识', async () => {
   const ctx = new Context();

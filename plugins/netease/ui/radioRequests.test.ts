@@ -1,26 +1,30 @@
 import {jest} from '@jest/globals';
 const sublist = jest.fn<() => Promise<unknown>>();
 const programs = jest.fn<() => Promise<unknown>>();
-jest.unstable_mockModule('../../rewind/src/services', () => ({
+jest.unstable_mockModule('../../shared/catalog-ui/services', () => ({
   Netease: {radio_sublist: sublist, radio_detail: programs},
 }));
-jest.unstable_mockModule('../../rewind/src/services/index', () => ({
+jest.unstable_mockModule('../../shared/catalog-ui/services/index', () => ({
   Netease: {radio_sublist: sublist, radio_detail: programs},
 }));
-jest.unstable_mockModule('../../rewind/src/components', () => ({
+jest.unstable_mockModule('../../shared/rewind-ui/components', () => ({
   PageContainer: undefined,
   ListItem: undefined,
   Spinkit: undefined,
 }));
-jest.unstable_mockModule('../../rewind/src/components/Scrolling', () => ({
+jest.unstable_mockModule('../../shared/rewind-ui/components/Scrolling', () => ({
   SpringScrollView: undefined,
 }));
-jest.unstable_mockModule('../../rewind/src/features/tracks/SongRow', () => ({default: undefined}));
-jest.unstable_mockModule('../../rewind/src/components/ParallaxList', () => ({default: undefined}));
-jest.unstable_mockModule('../../rewind/src/native/toast', () => ({toast() {}}));
-jest.unstable_mockModule('../../rewind/src/locales', () => ({default: {}}));
-jest.unstable_mockModule('../../rewind/src/theme/constants', () => ({STATUS_BAR_HEIGHT: 0}));
-jest.unstable_mockModule('../../rewind/src/events/index', () => ({}));
+jest.unstable_mockModule('../../shared/rewind-ui/features/tracks/SongRow', () => ({
+  default: undefined,
+}));
+jest.unstable_mockModule('../../shared/rewind-ui/components/ParallaxList', () => ({
+  default: undefined,
+}));
+jest.unstable_mockModule('../../shared/rewind-ui/native/toast', () => ({toast() {}}));
+jest.unstable_mockModule('../../shared/rewind-ui/locales', () => ({default: {}}));
+jest.unstable_mockModule('../../shared/rewind-ui/theme/constants', () => ({STATUS_BAR_HEIGHT: 0}));
+jest.unstable_mockModule('../../shared/rewind-ui/events/index', () => ({}));
 jest.unstable_mockModule('react-native', () => ({StyleSheet: {create: <T>(value: T) => value}}));
 const {default: Radio} = await import('./Radio');
 const {default: Detail} = await import('./RadioDetail');

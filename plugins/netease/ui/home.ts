@@ -3,8 +3,8 @@
 import type {Context} from '@openrewind/core';
 import type {CatalogHome} from '../../shared/catalog-ui/accounts';
 import {preservePlaylistOrder} from '../../shared/catalog-ui/accounts';
-import locales from '../../rewind/src/locales';
-import timeFormatter from '../../rewind/src/utils/timeFormatter';
+import locales from '../../shared/rewind-ui/locales';
+import timeFormatter from '../../shared/rewind-ui/utils/timeFormatter';
 import image from './netease.png';
 
 function catalog(ctx: Context, signal: AbortSignal) {

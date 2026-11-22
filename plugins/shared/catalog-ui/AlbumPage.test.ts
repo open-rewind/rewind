@@ -3,18 +3,18 @@ jest.unstable_mockModule('react-native', () => ({
   Animated: {Value: class {}},
   StyleSheet: {create: <T>(value: T) => value},
 }));
-jest.unstable_mockModule('../../rewind/src/components/index', () => ({}));
-jest.unstable_mockModule('../../rewind/src/features/tracks/SongRow', () => ({default: undefined}));
-jest.unstable_mockModule('../../rewind/src/components/Text', () => ({default: undefined}));
-jest.unstable_mockModule('../../rewind/src/native/toast', () => ({toast() {}}));
+jest.unstable_mockModule('../rewind-ui/components/index', () => ({}));
+jest.unstable_mockModule('../rewind-ui/features/tracks/SongRow', () => ({default: undefined}));
+jest.unstable_mockModule('../rewind-ui/components/Text', () => ({default: undefined}));
+jest.unstable_mockModule('../rewind-ui/native/toast', () => ({toast() {}}));
 jest.unstable_mockModule('@react-native-clipboard/clipboard', () => ({default: {}}));
-jest.unstable_mockModule('../../rewind/src/theme/constants', () => ({DEVICE_WIDTH: 400}));
-jest.unstable_mockModule('../../rewind/src/locales/index', () => ({default: {}}));
-jest.unstable_mockModule('../../rewind/src/services/index', () => ({}));
-jest.unstable_mockModule('../../rewind/src/events/index', () => ({}));
-jest.unstable_mockModule('../../rewind/src/utils/index', () => ({}));
-jest.unstable_mockModule('../../rewind/src/player/videoActions', () => ({default: {}}));
-jest.unstable_mockModule('../../rewind/src/features/tracks/OverflowMenu', () => ({
+jest.unstable_mockModule('../rewind-ui/theme/constants', () => ({DEVICE_WIDTH: 400}));
+jest.unstable_mockModule('../rewind-ui/locales/index', () => ({default: {}}));
+jest.unstable_mockModule('./services/index', () => ({}));
+jest.unstable_mockModule('../rewind-ui/events/index', () => ({}));
+jest.unstable_mockModule('../rewind-ui/utils/index', () => ({}));
+jest.unstable_mockModule('../rewind-ui/player/videoActions', () => ({default: {}}));
+jest.unstable_mockModule('../rewind-ui/features/tracks/OverflowMenu', () => ({
   default: undefined,
 }));
 jest.unstable_mockModule('./album/Description', () => ({default: undefined}));

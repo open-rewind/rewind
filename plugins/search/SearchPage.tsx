@@ -3,16 +3,22 @@ import {Keyboard, ScrollView, StyleSheet, View} from 'react-native';
 import {SafeAreaView} from 'react-native-safe-area-context';
 import {TabBar, TabView} from 'react-native-tab-view';
 import {PluginView} from '@openrewind/core';
-import {Background, Icon, Input, TextButton, TouchableBorderless} from '../rewind/src/components';
-import {toast} from '../rewind/src/native/toast';
-import {getContext} from '../rewind/src/runtime';
-import {COLORS} from '../rewind/src/theme/constants';
-import icons from '../rewind/src/theme/icons';
+import {
+  Background,
+  Icon,
+  Input,
+  TextButton,
+  TouchableBorderless,
+} from '../shared/rewind-ui/components';
+import {toast} from '../shared/rewind-ui/native/toast';
+import {getContext} from '../shared/rewind-ui/runtime';
+import {COLORS} from '../shared/rewind-ui/theme/constants';
+import icons from '../shared/rewind-ui/theme/icons';
 import AggregateSearchResults from './results/AggregateSearchResults';
 import SearchSuggestions from './results/SearchSuggestions';
-import {searchHistory} from '../rewind/src/storage/history';
-import {errorMessage} from '../rewind/src/utils/types';
-import type {ScreenProps} from '../rewind/src/navigation/types';
+import {searchHistory} from '../shared/rewind-ui/storage/history';
+import {errorMessage} from '../shared/rewind-ui/utils/types';
+import type {ScreenProps} from '../shared/rewind-ui/navigation/types';
 
 export default function SearchPage({navigation, route}: ScreenProps<'SearchPage'>) {
   const ctx = getContext();

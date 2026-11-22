@@ -1,10 +1,10 @@
-import {toast} from '../../rewind/src/native/toast';
-import providers from '../../rewind/src/services/providers';
-import locales from '../../rewind/src/locales';
-import * as services from '../../rewind/src/services';
-import users from '../../rewind/src/storage/users';
-import type {TrackFields} from '../../rewind/src/services/track';
-import type {Provider} from '../../rewind/src/services/providers';
+import {toast} from '../../shared/rewind-ui/native/toast';
+import providers from '../../shared/catalog-ui/services/providers';
+import locales from '../../shared/rewind-ui/locales';
+import * as services from '../../shared/catalog-ui/services';
+import users from '../../shared/catalog-ui/storage/users';
+import type {TrackFields} from '../../shared/catalog-ui/services/track';
+import type {Provider} from '../../shared/catalog-ui/services/providers';
 
 async function refreshNeteaseLikes() {
   const response = await services.Netease.likelist();

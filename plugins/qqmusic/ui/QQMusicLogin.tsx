@@ -1,31 +1,31 @@
-import type {ScreenProps} from '../../rewind/src/navigation/types';
-import type {TrackId} from '../../rewind/src/services/track';
+import type {ScreenProps} from '../../shared/rewind-ui/navigation/types';
+import type {TrackId} from '../../shared/catalog-ui/services/track';
 import type {WebViewMessageEvent, WebViewNavigation} from 'react-native-webview';
-import {errorMessage} from '../../rewind/src/utils/types';
-import {qqMessage} from '../../rewind/src/features/account/loginMessages';
-import type {QQMessage} from '../../rewind/src/features/account/loginMessages';
-import {toast} from '../../rewind/src/native/toast';
+import {errorMessage} from '../../shared/rewind-ui/utils/types';
+import {qqMessage} from '../../shared/rewind-ui/features/account/loginMessages';
+import type {QQMessage} from '../../shared/rewind-ui/features/account/loginMessages';
+import {toast} from '../../shared/rewind-ui/native/toast';
 import {WebView} from 'react-native-webview';
 import {
   acceptWebSession,
   getSession,
   getWebSession,
   parseSession,
-} from '../../rewind/src/services/qqmusic/session';
+} from '../../shared/catalog-ui/services/qqmusic/session';
 import * as React from 'react';
 import * as ReactNative from 'react-native';
-import * as reactNativeSpringScrollview from '../../rewind/src/components/Scrolling';
-import * as components from '../../rewind/src/components/index';
-import providers from '../../rewind/src/services/providers';
-import names from '../../rewind/src/events/names';
-import locales from '../../rewind/src/locales/index';
-import * as services from '../../rewind/src/services/index';
-import * as events from '../../rewind/src/events/index';
-import '../../rewind/src/utils/types';
-import users from '../../rewind/src/storage/users';
-import LoginView from '../../rewind/src/features/account/LoginView';
-import {getContext} from '../../rewind/src/runtime';
-import {isPlatformEnabled} from '../../rewind/src/features/account/platforms';
+import * as reactNativeSpringScrollview from '../../shared/rewind-ui/components/Scrolling';
+import * as components from '../../shared/rewind-ui/components/index';
+import providers from '../../shared/catalog-ui/services/providers';
+import names from '../../shared/rewind-ui/events/names';
+import locales from '../../shared/rewind-ui/locales/index';
+import * as services from '../../shared/catalog-ui/services/index';
+import * as events from '../../shared/rewind-ui/events/index';
+import '../../shared/rewind-ui/utils/types';
+import users from '../../shared/catalog-ui/storage/users';
+import LoginView from '../../shared/rewind-ui/features/account/LoginView';
+import {getContext} from '../../shared/rewind-ui/runtime';
+import {isPlatformEnabled} from '../../shared/rewind-ui/features/account/platforms';
 const loginUrl = 'https://y.qq.com/n/ryqq/profile';
 interface State {
   authorized: boolean;

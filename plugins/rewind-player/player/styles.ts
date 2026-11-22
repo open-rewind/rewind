@@ -1,6 +1,6 @@
 import * as ReactNative from 'react-native';
-import * as constants from '../../rewind/src/theme/constants';
-import dimensions from '../../rewind/src/native/dimensions';
+import * as constants from '../../shared/rewind-ui/theme/constants';
+import dimensions from '../../shared/rewind-ui/native/dimensions';
 export const SOFT_MENU_HEIGHT = dimensions.get('SOFT_MENU_BAR_HEIGHT');
 export const BOTTOM_BAR_HEIGHT = 60;
 const d = ReactNative.StyleSheet.create({

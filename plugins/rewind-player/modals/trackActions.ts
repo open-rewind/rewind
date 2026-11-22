@@ -1,4 +1,4 @@
-import locales from '../../rewind/src/locales/index';
+import locales from '../../shared/rewind-ui/locales/index';
 import type {TrackAction} from './trackCapabilities';
 const f: Record<TrackAction, {title: string; needCheck?: boolean}> = {
   queue: {title: locales.ADD_TO_QUEUE},

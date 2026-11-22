@@ -1,21 +1,21 @@
-import {setPlayerHidden} from '../../rewind/src/player/commands';
-import {toast} from '../../rewind/src/native/toast';
+import {setPlayerHidden} from '../rewind-ui/player/commands';
+import {toast} from '../rewind-ui/native/toast';
 import Clipboard from '@react-native-clipboard/clipboard';
 import * as React from 'react';
 import * as ReactNative from 'react-native';
 import * as reactNativePopupMenu from 'react-native-popup-menu';
-import * as components from '../../rewind/src/components/index';
+import * as components from '../rewind-ui/components/index';
 import VideoPlayer from '../../rewind-player/player/VideoPlayer';
-import providers from '../../rewind/src/services/providers';
-import icons from '../../rewind/src/theme/icons';
-import locales from '../../rewind/src/locales/index';
-import * as services from '../../rewind/src/services/index';
-import intentVideo from '../../rewind/src/native/intentVideo';
-import orientation from '../../rewind/src/native/orientation';
-import type {ScreenProps} from '../../rewind/src/navigation/types';
-import type {Provider} from '../../rewind/src/services/providers';
-import type {TrackId} from '../../rewind/src/services/track';
-import {errorMessage} from '../../rewind/src/utils/types';
+import providers from './services/providers';
+import icons from '../rewind-ui/theme/icons';
+import locales from '../rewind-ui/locales/index';
+import * as services from './services/index';
+import intentVideo from '../rewind-ui/native/intentVideo';
+import orientation from '../rewind-ui/native/orientation';
+import type {ScreenProps} from '../rewind-ui/navigation/types';
+import type {Provider} from './services/providers';
+import type {TrackId} from './services/track';
+import {errorMessage} from '../rewind-ui/utils/types';
 const y = (brs: Record<string, string>) => brs[1080] || brs[720] || brs[480] || brs[240];
 class Video extends React.Component<
   ScreenProps<'Video'>,

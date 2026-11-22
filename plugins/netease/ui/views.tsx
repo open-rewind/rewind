@@ -1,17 +1,20 @@
 // Copyright 2026 Sanjeever
 // SPDX-License-Identifier: GPL-3.0-only
 import type {Context} from '@openrewind/core';
-import {registerRewindScreen, registerRewindViews} from '../../rewind/src/navigation/contributions';
-import locales from '../../rewind/src/locales';
+import {
+  registerRewindScreen,
+  registerRewindViews,
+} from '../../shared/rewind-ui/navigation/contributions';
+import locales from '../../shared/rewind-ui/locales';
 import {registerCatalogViews} from '../../shared/catalog-ui/views';
 import {openCatalogAccount, readLegacy} from '../../shared/catalog-ui/accounts';
 import {neteaseHome} from './home';
 import {registerShortcut} from '../../shared/catalog-ui/shortcuts';
-import tabIcons from '../../rewind/src/theme/tabIcons';
-import {togglePersonalRadio} from '../../rewind/src/player/commands';
+import tabIcons from '../../shared/rewind-ui/theme/tabIcons';
+import {togglePersonalRadio} from '../../shared/rewind-ui/player/commands';
 import DrawerLinks from './DrawerLinks';
-import keys from '../../rewind/src/storage/keys';
-import type {NeteaseAccount, Playlist, PlaylistCache} from '../../rewind/src/storage/models';
+import keys from '../../shared/rewind-ui/storage/keys';
+import type {NeteaseAccount, Playlist, PlaylistCache} from '../../shared/rewind-ui/storage/models';
 import image from './netease.png';
 import Charts from './Charts';
 import Cloud from './Cloud';

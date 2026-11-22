@@ -1,26 +1,26 @@
-import {playTracks} from '../../rewind/src/player/commands';
-import {closeNowPlaying, subscribeModal} from '../../rewind/src/modals/commands';
-import {toast} from '../../rewind/src/native/toast';
+import {playTracks} from '../../shared/rewind-ui/player/commands';
+import {closeNowPlaying, subscribeModal} from '../../shared/rewind-ui/modals/commands';
+import {toast} from '../../shared/rewind-ui/native/toast';
 import * as React from 'react';
 import * as ReactNative from 'react-native';
-import FadingEdge from '../../rewind/src/components/FadingEdge';
-import * as reactNativeSpringScrollview from '../../rewind/src/components/Scrolling';
-import * as components from '../../rewind/src/components/index';
-import providers from '../../rewind/src/services/providers';
-import locales from '../../rewind/src/locales/index';
-import * as services from '../../rewind/src/services/index';
-import * as utils from '../../rewind/src/utils/index';
-import '../../rewind/src/utils/types';
-import * as trackInfo from '../../rewind/src/services/trackInfo';
-import users from '../../rewind/src/storage/users';
+import FadingEdge from '../../shared/rewind-ui/components/FadingEdge';
+import * as reactNativeSpringScrollview from '../../shared/rewind-ui/components/Scrolling';
+import * as components from '../../shared/rewind-ui/components/index';
+import providers from '../../shared/catalog-ui/services/providers';
+import locales from '../../shared/rewind-ui/locales/index';
+import * as services from '../../shared/catalog-ui/services/index';
+import * as utils from '../../shared/rewind-ui/utils/index';
+import '../../shared/rewind-ui/utils/types';
+import * as trackInfo from '../../shared/catalog-ui/services/trackInfo';
+import users from '../../shared/catalog-ui/storage/users';
 import CustomPlaylistHeader from '../../playlists/rewind/CustomPlaylistHeader';
-import PlaylistChoice from '../../rewind/src/features/playlists/PlaylistChoice';
-import {formatPlaylist} from '../../rewind/src/services/playlistInfo';
-import {errorMessage} from '../../rewind/src/utils/types';
-import type {Provider} from '../../rewind/src/services/providers';
-import type {TrackFields, TrackId, ArtworkSize} from '../../rewind/src/services/track';
-import type {Playlist} from '../../rewind/src/storage/models';
-import type {Subscription} from '../../rewind/src/events/Emitter';
+import PlaylistChoice from '../../shared/catalog-ui/playlists/PlaylistChoice';
+import {formatPlaylist} from '../../shared/catalog-ui/services/playlistInfo';
+import {errorMessage} from '../../shared/rewind-ui/utils/types';
+import type {Provider} from '../../shared/catalog-ui/services/providers';
+import type {TrackFields, TrackId, ArtworkSize} from '../../shared/catalog-ui/services/track';
+import type {Playlist} from '../../shared/rewind-ui/storage/models';
+import type {Subscription} from '../../shared/rewind-ui/events/Emitter';
 class ChangePlaylistModal extends React.PureComponent<
   {songItem: TrackFields | null},
   {playlist: Playlist[]; modalVisible: boolean; loaded: boolean}

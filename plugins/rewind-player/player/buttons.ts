@@ -1,4 +1,4 @@
-import icons from '../../rewind/src/theme/icons';
+import icons from '../../shared/rewind-ui/theme/icons';
 const T = {
   NEXT: {
     name: icons.SKIP_NEXT,

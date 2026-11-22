@@ -1,17 +1,17 @@
-import {insertTracks, playTracks} from '../../rewind/src/player/commands';
-import SongRow from '../../rewind/src/features/tracks/SongRow';
-import {toast} from '../../rewind/src/native/toast';
+import {insertTracks, playTracks} from '../../shared/rewind-ui/player/commands';
+import SongRow from '../../shared/rewind-ui/features/tracks/SongRow';
+import {toast} from '../../shared/rewind-ui/native/toast';
 import * as React from 'react';
-import * as reactNativeSpringScrollview from '../../rewind/src/components/Scrolling';
-import * as components from '../../rewind/src/components/index';
-import providers from '../../rewind/src/services/providers';
-import locales from '../../rewind/src/locales/index';
-import * as services from '../../rewind/src/services/index';
-import '../../rewind/src/utils/types';
-import * as trackInfo from '../../rewind/src/services/trackInfo';
-import type {ScreenProps} from '../../rewind/src/navigation/types';
-import type {TrackFields} from '../../rewind/src/services/track';
-import {errorMessage} from '../../rewind/src/utils/types';
+import * as reactNativeSpringScrollview from '../../shared/rewind-ui/components/Scrolling';
+import * as components from '../../shared/rewind-ui/components/index';
+import providers from '../../shared/catalog-ui/services/providers';
+import locales from '../../shared/rewind-ui/locales/index';
+import * as services from '../../shared/catalog-ui/services/index';
+import '../../shared/rewind-ui/utils/types';
+import * as trackInfo from '../../shared/catalog-ui/services/trackInfo';
+import type {ScreenProps} from '../../shared/rewind-ui/navigation/types';
+import type {TrackFields} from '../../shared/catalog-ui/services/track';
+import {errorMessage} from '../../shared/rewind-ui/utils/types';
 class Cloud extends React.Component<ScreenProps<'Cloud'>, {data: TrackFields[]}> {
   _scrollView: reactNativeSpringScrollview.SpringScrollView | null = null;
   state: {data: TrackFields[]} = {

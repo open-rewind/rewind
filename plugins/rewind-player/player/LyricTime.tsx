@@ -1,7 +1,7 @@
-import Text from '../../rewind/src/components/Text';
+import Text from '../../shared/rewind-ui/components/Text';
 import * as React from 'react';
 import * as ReactNative from 'react-native';
-import * as utils from '../../rewind/src/utils/index';
+import * as utils from '../../shared/rewind-ui/utils/index';
 import styles from './styles';
 class LyricTime extends React.PureComponent<{
   color?: ReactNative.ColorValue;

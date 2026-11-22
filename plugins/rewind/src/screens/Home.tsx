@@ -2,15 +2,15 @@ import React, {useState, useSyncExternalStore} from 'react';
 import {Modal, Pressable, View} from 'react-native';
 import {PluginView} from '@openrewind/core';
 import {useSafeAreaInsets} from 'react-native-safe-area-context';
-import {TouchableBorderless, Icon} from '../components';
-import {DEVICE_WIDTH} from '../theme/constants';
-import icons from '../theme/icons';
-import devMenu from '../native/devMenu';
-import {isDebug} from '../native/info';
+import {TouchableBorderless, Icon} from '../../../shared/rewind-ui/components';
+import {DEVICE_WIDTH} from '../../../shared/rewind-ui/theme/constants';
+import icons from '../../../shared/rewind-ui/theme/icons';
+import devMenu from '../../../shared/rewind-ui/native/devMenu';
+import {isDebug} from '../../../shared/rewind-ui/native/info';
 import Drawer from '../features/home/Drawer';
-import type {Navigation, NavigateArgs} from '../navigation/types';
-import {ReducedMotionContext} from '../theme/motion';
-import {getContext} from '../runtime';
+import type {Navigation, NavigateArgs} from '../../../shared/rewind-ui/navigation/types';
+import {ReducedMotionContext} from '../../../shared/rewind-ui/theme/motion';
+import {getContext} from '../../../shared/rewind-ui/runtime';
 
 export default function Home() {
   const ctx = getContext();

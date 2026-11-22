@@ -1,11 +1,14 @@
 // Copyright 2026 Sanjeever
 // SPDX-License-Identifier: GPL-3.0-only
 import type {Context} from '@openrewind/core';
-import {registerRewindScreen, registerRewindViews} from '../rewind/src/navigation/contributions';
+import {
+  registerRewindScreen,
+  registerRewindViews,
+} from '../shared/rewind-ui/navigation/contributions';
 import LocalMusic from './LocalMusic';
 import {registerShortcut} from '../shared/catalog-ui/shortcuts';
-import tabIcons from '../rewind/src/theme/tabIcons';
-import locales from '../rewind/src/locales';
+import tabIcons from '../shared/rewind-ui/theme/tabIcons';
+import locales from '../shared/rewind-ui/locales';
 
 export function registerLocalViews(ctx: Context) {
   registerRewindViews(ctx, () => [

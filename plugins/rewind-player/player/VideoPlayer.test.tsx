@@ -34,9 +34,12 @@ jest.unstable_mockModule('react-native', () => ({
 jest.unstable_mockModule('@react-native-community/slider', () => ({default: Slider}));
 jest.unstable_mockModule('react-native-safe-area-context', () => ({SafeAreaView: Host}));
 jest.unstable_mockModule('react-native-text-ticker', () => ({default: Host}));
-jest.unstable_mockModule('../../rewind/src/components/Text', () => ({default: Host}));
-jest.unstable_mockModule('../../rewind/src/components/index', () => ({Icon: Host, Spinkit: Host}));
-jest.unstable_mockModule('../../rewind/src/theme/constants', () => ({
+jest.unstable_mockModule('../../shared/rewind-ui/components/Text', () => ({default: Host}));
+jest.unstable_mockModule('../../shared/rewind-ui/components/index', () => ({
+  Icon: Host,
+  Spinkit: Host,
+}));
+jest.unstable_mockModule('../../shared/rewind-ui/theme/constants', () => ({
   COLORS: {primary: '#fff', primaryAlpha50: '#777'},
 }));
 jest.unstable_mockModule('react-native-video', () => ({

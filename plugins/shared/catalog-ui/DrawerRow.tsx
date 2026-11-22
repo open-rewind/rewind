@@ -1,8 +1,8 @@
 // Copyright 2026 Sanjeever
 // SPDX-License-Identifier: GPL-3.0-only
 import {StyleSheet, TouchableNativeFeedback, View} from 'react-native';
-import Icon from '../../rewind/src/components/Icon';
-import Text from '../../rewind/src/components/Text';
+import Icon from '../rewind-ui/components/Icon';
+import Text from '../rewind-ui/components/Text';
 
 export default function DrawerRow({
   title,

@@ -1,7 +1,7 @@
 import {jest} from '@jest/globals';
-import type {LyricRow} from '../../rewind/src/utils/parseLyric';
-import type {TrackId} from '../../rewind/src/services/track';
-import {extractFullInfo} from '../../rewind/src/services/trackInfo';
+import type {LyricRow} from '../../shared/rewind-ui/utils/parseLyric';
+import type {TrackId} from '../../shared/catalog-ui/services/track';
+import {extractFullInfo} from '../../shared/catalog-ui/services/trackInfo';
 import {getLyricIndex, getMiniLyric} from './lyricPosition';
 
 type Lyrics = {lyric: LyricRow[]; hasTrans: boolean};
@@ -13,14 +13,16 @@ const updatePlayback = jest.fn();
 const toast = jest.fn();
 jest.unstable_mockModule('./lyrics', () => ({default: {getLyric}}));
 jest.unstable_mockModule('./playMode', () => ({default: {onLike: like}}));
-jest.unstable_mockModule('../../rewind/src/storage/users', () => ({
+jest.unstable_mockModule('../../shared/catalog-ui/storage/users', () => ({
   default: {getUserLikes: load},
 }));
-jest.unstable_mockModule('../../rewind/src/native/mediaStore', () => ({default: {getArtWork}}));
-jest.unstable_mockModule('../../rewind/src/native/audioPlayer', () => ({
+jest.unstable_mockModule('../../shared/rewind-ui/native/mediaStore', () => ({
+  default: {getArtWork},
+}));
+jest.unstable_mockModule('../../shared/rewind-ui/native/audioPlayer', () => ({
   default: {updatePlayback},
 }));
-jest.unstable_mockModule('../../rewind/src/native/toast', () => ({toast}));
+jest.unstable_mockModule('../../shared/rewind-ui/native/toast', () => ({toast}));
 const {default: Resources} = await import('./TrackResources');
 const song = {id: 1, name: '歌曲'};
 

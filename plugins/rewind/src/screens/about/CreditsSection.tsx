@@ -1,4 +1,4 @@
-import Text from './../../components/Text';
+import Text from '../../../../shared/rewind-ui/components/Text';
 import 'react';
 import * as ReactNative from 'react-native';
 import styles from './styles';

@@ -1,11 +1,11 @@
-import Text from '../../rewind/src/components/Text';
+import Text from '../../shared/rewind-ui/components/Text';
 import * as React from 'react';
 import * as ReactNative from 'react-native';
 import LyricDataSource from './LyricDataSource';
 import VirtualLyricList from './VirtualLyricList';
-import * as constants from '../../rewind/src/theme/constants';
-import type {LyricRow} from '../../rewind/src/utils/parseLyric';
-import type {PlayState} from '../../rewind/src/player/types';
+import * as constants from '../../shared/rewind-ui/theme/constants';
+import type {LyricRow} from '../../shared/rewind-ui/utils/parseLyric';
+import type {PlayState} from '../../shared/rewind-ui/player/types';
 export interface LyricLineProps {
   lyric: LyricRow[] | null;
   currentTime: number;

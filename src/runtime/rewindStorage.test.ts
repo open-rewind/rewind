@@ -2,14 +2,14 @@
 // SPDX-License-Identifier: GPL-3.0-only
 import {afterEach, expect, jest, test} from '@jest/globals';
 import {Context} from '@openrewind/core';
-import keys from '../../plugins/rewind/src/storage/keys';
+import keys from '../../plugins/shared/rewind-ui/storage/keys';
 
 // Jest 的 ESM 加载器保留 CJS default 层，仍使用库本身的存储实现。
 const ActualStorage = jest.requireActual<{default: typeof import('react-native-storage').default}>(
   'react-native-storage',
 ).default;
 jest.unstable_mockModule('react-native-storage', () => ({default: ActualStorage}));
-const storageModule = await import('../../plugins/rewind/src/storage');
+const storageModule = await import('../../plugins/shared/rewind-ui/storage');
 const {openCatalogAccount} = await import('../../plugins/shared/catalog-ui/accounts');
 
 const contexts: Context[] = [];
