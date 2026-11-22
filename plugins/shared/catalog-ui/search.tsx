@@ -4,6 +4,7 @@ import type {Context} from '@openrewind/core';
 import type {OnlineProvider} from './services/providers';
 import type {EntityKind} from './services/searchEntities';
 import SearchSuggestions from '../../search/results/SearchSuggestions';
+import type {SuggestionSource} from '../../search/results/SearchSuggestions';
 import EntitySearchResults from './EntitySearchResults';
 
 const sections: readonly {kind: EntityKind; title: string}[] = [
@@ -13,7 +14,11 @@ const sections: readonly {kind: EntityKind; title: string}[] = [
   {kind: 'mvs', title: 'MV'},
 ];
 
-export function registerCatalogSearch(ctx: Context, api: OnlineProvider) {
+export function registerCatalogSearch(
+  ctx: Context,
+  api: OnlineProvider,
+  suggestions: SuggestionSource,
+) {
   const results = sections.map(({kind, title}, index) =>
     ctx.ui.registerSlot('music.search.results', {
       id: ctx.pluginId + '.' + kind,
@@ -45,7 +50,7 @@ export function registerCatalogSearch(ctx: Context, api: OnlineProvider) {
         };
         return (
           <SearchSuggestions
-            api={api}
+            source={suggestions}
             query={query}
             historyVersion={historyVersion}
             focusing

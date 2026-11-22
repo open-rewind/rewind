@@ -5,25 +5,33 @@ import FadingEdge from '../../shared/rewind-ui/components/FadingEdge';
 import {SpringScrollView} from '../../shared/rewind-ui/components/Scrolling';
 import {Icon} from '../../shared/rewind-ui/components';
 import Text from '../../shared/rewind-ui/components/Text';
-import providers from '../../shared/catalog-ui/services/providers';
 import icons from '../../shared/rewind-ui/theme/icons';
 import {storage} from '../../shared/rewind-ui/storage';
 import keys from '../../shared/rewind-ui/storage/keys';
-import {Netease, QQMusic} from '../../shared/catalog-ui/services';
 import {SECTIONS, SECTION_KEYS, SECTION_NAMES} from './sections';
 import type {SectionKey} from './sections';
 import type {Artist} from '../../shared/catalog-ui/services/track';
 import type {SearchEntity} from '../../shared/catalog-ui/services/searchEntities';
-import type {OnlineProvider} from '../../shared/catalog-ui/services/providers';
 import type {SearchHistoryEntry} from '../../shared/rewind-ui/storage/models';
 export interface Suggestion extends SearchEntity {
   artists?: Artist[];
   name?: string;
 }
 export type SuggestionItem = Suggestion | SearchHistoryEntry;
+export interface SuggestionSource {
+  details?: boolean;
+  load(
+    query: string,
+    signal: AbortSignal,
+  ): Promise<{
+    songs: Suggestion[];
+    albums: Suggestion[];
+    artists: Suggestion[];
+  }>;
+}
 export interface SuggestionProps {
   query: string;
-  api?: OnlineProvider;
+  source?: SuggestionSource;
   focusing: boolean;
   historyVersion?: number;
   onSuggest(item: SuggestionItem, section: SectionKey): void;
@@ -41,9 +49,10 @@ export default class SearchSuggestions extends React.PureComponent<SuggestionPro
   state: State = {songs: [], albums: [], artists: [], history: [], error: null};
   requestId = 0;
   historyRequest = 0;
+  private request?: AbortController;
   fetchSuggestions = debounce(
-    (query: string, api: OnlineProvider, request: number) =>
-      this.loadSuggestions(query, api, request),
+    (query: string, source: SuggestionSource, request: number) =>
+      this.loadSuggestions(query, source, request),
     100,
   );
 
@@ -56,7 +65,7 @@ export default class SearchSuggestions extends React.PureComponent<SuggestionPro
   componentDidUpdate(previous: SuggestionProps) {
     if (
       previous.query !== this.props.query ||
-      previous.api !== this.props.api ||
+      previous.source !== this.props.source ||
       previous.focusing !== this.props.focusing
     )
       this.updateQuery();
@@ -70,45 +79,25 @@ export default class SearchSuggestions extends React.PureComponent<SuggestionPro
   componentWillUnmount() {
     this.mounted = false;
     this.requestId++;
+    this.request?.abort();
     this.fetchSuggestions.cancel();
   }
 
   updateQuery = () => {
     const request = ++this.requestId;
+    this.request?.abort();
     this.fetchSuggestions.cancel();
     this.setState({songs: [], albums: [], artists: [], error: null});
     const query = this.props.query.trim();
-    if (this.props.focusing && query && this.props.api)
-      this.fetchSuggestions(query, this.props.api, request);
+    if (this.props.focusing && query && this.props.source)
+      this.fetchSuggestions(query, this.props.source, request);
   };
 
-  loadSuggestions = async (query: string, api: OnlineProvider, request: number) => {
+  loadSuggestions = async (query: string, source: SuggestionSource, request: number) => {
+    const controller = (this.request = new AbortController());
     try {
-      if (api === providers.netEase) {
-        const response = await Netease.search_suggest(query);
-        if (request !== this.requestId) return;
-        if (response.code !== 200) throw new Error('搜索建议失败（' + response.code + '）');
-        const data = response.result;
-        if (!data) throw new Error('搜索建议响应缺少结果');
-        this.setState({
-          songs: data.songs || [],
-          albums: data.albums || [],
-          artists: data.artists || [],
-          error: null,
-        });
-      } else {
-        const response = await QQMusic.search_suggest(query);
-        if (request !== this.requestId) return;
-        if (response?.code !== 0) throw new Error('搜索建议失败（' + response?.code + '）');
-        const data = response.data;
-        if (!data) throw new Error('搜索建议响应缺少结果');
-        this.setState({
-          songs: data.song?.itemlist || [],
-          albums: data.album?.itemlist || [],
-          artists: data.singer?.itemlist || [],
-          error: null,
-        });
-      }
+      const data = await source.load(query, controller.signal);
+      if (request === this.requestId) this.setState({...data, error: null});
     } catch (error) {
       if (request === this.requestId)
         this.setState({error: error instanceof Error ? error : new Error(String(error))});
@@ -142,7 +131,7 @@ export default class SearchSuggestions extends React.PureComponent<SuggestionPro
     section: SectionKey,
   ): {name?: string; subName?: string; transName?: string} {
     if ('text' in item) return {name: item.text};
-    if (this.props.api === providers.qqMusic) return {name: item.name};
+    if (!this.props.source?.details) return {name: item.name};
     if (section === SECTION_KEYS.songs)
       return {
         name: item.name,

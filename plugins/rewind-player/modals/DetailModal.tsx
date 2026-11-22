@@ -31,6 +31,7 @@ import type {Subscription} from '../../shared/rewind-ui/events/Emitter';
 import type {NavigateArgs} from '../../shared/rewind-ui/navigation/types';
 import {errorMessage} from '../../shared/rewind-ui/utils/types';
 import {getApi} from '../../shared/catalog-ui/services/trackFields';
+import {getContext} from '../../shared/rewind-ui/runtime';
 import {
   onlineProvider,
   requireOnlineTrack,
@@ -80,7 +81,7 @@ class DetailModal extends React.PureComponent<
     const api = getApi(e.song, e.api);
     const songItem = {...e.song, api};
     const online = onlineProvider(songItem);
-    const tools: Tool[] = trackActions(songItem).map((action) => ({
+    const tools: Tool[] = trackActions(songItem, api, getContext().sources).map((action) => ({
       ...TrackActions[action],
       action,
       value:

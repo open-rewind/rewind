@@ -3,11 +3,8 @@ import {
   showTrackDetails,
   choosePlaylist,
 } from '../../shared/rewind-ui/modals/commands';
-import {recordPlayed} from './playbackHistory';
 import stopTimer from '../../shared/rewind-ui/utils/stopTimer';
 import universalNavigator from '../../shared/rewind-ui/utils/universalNavigator';
-import providers from '../../shared/catalog-ui/services/providers';
-import locales from '../../shared/rewind-ui/locales';
 import {toast} from '../../shared/rewind-ui/native/toast';
 import {getLyricIndex} from './lyricPosition';
 import React from 'react';
@@ -18,7 +15,7 @@ import PlayerView, {MiniPlayerView} from './PlayerView';
 import PlayerController from './PlayerController';
 import styles, {BOTTOM_BAR_HEIGHT, SOFT_MENU_HEIGHT} from './styles';
 import {isActiveQueue} from '../../shared/rewind-ui/player/types';
-import {getPlayerQueue, sourceIds, toTrack} from '../../shared/catalog-ui/services/cordisTracks';
+import {getPlayerQueue} from '../../shared/catalog-ui/services/cordisTracks';
 
 export default class Player extends PlayerController {
   likeRequest: number | null = null;
@@ -54,16 +51,21 @@ export default class Player extends PlayerController {
   onNowPlaying = () => this.props.setDisplayNowPlaying(true);
   onTimer = () => stopTimer.open();
   onCheck = () => {
-    if (this.activeQueue.api === providers.netEase)
-      return recordPlayed(this.activeQueue.songItem, this.props.settings.recordPlayCount);
-    toast(locales.PLAY_COUNT_ONLY_SUPPORT_NETEASE);
+    const track = this.services.playback.snapshot().entry?.track;
+    const statistics = this.services.get('playbackStatistics');
+    if (!track || statistics?.sourceId !== track.ref.sourceId)
+      return toast('当前音源未提供播放统计');
+    if (this.props.settings.recordPlayCount) return statistics.record(track);
   };
   onComment = () => {
-    if (this.activeQueue.api === providers.local) return toast(locales.COMMENT_LOCAL_CAN_NOT);
-    universalNavigator.navigate('CommentPage', {
-      api: this.activeQueue.api,
-      song: this.activeQueue.songItem,
-    });
+    const params = {api: this.activeQueue.api, song: this.activeQueue.songItem};
+    if (
+      !this.services.ui
+        .pages()
+        .some(({route}) => route?.name === 'CommentPage' && route.accepts(params))
+    )
+      return toast('当前音源未提供评论');
+    universalNavigator.navigate('CommentPage', params);
     this.presentation.close();
   };
   actions = {
@@ -83,7 +85,7 @@ export default class Player extends PlayerController {
     toggleTools: this.presentation.toggleTools,
     like: this.onLike,
     comment: this.onComment,
-    toggleFM: this.radio.toggle,
+    toggleFM: () => this.services.get('personalRadio')?.toggle(),
     timer: this.onTimer,
     recordPlay: this.onCheck,
     slidingStart: this.presentation.slidingStart,
@@ -104,11 +106,13 @@ export default class Player extends PlayerController {
       hasTrans,
     } = this.activeQueue;
     const queue = {tracks, songItemInfo, playingIndex};
-    const source = this.services.sources.get(toTrack(this.activeQueue.songItem).ref.sourceId);
+    const current = this.services.playback.snapshot().entry?.track.ref.sourceId;
+    const source = current ? this.services.sources.get(current) : undefined;
+    const statistics = this.services.get('playbackStatistics');
     const capabilities = {
       social: !!source?.catalog,
-      record: source?.catalog?.kind === 'netease',
-      radio: this.services.sources.get(sourceIds.netEase)?.catalog?.kind === 'netease',
+      record: !!statistics && statistics.sourceId === current,
+      radio: !!this.services.get('personalRadio'),
     };
     const fullPlayer = (expanded || playerStyle) && (
       <Animated.View

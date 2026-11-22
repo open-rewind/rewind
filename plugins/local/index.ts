@@ -77,6 +77,7 @@ export function apply(ctx: Context) {
     scopeSource(ctx, {
       id: manifest.id,
       name: manifest.name,
+      trackActions: ['deleteLocal'],
       async search(query, {signal}) {
         await permission(signal);
         const {data} = await media.getPlayList();

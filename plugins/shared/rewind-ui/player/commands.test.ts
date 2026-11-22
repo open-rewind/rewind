@@ -1,58 +1,33 @@
-import assert from 'node:assert/strict';
-import {playTracks, insertTracks, clearQueue, subscribePlaybackCommands} from './commands';
-import {emitter} from '../events';
-test('播放、插入和清空经过同一命令订阅，解除订阅后不再处理', () => {
-  const received: unknown[] = [];
-  const appEvents: unknown[] = [];
-  const observeAppEvent = (name: unknown) => appEvents.push(name);
-  emitter.on('*', observeAppEvent);
-  const dispose = subscribePlaybackCommands({
-    play: (command) => received.push(['play', command]),
-    insert: (command) => received.push(['insert', command]),
-    remove: (command) => received.push(['remove', command]),
-  });
-  const song = {
-    id: 1,
-  };
-  playTracks({
-    song,
-    tracks: [song],
-    index: 0,
-    api: 'netEase',
-  });
-  insertTracks({
-    tracks: [song],
-    api: 'qqMusic',
-  });
-  clearQueue();
-  assert.deepEqual(received, [
-    [
-      'play',
-      {
-        song,
-        data: [song],
-        index: 0,
-        api: 'netEase',
-      },
-    ],
-    [
-      'insert',
-      {
-        data: [song],
-        type: 'array',
-        api: 'qqMusic',
-      },
-    ],
-    [
-      'play',
-      {
-        type: 'clearPlayingList',
-      },
-    ],
-  ]);
-  dispose();
-  clearQueue();
-  assert.equal(received.length, 3);
-  assert.deepEqual(appEvents, []);
-  emitter.off('*', observeAppEvent);
+import {Context} from '@openrewind/core';
+import {jest} from '@jest/globals';
+import * as queue from '../../../queue';
+import {bindContext} from '../runtime';
+import {playTracks, insertTracks, clearQueue, subscribePlaybackEvent} from './commands';
+
+test('界面未挂载播放器时，播放、插入和清空仍写入服务队列', async () => {
+  const ctx = new Context();
+  await ctx.use(queue).await();
+  const play = jest.fn(async () => {});
+  ctx.provide('playback', {play});
+  const unbind = bindContext(ctx);
+  const events: unknown[] = [];
+  const subscription = subscribePlaybackEvent('Player', (command) => events.push(command));
+  try {
+    const first = {id: 1, name: '一'};
+    const second = {songmid: 'm2', name: '二'};
+    await playTracks({song: first, tracks: [first], index: 0, api: 'netEase'});
+    await insertTracks({tracks: [second], api: 'qqMusic'});
+    expect(ctx.queue.snapshot().entries.map(({track}) => track.ref)).toEqual([
+      {sourceId: 'org.openrewind.netease', trackId: '1'},
+      {sourceId: 'org.openrewind.qqmusic', trackId: 'm2'},
+    ]);
+    expect(play).toHaveBeenCalledTimes(1);
+    await clearQueue();
+    expect(ctx.queue.snapshot().entries).toEqual([]);
+    expect(events).toHaveLength(2);
+  } finally {
+    subscription.remove();
+    unbind();
+    await ctx.fiber.dispose();
+  }
 });

@@ -1,6 +1,6 @@
 import React, {useEffect, useMemo, useSyncExternalStore} from 'react';
 import {ActivityIndicator, SectionList, StyleSheet, View} from 'react-native';
-import type {MusicSource, Track} from '@openrewind/music';
+import type {MusicSource} from '@openrewind/music';
 import {AggregateSearch} from './AggregateSearch';
 import {TextButton} from '../../shared/rewind-ui/components';
 import Text from '../../shared/rewind-ui/components/Text';
@@ -23,16 +23,6 @@ export default function AggregateSearchResults({
     search.update(query, sources);
   }, [search, query, sources]);
   useEffect(() => () => search.dispose(), [search]);
-  const tracks = groups.flatMap((group) => group.tracks).map(fromTrack);
-  const play = (track: Track) => {
-    const song = fromTrack(track);
-    const index = tracks.findIndex(
-      (item) =>
-        item.sourceRef?.sourceId === track.ref.sourceId &&
-        item.sourceRef.trackId === track.ref.trackId,
-    );
-    playTracks({song, tracks, index, api: song.api, type: 'insert'});
-  };
   return (
     <SectionList
       sections={groups.map((group) => ({...group, data: group.tracks}))}
@@ -51,7 +41,9 @@ export default function AggregateSearchResults({
             album={item.album}
             img={item.artwork}
             songItem={song}
-            onPress={() => play(item)}
+            onPress={() =>
+              playTracks({song, tracks: [song], index: 0, api: song.api, type: 'insert'})
+            }
             addToQueue={() => insertTracks({tracks: [song], api: song.api})}
             detail={() => showTrackDetails({song, api: song.api})}
           />

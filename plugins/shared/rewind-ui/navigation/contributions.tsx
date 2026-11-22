@@ -9,6 +9,8 @@ import {abortConsumer, bindContext} from '../runtime';
 import {bindStorage, storage} from '../storage';
 import {MotionProvider} from '../theme/motion';
 import {bindNavigator, navigationRef} from '../utils/universalNavigator';
+import {toast} from '../native/toast';
+import {errorMessage} from '../utils/types';
 import type {AppRoutes, NavigateArgs, ScreenProps} from './types';
 
 interface RewindUi {
@@ -16,6 +18,7 @@ interface RewindUi {
   readonly events: typeof emitter;
   readonly modals: typeof modalEvents;
   readonly playbackCommands: typeof commands;
+  reportError(error: unknown): void;
   navigate(...args: NavigateArgs): void;
 }
 
@@ -44,6 +47,7 @@ export function provideRewindUi(ctx: Context) {
     events: emitter,
     modals: modalEvents,
     playbackCommands: commands,
+    reportError: (error) => toast(errorMessage(error)),
     navigate,
   });
   ctx.effect(() => bindNavigator(navigate));

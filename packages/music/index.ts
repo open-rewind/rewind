@@ -83,6 +83,7 @@ export interface MusicSource {
   readonly id: string;
   readonly name: string;
   readonly catalog?: SourceCatalog;
+  readonly trackActions?: readonly SourceTrackAction[];
   search(
     query: string,
     options: {signal: AbortSignal; cursor?: string},
@@ -92,6 +93,14 @@ export interface MusicSource {
   }>;
   resolve(trackId: string, options: {signal: AbortSignal}): Promise<PlaybackResource>;
 }
+export type SourceTrackAction =
+  | 'artist'
+  | 'album'
+  | 'comment'
+  | 'share'
+  | 'lyric'
+  | 'download'
+  | 'deleteLocal';
 export interface LocalMediaLibrary {
   artwork(albumId: string, options: {signal: AbortSignal}): Promise<string>;
   remove(trackId: string, options: {signal: AbortSignal}): Promise<boolean>;
@@ -116,6 +125,14 @@ export interface CrossSourceMatching {
     tracks: readonly CatalogTrackFields[],
     options: {signal: AbortSignal},
   ): Promise<readonly (string | undefined)[]>;
+}
+export interface PersonalRadio {
+  load(signal?: AbortSignal): Promise<void>;
+  toggle(): void;
+}
+export interface PlaybackStatistics {
+  readonly sourceId: string;
+  record(track: Track): Promise<void>;
 }
 export interface SessionSnapshot {
   readonly status: 'ready' | 'playing' | 'paused' | 'ended' | 'error';
@@ -209,6 +226,8 @@ declare module 'cordis' {
     sources: Registry<MusicSource>;
     localMedia: LocalMediaLibrary;
     crossSource: CrossSourceMatching;
+    personalRadio: PersonalRadio;
+    playbackStatistics: PlaybackStatistics;
     backends: Registry<PlaybackBackend>;
     queue: Queue;
     playback: Playback;

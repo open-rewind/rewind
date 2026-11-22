@@ -32,6 +32,7 @@ export function apply(ctx: Context, config: Config) {
       id: manifest.id,
       name: manifest.name,
       catalog: {kind: 'qqmusic', api: catalog},
+      trackActions: ['artist', 'album', 'comment', 'share', 'lyric', 'download'],
       async search(query, {signal, cursor}) {
         if (!query.trim()) return {tracks: []};
         const previous = cursor ? cursorSchema.parse(JSON.parse(cursor)) : undefined;

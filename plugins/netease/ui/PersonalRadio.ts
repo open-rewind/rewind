@@ -17,7 +17,10 @@ interface Host {
 
 export default class PersonalRadio {
   private savedQueue: SavedQueue | null = null;
-  constructor(private readonly host: Host) {}
+  constructor(
+    private readonly host: Host,
+    private readonly request = (_signal?: AbortSignal) => Netease.personal_fm(),
+  ) {}
 
   toggle = () => {
     if (this.host.isPlayingRadio()) this.stop();
@@ -31,7 +34,7 @@ export default class PersonalRadio {
   load = async (signal?: AbortSignal) => {
     const request = this.host.getRequest();
     try {
-      const response = await Netease.personal_fm();
+      const response = await this.request(signal);
       if (signal?.aborted || request !== this.host.getRequest()) return;
       if (response?.code === 405) {
         toast(locales.NETEASE_NOT_LOGIN);

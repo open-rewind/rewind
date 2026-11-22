@@ -2,6 +2,8 @@ import {jest} from '@jest/globals';
 import assert from 'node:assert/strict';
 import type {OnlineProvider} from '../../shared/catalog-ui/services/providers';
 import type {SearchHistoryEntry} from '../../shared/rewind-ui/storage/models';
+import type {SuggestionSource} from './SearchSuggestions';
+type Groups = Awaited<ReturnType<SuggestionSource['load']>>;
 async function suggestions(
   storage: {load(): Promise<SearchHistoryEntry[]>; remove(): Promise<void>} = {
     load: async () => [],
@@ -10,18 +12,17 @@ async function suggestions(
 ) {
   jest.resetModules();
   const requests: {
-    api: OnlineProvider;
-    resolve(value: unknown): void;
+    signal: AbortSignal;
+    resolve(value: Groups): void;
     reject(reason: Error): void;
   }[] = [];
-  const request = (api: OnlineProvider) =>
-    new Promise((resolve, reject) =>
-      requests.push({
-        api,
-        resolve,
-        reject,
+  const source = (api: OnlineProvider): SuggestionSource => ({
+    details: api === 'netEase',
+    load: (_query, signal) =>
+      new Promise((resolve, reject) => {
+        requests.push({signal, resolve, reject});
       }),
-    );
+  });
   const dependencies = {
     'react-native': {
       StyleSheet: {
@@ -50,14 +51,6 @@ async function suggestions(
       storage,
     },
     '../../shared/rewind-ui/storage/keys': {},
-    '../../shared/catalog-ui/services': {
-      Netease: {
-        search_suggest: () => request('netEase'),
-      },
-      QQMusic: {
-        search_suggest: () => request('qqMusic'),
-      },
-    },
     './sections': {
       SECTION_KEYS: {
         songs: 'songs',
@@ -80,7 +73,7 @@ async function suggestions(
   });
   const component = new Suggestions({
     query: '关键词',
-    api: 'netEase',
+    source: source('netEase'),
     focusing: true,
     historyVersion: 0,
     onSuggest() {},
@@ -94,42 +87,24 @@ async function suggestions(
   return {
     component,
     requests,
+    source,
   };
 }
 const tick = () => new Promise((resolve) => setImmediate(resolve));
 test('搜索建议切换来源后丢弃旧响应，清空输入和卸载也不会恢复旧建议', async () => {
-  const {component, requests} = await suggestions();
+  const {component, requests, source} = await suggestions();
   component.componentDidMount();
   const previous = component.props;
   Object.assign(component, {
     props: {
       ...previous,
-      api: 'qqMusic',
+      source: source('qqMusic'),
     },
   });
   component.componentDidUpdate(previous);
-  requests[1].resolve({
-    code: 0,
-    data: {
-      song: {
-        itemlist: [
-          {
-            name: 'QQ 建议',
-          },
-        ],
-      },
-    },
-  });
-  requests[0].resolve({
-    code: 200,
-    result: {
-      songs: [
-        {
-          name: '旧建议',
-        },
-      ],
-    },
-  });
+  assert.equal(requests[0].signal.aborted, true);
+  requests[1].resolve({songs: [{name: 'QQ 建议'}], albums: [], artists: []});
+  requests[0].resolve({songs: [{name: '旧建议'}], albums: [], artists: []});
   await tick();
   assert.deepEqual(component.state.songs, [
     {
@@ -154,18 +129,8 @@ test('搜索建议切换来源后丢弃旧响应，清空输入和卸载也不�
   });
   component.componentDidUpdate(beforeNext);
   component.componentWillUnmount();
-  requests[2].resolve({
-    code: 0,
-    data: {
-      song: {
-        itemlist: [
-          {
-            name: '迟到建议',
-          },
-        ],
-      },
-    },
-  });
+  assert.equal(requests[2].signal.aborted, true);
+  requests[2].resolve({songs: [{name: '迟到建议'}], albums: [], artists: []});
   await tick();
   assert.deepEqual(component.state.songs, []);
 });

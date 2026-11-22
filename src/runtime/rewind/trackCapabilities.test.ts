@@ -100,6 +100,7 @@ test('平台操作在执行时读取当前注册表，停用后的旧菜单得�
         id: 'org.openrewind.netease',
         name: '网易云音乐',
         catalog: {kind: 'netease', api: {} as NeteaseCatalog},
+        trackActions: ['comment'],
         async search() {
           return {tracks: []};
         },
@@ -112,9 +113,10 @@ test('平台操作在执行时读取当前注册表，停用后的旧菜单得�
   await fiber.await();
   const song = {sourceRef: {sourceId: 'org.openrewind.netease', trackId: '42'}, id: 42};
   expect(requireOnlineTrack(song)).toBe('netEase');
+  expect(trackActions(song, undefined, ctx.sources)).toEqual(['queue', 'collect', 'comment']);
   await fiber.dispose();
   expect(() => requireOnlineTrack(song)).toThrow('网易云音源未启用');
-  expect(trackActions(song)).toContain('collect');
+  expect(trackActions(song, undefined, ctx.sources)).toEqual(['queue', 'collect']);
   expect(
     addToLocalPlaylist({playlists: [{title: '离线收藏', tracks: []}]}, 0, [song], 'netEase')
       .playlists[0].tracks,

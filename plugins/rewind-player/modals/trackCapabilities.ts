@@ -4,6 +4,8 @@ import {getContext} from '../../shared/rewind-ui/runtime';
 import {getApi} from '../../shared/catalog-ui/services/trackFields';
 import type {OnlineProvider, Provider} from '../../shared/catalog-ui/services/providers';
 import type {TrackFields} from '../../shared/catalog-ui/services/track';
+import type {MusicSource, Registry, SourceTrackAction} from '@openrewind/music';
+import {sourceIds} from '../../shared/catalog-ui/services/cordisTracks';
 
 export function onlineProvider(
   track: TrackFields,
@@ -34,20 +36,13 @@ export function requireOnlineTrack(track: TrackFields, fallback?: Provider): Onl
   return api;
 }
 
-export type TrackAction =
-  | 'queue'
-  | 'collect'
-  | 'artist'
-  | 'album'
-  | 'comment'
-  | 'share'
-  | 'lyric'
-  | 'download'
-  | 'deleteLocal';
-export function trackActions(track: TrackFields, fallback?: Provider): readonly TrackAction[] {
+export type TrackAction = 'queue' | 'collect' | SourceTrackAction;
+export function trackActions(
+  track: TrackFields,
+  fallback?: Provider,
+  sources?: Registry<MusicSource>,
+): readonly TrackAction[] {
   const api = getApi(track, fallback);
-  if (track.sourceRef ? track.sourceRef.sourceId === 'org.openrewind.local' : api === 'local')
-    return ['queue', 'collect', 'deleteLocal'];
-  if (!onlineProvider(track, fallback)) return ['queue', 'collect'];
-  return ['queue', 'collect', 'artist', 'album', 'comment', 'share', 'lyric', 'download'];
+  const id = track.sourceRef?.sourceId ?? sourceIds[api as keyof typeof sourceIds] ?? api;
+  return ['queue', 'collect', ...(sources?.get(id)?.trackActions ?? [])];
 }

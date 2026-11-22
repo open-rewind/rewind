@@ -11,8 +11,8 @@ import {openCatalogAccount, readLegacy} from '../../shared/catalog-ui/accounts';
 import {neteaseHome} from './home';
 import {registerShortcut} from '../../shared/catalog-ui/shortcuts';
 import tabIcons from '../../shared/rewind-ui/theme/tabIcons';
-import {togglePersonalRadio} from '../../shared/rewind-ui/player/commands';
 import DrawerLinks from './DrawerLinks';
+import {registerRadio} from './registerRadio';
 import keys from '../../shared/rewind-ui/storage/keys';
 import type {NeteaseAccount, Playlist, PlaylistCache} from '../../shared/rewind-ui/storage/models';
 import image from './netease.png';
@@ -68,10 +68,11 @@ export async function registerNeteaseViews(ctx: Context) {
       () => ctx.ui.navigate('Radio'),
     ),
     ctx.inject(['playback', 'queue'], (scope) => {
+      const radio = registerRadio(scope);
       registerShortcut(
         scope,
         {id: 'privateFM', title: locales.PRIVATE_FM, icon: tabIcons.FM, order: 5},
-        togglePersonalRadio,
+        radio.toggle,
       );
     }).dispose,
     registerShortcut(
@@ -89,7 +90,18 @@ export async function registerNeteaseViews(ctx: Context) {
       {id: 'subNewSongs', title: locales.SUB_NEW_SONGS, icon: tabIcons.SUB_NEW_SONGS, order: 8},
       () => ctx.ui.navigate('SubNewSongs'),
     ),
-    ...registerCatalogViews(ctx, 'netEase'),
+    ...registerCatalogViews(ctx, 'netEase', {
+      details: true,
+      async load(query, signal) {
+        const catalog = ctx.sources.get(ctx.pluginId)?.catalog;
+        if (catalog?.kind !== 'netease') throw new Error('网易云音源未启用');
+        const response = await catalog.api.withSignal(signal).search_suggest(query);
+        if (response.code !== 200) throw new Error('搜索建议失败（' + response.code + '）');
+        const data = response.result;
+        if (!data) throw new Error('搜索建议响应缺少结果');
+        return {songs: data.songs ?? [], albums: data.albums ?? [], artists: data.artists ?? []};
+      },
+    }),
     registerRewindScreen(
       ctx,
       'NeteaseLogin',

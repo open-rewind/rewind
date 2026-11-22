@@ -5,7 +5,7 @@ import {createContext} from 'react';
 import {Context} from '@openrewind/core';
 import * as queue from '../../plugins/queue';
 import {getPlayerQueue, toTrack} from '../../plugins/shared/catalog-ui/services/cordisTracks';
-import {subscribePlaybackCommands} from '../../plugins/shared/rewind-ui/player/commands';
+import {bindContext} from '../../plugins/shared/rewind-ui/runtime';
 
 const details = jest.fn();
 jest.unstable_mockModule('react-native', () => ({
@@ -73,9 +73,13 @@ const {default: HistorySelection} =
 test('队列过滤后仍按队列条目选中/删除重复歌曲，详情使用该行来源', async () => {
   const ctx = new Context();
   await ctx.use(queue).await();
+  const play = jest.fn(async () => {});
+  ctx.provide('playback', {play});
+  const stop = bindContext(ctx);
   const netease = toTrack({api: 'netEase', id: 1, name: 'Netease'});
   const qq = toTrack({api: 'qqMusic', songmid: 'same', name: 'QQ'});
   ctx.queue.replace([netease, qq, qq]);
+  const entries = ctx.queue.snapshot().entries;
   const projected = getPlayerQueue(ctx);
   const modal = new NowPlayingModal({
     data: projected.tracks,
@@ -86,27 +90,26 @@ test('队列过滤后仍按队列条目选中/删除重复歌曲，详情使用�
     isRound: true,
     setDisplayNowPlaying: jest.fn(),
   });
-  const played = jest.fn(),
-    removed = jest.fn();
-  const stop = subscribePlaybackCommands({play: played, insert: jest.fn(), remove: removed});
   modal.playFiltedMusic(projected.tracks[2], 'qqMusic');
-  expect(played).toHaveBeenLastCalledWith(
-    expect.objectContaining({song: projected.tracks[2], index: 2, api: 'qqMusic'}),
-  );
+  expect(ctx.queue.snapshot().currentId).toBe(entries[2].entryId);
+  expect(play).toHaveBeenCalledTimes(1);
   const extra = modal.getSongRowExtra(projected.tracks[2], 2);
   extra.detail?.();
   expect(details).toHaveBeenLastCalledWith({song: projected.tracks[2], index: 2, api: 'qqMusic'});
   modal.deleteFromQueue(projected.tracks[2], 2);
-  expect(removed).toHaveBeenLastCalledWith({item: projected.tracks[2], api: 'qqMusic'});
+  expect(ctx.queue.snapshot().entries).toEqual(entries.slice(0, 2));
   stop();
   await ctx.fiber.dispose();
 });
 
-test('历史多选跟随歌曲身份，列表重排后删除和混合插入仍命中原选择', () => {
+test('历史多选跟随歌曲身份，列表重排后删除和混合插入仍命中原选择', async () => {
+  const ctx = new Context();
+  await ctx.use(queue).await();
+  ctx.provide('playback', {play: async () => {}});
+  const stop = bindContext(ctx);
   const first = {api: 'netEase', id: 1, name: 'Netease'};
   const third = {api: 'third.party', id: 'opaque', name: 'Third'};
-  const removed = jest.fn(),
-    inserted = jest.fn();
+  const removed = jest.fn();
   const selected = new HistorySelection({
     tracks: {netEase: [first], 'third.party': [third]},
     titles: {},
@@ -122,12 +125,15 @@ test('历史多选跟随歌曲身份，列表重排后删除和混合插入仍�
   selected.onChecked(0, 'third.party');
   selected.props.tracks.netEase.unshift({api: 'netEase', id: 2, name: 'Newly played'});
   expect(selected.selectedTracks()).toEqual([first, third]);
-  const stop = subscribePlaybackCommands({play: jest.fn(), insert: inserted, remove: jest.fn()});
   selected.addToPlay();
-  expect(inserted).toHaveBeenLastCalledWith(expect.objectContaining({data: [first, third]}));
+  expect(ctx.queue.snapshot().entries.map(({track}) => track.ref)).toEqual([
+    toTrack(first).ref,
+    toTrack(third).ref,
+  ]);
   selected.onChecked(1, 'netEase');
   selected.onChecked(0, 'third.party');
   selected.onDelete();
   expect(removed).toHaveBeenLastCalledWith([first, third]);
   stop();
+  await ctx.fiber.dispose();
 });

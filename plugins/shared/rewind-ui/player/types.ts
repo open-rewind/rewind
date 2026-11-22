@@ -57,7 +57,6 @@ export interface PlayerState {
   lyricFontSize: number;
   retriedTimes: number;
   currentMiniLyric: string;
-  pid?: TrackId;
   playingSongUID?: TrackId;
   lastPlayedTracksLoaded: boolean;
   isBackground: boolean;
@@ -79,10 +78,6 @@ export interface QueueSelection {
   restore?: boolean;
 }
 export type PlaybackCommand = QueueSelection | {type: 'clearPlayingList'};
-export type InsertCommand = {api: Provider} & (
-  | {type: 'item'; data: TrackFields}
-  | {type: 'array'; data: readonly TrackFields[]}
-);
 export interface ActiveQueue {
   tracks: readonly TrackFields[];
   songItem: TrackFields;

@@ -1,6 +1,9 @@
 import createEmitter from '../events/Emitter';
+import type {Context} from '@openrewind/core';
+import {getContext} from '../runtime';
+import {toTrack, type RewindTrack} from '../../catalog-ui/services/cordisTracks';
 import type {PlaybackEvents} from './commandTypes';
-import type {PlaybackCommand, QueueSelection, InsertCommand} from './types';
+import type {QueueSelection} from './types';
 import type {Provider} from '../../catalog-ui/services/providers';
 import type {TrackFields} from '../../catalog-ui/services/track';
 
@@ -26,8 +29,37 @@ export type PlayTracks = Omit<QueueSelection, 'data' | 'api'> & {
   api?: Provider;
 };
 
+async function run(task: (ctx: Context) => void | Promise<void>) {
+  let ctx: Context | undefined;
+  try {
+    ctx = getContext();
+    await task(ctx);
+  } catch (error) {
+    ctx?.get('rewindUi')?.reportError(error);
+  }
+}
+
 export function playTracks({song, tracks, index, api = 'netEase', ...options}: PlayTracks) {
   commands.emit('Player', {song, data: tracks, index, api, ...options});
+  return run(async (ctx) => {
+    const queue = ctx.get('queue');
+    const playback = ctx.get('playback');
+    if (!queue || !playback) throw new Error('播放服务未启用');
+    if (!tracks[index]) throw new Error('播放指令缺少有效队列位置');
+    const entryId = (song as RewindTrack).queueEntryId;
+    if (entryId && queue.snapshot().entries.some((entry) => entry.entryId === entryId))
+      queue.select(entryId);
+    else if (options.type === 'insert') {
+      queue.insertNext([toTrack(song, api)]);
+      queue.next();
+    } else
+      queue.replace(
+        tracks.map((track) => toTrack(track, api)),
+        index,
+      );
+    if (options.restore) await playback.prepare(ctx.get('history')?.checkpoint()?.positionMs ?? 0);
+    else await playback.play();
+  });
 }
 
 export function insertTracks({
@@ -37,27 +69,52 @@ export function insertTracks({
   tracks: readonly TrackFields[];
   api?: Provider;
 }) {
-  commands.emit('InsertToList', {data: tracks, type: 'array', api});
+  return run(async (ctx) => {
+    const queue = ctx.get('queue');
+    const playback = ctx.get('playback');
+    if (!queue || !playback) throw new Error('播放服务未启用');
+    const empty = queue.snapshot().entries.length === 0;
+    queue.insertNext(tracks.map((track) => toTrack(track, api)));
+    if (empty) await playback.play();
+  });
 }
 
 export function clearQueue() {
   commands.emit('Player', {type: 'clearPlayingList'});
+  return run((ctx) => {
+    const queue = ctx.get('queue');
+    if (!queue) throw new Error('播放队列未启用');
+    queue.clear();
+  });
 }
 
-export function removeFromPlaybackQueue(selection: PlaybackEvents['DeleteFromQueue']) {
-  commands.emit('DeleteFromQueue', selection);
+export function removeFromPlaybackQueue(selection: {item: TrackFields; api?: Provider}) {
+  return run((ctx) => {
+    const queue = ctx.get('queue');
+    if (!queue) throw new Error('播放队列未启用');
+    const song = selection.item as RewindTrack;
+    const ref = toTrack(song, selection.api).ref;
+    const entry = queue
+      .snapshot()
+      .entries.find(({entryId, track}) =>
+        song.queueEntryId
+          ? entryId === song.queueEntryId
+          : track.ref.sourceId === ref.sourceId && track.ref.trackId === ref.trackId,
+      );
+    if (entry) queue.remove(entry.entryId);
+  });
 }
 
 export function pausePlayback() {
-  commands.emit('AUDIO_NOISY');
+  return run(async (ctx) => {
+    const playback = ctx.get('playback');
+    if (!playback) throw new Error('播放服务未启用');
+    await playback.pause();
+  });
 }
 
 export function closePlayer() {
   commands.emit('PlayerClose');
-}
-
-export function togglePersonalRadio() {
-  commands.emit('FM_MODE');
 }
 
 export function schedulePlaybackStop(minutes: number) {
@@ -66,21 +123,4 @@ export function schedulePlaybackStop(minutes: number) {
 
 export function setPlayerHidden({hide}: PlaybackEvents['HidePlayer']) {
   commands.emit('HidePlayer', {hide});
-}
-
-export function subscribePlaybackCommands({
-  play,
-  insert,
-  remove,
-}: {
-  play(command: PlaybackCommand): void;
-  insert(command: InsertCommand): void;
-  remove(command: {item: TrackFields; api?: Provider}): void;
-}) {
-  const subscriptions = [
-    commands.addListener('Player', play),
-    commands.addListener('InsertToList', insert),
-    commands.addListener('DeleteFromQueue', remove),
-  ];
-  return () => subscriptions.forEach((subscription) => subscription.remove());
 }

@@ -2,12 +2,7 @@ import React from 'react';
 import {AppState, BackHandler} from 'react-native';
 import type {AppStateStatus} from 'react-native';
 import type {Dispose} from '@openrewind/music';
-import {
-  fromTrack,
-  getPlayerQueue,
-  toTrack,
-  type RewindTrack,
-} from '../../shared/catalog-ui/services/cordisTracks';
+import {fromTrack, getPlayerQueue} from '../../shared/catalog-ui/services/cordisTracks';
 import {extractFullInfo} from '../../shared/catalog-ui/services/trackInfo';
 import {toast} from '../../shared/rewind-ui/native/toast';
 import {errorMessage} from '../../shared/rewind-ui/utils/types';
@@ -15,29 +10,17 @@ import timer from './timer';
 import shutdown from '../../shared/rewind-ui/native/shutdown';
 import locales from '../../shared/rewind-ui/locales';
 import {ReducedMotionContext} from '../../shared/rewind-ui/theme/motion';
-import PersonalRadio from './PersonalRadio';
 import TrackResources from './TrackResources';
 import PlayerPresentation from './PlayerPresentation';
 import {getMiniLyric} from './lyricPosition';
 import lyricPreferences from './lyricPreferences';
-import {
-  subscribePlaybackCommands,
-  subscribePlaybackEvent,
-} from '../../shared/rewind-ui/player/commands';
-import type {
-  PlayerProps,
-  PlayerState,
-  PlaybackCommand,
-  InsertCommand,
-} from '../../shared/rewind-ui/player/types';
-import type {TrackFields} from '../../shared/catalog-ui/services/track';
-import type {Provider} from '../../shared/catalog-ui/services/providers';
+import {subscribePlaybackEvent} from '../../shared/rewind-ui/player/commands';
+import type {PlayerProps, PlayerState} from '../../shared/rewind-ui/player/types';
 import type {Subscription} from '../../shared/rewind-ui/events/Emitter';
 import AudioControls from '../../shared/rewind-ui/native/audioPlayer';
 import {storage} from '../../shared/rewind-ui/storage';
 import keys from '../../shared/rewind-ui/storage/keys';
 import notification from '../../shared/rewind-ui/settings/notification';
-import {recordPlayed} from './playbackHistory';
 
 export default class PlayerController extends React.PureComponent<PlayerProps, PlayerState> {
   static contextType = ReducedMotionContext;
@@ -61,13 +44,6 @@ export default class PlayerController extends React.PureComponent<PlayerProps, P
       );
     },
   };
-  radio = new PersonalRadio({
-    getQueue: () => getPlayerQueue(this.services),
-    getRequest: () => this.playbackRequest,
-    isPlayingRadio: () => this.state.isFM,
-    play: (command) => this.handlePlayCommand(command),
-    clearQueue: () => this.clearPlayingList(),
-  });
   resources = new TrackResources({
     isCurrent: (request) => this.mounted && request === this.playbackRequest,
     setLyric: (lyric, translated) => this.props.setLyric(lyric, translated),
@@ -137,26 +113,12 @@ export default class PlayerController extends React.PureComponent<PlayerProps, P
       this.services.playback.subscribe(this.synchronize),
       this.services.sources.subscribe(this.synchronize),
     );
-    this.disposers.push(
-      this.services.playback.onEnded(async (entry, {signal}) => {
-        void recordPlayed(fromTrack(entry.track), this.props.settings.recordPlayCount);
-        if (
-          entry.track.catalogTrack?.isFM &&
-          this.services.queue.snapshot().entries.at(-1)?.entryId === entry.entryId
-        ) {
-          await this.radio.load(signal);
-          return true;
-        }
-        return false;
-      }),
-    );
-    this.disposers.push(
-      subscribePlaybackCommands({
-        play: this.handlePlayCommand,
-        insert: this.insert,
-        remove: this.remove,
-      }),
-    );
+    const watch = this.services.on('internal/service', (name) => {
+      if (name === 'personalRadio' || name === 'playbackStatistics') this.forceUpdate();
+    });
+    this.disposers.push(() => {
+      watch();
+    });
     this.subscriptions = [
       BackHandler.addEventListener('hardwareBackPress', this.presentation.onBackPress),
       AppState.addEventListener('change', this.handleAppStateChange),
@@ -164,8 +126,9 @@ export default class PlayerController extends React.PureComponent<PlayerProps, P
       subscribePlaybackEvent('PlayerClose', () => {
         if (this.state.expanded) this.presentation.close(true);
       }),
-      subscribePlaybackEvent('FM_MODE', this.radio.toggle),
-      subscribePlaybackEvent('AUDIO_NOISY', this.pauseSound),
+      subscribePlaybackEvent('Player', (command) => {
+        if (command.type !== 'clearPlayingList') this.failedEntries.clear();
+      }),
       subscribePlaybackEvent('CloseTimerEvent', this.setCloseTimer),
     ];
     this.presentation.initialize();
@@ -278,57 +241,6 @@ export default class PlayerController extends React.PureComponent<PlayerProps, P
         });
     }
   };
-  handlePlayCommand = (command: PlaybackCommand) => {
-    if (command.type === 'clearPlayingList') return this.clearPlayingList();
-    this.run(async () => {
-      if (!command.data[command.index]) throw new Error('播放指令缺少有效队列位置');
-      this.failedEntries.clear();
-      const selected = command.song as RewindTrack;
-      const queue = this.services.queue.snapshot();
-      if (
-        selected.queueEntryId &&
-        queue.entries.some(({entryId}) => entryId === selected.queueEntryId)
-      )
-        this.services.queue.select(selected.queueEntryId);
-      else if (command.type === 'insert') {
-        this.services.queue.insertNext([toTrack(selected, command.api)]);
-        this.services.queue.next();
-      } else
-        this.services.queue.replace(
-          command.data.map((track) => toTrack(track, command.api)),
-          command.index,
-        );
-      this.setState({pid: command.pid});
-      if (command.restore)
-        await this.services.playback.prepare(
-          this.services.get('history')?.checkpoint()?.positionMs ?? 0,
-        );
-      else await this.services.playback.play();
-    });
-  };
-  insert = (command: InsertCommand) =>
-    this.run(async () => {
-      const tracks = command.type === 'array' ? command.data : [command.data];
-      const wasEmpty = !this.services.queue.snapshot().entries.length;
-      this.services.queue.insertNext(tracks.map((track) => toTrack(track, command.api)));
-      if (wasEmpty) await this.services.playback.play();
-    });
-  remove = ({item, api}: {item: TrackFields; api?: Provider}) =>
-    this.run(() => {
-      const song = item as RewindTrack;
-      const ref = toTrack(song, api).ref;
-      const entry = this.services.queue
-        .snapshot()
-        .entries.find((entry) =>
-          song.queueEntryId
-            ? entry.entryId === song.queueEntryId
-            : entry.track.ref.sourceId === ref.sourceId && entry.track.ref.trackId === ref.trackId,
-        );
-      if (entry) this.services.queue.remove(entry.entryId);
-    });
-  clearPlayingList = () => {
-    this.services.queue.clear();
-  };
   playSound = () => this.run(() => this.services.playback.play());
   pauseSound = () => this.run(() => this.services.playback.pause());
   seekTo = (seconds: number, play = true) =>
@@ -339,12 +251,14 @@ export default class PlayerController extends React.PureComponent<PlayerProps, P
   togglePlay = () => (this.state.playState === 'playing' ? this.pauseSound() : this.playSound());
   changeSong = (direction: 'pre' | 'next') => {
     const queue = this.services.queue.snapshot();
+    const radio = this.services.get('personalRadio');
     if (
       direction === 'next' &&
+      radio &&
       this.state.isFM &&
       queue.entries.at(-1)?.entryId === queue.currentId
     )
-      return void this.radio.load();
+      return void radio.load();
     this.run(() =>
       direction === 'next' ? this.services.playback.next() : this.services.playback.previous(),
     );
