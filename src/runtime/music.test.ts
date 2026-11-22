@@ -277,6 +277,90 @@ test('核心服务消失会卸载播放消费者并释放当前会话', async ()
   await ctx.fiber.dispose();
 });
 
+test('后端错误立即撤回会话，首次重试等待释放后重新解析当前队列项', async () => {
+  const {ctx} = await setup();
+  const log: string[] = [];
+  const failed = session(log, 'failed');
+  const replacement = session(log, 'replacement');
+  const releasing = deferred<void>();
+  const released = deferred<void>();
+  const subscribe = failed.session.subscribe;
+  failed.session.subscribe = (listener) => {
+    const unsubscribe = subscribe(listener);
+    return () => {
+      log.push('failed:unsubscribe');
+      return unsubscribe();
+    };
+  };
+  failed.session.dispose = jest.fn(async () => {
+    log.push('failed:dispose:start');
+    releasing.resolve();
+    await released.promise;
+    log.push('failed:dispose:end');
+  });
+  const resolve = jest.fn(async (trackId: string) => {
+    log.push('source:resolve');
+    return {kind: 'audio', payload: trackId};
+  });
+  let signal: AbortSignal | undefined;
+  const prepare = jest.fn<PlaybackBackend['prepare']>(async (_resource, options) => {
+    log.push('backend:prepare');
+    if (!signal) {
+      signal = options.signal;
+      return failed.session;
+    }
+    return replacement.session;
+  });
+  try {
+    await register(
+      ctx,
+      [{...source('a'), resolve}],
+      [{id: 'audio', name: 'audio', supports: () => true, prepare}],
+    );
+    ctx.queue.replace([track('a'), track('a', 'next')]);
+    const queueSnapshot = ctx.queue.snapshot();
+    await ctx.playback.play();
+    log.length = 0;
+
+    failed.change({status: 'error', positionMs: 42, error: '播放后端已断开'});
+    expect(signal?.aborted).toBe(true);
+    expect(ctx.playback.snapshot()).toMatchObject({
+      status: 'error',
+      entry: queueSnapshot.entries[0],
+      positionMs: 42,
+      error: '播放后端已断开',
+    });
+    expect(ctx.queue.snapshot()).toBe(queueSnapshot);
+
+    const retry = ctx.playback.play();
+    await releasing.promise;
+    expect(log).toEqual(['failed:unsubscribe', 'failed:dispose:start']);
+    expect(resolve).toHaveBeenCalledTimes(1);
+    expect(prepare).toHaveBeenCalledTimes(1);
+    expect(failed.session.play).toHaveBeenCalledTimes(1);
+    failed.change({status: 'ended', positionMs: 42});
+    expect(ctx.queue.snapshot()).toBe(queueSnapshot);
+    released.resolve();
+    await retry;
+    expect(log).toEqual([
+      'failed:unsubscribe',
+      'failed:dispose:start',
+      'failed:dispose:end',
+      'source:resolve',
+      'backend:prepare',
+      'replacement:play',
+    ]);
+    expect(failed.session.dispose).toHaveBeenCalledTimes(1);
+    expect(ctx.playback.snapshot()).toMatchObject({
+      status: 'playing',
+      entry: queueSnapshot.entries[0],
+    });
+  } finally {
+    released.resolve();
+    await ctx.fiber.dispose();
+  }
+});
+
 test('暂停准备中的歌曲后晚到结果不会自动播放，再播放会重新解析', async () => {
   const {ctx} = await setup();
   const resolving = deferred<{kind: string; payload: unknown}>();

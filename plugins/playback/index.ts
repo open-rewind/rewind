@@ -134,6 +134,7 @@ class PlaybackCoordinator extends Service implements Playback {
   private receive(request: Request, session: PlaybackSession) {
     if (!this.isCurrent(request)) return;
     const state = session.snapshot();
+    if (state.status === 'error') this.invalidate();
     this.publish({
       ...state,
       status: state.status === 'ready' ? 'paused' : state.status,
