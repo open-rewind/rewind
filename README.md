@@ -6,7 +6,9 @@
 
 本项目以倒带 v3.5.0 Android 发布包为基础重建。应用逻辑已整理为 TypeScript/TSX 与 ESM 源码，保留自有 Android 原生能力，供二次开发使用。
 
-回听可离线播放设备音乐，支持队列、歌单、播放历史、歌词和本地评论分词。要搜索网易云或 QQ 音乐，可从「插件管理」的「官方目录」安装对应音源。
+回听 OpenRewind 是基于 Cordis 组合的 Android 音乐播放器。播放控制、队列、歌单、音源和界面由插件提供。默认组合包含本地音乐、网易云音乐、QQ 音乐及基础播放界面，可在「插件」页安装、启停和配置插件。
+
+项目尚未发布首个稳定版。当前插件接口和数据格式可发生破坏性变更，旧开发版的数据与插件不自动迁移。当前功能以[默认插件组合](plugins/composition.json)和[操作指南](https://open-rewind.github.io/tutorial/)为准。
 
 上游仓库与源码来源见 [KusStar/rewind-apks](https://github.com/KusStar/rewind-apks)。
 
@@ -36,7 +38,7 @@ pnpm android --no-packager
 ## 参与开发
 
 - 调试设备、打独立包或运行检查，见[开发与构建](docs/development.md)。
-- 修改播放、搜索或数据迁移前，先查对应的[架构约束](docs/architecture.md)。
+- 开发插件、调整服务依赖或修改播放行为前，先查[架构约束](docs/architecture.md)。
 - 认领[待复核问题与续测](docs/tasks.md)，按[贡献指南](CONTRIBUTING.md)提交改动。
 
 ## 许可证与贡献

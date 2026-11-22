@@ -6,14 +6,14 @@
 
 ## 上游代码与资源
 
-| 材料                                                           | 来源与当前状态                                                                                                                                              |
-| -------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 从原发布包恢复的应用代码及资源                                 | 上游为 [KusStar/rewind-apks](https://github.com/KusStar/rewind-apks)。核对时公开仓库未见明确允许恢复、修改及按 GPL 再分发的许可；需取得相关权利人的授权依据 |
-| 应用图标、图片与动画                                           | 包括 `assets/`、`android/app/src/main/res/` 中沿用的材料。原发布包本身不能证明这些材料可以再许可，需逐项确认来源与适用许可                                  |
-| `android/app/src/main/assets/fonts/MaterialCommunityIcons.ttf` | 与当前 `react-native-vector-icons` 包内同名字体内容不同，尚未确认版本、版权及许可证，不能套用 JS 包的 MIT 许可                                              |
-| 网易云与 QQ 音乐标识                                           | `assets/images/netease.png`、`assets/images/qqmusic.png` 涉及第三方标识，需确认图片使用依据及适用的品牌规则；项目 GPL 声明不授予第三方商标权                |
+| 材料                                                              | 来源与当前状态                                                                                                                                                    |
+| ----------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 从原发布包恢复的应用代码及资源                                    | 上游为 [KusStar/rewind-apks](https://github.com/KusStar/rewind-apks)。核对时公开仓库未见明确允许恢复、修改及按 GPL 再分发的许可；需取得相关权利人的授权依据       |
+| 应用图标、图片与动画                                              | 包括 `assets/`、`android/app/src/main/res/` 中沿用的材料。原发布包本身不能证明这些材料可以再许可，需逐项确认来源与适用许可                                        |
+| 原 `android/app/src/main/assets/fonts/MaterialCommunityIcons.ttf` | 该字体已随旧原生实现移除。2026-11-16 核查时，它与当时安装的 `react-native-vector-icons` 包内同名字体内容不同，版本、版权及许可证未确认，不能套用 JS 包的 MIT 许可 |
+| 网易云与 QQ 音乐标识                                              | `assets/images/netease.png`、`assets/images/qqmusic.png` 涉及第三方标识，需确认图片使用依据及适用的品牌规则；项目 GPL 声明不授予第三方商标权                      |
 
-上述授权与来源问题仍待解决。DCO 签署、本仓库的许可证文件和元数据不能替代上游授权，也不能追溯证明已有贡献已获许可。
+仍沿用材料的授权与来源问题尚待解决。DCO 签署、本仓库的许可证文件和元数据不能替代上游授权，也不能追溯证明已有贡献已获许可。
 
 ## 用户网站
 
@@ -51,32 +51,35 @@ SOFTWARE.
 
 ## 依赖许可
 
-依赖保持各自许可。核对时，直接 JS 运行依赖的 `package.json` 除下列项目外均声明 MIT；这不代表其中附带的字体、图片、原生依赖或其他第三方组件也采用 MIT。
+依赖保持各自许可。下表保存 2026-11-16 的 JS 依赖核查结果，表中项目已从当前根依赖移除。当时其余直接 JS 运行依赖的 `package.json` 均声明 MIT；包内字体、图片、原生依赖与其它第三方组件的许可仍须分别核实。当前依赖清单以 [package.json](package.json)为准。
 
-| 直接 JS 运行依赖                                                                                                                                                     | 许可声明                              |
+| 2026-11-16 的直接 JS 运行依赖                                                                                                                                        | 当时的许可声明                        |
 | -------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------- |
 | [lottie-react-native](https://github.com/lottie-react-native/lottie-react-native)                                                                                    | Apache-2.0                            |
 | [react-native-popup-menu](https://github.com/instea/react-native-popup-menu)、[react-native-touchable-scale](https://github.com/kohver/react-native-touchable-scale) | ISC                                   |
-| [spark-md5](https://github.com/satazor/js-spark-md5)                                                                                                                 | `WTFPL OR MIT`；本项目选择按 MIT 使用 |
+| [spark-md5](https://github.com/satazor/js-spark-md5)                                                                                                                 | `WTFPL OR MIT`；本项目当时按 MIT 使用 |
 
 开发检查工具 [Oxlint 与 Oxfmt](https://github.com/oxc-project/oxc) 使用 MIT 许可，已核对安装包内的 `LICENSE`；两者作为开发依赖使用。
 
-音源 SDK 使用 [TypeScript](https://github.com/microsoft/TypeScript)（Apache-2.0）解析声明和编译单文件，模板使用 [esbuild](https://github.com/evanw/esbuild)（MIT）打包入口与运行时依赖。
+完整插件打包器使用 [TypeScript](https://github.com/microsoft/TypeScript)（Apache-2.0）解析静态清单，[esbuild](https://github.com/evanw/esbuild)（MIT）打包入口与纯 JS 依赖，[Babel](https://github.com/babel/babel)（MIT）的 `@babel/core` 和 `@babel/plugin-transform-block-scoping` 转换块级绑定。Babel 许可已核对安装包内的 `LICENSE`。构建与运行边界见[架构约束](docs/architecture.md#工程边界)。
 
-音源运行库链接 [QuickJS](https://bellard.org/quickjs/) 的核心解释器，采用 [MIT 许可](LICENSES/QuickJS.txt)。Android 构建固定源码版本和摘要。设备端 TypeScript 编译器随附原包的许可及第三方声明。
-
-页面扩展作用域试用 [Cordis core](https://github.com/cordiverse/cordis/tree/bc9fae7a92de7f74417e54eaf3decdecf71f937a/packages/core)。Cordis、Cosmokit 和 Standard Schema 采用 MIT，许可正文分别见 [Cordis](LICENSES/Cordis.txt)、[Cosmokit](LICENSES/Cosmokit.txt)及 [Standard Schema](LICENSES/StandardSchema.txt)。Cordis 发布包的许可正文取自对应源码提交，另两份取自锁定的 npm 包。
+完整插件系统使用 [Cordis core](https://github.com/cordiverse/cordis/tree/bc9fae7a92de7f74417e54eaf3decdecf71f937a/packages/core)。Cordis、Cosmokit 和 Standard Schema 采用 MIT，许可正文分别见 [Cordis](LICENSES/Cordis.txt)、[Cosmokit](LICENSES/Cosmokit.txt)及 [Standard Schema](LICENSES/StandardSchema.txt)。Cordis 发布包的许可正文取自对应源码提交，另两份取自锁定的 npm 包。
 
 独立 MIDI 引擎引入 Media3 MIDI 解码模块，其 POM 列出 JSyn 运行时依赖。此次核对的两个组件 POM 均声明 Apache-2.0。构建来源见[引擎依赖](plugins/midi-engine/android/build.gradle)和[对应的 JSyn 源码](https://github.com/philburk/jsyn/tree/3f6b44b853bccc0d2e3027104d575fcc5ccb6d4e)。
 
 宿主的 [Android 依赖](android/app/build.gradle)及已核对的发布材料如下。
 
-| Android 依赖                       | 许可与证据                                                                                                                                                                                                              |
-| ---------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| React Native、Hermes               | MIT；源码见 [React Native](https://github.com/facebook/react-native) 与 [Hermes](https://github.com/facebook/hermes)，仍需保留实际产物附带的第三方声明                                                                  |
-| AndroidX Core SplashScreen、Media3 | Apache-2.0；对应版本 POM 声明，源码见 [AndroidX](https://android.googlesource.com/platform/frameworks/support/) 与 [Media3](https://github.com/androidx/media)                                                          |
-| HanLP portable                     | Apache-2.0；对应版本 POM 声明，源码见 [HanLP](https://github.com/hankcs/HanLP/tree/1.x)。打包字典与数据仍需核实各自来源及许可                                                                                           |
-| jaudiotagger                       | POM 声明 LGPL；[3.0.1 源码包](https://repo.maven.apache.org/maven2/net/jthink/jaudiotagger/3.0.1/jaudiotagger-3.0.1-sources.jar) 中 `AudioFileIO.java` 声明 LGPL-2.1-or-later。分发时需保留相关许可并满足适用的源码义务 |
+| Android 依赖                       | 许可与证据                                                                                                                                                     |
+| ---------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| React Native、Hermes               | MIT；源码见 [React Native](https://github.com/facebook/react-native) 与 [Hermes](https://github.com/facebook/hermes)，仍需保留实际产物附带的第三方声明         |
+| AndroidX Core SplashScreen、Media3 | Apache-2.0；对应版本 POM 声明，源码见 [AndroidX](https://android.googlesource.com/platform/frameworks/support/) 与 [Media3](https://github.com/androidx/media) |
+
+以下依赖已随旧原生桥移除，保留当时的许可核查结果。
+
+| 历史 Android 依赖    | 许可与证据                                                                                                                                                                    |
+| -------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| HanLP portable 1.8.6 | POM 声明 Apache-2.0，源码见 [HanLP](https://github.com/hankcs/HanLP/tree/1.x)。当时打包字典与数据的来源及许可未完成核实                                                       |
+| jaudiotagger 3.0.1   | POM 声明 LGPL；[3.0.1 源码包](https://repo.maven.apache.org/maven2/net/jthink/jaudiotagger/3.0.1/jaudiotagger-3.0.1-sources.jar) 中 `AudioFileIO.java` 声明 LGPL-2.1-or-later |
 
 核查 JS 依赖时，查阅已安装包的 `LICENSE`、`NOTICE` 与版权声明。核查 Android 依赖时，查阅实际解析的 POM、JAR/AAR 和对应源码。分发要求见[贡献指南](CONTRIBUTING.md#对外分发)。
 

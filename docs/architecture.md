@@ -1,108 +1,98 @@
-# 架构与兼容约束
+# 架构约束
 
-本文记录跨模块的职责、设计理由和兼容要求，并链接到实现与回归。变更约束时，说明原因与验证依据。
+回听 OpenRewind 是基于 Cordis 组合的 Android 音乐播放器。本文定义宿主、插件和原生能力之间的职责及生命周期约束。操作与构建步骤见[开发指南](development.md)，未完成的设备验证见[问题与续测](tasks.md)。
 
 ## 工程边界
 
-项目面向 Android。框架升级保留已有页面、业务语义、音乐来源和用户数据。应用与测试使用严格 TypeScript/TSX，保留既有类组件。统一组件写法本身不能作为改变行为的理由。应用、配置与工具脚本使用 ESM。
+宿主负责启动 React Native、创建 Cordis 上下文、读取与管理插件包，以及在插件界面不可用时提供恢复入口。音乐业务、服务注册表和正常应用界面由插件实现。宿主不根据插件标识选择音乐来源、播放器页面或业务实现。[入口](../index.js) · [宿主启动与恢复](../src/runtime/Root.tsx) · [插件运行时](../src/runtime/PluginRuntime.ts)
 
-业务组件直接从所属功能导入，不由通用组件入口转发；共享业务数据与行为不依赖页面实现，避免页面调整牵连其它功能。弹层内部组件与操作定义跟随 `modals`。
+| 层次           | 职责                                                      | 实现入口                                                                                                                                                                                                             |
+| -------------- | --------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 宿主           | React Native 启动、共享模块、插件安装与生命周期、恢复界面 | [runtime](../src/runtime/)                                                                                                                                                                                           |
+| 公共接口       | 上下文、UI、存储、插件管理，以及音乐领域契约              | [core](../packages/core/index.ts)、[music](../packages/music/index.ts)                                                                                                                                               |
+| 基础插件       | UI 注册、命名空间存储、音源与后端注册表                   | [ui](../plugins/ui/index.ts)、[storage](../plugins/storage/index.ts)、[music-services](../plugins/music-services/index.ts)                                                                                           |
+| 音乐业务插件   | 队列、播放协调、本地歌单                                  | [queue](../plugins/queue/index.ts)、[playback](../plugins/playback/index.ts)、[playlists](../plugins/playlists/index.ts)                                                                                             |
+| 界面插件       | 应用布局、音乐库、播放页、插件管理                        | [app-shell](../plugins/app-shell/index.tsx)、[library](../plugins/library/index.tsx)、[player](../plugins/player/index.tsx)、[plugin-manager](../plugins/plugin-manager/index.tsx)                                   |
+| 音源与后端插件 | 搜索与资源解析、媒体会话实现                              | [local](../plugins/local/index.ts)、[netease](../plugins/netease/index.ts)、[qqmusic](../plugins/qqmusic/index.ts)、[media-engine](../plugins/media-engine/index.ts)、[midi-engine](../plugins/midi-engine/index.ts) |
 
-Metro、React Native Gradle 插件和自动链接负责打包宿主源码、静态资源和依赖。宿主禁止引入兼容 ZIP、旧 Java/JNI 实现、自定义模块映射或运行库注入，避免固化旧包中的第三方实现。业务代码保留显式导入和 async/await，不手工恢复 Babel 辅助函数及异步状态机。应用使用新架构，自有原生模块通过互操作保留 JS 接口，支持业务与原生实现分开迁移。
+[composition.json](../plugins/composition.json)定义 APK 随附的插件及首次预装范围。`preinstall: false` 的插件保留在「内置插件」目录，供用户安装。组合文件不定义插件角色或启动顺序；服务依赖由 Cordis 处理。官方插件和第三方插件使用相同的入口、接口和包格式。
 
-[应用引导](../src/bootstrap/Root.tsx)先校验并迁移存储、恢复中断的插件卸载，再加载业务页面，防止启动时读到旧数据或已删除的曲目。
+应用与测试使用严格 TypeScript/TSX，工程配置和工具脚本使用 ESM。Metro 和 React Native Gradle 插件打包宿主；[插件打包器](../packages/plugin-sdk/pack-plugin.mjs)用 TypeScript 读取静态清单、esbuild 生成完整模块，再用 Babel 转换块级绑定后签名为 `.orp` 包。转换覆盖插件源码和 esbuild 导出 getter，保持当前 Hermes 动态加载路径中的循环闭包语义。[打包回归](../packages/plugin-sdk/pack-plugin.test.mjs)
 
-### TypeScript 音源
+插件可打入自己的纯 JS 依赖，共享模块以打包器和[宿主模块表](../src/runtime/application.ts)为准。Android 原生代码须纳入 APK 构建，或由已安装的独立 Android 服务提供；安装 JS 插件包不会增加未编译的原生模块。
 
-宿主使用 Hermes，音源使用独立的 QuickJS 上下文，以支持 Android API 24 并隔离每次调用。设备将自包含的 TypeScript 单文件转译一次，保存编译结果供下次启动使用。需要运行时依赖的音源由作者打成签名包。两条路径的编译耗时、缓存调用和包体积测量见 [API 24 原型验收](validation-history.md#2026-11-21--api-24-音源双路径)。
+项目尚未发布首个稳定版。当前使用 `apiVersion: 3`，允许接口和数据格式发生破坏性变更，不提供旧单文件音源、JSON 页面扩展和业务数据的兼容迁移。
 
-插件标识和来源内曲目 ID 共同标识歌曲，独立于插件版本、签名、下载位置和临时播放地址。这样音源升级后仍可从原歌单播放。`apiVersion` 表示插件要求的宿主接口版本。[音源接口](../packages/plugin-sdk/index.d.ts)
+## 插件入口与服务依赖
 
-脚本只能使用宿主授予的能力。接口请求与媒体读取分别授权，连接及每次重定向均须核验 HTTPS、端口和域名。接口请求按主机授权，每次响应上限为 1 MiB。媒体 CDN 可声明指定域名的 `*.` 子域名范围。接口请求默认匿名。获准使用会话的音源可按次请求携带 Cookie，由宿主按插件、主机、路径和有效期选择。取消插件播放解析时，同时取消正在执行的 HTTP 请求。[请求授权](../android/app/src/main/kotlin/io/github/openrewind/plugins/SourceHttp.kt) · [媒体授权](../android/app/src/main/kotlin/io/github/openrewind/plugins/PluginMedia.kt)
+完整插件导出 `manifest` 和 `apply(ctx, config)`，可同时导出 `inject` 与符合 Standard Schema 的 `Config`。静态清单包含 `id`、`name`、`version`、`apiVersion`；配置校验和依赖注入交给 Cordis。运行时为每个插件创建带 `pluginId` 的上下文，并通过 `ctx.use()`加载模块。[接口](../packages/core/index.ts) · [模块求值](../src/runtime/evaluate.ts)
 
-### 安装、更新与卸载
+插件共享宿主的 Hermes、React、React Native 和 Cordis 实例，可以提供真实 React Native 组件。完整插件属于受信任代码，能够访问应用的 JS 与原生能力。签名用于核验包完整性和同一标识的更新身份，共享模块表用于模块解析；二者都不构成代码沙箱。
 
-宿主从静态声明展示身份、权限与依赖，签名包先验签。确认安装后校验入口，再以事务替换记录，校验失败时旧版仍可用。单文件更新核对原来源，签名更新核对原公钥、角色和版本。单文件转签名版需要显式迁移。[安装入口](../android/app/src/main/kotlin/io/github/openrewind/plugins/SourceModule.kt) · [安装与身份校验](../android/app/src/main/kotlin/io/github/openrewind/plugins/SourceStore.kt)
+插件通过上下文服务协作，不导入另一个插件的运行中实例。必需服务写入 `inject`；服务消失时，Cordis 撤回消费者作用域，服务恢复后重新启动。可选能力用 `ctx.inject()`建立子作用域。例如歌单管理依赖 UI 与存储，播放和「加入歌单」入口在队列、播放服务可用时挂载；停用播放控制后仍可管理歌单。[歌单依赖](../plugins/playlists/index.ts)
 
-更新扩大授权时，宿主另行列出新增权限并确认。安装前重新核对已授权范围与候选版本的差异，避免把先前的确认用于其它权限。取消确认保留原安装与其数据。
+提供服务时，区分调用者拥有的注册与提供者拥有的数据。服务方法通过调用上下文的 `this.ctx.effect()`登记资源，注册属于调用插件。需要固定数据归属的服务应捕获创建时的上下文，例如歌单持久化始终写入歌单插件的命名空间，不能随外部调用者改变。用于上下文绑定的方法保留在原型上。[音乐注册表](../plugins/music-services/index.ts) · [存储服务](../plugins/storage/index.ts)
 
-GitHub 仓库安装要求最新发行中的索引与签名包身份、版本一致，更新检查只提示更高版本。分支文件按 blob 标识检查变化，固定提交链接保持固定。APK 随附的插件与作者提供的包使用相同签名格式；直接导入或随附的签名包可通过声明指定更新仓库。随附项目与首次预装项目均以[官方目录](../plugins/catalog.json)为准。[GitHub 来源解析](../src/plugins/github.ts) · [更新回归](../src/plugins/github.test.ts)
+## 可逆作用域与界面生命周期
 
-插件数据按标识隔离，停用和普通升级保留数据。卸载时，声明了必需依赖的下游插件须一并卸载。其他歌单和队列即使引用了该音源，也只移除相应曲目，其余顺序保留。宿主先持久化用户确认的卸载范围，再跨歌单文件、播放记录与插件数据库清理，包括已停用插件的引用。清理中断后，下次启动必须先完成清理，再打开页面或恢复播放。[插件存储](../android/app/src/main/kotlin/io/github/openrewind/plugins/PluginData.kt) · [启动清理](../src/plugins/removal.ts) · [数据隔离与卸载回归](../android/app/src/androidTest/java/io/github/openrewind/plugins/PluginDataTest.kt)
+可逆指插件停止后撤回其运行时资源，包括服务、页面、插槽贡献、订阅、计时器、请求和媒体会话。已经完成的磁盘写入、平台操作和其它外部副作用不会因 `dispose()`自动撤销。业务数据保留和删除由拥有该数据的插件明确实现。
 
-卸载范围仅含页面扩展时，宿主可以在线清理。Android 事务复核范围并将扩展标记为待卸载，后续调用和更新会被拒绝。宿主随后撤回页面与插槽操作，SQLite 清除安装记录、私有数据及关联引用。此流程沿用启动恢复的卸载记录。
+模块顶层用于声明，需要释放的资源在 `apply()`或子作用域内创建，并登记实际清理函数。异步清理须返回可以等待的 Promise；有顺序要求的清理放在同一函数中逐项等待。请求取消与结果失效是两个要求：可取消的工作应中断，不能取消的底层任务也不得将迟到结果交给已停止的插件。[音源作用域](../plugins/shared/source.ts)
 
-单文件可用 `migrationSignerSha256` 声明签名版的公钥指纹。宿主保存原文件来源及用户确认的源码快照。导入签名包时，从快照重新读取声明，核对签名、身份、接口和必需依赖。用户确认迁移后，宿主在同一事务中更换代码和信任记录、清除会话。私有数据、必需依赖及资源引用沿用原标识。
+UI 服务提供根布局、页面和具名插槽注册。每个条目保存注册者上下文，渲染必须通过 `PluginView`将该上下文传给组件。布局不能用自己的上下文替代页面或插槽贡献者的上下文。[UI 接口](../packages/core/index.ts) · [PluginView](../packages/core/view.tsx)
 
-### 首页与音源入口
+撤回条目时，UI 服务先更新注册表和导航，再等待已挂载实例解除绑定。`PluginView`通过 React layout effect 登记与解除挂载；同一条目并发撤回时共用卸载完成信号。因此，注册表删除或页面从列表消失都不能单独证明清理完成。React 卸载确认也不会等待任意异步 effect 清理；需要等待的网络、存储与原生资源释放仍须交给 Cordis 作用域管理。[注册与卸载确认](../plugins/ui/index.ts) · [真实 React 卸载回归](../src/runtime/ui.test.tsx)
 
-首页按已启用音源的声明提供搜索、音乐库与账号入口。在本地歌单标签打开歌单或菜单时，无需执行在线音源或读取平台账号。选中已启用平台的歌单标签后，才读取平台缓存和加载账号歌单。[首页](../src/screens/Home.tsx) · [页面声明与导航](../src/plugins/pages.ts)
+页面按 `order`、`id`排序，导航记录已注册的页面 ID。页面撤回时移除其历史记录。插槽贡献在声明存在时可见；声明者退出会等待贡献组件卸载，贡献者自己的页面和其它能力仍按自身依赖运行。当前接口使用普通 React Native 组件和页面注册，不定义 JSON 页面描述语言。
 
-签名的 v2 页面扩展用插件 ID 和页面 ID 寻址。宿主按需在 QuickJS 中执行页面及已声明的操作，校验结果后用原生控件显示文本和按钮。Hermes 试用 [Cordis](../src/plugins/runtime/extensions.ts) 管理扩展和页面实例，页面关闭或扩展换版时取消该实例的请求。持久数据沿用宿主绑定所有者的私有存储。
-
-扩展可以返回分区列表，宿主用 SectionList 渲染。列表链接只能打开同一扩展已声明的其他页面。`entry: false` 的页面从插件内打开，返回时沿用父页面实例和列表位置。
-
-页面扩展在清单声明具名插槽。其他扩展按拥有者、页面、插槽 ID 和契约大版本贡献操作。字符串插槽声明和省略版本的贡献使用第 1 版。Cordis 在声明匹配时注册操作，任一方撤回即取消该操作的请求和入口。Android 在分发时重新核对两个包的版本以及目标声明，并用贡献者的权限执行操作。缺少兼容的可选插槽时，贡献者自己的页面仍可使用。
-
-`requiresSlots` 声明页面扩展的必需插槽，目标含拥有者 ID 和契约大版本。安装会校验目标与循环，SQLite 记录对拥有者的硬依赖。提供者换版须继续提供已安装消费者需要的插槽。卸载时，确认范围包含这些消费者。Cordis 在必需插槽可用后才开放消费者作用域。
-
-本地音源凭插件授权和系统媒体权限读取 MediaStore，以媒体记录 ID 定位曲目。卸载音源保留设备音乐文件，重启后可从目录手动装回。[本地音源](../plugins/local/source.ts) · [本地音乐库](../android/app/src/main/kotlin/io/github/openrewind/plugins/LocalAudio.kt)
-
-[网易云音源](../plugins/netease/source.ts)使用独立的扫码会话申请播放授权并拒绝试听。[QQ 音源](../plugins/qqmusic/source.ts)以访客身份搜索与取流。平台歌单、综合搜索和收藏仍沿用各平台原有账号接口。
+应用布局、底部播放器和插件管理页均为插件。宿主保留恢复界面，在 UI 服务、根布局不可用或渲染失败时提供启停、安装与恢复默认组合操作。该入口保证插件组合可以修复，不承担音乐业务。[应用布局](../plugins/app-shell/index.tsx) · [恢复入口](../src/runtime/Root.tsx)
 
 ## 播放归属与生命周期
 
-预装插件均可卸载。全部卸载后，宿主仍可打开插件管理，从 APK 离线恢复本地播放。选择引擎后才配置音频缓存，队列与引擎均可用时才挂载播放控制器。[启动入口](../src/bootstrap/Root.tsx) · [组件挂载条件](../src/App.tsx)
+音乐接口将搜索和取流、队列、播放协调、媒体执行分开。音源返回 `PlaybackResource`，其中 `kind`标识资源种类，`payload`由对应后端解释。音源不选择页面、队列或具体原生播放器。后端声明 `supports(kind)`并创建 `PlaybackSession`，负责播放、暂停、定位、状态订阅与释放。[音乐契约](../packages/music/index.ts)
 
-活动队列插件根据曲目标识和播放模式决定顺序，可按授权保存私有数据及有序引用。宿主要求返回原队列所有位置的完整排列，避免插件遗漏或重复曲目。页面翻页、上下首和系统媒体指令共用该顺序。切换队列插件保留当前曲目和列表。[队列接口](../packages/plugin-sdk/index.d.ts) · [顺序校验](../src/plugins/queue.ts)
+业务队列由队列插件管理，每个位置拥有独立 `entryId`，同一首歌重复入队也不会混淆。页面、自动下一首和系统媒体上下首通过同一队列与播放服务处理。原生 Media3 服务维护当前媒体项、音频焦点和系统媒体会话，不另建业务播放列表。队列当前保存在内存中，停用队列插件会结束该实例；停用某个音源或后端不会删除仍在运行的队列内容。[队列](../plugins/queue/index.ts) · [播放协调](../plugins/playback/index.ts)
 
-原生引擎以独立 Android 包运行 Media3 服务。宿主检查包签名、服务、接口及系统权限后展示授权。播放时授予活动引擎读取当前音频的 URI，切歌或切换引擎会撤回旧授权。系统媒体指令沿用宿主队列。系统卸载原生包后，宿主通过卸载广播及启动时核对包清单恢复依赖清理。[引擎发现与核验](../android/app/src/main/kotlin/io/github/openrewind/plugins/NativeEngines.kt) · [媒体读取授权](../android/app/src/main/kotlin/io/github/openrewind/plugins/EngineAudioProvider.kt) · [MIDI 引擎](../plugins/midi-engine/android/)
+播放协调器每次准备歌曲时重新向所属音源解析资源，再从按 ID 排序的后端注册表中选择首个支持该种类的后端。当前没有后端优先级协商或跨音源自动匹配。服务缺失报告不可用，解析或执行失败保留错误，不以空结果或假成功代替失败。
 
-独立引擎可在 Media3 连接时声明支持文件曲目标识。宿主用既有歌曲身份计算不透明标识，将临时 URI 放在请求元数据中。独立文件引擎分别读取标识与授权，旧引擎继续从媒体项 ID 读取临时 URI。该能力适用于宿主能授权读取的媒体文件。供应商会话的授权和系统媒体归属待设备验证。
+切歌、暂停准备中的歌曲或撤回提供者时，旧请求失效并取消。当前会话先解除订阅、完成释放，再准备下一项。取消后才返回的准备结果仍须释放，不能恢复旧歌曲。活动会话释放失败会报告错误并阻止继续准备，避免重叠播放。原生后端还需跟踪准备中的会话，响应取消并在自身作用域退出时等待释放。[播放回归](../src/runtime/music.test.ts) · [Media3 后端](../plugins/media-engine/index.ts)
 
-- **业务队列只有一份。** JS 管理队列、歌曲选择与播放顺序，原生 Media3 服务管理当前音频、媒体会话与音频焦点。通知和页面共用业务队列，避免各自维护后出现不同步。队列变换基于最新状态，不原地修改输入歌曲；加载歌曲使用提交后的结果。
-- **指令和状态分开。** 页面与系统媒体操作进入播放控制边界；原生播放状态通知用于更新界面，不能再转成播放或暂停指令，否则会形成反馈循环。
-- **操作通过所属模块进入。** 调用方通过播放或弹层模块发出指令。全局事件用于跨页面状态通知，避免事件名成为隐含的业务接口。
-- **异步结果不能恢复旧歌曲。** 切歌、清空和卸载后，旧音源请求及准备回调失效。卸载解除订阅、计时和媒体资源；暂停或后台停止界面进度轮询，后台音频仍由原生服务维护。
-- **播放视图通过数据和回调连接控制器。** 视图不依赖控制器实例，布局调整与播放命令处理可以独立演进。
-- **退出遵循宿主生命周期。** 关闭时释放媒体资源，由 Activity 正常生命周期卸载界面。提前销毁 ReactHost 曾触发 Fabric Surface 生命周期断言，不以强制销毁宿主替代资源清理。
+播放指令与状态通知分开。系统上下首指令进入 JS 播放服务，播放状态事件用于更新快照；不能把状态通知再转换为播放或暂停指令。JS 视图订阅快照并发出命令，页面布局不拥有原生会话。
 
-修改后台播放时，从 [PlayerController](../src/player/PlayerController.ts) 跟踪 JS 状态与[原生播放服务](../android/app/src/main/kotlin/io/github/openrewind/player/)的交界。切歌、暂停和卸载先查[控制器回归](../src/player/PlayerController.test.ts)，队列提交查[应用层回归](../src/App.test.ts)。锁屏控制、后台音频和焦点切换需要在设备上验证。
+[播放桥](../android/app/src/main/kotlin/io/github/openrewind/plugins/PluginPlaybackModule.kt)按会话 ID 连接后端配置的 Media3 服务，旧会话事件不能修改新会话。稳定歌曲身份写入媒体项 ID，媒体 URI 与供应商资源单独传递。资源可以没有 URI，由伴生服务的 `Player`适配其 SDK；宿主不解释供应商资源或创建虚构地址。字段、事件及双方回收责任见[伴生 APK 播放协议](development.md#伴生-apk-播放协议)。
 
-## 界面反馈与动效
+连接独立应用时，[媒体代理](../android/app/src/main/kotlin/io/github/openrewind/plugins/PluginAudioProvider.kt)按会话授予本地媒体与封面读取权限，并在释放时撤回授权。暂停或进入后台后停止界面进度轮询，后台音频由原生服务继续维护。
 
-播放器、队列和通用骨架占位跟随系统减少动态效果设置。过渡可中断，清空队列与卸载时停止未完成动画；旧完成回调不能恢复已关闭界面。封面与歌词交叉切换时保留播放控件和进度条，避免改变操作目标的位置。动效时长不决定网络或播放业务是否完成。
+默认 Media3 后端处理 `media.uri`，其 Android 服务源码归属[媒体后端插件](../plugins/media-engine/android/)，构建时纳入宿主 APK。可选 MIDI 插件处理 `media.midi`，连接独立 MIDI 引擎 APK。本地音源根据系统媒体类型选择这两种资源；缺少 MIDI 插件或独立服务时应显示不可用或连接错误。[本地资源解析](../plugins/local/index.ts) · [MIDI 插件](../plugins/midi-engine/index.ts)
 
-队列的紧凑视图与展开视图共用业务队列，筛选播放按歌曲身份定位原队列，避免搜索改变播放上下文。搜索索引随弹层复用并在关闭后释放，减少连续输入时重复构建索引，也不污染原歌曲。Android 弹层由宿主调整键盘尺寸，避免重复避让压缩可用区域。
-
-异步操作在所属控件反馈等待状态，并阻止重复提交。页面离开或歌曲切换后，旧请求不能覆盖当前反馈。歌单已有内容在刷新时保留，未知歌曲数不显示为零，迟到缓存不能覆盖已接收的网络结果；失败应结束加载并提供原因及重试入口。
-
-播放器过渡见[播放视图状态](../src/player/PlayerPresentation.ts)，队列筛选与操作见[队列弹层](../src/modals/NowPlayingModal.tsx)和[交互回归](../src/modals/queueActions.test.tsx)。系统动效设置由[动效上下文](../src/theme/motion.tsx)提供。
+退出应用遵循 Activity 和 React Native 生命周期，清理由所属插件及原生模块执行。不以提前强制销毁 ReactHost 代替媒体资源释放。
 
 ## 歌曲与搜索边界
 
-歌曲身份由来源和来源内标识共同决定。原有「本地音乐」曲目优先使用媒体路径，「本地音乐库」插件曲目使用媒体记录 ID。同名曲目或不同来源的同 ID 曲目不能合并。展示层保留原始歌曲，旧接口与持久化继续使用原始格式。
+`Track.ref`中的 `sourceId`与 `trackId`共同标识歌曲，独立于插件版本、签名和临时播放地址。同名歌曲或不同来源的同 ID 歌曲不能合并。歌单保存身份与展示元数据，播放时交回对应音源解析；音源停用后引用仍然保留。[曲目类型](../packages/music/index.ts) · [歌单实现](../plugins/playlists/index.ts)
 
-插件曲目由所属音源解析，失败时直接报告该音源的错误。原有网易云、QQ 平台曲目在主来源失败后尝试备用匹配。试听地址不能作为完整歌曲，备用播放成功也不能证明原来源授权通过。每次准备在线播放时重新取得临时地址，避免复用过期地址或前一账号的授权。跨来源音源和本地歌词匹配须核对歌名、歌手、版本信息与双方已知时长。
+本地音源通过 Android 媒体权限读取 MediaStore，以媒体记录 ID 定位歌曲。空查询返回音乐库，播放解析查询指定记录，不依靠每次扫描整库定位歌曲。停用或卸载音源不删除设备媒体文件。[本地音源](../plugins/local/index.ts) · [媒体查询](../android/app/src/main/kotlin/io/github/openrewind/RewindMediaStoreModule.kt)
 
-平台可能为部分歌曲返回空歌手名、空专辑名或空订阅字段。按已确认的响应契约保留这些原始值，展示与导航处理缺失元数据，避免一首歌曲阻止整张歌单读取；其它畸形响应仍在边界拒绝。
+网易云与 QQ 音源在空查询时不联网。网易云提供可选账号页，扫码请求和轮询归该页面生命周期，取流携带平台会话并拒绝试听地址。QQ 当前使用访客身份，分页沿用服务返回的会话与游标。第三方响应先作为 `unknown`接收并校验，HTTP 与平台拒绝原因应保留。账号、会员和曲目授权由平台决定，客户端不内置账号 Cookie 或云凭据。[网易云](../plugins/netease/index.ts) · [账号页](../plugins/netease/account.tsx) · [QQ 音乐](../plugins/qqmusic/index.ts)
 
-搜索输入与已提交关键词分开。歌曲、歌单、专辑、歌手、视频结果及建议按当前关键词、来源与生命周期接收响应，迟到响应不能覆盖新状态；清空历史后，旧读取不能恢复已删除记录。搜索区分加载、空结果和请求失败，服务错误不能显示为空列表。分页合并只接受当前请求，避免重复加载。搜索播放与旧页面共用播放命令入口。
+搜索区分加载、空结果和失败。切换来源、提交新关键词或页面退出后，旧请求不能覆盖当前结果；分页沿用当前来源返回的游标，不能根据已显示条数猜测页码。列表播放使用队列与播放服务，搜索组件不另建播放器。[音乐库](../plugins/library/index.tsx) · [音源回归](../src/runtime/sources.test.ts)
 
-QQ 歌曲搜索按服务返回的会话与游标继续翻页，不能用当前结果条数推算源页码。分类搜索保留来源的整数页码，即使平台返回不足一页也不能产生小数页码。
+## 安装与数据保护
 
-第三方响应先作为 `unknown` 接收，再按接口校验。宽松对象校验保留未知字段。音源与搜索错误保留服务拒绝原因，备用来源失败保留主来源错误，不能用空 catch 或假成功隐藏失败。QQ 账号接口使用当前账号会话，不能内置固定 Cookie 或身份。客户端不得内置云凭据。评论分词在 Android 本地执行，词典随应用打包，保留评论边界并在后台线程处理，避免网络依赖和界面阻塞。
+安装先校验完整包格式、清单、接口版本、大小和 RSA 签名。同一插件 ID 的更新须使用原公钥，保留配置与启停状态；每条安装记录由 Android `AtomicFile`替换，操作串行执行。原生安装不执行插件代码。模块求值、配置校验或 `apply()`失败发生在后续激活阶段，会显示为插件失败，不能把安装记录原子替换解释为激活失败时自动恢复旧版。[安装存储](../android/app/src/main/kotlin/io/github/openrewind/plugins/PluginPackagesStore.kt) · [运行时协调](../src/runtime/PluginRuntime.ts)
 
-网易云领域模块不反向依赖组合入口，避免初始化循环。主、备用音源共用取消边界，避免切换入口后遗留旧请求。网页与移动端接口共用本人认证会话；扫码 Cookie 可能仅保存在移动端域名，网站请求、CSRF 和移动端加密头均须取得该会话，不能根据单一网站域名缺少 Cookie 判定未登录。
+启停、配置变更和代码替换由运行时串行协调。替换前等待旧作用域退出，再启动新实例。一个插件启动失败不阻止独立插件加载。缺少服务的消费者保留安装记录和配置，等待依赖恢复；不因提供者卸载而一并删除消费者。
 
-歌曲身份查[字段与身份规则](../src/services/trackFields.ts)，搜索请求从[搜索页面](../src/screens/SearchPage.tsx)进入。修改音源时对照[解析实现](../src/player/trackUrl.ts)和[失败与备用回归](../src/player/trackUrl.test.ts)。认证请求的会话边界见[网易云双域名回归](../src/services/netease/http.test.ts)和[QQ 会话](../src/services/qqmusic/session.ts)。
+首次初始化按默认组合安装插件。恢复默认组合补齐缺少项并启用已有项，保留已有代码和配置；「内置插件 → 重新安装」则以 APK 随附包更新对应安装记录。两者均沿用同签名要求，重新安装 APK 本身不覆盖已安装插件代码。[原生包管理](../android/app/src/main/kotlin/io/github/openrewind/plugins/PluginPackagesModule.kt)
 
-## 数据保护与升级
+存储服务以 `pluginId`划分键名，缺少键时使用调用方给出的初值，解析与写入错误向调用方传播。该命名空间约束数据归属，不是受信任插件之间的安全隔离。普通卸载删除安装记录，保留插件存储和其它插件持有的曲目引用。若需删除业务数据，应由数据拥有者提供明确操作。
 
-验收回听自身版本间的升级时须保留原有数据，禁止通过卸载、清空数据、改包名或换目录规避迁移。安装条件见[覆盖安装与签名](development.md#覆盖安装与签名)。
+歌单编辑串行执行，写入成功后才发布新的内存快照；写入失败保留旧快照并向调用方报告，后续编辑可以重试。插件停止后拒绝新编辑，并等待已经接受的写入完成。完成的写入不会因插件停止而回滚。[歌单持久化](../plugins/playlists/index.ts) · [写入失败与停用回归](../src/runtime/ui.test.tsx)
 
-旧数据库包含业务包装值、索引及未知键，迁移必须原样保留，不能按已知业务 JSON 重建。旧值写入并读回校验成功后才能标记完成，旧数据库保留供恢复。每次启动先校验本地歌单，已有迁移标记时仍须校验。旧数据读取或歌单校验失败时，应用显示启动错误并阻止正常启动，避免写入空数据。
+## 界面反馈与验收边界
 
-官方歌单保留原文件位置，其他歌单插件各用独立目录。更新时串行写入并原子替换，降低并发与中断写入造成损坏的风险。持久数据与可回收缓存分开，调整[存储路径](../src/storage/paths.ts)时必须考虑已有数据并核对原生实现。媒体扫描、导出与删除使用 MediaStore，删除其他应用创建的媒体时处理系统确认及取消结果。
+界面通过数据和命令连接服务，React 组件管理输入、展开状态等本地交互。异步操作在所属控件反馈等待与失败，避免重复提交。页面离开或当前歌曲切换后，旧请求不能覆盖当前反馈。动画必须可中断，遵循系统减少动态效果设置；动画完成不代表网络、播放或持久化已经完成。
 
-升级从[存储初始化](../src/storage/index.ts)进入，对照[迁移实现](../src/storage/migrate.ts)和[迁移回归](../src/storage/migrate.test.ts)。涉及文件落盘时，沿[歌单文件操作](../src/storage/playlistFiles.ts)查到[原生存储](../android/app/src/main/kotlin/io/github/openrewind/RewindStorageModule.kt)，用保留旧数据的安装验证实际写入结果。
+运行时、音乐服务和 UI 的 Jest 回归使用真实 Cordis；UI 回归通过 React 渲染验证上下文归属、实际卸载及歌单写入时序。SDK 的 Node 回归验证独立 TSX 包、共享模块和签名产物。这些检查覆盖 JS 与打包边界，网络、存储和原生 mock 不能证明设备上已经完成安装、持久化或音频播放。[运行时回归](../src/runtime/PluginRuntime.test.ts) · [音乐回归](../src/runtime/music.test.ts) · [UI 回归](../src/runtime/ui.test.tsx) · [SDK 回归](../packages/plugin-sdk/pack-plugin.test.mjs)
+
+设备验收应记录构建提交、插件组合和实际操作，分别核对安装、启动、前后台播放、系统媒体指令、URI 授权及作用域释放。当前续测归[问题清单](tasks.md)；[旧音源双路径](validation-history.md#2026-11-21--api-24-音源双路径)、[旧官方插件与 MIDI 引擎](validation-history.md#2026-11-21--官方插件与独立-midi-引擎)、[旧页面扩展基线](validation-history.md#2026-11-22--独立页面扩展与原生播放基线)保留为历史记录，不作为当前完整插件组合的验收结果。
