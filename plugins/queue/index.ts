@@ -1,11 +1,27 @@
 // Copyright 2026 Sanjeever
 // SPDX-License-Identifier: GPL-3.0-only
 import {Context, Service} from '@openrewind/core';
-import type {Queue, QueueEntry, QueueSnapshot, Track} from '@openrewind/music';
+import type {
+  PlayMode,
+  Queue,
+  QueueEntry,
+  QueueRestore,
+  QueueSnapshot,
+  Track,
+} from '@openrewind/music';
+
+function shuffle(ids: readonly string[]) {
+  const order = [...ids];
+  for (let index = order.length - 1; index > 0; index--) {
+    const target = Math.floor(Math.random() * (index + 1));
+    [order[index], order[target]] = [order[target], order[index]];
+  }
+  return order;
+}
 
 class PlaybackQueue extends Service implements Queue {
   private readonly state: {snapshot: QueueSnapshot; sequence: number} = {
-    snapshot: {entries: [], currentId: null},
+    snapshot: {entries: [], currentId: null, mode: 'list', order: []},
     sequence: 0,
   };
   private readonly listeners = new Set<() => void>();
@@ -44,16 +60,84 @@ class PlaybackQueue extends Service implements Queue {
     )
       throw new Error('播放起始位置无效');
     const entries = this.entries(tracks);
-    this.commit({entries, currentId: entries[startIndex]?.entryId ?? null});
+    const mode = this.snapshot().mode;
+    const ids = entries.map(({entryId}) => entryId);
+    this.commit({
+      entries,
+      currentId: entries[startIndex]?.entryId ?? null,
+      mode,
+      order: mode === 'random' ? shuffle(ids) : ids,
+    });
   }
 
   append(tracks: readonly Track[]) {
     if (!tracks.length) return;
-    const {entries, currentId} = this.snapshot();
+    const snapshot = this.snapshot();
+    const {entries, currentId} = snapshot;
     const additions = this.entries(tracks);
     this.commit({
+      ...snapshot,
       entries: [...entries, ...additions],
       currentId: currentId ?? additions[0].entryId,
+      order: [...snapshot.order, ...additions.map(({entryId}) => entryId)],
+    });
+  }
+
+  insertNext(tracks: readonly Track[]) {
+    if (!tracks.length) return;
+    const snapshot = this.snapshot();
+    const additions = this.entries(tracks);
+    const entries = [...snapshot.entries];
+    entries.splice(
+      entries.findIndex(({entryId}) => entryId === snapshot.currentId) + 1,
+      0,
+      ...additions,
+    );
+    const order = [...snapshot.order];
+    order.splice(
+      order.indexOf(snapshot.currentId ?? '') + 1,
+      0,
+      ...additions.map(({entryId}) => entryId),
+    );
+    this.commit({
+      ...snapshot,
+      entries,
+      order,
+      currentId: snapshot.currentId ?? additions[0].entryId,
+    });
+  }
+
+  clear() {
+    this.replace([]);
+  }
+
+  setMode(mode: PlayMode) {
+    if (!['list', 'random', 'circulate'].includes(mode)) throw new Error('播放模式无效');
+    const snapshot = this.snapshot();
+    if (snapshot.mode === mode) return;
+    const ids = snapshot.entries.map(({entryId}) => entryId);
+    this.commit({...snapshot, mode, order: mode === 'random' ? shuffle(ids) : ids});
+  }
+
+  restore(saved: QueueRestore) {
+    const {tracks, index, mode, order} = saved;
+    if (!Number.isInteger(index) || index < 0 || (tracks.length && index >= tracks.length))
+      throw new Error('恢复队列位置无效');
+    if (!['list', 'random', 'circulate'].includes(mode)) throw new Error('播放模式无效');
+    if (
+      order &&
+      (order.length !== tracks.length ||
+        new Set(order).size !== tracks.length ||
+        order.some((item) => !Number.isInteger(item) || item < 0 || item >= tracks.length))
+    )
+      throw new Error('恢复播放顺序无效');
+    const entries = this.entries(tracks);
+    const ids = entries.map(({entryId}) => entryId);
+    this.commit({
+      entries,
+      currentId: ids[index] ?? null,
+      mode,
+      order: mode === 'random' ? (order ? order.map((item) => ids[item]) : shuffle(ids)) : ids,
     });
   }
 
@@ -73,15 +157,19 @@ class PlaybackQueue extends Service implements Queue {
       snapshot.currentId === entryId
         ? ((entries[index] ?? entries[index - 1])?.entryId ?? null)
         : snapshot.currentId;
-    this.commit({entries, currentId});
+    this.commit({
+      ...snapshot,
+      entries,
+      currentId,
+      order: snapshot.order.filter((id) => id !== entryId),
+    });
   }
 
   private step(direction: number) {
-    const {entries, currentId} = this.snapshot();
-    const index = entries.findIndex((entry) => entry.entryId === currentId);
-    const entry = entries[index + direction];
-    if (index < 0 || !entry) return false;
-    this.select(entry.entryId);
+    const {order, currentId} = this.snapshot();
+    const index = order.indexOf(currentId ?? '');
+    if (index < 0 || !order.length) return false;
+    this.select(order[(index + direction + order.length) % order.length]);
     return true;
   }
 

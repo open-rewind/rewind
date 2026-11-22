@@ -12,6 +12,7 @@ import type {
 import * as musicServices from '../../plugins/music-services';
 import * as queue from '../../plugins/queue';
 import * as playback from '../../plugins/playback';
+import * as history from '../../plugins/history';
 
 const track = (sourceId: string, trackId = 'one'): Track => ({
   ref: {sourceId, trackId},
@@ -121,10 +122,200 @@ test('重复歌曲拥有独立队列项，删除和切换不按曲目标识混�
   expect(ctx.queue.snapshot().currentId).toBe(entries[1].entryId);
   expect(ctx.queue.next()).toBe(true);
   expect(ctx.queue.snapshot().currentId).toBe(entries[2].entryId);
-  expect(ctx.queue.next()).toBe(false);
+  expect(ctx.queue.next()).toBe(true);
+  expect(ctx.queue.snapshot().currentId).toBe(entries[1].entryId);
   ctx.queue.remove(entries[2].entryId);
   expect(ctx.queue.snapshot().currentId).toBe(entries[1].entryId);
   await ctx.fiber.dispose();
+});
+
+test('随机顺序中的下一首插入保留重复歌曲，恢复顺序不改变当前歌曲', async () => {
+  const {ctx} = await setup();
+  ctx.queue.restore({
+    tracks: [track('a'), track('b'), track('c')],
+    index: 1,
+    mode: 'random',
+    order: [2, 1, 0],
+  });
+  const original = ctx.queue.snapshot();
+  ctx.queue.insertNext([track('b'), track('b')]);
+  const snapshot = ctx.queue.snapshot();
+  expect(snapshot.entries.map(({track}) => track.ref.sourceId)).toEqual(['a', 'b', 'b', 'b', 'c']);
+  expect(snapshot.currentId).toBe(original.currentId);
+  expect(snapshot.order).toEqual([
+    original.entries[2].entryId,
+    original.currentId,
+    snapshot.entries[2].entryId,
+    snapshot.entries[3].entryId,
+    original.entries[0].entryId,
+  ]);
+  ctx.queue.next();
+  expect(ctx.queue.snapshot().currentId).toBe(snapshot.entries[2].entryId);
+  ctx.queue.remove(snapshot.entries[2].entryId);
+  expect(ctx.queue.snapshot().currentId).toBe(snapshot.entries[3].entryId);
+  expect(() =>
+    ctx.queue.restore({tracks: [track('a'), track('b')], index: 0, mode: 'random', order: [0, 0]}),
+  ).toThrow('顺序');
+  await ctx.fiber.dispose();
+});
+
+test('单曲循环重播当前会话，手动下一首仍切换歌曲', async () => {
+  const {ctx} = await setup();
+  const first = session();
+  const second = session();
+  await register(
+    ctx,
+    [source('a')],
+    [
+      {
+        id: 'audio',
+        name: 'audio',
+        supports: () => true,
+        prepare: async (resource) => (resource.payload === 'one' ? first.session : second.session),
+      },
+    ],
+  );
+  ctx.queue.replace([track('a'), track('a', 'two')]);
+  ctx.queue.setMode('circulate');
+  await ctx.playback.play();
+  const replayed = deferred<void>();
+  const unsubscribe = ctx.playback.subscribe(() => {
+    if (ctx.playback.snapshot().status === 'playing' && ctx.playback.snapshot().positionMs === 0)
+      replayed.resolve();
+  });
+  first.change({status: 'ended', positionMs: 100});
+  await replayed.promise;
+  expect(first.session.seek).toHaveBeenCalledWith(0);
+  expect(first.session.dispose).not.toHaveBeenCalled();
+  expect(ctx.playback.snapshot().entry?.track.ref.trackId).toBe('one');
+  await ctx.playback.next();
+  expect(second.session.play).toHaveBeenCalledTimes(1);
+  expect(ctx.playback.snapshot().entry?.track.ref.trackId).toBe('two');
+  await unsubscribe();
+  await ctx.fiber.dispose();
+});
+
+test.each(['pause', 'switch', 'unload'] as const)(
+  '结束扩展等待期间 %s 取消续播，迟到响应不能换歌',
+  async (action) => {
+    const {ctx} = await setup();
+    const first = session();
+    const second = session();
+    await register(
+      ctx,
+      [source('a')],
+      [
+        {
+          id: 'audio',
+          name: 'audio',
+          supports: () => true,
+          prepare: async (resource) =>
+            resource.payload === 'one' ? first.session : second.session,
+        },
+      ],
+    );
+    const handled = deferred<boolean>();
+    let signal: AbortSignal | undefined;
+    const hook = ctx.use({
+      inject: ['playback'],
+      apply(owner: Context) {
+        owner.playback.onEnded((_entry, options) => {
+          signal = options.signal;
+          return handled.promise;
+        });
+      },
+    });
+    await hook.await();
+    ctx.queue.replace([track('a'), track('a', 'two')]);
+    await ctx.playback.play();
+    first.change({status: 'ended', positionMs: 100});
+    expect(signal?.aborted).toBe(false);
+    if (action === 'pause') await ctx.playback.pause();
+    else if (action === 'switch') await ctx.playback.next();
+    else await hook.dispose();
+    expect(signal?.aborted).toBe(true);
+    const currentId = ctx.queue.snapshot().currentId;
+    handled.resolve(false);
+    await new Promise<void>((resolve) => setImmediate(resolve));
+    expect(ctx.queue.snapshot().currentId).toBe(currentId);
+    expect(first.session.play).toHaveBeenCalledTimes(1);
+    expect(second.session.play).toHaveBeenCalledTimes(action === 'switch' ? 1 : 0);
+    await ctx.fiber.dispose();
+  },
+);
+
+test('历史按真实来源去重，恢复重复混合队列和进度时保持暂停，删除不会被进度事件写回', async () => {
+  const saved = new Map<string, unknown>();
+  const installHistory = async (ctx: Context) => {
+    ctx.provide('storage', {
+      async get<T>(key: string, fallback: T) {
+        return saved.has(key) ? (saved.get(key) as T) : fallback;
+      },
+      async set(key: string, value: unknown) {
+        saved.set(key, structuredClone(value));
+      },
+      async delete(key: string) {
+        saved.delete(key);
+      },
+    });
+    const fiber = ctx.use(history);
+    await fiber.await();
+    return fiber;
+  };
+  const first = await setup();
+  const initial = session();
+  await register(
+    first.ctx,
+    [source('a'), source('third.party')],
+    [{id: 'audio', name: 'audio', supports: () => true, prepare: async () => initial.session}],
+  );
+  await installHistory(first.ctx);
+  first.ctx.queue.restore({
+    tracks: [track('a'), track('third.party'), track('a')],
+    index: 1,
+    mode: 'random',
+    order: [2, 0, 1],
+  });
+  await first.ctx.playback.play();
+  await first.ctx.history.record(track('a'));
+  await first.ctx.playback.seek(15000);
+  await first.ctx.history.saveProgress();
+  expect(first.ctx.history.snapshot().map(({track}) => track.ref.sourceId)).toEqual([
+    'a',
+    'third.party',
+  ]);
+  await first.ctx.fiber.dispose();
+
+  const restored = await setup();
+  const resumed = session();
+  await register(
+    restored.ctx,
+    [source('a'), source('third.party')],
+    [{id: 'audio', name: 'audio', supports: () => true, prepare: async () => resumed.session}],
+  );
+  const historyFiber = await installHistory(restored.ctx);
+  await restored.ctx.history.restore();
+  expect(restored.ctx.queue.snapshot()).toMatchObject({
+    mode: 'random',
+    entries: [{track: track('a')}, {track: track('third.party')}, {track: track('a')}],
+  });
+  expect(restored.ctx.history.checkpoint()?.order).toEqual([2, 0, 1]);
+  expect(restored.ctx.playback.snapshot()).toMatchObject({
+    status: 'paused',
+    positionMs: 15000,
+    entry: {track: track('third.party')},
+  });
+  expect(resumed.session.seek).toHaveBeenCalledWith(15000);
+  expect(resumed.session.play).not.toHaveBeenCalled();
+  await restored.ctx.playback.play();
+  await restored.ctx.history.remove([track('third.party').ref]);
+  await restored.ctx.playback.seek(20000);
+  await restored.ctx.history.saveProgress();
+  expect(restored.ctx.history.snapshot().map(({track}) => track.ref.sourceId)).toEqual(['a']);
+  await historyFiber.dispose();
+  await restored.ctx.use(history).await();
+  expect(restored.ctx.history.snapshot().map(({track}) => track.ref.sourceId)).toEqual(['a']);
+  await restored.ctx.fiber.dispose();
 });
 
 test('混合队列按资源选择后端，旧会话释放后才准备下一项', async () => {
@@ -391,5 +582,149 @@ test('暂停准备中的歌曲后晚到结果不会自动播放，再播放会�
   await ctx.playback.play();
   expect(prepare).toHaveBeenCalledTimes(1);
   expect(ctx.playback.snapshot().status).toBe('playing');
+  await ctx.fiber.dispose();
+});
+
+test('暂停恢复尚未准备完时点击播放会保留播放意图', async () => {
+  const {ctx} = await setup();
+  const prepared = deferred<PlaybackSession>();
+  const entered = deferred<void>();
+  const active = session();
+  await register(
+    ctx,
+    [source('a')],
+    [
+      {
+        id: 'audio',
+        name: 'audio',
+        supports: () => true,
+        async prepare() {
+          entered.resolve();
+          return prepared.promise;
+        },
+      },
+    ],
+  );
+  ctx.queue.replace([track('a')]);
+  const restoring = ctx.playback.prepare(12000);
+  await entered.promise;
+  const playing = ctx.playback.play();
+  prepared.resolve(active.session);
+  await Promise.all([restoring, playing]);
+  expect(active.session.seek).toHaveBeenCalledWith(12000);
+  expect(active.session.play).toHaveBeenCalledTimes(1);
+  expect(ctx.playback.snapshot()).toMatchObject({status: 'playing', positionMs: 12000});
+  await ctx.fiber.dispose();
+});
+
+test('撤回结束扩展产生的取消异常不会变成播放错误', async () => {
+  const {ctx} = await setup();
+  const active = session();
+  await register(
+    ctx,
+    [source('a')],
+    [{id: 'audio', name: 'audio', supports: () => true, prepare: async () => active.session}],
+  );
+  const hook = ctx.use({
+    inject: ['playback'],
+    apply(owner: Context) {
+      owner.playback.onEnded(
+        (_entry, {signal}) =>
+          new Promise((_resolve, reject) => {
+            signal.addEventListener('abort', () => reject(new Error('cancelled')), {once: true});
+          }),
+      );
+    },
+  });
+  await hook.await();
+  ctx.queue.replace([track('a')]);
+  await ctx.playback.play();
+  active.change({status: 'ended', positionMs: 100});
+  await hook.dispose();
+  await new Promise<void>((resolve) => setImmediate(resolve));
+  expect(ctx.playback.snapshot().status).toBe('ended');
+  expect(active.session.dispose).not.toHaveBeenCalled();
+  await ctx.fiber.dispose();
+});
+
+test('暂停立即保存当前进度，不等待播放中的定时保存', async () => {
+  const {ctx} = await setup();
+  const active = session();
+  const set = jest.fn(async (_key: string, _value: unknown) => {});
+  ctx.provide('storage', {
+    get: async <T>(_key: string, fallback: T) => fallback,
+    set,
+    delete: async () => {},
+  });
+  await register(
+    ctx,
+    [source('a')],
+    [{id: 'audio', name: 'audio', supports: () => true, prepare: async () => active.session}],
+  );
+  await ctx.use(history).await();
+  ctx.queue.replace([track('a')]);
+  await ctx.playback.play();
+  await ctx.playback.seek(34000);
+  await ctx.playback.pause();
+  await new Promise<void>((resolve) => setImmediate(resolve));
+  expect(set).toHaveBeenLastCalledWith(
+    'history',
+    expect.objectContaining({checkpoint: expect.objectContaining({positionMs: 34000})}),
+  );
+  await ctx.fiber.dispose();
+});
+
+test('恢复旧队列尚未完成时切换歌曲，新的播放仍计入历史和恢复位置', async () => {
+  const {ctx} = await setup();
+  const prepared = deferred<PlaybackSession>();
+  const entered = deferred<void>();
+  const old = session(),
+    current = session();
+  ctx.provide('storage', {
+    get: async <T>(_key: string, _fallback: T) =>
+      ({
+        entries: [],
+        mode: 'list',
+        checkpoint: {
+          tracks: [track('a', 'old'), track('a', 'new')],
+          index: 0,
+          mode: 'list',
+          positionMs: 1000,
+        },
+      }) as T,
+    set: async () => {},
+    delete: async () => {},
+  });
+  await register(
+    ctx,
+    [source('a')],
+    [
+      {
+        id: 'audio',
+        name: 'audio',
+        supports: () => true,
+        async prepare(resource) {
+          if (resource.payload === 'old') {
+            entered.resolve();
+            return prepared.promise;
+          }
+          return current.session;
+        },
+      },
+    ],
+  );
+  await ctx.use(history).await();
+  const restoring = ctx.history.restore();
+  await entered.promise;
+  await ctx.playback.next();
+  await ctx.playback.seek(2000);
+  await ctx.playback.pause();
+  expect(ctx.history.snapshot().map(({track}) => track.ref.trackId)).toEqual(['new']);
+  expect(ctx.history.checkpoint()).toMatchObject({index: 1, positionMs: 2000});
+  prepared.resolve(old.session);
+  await restoring;
+  expect(old.session.dispose).toHaveBeenCalledTimes(1);
+  expect(old.session.play).not.toHaveBeenCalled();
+  expect(ctx.history.checkpoint()).toMatchObject({index: 1, positionMs: 2000});
   await ctx.fiber.dispose();
 });

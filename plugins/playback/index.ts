@@ -16,6 +16,10 @@ interface Request {
   readonly abort: AbortController;
   readonly entry: QueueEntry;
   readonly source: MusicSource;
+  autoplay: boolean;
+  readonly positionMs: number;
+  ended?: boolean;
+  ending?: AbortController;
   backend?: PlaybackBackend;
   done?: Promise<void>;
 }
@@ -23,11 +27,16 @@ interface ActiveSession {
   readonly session: PlaybackSession;
   readonly unsubscribe: Dispose;
 }
+interface EndedHandler {
+  readonly run: (entry: QueueEntry, options: {signal: AbortSignal}) => boolean | Promise<boolean>;
+  readonly abort: AbortController;
+}
 
 class PlaybackCoordinator extends Service implements Playback {
   private readonly services: Pick<Context, 'queue' | 'sources' | 'backends'>;
   private readonly reportCleanup: (error: unknown) => void;
   private readonly listeners = new Set<() => void>();
+  private readonly endedHandlers = new Set<EndedHandler>();
   private readonly state: {
     snapshot: PlaybackSnapshot;
     request?: Request;
@@ -71,6 +80,19 @@ class PlaybackCoordinator extends Service implements Playback {
     });
   }
 
+  onEnded(
+    handler: (entry: QueueEntry, options: {signal: AbortSignal}) => boolean | Promise<boolean>,
+  ) {
+    return this.ctx.effect(() => {
+      const owned = {run: handler, abort: new AbortController()};
+      this.endedHandlers.add(owned);
+      return () => {
+        owned.abort.abort();
+        this.endedHandlers.delete(owned);
+      };
+    });
+  }
+
   private publish(snapshot: PlaybackSnapshot) {
     if (this.state.disposed) return;
     this.state.snapshot = snapshot;
@@ -83,6 +105,7 @@ class PlaybackCoordinator extends Service implements Playback {
   }
 
   private invalidate() {
+    this.state.request?.ending?.abort();
     this.state.request?.abort.abort();
     this.state.request = undefined;
     const active = this.state.active;
@@ -141,8 +164,49 @@ class PlaybackCoordinator extends Service implements Playback {
       entry: request.entry,
       backendId: request.backend?.id,
     });
-    if (state.status === 'ended') {
-      if (this.services.queue.next()) void this.play();
+    if (state.status !== 'ended') request.ended = false;
+    else if (!request.ended) {
+      request.ended = true;
+      void this.advance(request);
+    }
+  }
+
+  private async advance(request: Request) {
+    const abort = new AbortController();
+    request.ending = abort;
+    const current = () => this.isCurrent(request) && !abort.signal.aborted;
+    try {
+      for (const handler of this.endedHandlers) {
+        const invocation = new AbortController();
+        const cancel = () => invocation.abort();
+        abort.signal.addEventListener('abort', cancel, {once: true});
+        handler.abort.signal.addEventListener('abort', cancel, {once: true});
+        try {
+          const handled = await handler.run(request.entry, {signal: invocation.signal});
+          if (!current() || invocation.signal.aborted || handled) return;
+        } catch (error) {
+          if (invocation.signal.aborted) return;
+          throw error;
+        } finally {
+          abort.signal.removeEventListener('abort', cancel);
+          handler.abort.signal.removeEventListener('abort', cancel);
+        }
+      }
+      if (!current()) return;
+      if (this.services.queue.snapshot().mode === 'circulate') {
+        await this.command(async (active) => {
+          await active.seek(0);
+          if (current()) await active.play();
+        });
+      } else await this.next();
+    } catch (error) {
+      if (!current()) return;
+      this.invalidate();
+      this.publish({
+        ...this.snapshot(),
+        status: 'error',
+        error: error instanceof Error ? error.message : String(error),
+      });
     }
   }
 
@@ -186,7 +250,9 @@ class PlaybackCoordinator extends Service implements Playback {
       const unsubscribe = session.subscribe(() => this.receive(request, session));
       this.state.active = {session, unsubscribe};
       prepared = undefined;
-      await session.play();
+      if (request.positionMs) await session.seek(request.positionMs);
+      if (!this.isCurrent(request)) return;
+      if (request.autoplay) await session.play();
       this.receive(request, session);
     } catch (error) {
       if (prepared) {
@@ -223,23 +289,36 @@ class PlaybackCoordinator extends Service implements Playback {
       this.state.request?.entry.entryId === entry.entryId &&
       this.snapshot().status === 'loading'
     ) {
+      this.state.request.autoplay = true;
       await this.state.request.done;
       return;
     }
+    await this.load(true, this.snapshot().positionMs);
+  }
+
+  async prepare(positionMs = 0) {
+    if (!Number.isFinite(positionMs) || positionMs < 0) throw new Error('播放位置无效');
+    await this.load(false, positionMs);
+  }
+
+  private async load(autoplay: boolean, positionMs: number) {
+    if (this.state.disposed) return;
+    const entry = this.current();
+    if (!entry) return;
     this.invalidate();
     const source = this.services.sources.get(entry.track.ref.sourceId);
     if (!source) {
       this.publish({
         status: 'unavailable',
         entry,
-        positionMs: 0,
+        positionMs,
         error: '音源不可用：' + entry.track.ref.sourceId,
       });
       return;
     }
-    const request: Request = {entry, source, abort: new AbortController()};
+    const request: Request = {entry, source, abort: new AbortController(), autoplay, positionMs};
     this.state.request = request;
-    this.publish({status: 'loading', entry, positionMs: 0, durationMs: entry.track.durationMs});
+    this.publish({status: 'loading', entry, positionMs, durationMs: entry.track.durationMs});
     request.done = this.start(request);
     await request.done;
   }
@@ -263,6 +342,7 @@ class PlaybackCoordinator extends Service implements Playback {
   }
 
   async pause() {
+    this.state.request?.ending?.abort();
     if (this.snapshot().status === 'loading') {
       this.invalidate();
       this.publish({...this.snapshot(), status: 'paused'});
@@ -273,15 +353,28 @@ class PlaybackCoordinator extends Service implements Playback {
 
   async seek(positionMs: number) {
     if (!Number.isFinite(positionMs) || positionMs < 0) throw new Error('播放位置无效');
+    this.state.request?.ending?.abort();
     await this.command((session) => session.seek(positionMs));
   }
 
   async next() {
-    if (this.services.queue.next()) await this.play();
+    const currentId = this.services.queue.snapshot().currentId;
+    if (!this.services.queue.next()) return;
+    if (currentId === this.services.queue.snapshot().currentId) await this.seek(0);
+    await this.play();
   }
 
   async previous() {
-    if (this.services.queue.previous()) await this.play();
+    const currentId = this.services.queue.snapshot().currentId;
+    if (!this.services.queue.previous()) return;
+    if (currentId === this.services.queue.snapshot().currentId) await this.seek(0);
+    await this.play();
+  }
+
+  async stop() {
+    this.invalidate();
+    this.publish({...this.snapshot(), status: 'paused'});
+    await this.state.release;
   }
 }
 
