@@ -27,7 +27,6 @@ export default {
   CACHE: 'Cache',
   CACHE_CLEARED: 'Cache cleared',
   CACHE_MAX_SIZE: 'Max cache size',
-  CACHE_SETTING_DONE: 'Cache size back to default',
   CACHE_SIZE: 'Cache size',
   CANCEL: 'Cancel',
   CAN_NOT_RECOVER: 'Can not reverse',
@@ -149,8 +148,6 @@ export default {
   SETTING: 'Setting',
   SETTINGS: {
     NAVBAR_PADDING: 'Bottom padding respects to navigation bar',
-    DEFAULT_HIGH_QUALITY: 'Prefer higher audio quality',
-    DEFAULT_HIGH_QUALITY_SUB: 'Request a higher bitrate with account permissions; uses more data',
     HIDE_STATUS_BAR: 'Show status bar',
     IS_ROUND: 'Round cover image in player page',
     HIDE_BOTTOM_TIP: 'Show queue position',

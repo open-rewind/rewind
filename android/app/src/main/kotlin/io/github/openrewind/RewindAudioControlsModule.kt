@@ -53,6 +53,8 @@ class RewindAudioControlsModule(private val context: ReactApplicationContext) : 
     }
     @ReactMethod fun configureCacheSize(megabytes: Double, promise: Promise) =
         tasks.execute(promise, "E_CACHE_SIZE", "设置缓存上限失败") { MediaEngineCache.configure(context, megabytes); null }
+    @ReactMethod fun getCacheLimit(promise: Promise) =
+        tasks.execute(promise, "E_CACHE_SIZE", "读取缓存上限失败") { MediaEngineCache.limit(context) }
     @ReactMethod fun getCacheSize(promise: Promise) =
         tasks.execute(promise, "E_CACHE_SIZE", "读取缓存大小失败") { MediaEngineCache.size(context).toDouble() }
     @ReactMethod fun clearCache(promise: Promise) =

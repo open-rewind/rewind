@@ -27,7 +27,6 @@ export default {
   CACHE: '快取',
   CACHE_CLEARED: '已清除快取',
   CACHE_MAX_SIZE: '快取上限',
-  CACHE_SETTING_DONE: '已還原快取設定',
   CACHE_SIZE: '快取大小',
   CANCEL: '取消',
   CAN_NOT_RECOVER: '該操作不可逆',
@@ -149,8 +148,6 @@ export default {
   SETTING: '設定',
   SETTINGS: {
     NAVBAR_PADDING: '根據系統導航欄增加底部邊距',
-    DEFAULT_HIGH_QUALITY: '優先高音質',
-    DEFAULT_HIGH_QUALITY_SUB: '依帳號權限請求較高位元率，會增加流量',
     HIDE_STATUS_BAR: '顯示狀態列',
     IS_ROUND: '播放介面圓形專封',
     HIDE_BOTTOM_TIP: '顯示佇列位置',

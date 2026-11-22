@@ -27,7 +27,6 @@ export default {
   CACHE: '緩存',
   CACHE_CLEARED: '已清除緩存',
   CACHE_MAX_SIZE: '緩存上限',
-  CACHE_SETTING_DONE: '已還原緩存設定',
   CACHE_SIZE: '緩存大小',
   CANCEL: '取消',
   CAN_NOT_RECOVER: '該操作不可逆',
@@ -149,8 +148,6 @@ export default {
   SETTING: '設置',
   SETTINGS: {
     NAVBAR_PADDING: '根據系統導航欄增加底部邊距',
-    DEFAULT_HIGH_QUALITY: '優先高音質',
-    DEFAULT_HIGH_QUALITY_SUB: '按帳號權限請求較高碼率，會增加流量',
     HIDE_STATUS_BAR: '顯示狀態欄',
     IS_ROUND: '播放界面圓形專封',
     HIDE_BOTTOM_TIP: '顯示佇列位置',

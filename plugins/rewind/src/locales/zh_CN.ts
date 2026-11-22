@@ -26,7 +26,6 @@ const zhCN = {
   CACHE: '缓存',
   CACHE_CLEARED: '已清除缓存',
   CACHE_MAX_SIZE: '缓存上限',
-  CACHE_SETTING_DONE: '已还原缓存设定',
   CACHE_SIZE: '缓存大小',
   CANCEL: '取消',
   CAN_NOT_RECOVER: '该操作不可逆',
@@ -148,8 +147,6 @@ const zhCN = {
   SETTING: '设置',
   SETTINGS: {
     NAVBAR_PADDING: '根据系统导航栏增加底部边距',
-    DEFAULT_HIGH_QUALITY: '优先高音质',
-    DEFAULT_HIGH_QUALITY_SUB: '按账号权限请求较高码率，会增加流量',
     HIDE_STATUS_BAR: '显示状态栏',
     IS_ROUND: '播放界面圆形专封',
     HIDE_BOTTOM_TIP: '显示队列位置',

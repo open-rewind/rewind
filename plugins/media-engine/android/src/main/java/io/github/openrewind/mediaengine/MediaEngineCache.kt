@@ -32,6 +32,7 @@ internal class AdjustableCacheEvictor(maxBytes: Long) : CacheEvictor {
 
 @androidx.annotation.OptIn(androidx.media3.common.util.UnstableApi::class)
 object MediaEngineCache {
+    private const val DEFAULT_LIMIT_BYTES = 200L * 1048576
     private var cache: SimpleCache? = null
     private var database: StandaloneDatabaseProvider? = null
     private var evictor: AdjustableCacheEvictor? = null
@@ -41,7 +42,7 @@ object MediaEngineCache {
     fun acquire(context: Context): SimpleCache {
         if (cache == null) {
             val application = context.applicationContext
-            val limit = MediaEngineSettings.preferences(application).getLong("cacheBytes", 200L * 1048576)
+            val limit = MediaEngineSettings.preferences(application).getLong("cacheBytes", DEFAULT_LIMIT_BYTES)
             val eviction = AdjustableCacheEvictor(limit)
             val provider = StandaloneDatabaseProvider(application)
             cache = SimpleCache(File(application.cacheDir, "media-engine"), eviction, provider)
@@ -78,6 +79,9 @@ object MediaEngineCache {
     }
 
     fun size(context: Context): Long = use(context) { it.cacheSpace }
+
+    fun limit(context: Context): Double =
+        MediaEngineSettings.preferences(context).getLong("cacheBytes", DEFAULT_LIMIT_BYTES) / 1048576.0
 
     fun clear(context: Context) = use(context) { current ->
         for (key in current.keys) current.removeResource(key)

@@ -2,8 +2,6 @@ import locales from '../locales/index';
 const locales_SETTINGS = locales.SETTINGS;
 const {
   NAVBAR_PADDING,
-  DEFAULT_HIGH_QUALITY,
-  DEFAULT_HIGH_QUALITY_SUB,
   HIDE_STATUS_BAR,
   IS_ROUND,
   HIDE_BOTTOM_TIP,
@@ -29,11 +27,6 @@ const {GENERAL, PLAY, PLAYER_UI, ADVANCED} = locales;
 export const defaultSettings = {
   navbarPadding: {
     title: NAVBAR_PADDING,
-    on: false,
-  },
-  defaultHighQuality: {
-    title: DEFAULT_HIGH_QUALITY,
-    subtitle: DEFAULT_HIGH_QUALITY_SUB,
     on: false,
   },
   hideStatusBar: {
@@ -125,7 +118,6 @@ export const settingsMap: (keyof typeof defaultSettings | keyof typeof sectionsM
   'disabledRouterTransition',
   'SECTION_PLAY',
   'autoLoadLastPlayedTracks',
-  'defaultHighQuality',
   'autoErrorNext',
   'recordPlayCount',
   'playWithOthers',

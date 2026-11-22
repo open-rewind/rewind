@@ -16,6 +16,7 @@ import androidx.test.platform.app.InstrumentationRegistry
 import com.facebook.react.bridge.Promise
 import com.facebook.react.bridge.BridgeReactContext
 import io.github.openrewind.mediaengine.AdjustableCacheEvictor
+import io.github.openrewind.mediaengine.MediaEngineCache
 import java.io.ByteArrayOutputStream
 import java.io.File
 import java.lang.reflect.Proxy
@@ -117,6 +118,28 @@ class NativeCapabilitiesTest {
             cache.release()
             provider.close()
             directory.deleteRecursively()
+        }
+    }
+
+    @Test(timeout = 15000)
+    fun cacheLimitPersistsAcrossBridgeInstances() {
+        val previous = MediaEngineCache.limit(context)
+        @Suppress("DEPRECATION")
+        val writer = RewindAudioControlsModule(BridgeReactContext(context))
+        @Suppress("DEPRECATION")
+        val reader = RewindAudioControlsModule(BridgeReactContext(context))
+        try {
+            val saved = Result()
+            writer.configureCacheSize(previous + 1, saved.promise)
+            assertEquals("resolve" to null, saved.next())
+            writer.invalidate()
+            val read = Result()
+            reader.getCacheLimit(read.promise)
+            assertEquals("resolve" to previous + 1, read.next())
+        } finally {
+            writer.invalidate()
+            reader.invalidate()
+            MediaEngineCache.configure(context, previous)
         }
     }
 

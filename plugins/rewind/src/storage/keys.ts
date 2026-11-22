@@ -15,7 +15,6 @@ export default {
   musicHistory: 'musicHistory',
   searchHistory: 'searchHistory',
   userInfo: 'userInfo',
-  maxCacheSize: 'maxCacheSize',
   playlist: 'playlist',
   likelist: 'likelist',
   netEasePlaylistCache: 'netEasePlaylistCache',

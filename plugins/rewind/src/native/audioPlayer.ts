@@ -18,6 +18,7 @@ export interface NativeAudioControls {
   setHandleAudioFocus(enabled: boolean): void;
   enableControl(name: NativeControl, enabled: boolean): void;
   configureCacheSize(megabytes: number): Promise<null>;
+  getCacheLimit(): Promise<number>;
   getCacheSize(): Promise<number>;
   clearCache(): Promise<null>;
 }
