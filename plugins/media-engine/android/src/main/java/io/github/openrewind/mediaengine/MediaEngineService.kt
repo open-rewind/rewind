@@ -3,6 +3,7 @@
 package io.github.openrewind.mediaengine
 
 import android.app.PendingIntent
+import android.content.SharedPreferences
 import android.os.Bundle
 import androidx.media3.common.AudioAttributes
 import androidx.media3.common.C
@@ -10,6 +11,10 @@ import androidx.media3.common.ForwardingPlayer
 import androidx.media3.common.MediaItem
 import androidx.media3.common.Player
 import androidx.media3.exoplayer.ExoPlayer
+import androidx.media3.exoplayer.analytics.AnalyticsListener
+import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
+import androidx.media3.datasource.DefaultDataSource
+import androidx.media3.datasource.cache.CacheDataSource
 import androidx.media3.session.MediaSession
 import androidx.media3.session.MediaSessionService
 import androidx.media3.session.SessionCommand
@@ -20,14 +25,33 @@ import com.google.common.util.concurrent.ListenableFuture
 @androidx.annotation.OptIn(androidx.media3.common.util.UnstableApi::class)
 class MediaEngineService : MediaSessionService() {
     private lateinit var session: MediaSession
+    private lateinit var player: ExoPlayer
+    private lateinit var settings: SharedPreferences
     private var owner: String? = null
+    private val settingsListener = SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
+        if (key == "audioFocus") player.setAudioAttributes(player.audioAttributes, settings.getBoolean("audioFocus", true))
+        if (key?.startsWith("control.") == true) {
+            for (controller in session.connectedControllers) {
+                session.setAvailableCommands(controller, MediaSession.ConnectionResult.DEFAULT_SESSION_COMMANDS,
+                    commands(session, controller))
+            }
+        }
+    }
 
     override fun onCreate() {
         super.onCreate()
-        val player = ExoPlayer.Builder(this).build().apply {
-            setAudioAttributes(AudioAttributes.Builder().setUsage(C.USAGE_MEDIA).setContentType(C.AUDIO_CONTENT_TYPE_MUSIC).build(), true)
+        settings = MediaEngineSettings.preferences(this)
+        val cache = MediaEngineCache.acquire(this)
+        val dataSource = CacheDataSource.Factory().setCache(cache).setUpstreamDataSourceFactory(DefaultDataSource.Factory(this))
+        player = ExoPlayer.Builder(this).setMediaSourceFactory(DefaultMediaSourceFactory(this).setDataSourceFactory(dataSource)).build().apply {
+            setAudioAttributes(AudioAttributes.Builder().setUsage(C.USAGE_MEDIA).setContentType(C.AUDIO_CONTENT_TYPE_MUSIC).build(), settings.getBoolean("audioFocus", true))
             setHandleAudioBecomingNoisy(true)
             setWakeMode(C.WAKE_MODE_LOCAL)
+            addAnalyticsListener(object : AnalyticsListener {
+                override fun onAudioSessionIdChanged(eventTime: AnalyticsListener.EventTime, audioSessionId: Int) {
+                    MediaEngineSettings.audioSessionId = audioSessionId
+                }
+            })
         }
         val controls = object : ForwardingPlayer(player) {
             override fun getAvailableCommands(): Player.Commands = super.getAvailableCommands().buildUpon()
@@ -50,7 +74,8 @@ class MediaEngineService : MediaSessionService() {
                             session.setAvailableCommands(previous, SessionCommands.EMPTY, Player.Commands.EMPTY)
                     }
                 }
-                return super.onConnect(session, controller)
+                return MediaSession.ConnectionResult.AcceptedResultBuilder(session)
+                    .setAvailablePlayerCommands(commands(session, controller)).build()
             }
 
             override fun onAddMediaItems(session: MediaSession, controller: MediaSession.ControllerInfo,
@@ -77,6 +102,14 @@ class MediaEngineService : MediaSessionService() {
             builder.setSessionActivity(PendingIntent.getActivity(this, 0, intent, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT))
         }
         session = builder.build()
+        settings.registerOnSharedPreferenceChangeListener(settingsListener)
+    }
+
+    private fun commands(session: MediaSession, controller: MediaSession.ControllerInfo): Player.Commands {
+        val identity = controller.connectionHints.getString("openrewind.sessionId")
+        if (identity != null) return if (controller.packageName == packageName && identity == owner)
+            session.player.availableCommands else Player.Commands.EMPTY
+        return MediaEngineSettings.notificationCommands(this, session.player.availableCommands)
     }
 
     private fun step(action: String) {
@@ -90,8 +123,11 @@ class MediaEngineService : MediaSessionService() {
         session.takeIf { controllerInfo.packageName == packageName || controllerInfo.isTrusted }
 
     override fun onDestroy() {
+        settings.unregisterOnSharedPreferenceChangeListener(settingsListener)
         session.player.release()
         session.release()
+        MediaEngineSettings.audioSessionId = null
+        MediaEngineCache.release()
         super.onDestroy()
     }
 }

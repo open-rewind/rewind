@@ -9,7 +9,12 @@ import io.github.openrewind.plugins.PluginPlaybackModule
 
 class RewindPackage : ReactPackage {
     override fun createNativeModules(context: ReactApplicationContext): List<NativeModule> =
-        listOf(RewindMediaStoreModule(context), PluginPackagesModule(context), PluginPlaybackModule(context))
+        listOf(
+            RewindMediaStoreModule(context), PluginPackagesModule(context), PluginPlaybackModule(context),
+            RewindCookiesModule(context), RewindCryptoModule(context), RewindDeviceModule(context),
+            RewindDialogsModule(context), RewindStorageModule(context), RewindAudioTaggerModule(context),
+            RewindSegmentationModule(context), RewindAudioControlsModule(context),
+        )
 
     override fun createViewManagers(context: ReactApplicationContext): List<ViewManager<*, *>> = emptyList()
 }
