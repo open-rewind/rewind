@@ -7,7 +7,6 @@ function binary(value: string) {
     .join('');
 }
 export default {
-  hex_md5: (value: string) => SparkMD5.hashBinary(binary(value)),
   b64_md5: (value: string) =>
     base64.encode(SparkMD5.hashBinary(binary(value), true)).replace(/=+$/, ''),
 };

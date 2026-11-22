@@ -29,8 +29,6 @@ export interface NeteaseCatalog {
   /** 绑定调用方生命周期；取消此信号不会停用音源或其他调用方。 */
   withSignal(signal: AbortSignal): NeteaseCatalog;
   login_out: NetMethod<'login_out'>;
-  login_cellphone: NetMethod<'login_cellphone', [phone: string, password: string]>;
-  login_email: NetMethod<'login_email', [username: string, password: string]>;
   login_refresh: NetMethod<'login_refresh'>;
   login_qr_key: NetMethod<'login_qr_key'>;
   login_qr_check: NetMethod<'login_qr_check', [key: string]>;

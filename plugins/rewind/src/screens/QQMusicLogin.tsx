@@ -264,10 +264,9 @@ class QQMusicLogin extends React.PureComponent<ScreenProps<'QQMusicLogin'>, Stat
             onRefresh={this.refreshAccount}
             avatar={avatar}
             nickname={nickname}
-            _Login={this._qqMusicLogin}
+            onFetchPlaylists={this._qqMusicLogin}
             onChangeText={this.qqMusicText}
             onWebview={this.onWebview}
-            api={providers.qqMusic}
           />
         </reactNativeSpringScrollview.SpringScrollView>
         {React.createElement(QQMusicLoginScreen, {

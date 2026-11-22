@@ -1,7 +1,6 @@
 import {NeteaseResponses} from '@openrewind/music/catalog';
 import type {NeteaseHttp} from './http';
 import type {CatalogTrackId as TrackId} from '@openrewind/music';
-import md5 from './md5';
 
 export function createAccount(http: NeteaseHttp) {
   const {responses} = NeteaseResponses;
@@ -9,22 +8,6 @@ export function createAccount(http: NeteaseHttp) {
     return http.cryptoRequest(responses.login_out, '/weapi/logout', {
       csrf_token: '',
     });
-  };
-  const login_cellphone = function (phone: string, password: string) {
-    const credentials = {
-      phone: phone,
-      password: md5.hex_md5(password),
-      rememberLogin: 'true',
-    };
-    return http.cryptoRequest(responses.login_cellphone, '/weapi/login/cellphone', credentials);
-  };
-  const login_email = function (username: string, password: string) {
-    const credentials = {
-      username: username,
-      password: md5.hex_md5(password),
-      rememberLogin: 'true',
-    };
-    return http.cryptoRequest(responses.login_email, '/weapi/login', credentials);
   };
   const login_refresh = async function () {
     const result = await http.eapiRequest(responses.login_refresh, '/api/login/token/refresh', {});
@@ -164,8 +147,6 @@ export function createAccount(http: NeteaseHttp) {
 
   return {
     login_out,
-    login_cellphone,
-    login_email,
     login_refresh,
     login_qr_key,
     login_qr_check,

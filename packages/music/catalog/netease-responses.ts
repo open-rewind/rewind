@@ -61,8 +61,6 @@ const sound = response({data: optional(z.array(audio))});
 const category = z.looseObject({name: z.string(), category: optional(z.number())});
 export const responses = {
   login_out: status,
-  login_cellphone: user,
-  login_email: user,
   login_refresh: status,
   login_qr_key: response({unikey: optional(z.string())}),
   login_qr_check: status,
