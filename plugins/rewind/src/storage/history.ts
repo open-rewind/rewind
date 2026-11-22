@@ -5,6 +5,17 @@ import keys from './keys';
 import type {Provider} from '../services/providers';
 import type {TrackFields} from '../services/track';
 import type {SearchHistoryEntry} from './models';
+import type {ListeningHistory} from '@openrewind/music';
+
+export function getHistory(): ListeningHistory | undefined {
+  return getContext().get('history');
+}
+
+export function requireHistory(): ListeningHistory {
+  const history = getHistory();
+  if (!history) throw new Error('最近播放服务未启用');
+  return history;
+}
 
 let writes = Promise.resolve();
 function update<T>(key: string, empty: T, transform: (value: T) => T) {
@@ -29,7 +40,7 @@ export function cleanedData<T extends TrackFields>(tracks: T[], song: T, api: Pr
 
 export function musicHistory(song: TrackFields | null, api: Provider) {
   if (!song) return Promise.resolve();
-  return getContext().history.record(toTrack(song, api));
+  return requireHistory().record(toTrack(song, api));
 }
 
 export function searchHistory(text: string, api: Provider) {

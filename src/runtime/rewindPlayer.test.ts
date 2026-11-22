@@ -1,10 +1,16 @@
 // Copyright 2026 Sanjeever
 // SPDX-License-Identifier: GPL-3.0-only
-import {expect, test} from '@jest/globals';
+import {expect, jest, test} from '@jest/globals';
 import {Context} from '@openrewind/core';
 import type {Track} from '@openrewind/music';
 import * as queue from '../../plugins/queue';
 import {fromTrack, getPlayerQueue, toTrack} from '../../plugins/rewind/src/services/cordisTracks';
+import {bindContext} from '../../plugins/rewind/src/runtime';
+
+jest.unstable_mockModule('../../plugins/rewind/src/storage', () => ({storage: {}}));
+const {default: lastSong} = await import('../../plugins/rewind/src/storage/lastSong');
+const {default: lastQueue} = await import('../../plugins/rewind/src/storage/lastQueue');
+const {default: lastTime} = await import('../../plugins/rewind/src/storage/lastTime');
 
 test('原播放器投影保留混合来源、重复队列条目与第三方曲目标识', async () => {
   const ctx = new Context();
@@ -72,4 +78,39 @@ test('歌曲详情无损往返，电台节目解析 mainTrackId，本地媒体�
     sourceId: 'org.openrewind.local',
     trackId: '9',
   });
+});
+
+test('界面根作用域无需注入history，停用时歌单浏览不受最近播放缺失阻塞', async () => {
+  const ctx = new Context();
+  let unbind: (() => void) | undefined;
+  const view = ctx.use({
+    apply(owner: Context) {
+      unbind = bindContext(owner);
+    },
+  });
+  await view.await();
+  expect(await lastSong.get('netEase')).toBe(false);
+  expect(await lastQueue.load()).toBeNull();
+  expect(await lastTime.get()).toBe(0);
+  expect(() => lastQueue.emit()).toThrow('最近播放服务未启用');
+  const saved: Track = {
+    ref: {sourceId: 'org.openrewind.netease', trackId: 'one'},
+    title: 'Song',
+    artists: [],
+  };
+  const provider = ctx.use({
+    apply(owner: Context) {
+      owner.provide('history', {
+        last: () => saved,
+        checkpoint: () => ({tracks: [saved], index: 0, positionMs: 1234}),
+      });
+    },
+  });
+  await provider.await();
+  expect((await lastSong.get('netEase')) || undefined).toMatchObject({sourceRef: saved.ref});
+  expect(await lastTime.get()).toBe(1.234);
+  await provider.dispose();
+  expect(await lastSong.get('netEase')).toBe(false);
+  unbind?.();
+  await ctx.fiber.dispose();
 });

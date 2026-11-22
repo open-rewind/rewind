@@ -18,29 +18,47 @@ import {fromTrack, sourceIds, toTrack} from '../services/cordisTracks';
 import {getContext} from '../runtime';
 import {sectionTitleMap, sectionStyle, SECTION_HEIGHT} from '../features/library/sections';
 import HistorySelection from '../features/library/HistorySelection';
+import type {Dispose, ListeningHistory} from '@openrewind/music';
 
 export default class MusicHistory extends React.Component<
   {navigation: Pick<Navigation, 'goBack'>},
-  {tracks: ProviderTracks; showModal: boolean}
+  {tracks: ProviderTracks; showModal: boolean; available: boolean}
 > {
-  state = {tracks: {} as ProviderTracks, showModal: false};
+  state = {tracks: {} as ProviderTracks, showModal: false, available: false};
   list: LargeList<TrackFields> | null = null;
-  unsubscribe?: () => void;
+  unsubscribe?: Dispose;
+  stopWatching?: Dispose;
+  history?: ListeningHistory;
+  bindHistory = () => {
+    void this.unsubscribe?.();
+    this.history = getContext().get('history');
+    this.unsubscribe = this.history?.subscribe(this.refresh);
+    if (this.history) this.refresh();
+    else this.setState({tracks: {}, showModal: false, available: false});
+  };
   refresh = () => {
+    if (!this.history) return;
     const tracks: ProviderTracks = {};
-    for (const entry of getContext().history.snapshot()) {
+    for (const entry of this.history.snapshot()) {
       const song = fromTrack(entry.track);
       const api = song.api!;
       (tracks[api] ??= []).push(song);
     }
-    this.setState({tracks});
+    this.setState({tracks, available: true});
   };
   componentDidMount() {
-    this.unsubscribe = getContext().history.subscribe(this.refresh);
-    this.refresh();
+    const stopWatching = getContext().on('internal/service', (name) => {
+      if (name === 'history') this.bindHistory();
+    });
+    this.stopWatching = () => {
+      stopWatching();
+    };
+    this.bindHistory();
   }
   componentWillUnmount() {
-    this.unsubscribe?.();
+    void this.stopWatching?.();
+    void this.unsubscribe?.();
+    this.history = undefined;
   }
   get sections() {
     return Object.keys(this.state.tracks);
@@ -56,10 +74,9 @@ export default class MusicHistory extends React.Component<
     );
   }
   onPickDelete = (selected: SelectedTracks) => {
+    if (!this.history) return;
     const refs = selected.map((track) => toTrack(track).ref);
-    void getContext()
-      .history.remove(refs)
-      .catch((error) => toast('删除历史失败：' + errorMessage(error)));
+    void this.history.remove(refs).catch((error) => toast('删除历史失败：' + errorMessage(error)));
   };
   renderRow = ({section, row}: {section: number; row: number}) => {
     const api = this.sections[section];
@@ -83,6 +100,12 @@ export default class MusicHistory extends React.Component<
     );
   };
   render() {
+    if (!this.state.available)
+      return (
+        <PageContainer title={locales.RECENT_PLAY} goBack={this.props.navigation.goBack}>
+          <Title style={{padding: 20}}>最近播放不可用</Title>
+        </PageContainer>
+      );
     const sections = this.sections;
     const titles = this.titles;
     return (
