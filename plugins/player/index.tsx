@@ -73,7 +73,7 @@ function time(milliseconds: number) {
 function PlayerBar({ctx}: {ctx: Context}) {
   const state = usePlayback(ctx);
   const command = useCommand();
-  if (!state.entry) return null;
+  if (!state.entry || ctx.ui.currentPage === 'player') return null;
   const playing = state.status === 'playing';
   return (
     <View style={styles.bar}>
