@@ -1,8 +1,8 @@
 // Copyright 2026 Sanjeever
 // SPDX-License-Identifier: GPL-3.0-only
 // 设备与作者工具共用此入口。ts 由各端传入，解析声明时不执行源码。
-export function inspectSource(ts, source, standalone) {
-  const file = ts.createSourceFile('source.ts', source, ts.ScriptTarget.ES2020, true);
+export function inspectSource(ts, source, standalone, filename = 'source.ts') {
+  const file = ts.createSourceFile(filename, source, ts.ScriptTarget.ES2020, true);
   if (file.parseDiagnostics.length) {
     throw new Error(ts.flattenDiagnosticMessageText(file.parseDiagnostics[0].messageText, '\n'));
   }

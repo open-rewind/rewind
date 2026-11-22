@@ -11,13 +11,15 @@
     "./compiler": "./compiler.mjs"
   },
   "bin": {
-    "rewind-pack": "./pack.mjs"
+    "rewind-pack": "./pack.mjs",
+    "rewind-pack-plugin": "./pack-plugin.mjs"
   },
   "files": [
     "index.d.ts",
     "compiler.mjs",
     "sign.mjs",
     "pack.mjs",
+    "pack-plugin.mjs",
     "LICENSE"
   ],
   "dependencies": {

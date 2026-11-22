@@ -26,6 +26,19 @@ Wrapper 的换行规则见 [.gitattributes](../.gitattributes)。`gradlew` 在 G
 
 ## 本地音源包
 
+### 完整 Cordis 插件包
+
+完整插件入口声明 `manifest`（`id`、`name`、`version`、`apiVersion: 3`），并导出 `apply(ctx, config)`。可同时导出 `inject` 和符合 Standard Schema 的 `Config`。插件包在 Hermes 中执行，使用宿主提供的 React、React Native、Cordis 和公共 SDK 实例。
+
+```sh
+node packages/plugin-sdk/development-key.mjs .cache/plugins/test.pem
+node packages/plugin-sdk/pack-plugin.mjs /绝对路径/plugin.tsx .cache/plugins/plugin.orp .cache/plugins/test.pem
+```
+
+打包器处理 TS/TSX、纯 JS 依赖与图片导入，图片以 data URI 随包保存。新增原生模块需要 Android 实现，不能随 JS 包自动加载。完整插件包采用与旧音源包相同的签名容器，安装记录独立保存，不迁移旧插件。原生安装存储校验签名并原子替换记录，更新保留配置与停用状态，普通卸载保留插件业务数据。
+
+完整插件的安装存储回归位于 `PluginPackagesTest`，SDK 构建回归位于 `packages/plugin-sdk/pack-plugin.test.mjs`。运行时与应用组合的接入进度见[架构约束](architecture.md)。
+
 先在仓库根目录安装依赖，再打包 SDK。首次本地验收时创建测试密钥，后续更新复用该密钥。
 
 ```sh
