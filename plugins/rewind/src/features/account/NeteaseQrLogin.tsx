@@ -1,8 +1,16 @@
 import React from 'react';
-import {Image, Modal, View} from 'react-native';
+import {
+  ActivityIndicator,
+  Image,
+  Modal,
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  View,
+} from 'react-native';
 import qrcode from 'qrcode-generator';
 import Text from '../../components/Text';
-import TextButton from '../../components/TextButton';
+import locales from '../../locales/index';
 import {Netease} from '../../services';
 import type {UserProfile} from '../../navigation/types';
 import {errorMessage} from '../../utils/types';
@@ -16,7 +24,7 @@ export default class NeteaseQrLogin extends React.PureComponent<
   Props,
   {image?: string; status: string; retry: boolean}
 > {
-  state = {image: undefined as string | undefined, status: '正在获取二维码', retry: false};
+  state = {image: undefined as string | undefined, status: locales.QR_LOADING, retry: false};
   request = 0;
   timer?: ReturnType<typeof setTimeout>;
 
@@ -31,7 +39,7 @@ export default class NeteaseQrLogin extends React.PureComponent<
   create = async () => {
     const request = ++this.request;
     clearTimeout(this.timer);
-    this.setState({image: undefined, status: '正在获取二维码', retry: false});
+    this.setState({image: undefined, status: locales.QR_LOADING, retry: false});
     try {
       const result = await Netease.login_qr_key();
       if (request !== this.request) return;
@@ -40,7 +48,7 @@ export default class NeteaseQrLogin extends React.PureComponent<
       const code = qrcode(0, 'M');
       code.addData('https://music.163.com/login?codekey=' + encodeURIComponent(result.unikey));
       code.make();
-      this.setState({image: code.createDataURL(6, 24), status: '使用网易云音乐扫码', retry: false});
+      this.setState({image: code.createDataURL(6, 24), status: locales.QR_SCAN, retry: false});
       this.timer = setTimeout(() => this.poll(result.unikey!, request), 2000);
     } catch (error) {
       if (request === this.request) this.setState({status: errorMessage(error), retry: true});
@@ -59,12 +67,12 @@ export default class NeteaseQrLogin extends React.PureComponent<
         return;
       }
       if (result.code === 800) {
-        this.setState({status: '二维码已过期', retry: true});
+        this.setState({status: locales.QR_EXPIRED, retry: true});
         return;
       }
       if (result.code !== 801 && result.code !== 802)
         throw new Error(result.message || '扫码登录失败（' + result.code + '）');
-      this.setState({status: result.code === 802 ? '请在手机上确认登录' : '使用网易云音乐扫码'});
+      this.setState({status: result.code === 802 ? locales.QR_CONFIRM : locales.QR_SCAN});
       this.timer = setTimeout(() => this.poll(key, request), 2000);
     } catch (error) {
       if (request === this.request) this.setState({status: errorMessage(error), retry: true});
@@ -72,30 +80,68 @@ export default class NeteaseQrLogin extends React.PureComponent<
   };
 
   render() {
+    const {image, status, retry} = this.state;
     return (
       <Modal visible transparent animationType="fade" onRequestClose={this.props.onClose}>
-        <View
-          style={{
-            flex: 1,
-            alignItems: 'center',
-            justifyContent: 'center',
-            backgroundColor: 'rgba(0,0,0,0.9)',
-          }}
-        >
-          {this.state.image && (
-            <Image
-              accessibilityLabel="网易云登录二维码"
-              source={{uri: this.state.image}}
-              style={{width: 264, height: 264}}
-            />
-          )}
-          <Text style={{margin: 20}}>{this.state.status}</Text>
-          {this.state.retry && (
-            <TextButton text="刷新二维码" onPress={this.create} style={{padding: 12}} />
-          )}
-          <TextButton text="关闭" onPress={this.props.onClose} style={{padding: 12}} />
-        </View>
+        <ScrollView style={styles.backdrop} contentContainerStyle={styles.center}>
+          <View accessibilityViewIsModal style={styles.dialog}>
+            <Text accessibilityRole="header" style={styles.title}>
+              {locales.QR_LOGIN}
+            </Text>
+            {image && !retry && (
+              <Image
+                accessible
+                accessibilityLabel={locales.QR_LOGIN_CODE}
+                source={{uri: image}}
+                style={styles.image}
+              />
+            )}
+            {!image && !retry && <ActivityIndicator color="#fff" />}
+            <Text accessibilityLiveRegion="polite" style={styles.status}>
+              {status}
+            </Text>
+            {retry && (
+              <Pressable accessibilityRole="button" onPress={this.create} style={styles.retry}>
+                <Text style={styles.retryText}>{locales.QR_REFRESH}</Text>
+              </Pressable>
+            )}
+            <Pressable
+              accessibilityRole="button"
+              onPress={this.props.onClose}
+              style={styles.action}
+            >
+              <Text>{locales.CLOSE_ACCOUNT_DIALOG}</Text>
+            </Pressable>
+          </View>
+        </ScrollView>
       </Modal>
     );
   }
 }
+
+const styles = StyleSheet.create({
+  backdrop: {flex: 1, backgroundColor: 'rgba(0,0,0,0.72)'},
+  center: {flexGrow: 1, justifyContent: 'center', alignItems: 'center', padding: 24},
+  dialog: {
+    width: '100%',
+    maxWidth: 344,
+    padding: 20,
+    gap: 12,
+    alignItems: 'center',
+    borderRadius: 20,
+    backgroundColor: '#202020',
+  },
+  title: {fontSize: 20, fontWeight: '600'},
+  image: {width: '100%', maxWidth: 264, aspectRatio: 1},
+  status: {textAlign: 'center', fontSize: 15},
+  action: {minHeight: 48, alignSelf: 'stretch', alignItems: 'center', justifyContent: 'center'},
+  retry: {
+    minHeight: 48,
+    alignSelf: 'stretch',
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderRadius: 12,
+    backgroundColor: '#fff',
+  },
+  retryText: {fontWeight: '600', color: '#141414'},
+});

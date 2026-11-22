@@ -10,14 +10,17 @@ jest.unstable_mockModule('../../services', () => ({
 jest.unstable_mockModule('../../components/Text', () => ({
   default: ({children}: {children: React.ReactNode}) => React.createElement('Text', {}, children),
 }));
-jest.unstable_mockModule('../../components/TextButton', () => ({
-  default: ({text, onPress}: {text: string; onPress(): void}) =>
-    React.createElement('Button', {onPress}, text),
-}));
+jest.unstable_mockModule('../../locales/index', () => import('../../locales/zh_CN'));
 jest.unstable_mockModule('react-native', () => ({
   View: ({children}: {children: React.ReactNode}) => React.createElement('View', {}, children),
   Modal: ({children}: {children: React.ReactNode}) => React.createElement('Modal', {}, children),
+  ScrollView: ({children}: {children: React.ReactNode}) =>
+    React.createElement('ScrollView', {}, children),
+  Pressable: ({children}: {children: React.ReactNode}) =>
+    React.createElement('Pressable', {}, children),
+  ActivityIndicator: () => React.createElement('ActivityIndicator'),
   Image: () => React.createElement('Image'),
+  StyleSheet: {create: (styles: unknown) => styles},
 }));
 const {default: NeteaseQrLogin} = await import('./NeteaseQrLogin');
 Object.assign(globalThis, {IS_REACT_ACT_ENVIRONMENT: true});

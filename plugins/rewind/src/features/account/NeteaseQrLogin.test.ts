@@ -9,10 +9,14 @@ jest.unstable_mockModule('../../services', () => ({
   Netease: {login_qr_check: async () => ({code: 803}), acceptWebSession: accept},
 }));
 jest.unstable_mockModule('../../components/Text', () => ({default: undefined}));
-jest.unstable_mockModule('../../components/TextButton', () => ({default: undefined}));
+jest.unstable_mockModule('../../locales/index', () => import('../../locales/zh_CN'));
 jest.unstable_mockModule('react-native', () => ({
+  ActivityIndicator: undefined,
   Image: undefined,
   Modal: undefined,
+  Pressable: undefined,
+  ScrollView: undefined,
+  StyleSheet: {create: (styles: unknown) => styles},
   View: undefined,
 }));
 const {default: NeteaseQrLogin} = await import('./NeteaseQrLogin');
