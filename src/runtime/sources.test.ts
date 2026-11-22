@@ -15,8 +15,23 @@ const scan = jest.fn<() => Promise<{data: MediaRow[]}>>();
 const getAudio = jest.fn<(id: string) => Promise<{uri: string; mimeType: string}>>();
 const check = jest.fn<() => Promise<boolean>>();
 const permission = jest.fn<() => Promise<string>>();
+const cookieGet = jest.fn<() => Promise<Record<string, {name: string; value: string}>>>();
+const cookieClear = jest.fn<(url: string) => Promise<true>>();
+const weapi = jest.fn<(data: string) => Promise<{params: string; encSecKey: string}>>();
+const eapi = jest.fn<(path: string, data: string) => Promise<string>>();
+type HttpOptions = {signal: AbortSignal; headers: Record<string, string>};
+const httpGet = jest.fn<(url: string, options: HttpOptions) => Promise<{data: unknown}>>();
+const httpPost =
+  jest.fn<(url: string, body: string, options: HttpOptions) => Promise<{data: unknown}>>();
+jest.unstable_mockModule('axios', () => ({
+  default: {create: () => ({get: httpGet, post: httpPost})},
+}));
 jest.unstable_mockModule('react-native', () => ({
-  NativeModules: {RNMediaStore: {getPlayList: scan, getAudio}},
+  NativeModules: {
+    RNMediaStore: {getPlayList: scan, getAudio},
+    RewindCookies: {get: cookieGet, clear: cookieClear},
+    RNCrypto: {weapi, eapi},
+  },
   PermissionsAndroid: {
     check,
     request: permission,
@@ -42,6 +57,12 @@ beforeEach(() => {
     .mockResolvedValue({uri: 'content://media/external/audio/media/42', mimeType: 'audio/mpeg'});
   check.mockReset().mockResolvedValue(true);
   permission.mockReset().mockResolvedValue('denied');
+  cookieGet.mockReset().mockResolvedValue({});
+  cookieClear.mockReset().mockResolvedValue(true);
+  weapi.mockReset().mockResolvedValue({params: 'cipher', encSecKey: 'key'});
+  eapi.mockReset().mockResolvedValue('cipher');
+  httpGet.mockReset();
+  httpPost.mockReset();
 });
 afterEach(async () => {
   for (const ctx of contexts.splice(0)) await ctx.fiber.dispose();
@@ -79,7 +100,7 @@ test('本地音源直接查询媒体库，以记录 ID 生成播放资源并明�
     ],
   });
   const source = ctx.sources.get(local.manifest.id)!;
-  expect(await source.search('歌手', {signal: signal()})).toEqual({
+  expect(await source.search('歌手', {signal: signal()})).toMatchObject({
     tracks: [
       {
         ref: {sourceId: local.manifest.id, trackId: '42'},
@@ -125,14 +146,13 @@ test('本地解析只查询指定记录，MP3 与 MIDI 路由到不同后端资�
 });
 
 test('网易源没有 UI 依赖，空查询不联网，分页与平台错误保持原义', async () => {
-  const fetch = jest.spyOn(globalThis, 'fetch');
   const ctx = await runtime();
   await ctx.use(netease, {highQuality: false}).await();
   const source = ctx.sources.get(netease.manifest.id)!;
   expect(await source.search('', {signal: signal()})).toEqual({tracks: []});
-  expect(fetch).not.toHaveBeenCalled();
-  fetch.mockResolvedValueOnce(
-    response({
+  expect(httpPost).not.toHaveBeenCalled();
+  httpPost.mockResolvedValueOnce({
+    data: {
       code: 200,
       result: {
         songCount: 31,
@@ -140,44 +160,49 @@ test('网易源没有 UI 依赖，空查询不联网，分页与平台错误保�
           {id: 123, name: '歌曲', artists: [{name: '歌手'}], album: {name: ''}, duration: 200000},
         ],
       },
-    }),
-  );
+    },
+  });
   const page = await source.search('关键词', {signal: signal(), cursor: '29'});
   expect(page.cursor).toBe('30');
   expect(page.tracks[0].ref).toEqual({sourceId: netease.manifest.id, trackId: '123'});
-  expect(String(fetch.mock.calls[0][0])).toContain('offset=29');
-  expect(fetch.mock.calls[0][1]?.credentials).toBe('omit');
-  fetch.mockResolvedValueOnce(response({code: 301, message: '请登录'}));
+  expect(JSON.parse(weapi.mock.calls[0][0])).toMatchObject({
+    s: '关键词',
+    offset: 29,
+    csrf_token: '',
+  });
+  expect(httpPost.mock.calls[0][0]).toBe('/weapi/search/get');
+  httpPost.mockResolvedValueOnce({data: {code: 301, message: '请登录'}});
   await expect(source.search('关键词', {signal: signal()})).rejects.toThrow('301 · 请登录');
-  fetch.mockResolvedValueOnce(response({}, 503));
+  httpPost.mockRejectedValueOnce(new Error('HTTP 503'));
   await expect(source.search('关键词', {signal: signal()})).rejects.toThrow('HTTP 503');
 });
 
 test('网易播放解析携带会话和配置音质，拒绝试听并每次重新获取资源', async () => {
-  const fetch = jest.spyOn(globalThis, 'fetch');
   const ctx = await runtime();
   await ctx.use(netease, {highQuality: true}).await();
   const source = ctx.sources.get(netease.manifest.id)!;
-  fetch.mockResolvedValueOnce(
-    response({
+  cookieGet.mockResolvedValue({MUSIC_U: {name: 'MUSIC_U', value: 'authorized-session'}});
+  httpPost.mockResolvedValueOnce({
+    data: {
       code: 200,
       data: [{id: 123, code: 200, url: 'https://audio.example/first', freeTrialInfo: {start: 0}}],
-    }),
-  );
+    },
+  });
   await expect(source.resolve('123', {signal: signal()})).rejects.toThrow('仅提供试听');
-  fetch.mockResolvedValueOnce(
-    response({
+  httpPost.mockResolvedValueOnce({
+    data: {
       code: 200,
       data: [{id: 123, code: 200, url: 'http://audio.example/second', freeTrialInfo: null}],
-    }),
-  );
+    },
+  });
   expect(await source.resolve('123', {signal: signal()})).toEqual({
     kind: 'media.uri',
     payload: {uri: 'https://audio.example/second'},
   });
-  expect(fetch).toHaveBeenCalledTimes(2);
-  expect(String(fetch.mock.calls[1][0])).toContain('br=320000');
-  expect(fetch.mock.calls[1][1]?.credentials).toBe('include');
+  expect(httpPost).toHaveBeenCalledTimes(2);
+  expect(eapi.mock.calls[1][0]).toBe('/api/song/enhance/player/url/v1');
+  expect(JSON.parse(eapi.mock.calls[1][1])).toMatchObject({ids: '[123]', level: 'exhigh'});
+  expect(httpPost.mock.calls[1][2].headers.Cookie).toContain('MUSIC_U=authorized-session');
 });
 
 test('QQ 搜索沿用服务器会话和游标，缺失曲目不是空结果', async () => {
@@ -195,7 +220,7 @@ test('QQ 搜索沿用服务器会话和游标，缺失曲目不是空结果', as
               mid: 'track-mid',
               name: '歌曲',
               singer: [{name: ''}],
-              album: {name: ''},
+              album: {pmid: '0030lak94GN5Ad_0', title: ''},
               interval: 123,
             },
           ],
@@ -205,6 +230,8 @@ test('QQ 搜索沿用服务器会话和游标，缺失曲目不是空结果', as
   );
   const first = await source.search('关键词', {signal: signal()});
   expect(first.tracks[0].durationMs).toBe(123000);
+  expect(first.tracks[0].album).toBeUndefined();
+  expect(first.tracks[0].catalogTrack?.album).toEqual({pmid: '0030lak94GN5Ad_0', title: ''});
   fetch.mockResolvedValueOnce(
     qq({meta: {sid: 'search-session', nextpage: -1, nextpage_start: {song: -1}, ret: 0}, body: {}}),
   );
@@ -212,27 +239,30 @@ test('QQ 搜索沿用服务器会话和游标，缺失曲目不是空结果', as
     tracks: [],
     cursor: undefined,
   });
-  const query = new URL(String(fetch.mock.calls[1][0])).searchParams.get('data')!;
-  expect(JSON.parse(query).req_0.param).toMatchObject({
+  expect(JSON.parse(String(fetch.mock.calls[1][1]?.body)).req_0.param).toMatchObject({
     searchid: 'search-session',
     page_id: 7,
     page_start: {song: 31},
   });
-  expect(fetch.mock.calls[1][1]?.credentials).toBe('omit');
+  expect(fetch.mock.calls[1][1]?.credentials).toBe('include');
   fetch.mockResolvedValueOnce(
     qq({meta: {sid: 'search-session', nextpage: 8, nextpage_start: {song: 50}, ret: 0}, body: {}}),
   );
-  await expect(source.search('关键词', {signal: signal()})).rejects.toThrow('响应缺少曲目');
+  await expect(source.search('关键词', {signal: signal()})).rejects.toThrow('响应缺少歌曲列表');
 });
 
-test('停用音源取消正在执行的 fetch，旧引用不能再发起请求', async () => {
-  const fetch = jest.spyOn(globalThis, 'fetch');
-  let requestSignal: RequestInit['signal'];
-  fetch.mockImplementation(
-    (_url, options) =>
+test('停用音源取消正在执行的请求，旧目录与音源引用不能再发起请求', async () => {
+  let requestSignal: AbortSignal;
+  let began!: () => void;
+  const entered = new Promise<void>((resolve) => {
+    began = resolve;
+  });
+  httpPost.mockImplementation(
+    (_url, _body, options) =>
       new Promise((_resolve, reject) => {
-        requestSignal = options?.signal ?? undefined;
-        requestSignal?.addEventListener('abort', () =>
+        requestSignal = options.signal;
+        began();
+        requestSignal.addEventListener('abort', () =>
           reject(new DOMException('aborted', 'AbortError')),
         );
       }),
@@ -241,13 +271,17 @@ test('停用音源取消正在执行的 fetch，旧引用不能再发起请求',
   const fiber = ctx.use(netease, {highQuality: false});
   await fiber.await();
   const source = ctx.sources.get(netease.manifest.id)!;
+  const catalog = source.catalog;
+  if (catalog?.kind !== 'netease') throw new Error('网易目录未注册');
   const pending = expect(source.search('关键词', {signal: signal()})).rejects.toThrow('aborted');
+  await entered;
   await fiber.dispose();
   await pending;
-  expect(requestSignal?.aborted).toBe(true);
+  expect(requestSignal!.aborted).toBe(true);
   expect(ctx.sources.get(netease.manifest.id)).toBeUndefined();
   await expect(source.search('关键词', {signal: signal()})).rejects.toThrow('音源已停用');
-  expect(fetch).toHaveBeenCalledTimes(1);
+  expect(() => catalog.api.search({keywords: '旧目录'})).toThrow('请求作用域已结束');
+  expect(httpPost).toHaveBeenCalledTimes(1);
 });
 
 test('不可中断的媒体扫描完成后，也不能交付已停用音源的结果', async () => {
@@ -273,4 +307,151 @@ test('不可中断的媒体扫描完成后，也不能交付已停用音源的�
   await fiber.dispose();
   complete({data: [{id: '42', title: '歌曲', singer: '歌手', album: '', duration: 123000}]});
   await pending;
+});
+
+test('网易扫码沿用 EAPI 加密、原生会话和业务状态，接受会话后退出清理平台 Cookie', async () => {
+  const ctx = await runtime();
+  await ctx.use(netease, {highQuality: false}).await();
+  const catalog = ctx.sources.get(netease.manifest.id)!.catalog;
+  if (catalog?.kind !== 'netease') throw new Error('网易目录未注册');
+  cookieGet.mockResolvedValue({
+    MUSIC_U: {name: 'MUSIC_U', value: 'authorized-session'},
+    __csrf: {name: '__csrf', value: 'csrf'},
+  });
+  httpPost.mockResolvedValueOnce({data: {code: 200, unikey: 'qr-key'}});
+  expect(await catalog.api.login_qr_key()).toMatchObject({unikey: 'qr-key'});
+  expect(eapi.mock.calls[0][0]).toBe('/api/login/qrcode/unikey');
+  const body = JSON.parse(eapi.mock.calls[0][1]);
+  expect(body).toMatchObject({type: 3, e_r: false});
+  expect(JSON.parse(body.header)).toMatchObject({
+    MUSIC_U: 'authorized-session',
+    __csrf: 'csrf',
+    os: 'android',
+    appver: '9.5.61',
+  });
+  expect(httpPost.mock.calls[0][0]).toBe(
+    'https://interface3.music.163.com/eapi/login/qrcode/unikey',
+  );
+  expect(httpPost.mock.calls[0][1]).toBe('params=cipher');
+  httpPost.mockResolvedValueOnce({data: {code: 802, message: '等待授权'}});
+  expect(await catalog.api.login_qr_check('qr-key')).toMatchObject({
+    code: 802,
+    message: '等待授权',
+  });
+  expect(eapi.mock.calls[1][0]).toBe('/api/login/qrcode/client/login');
+  expect(JSON.parse(eapi.mock.calls[1][1])).toMatchObject({key: 'qr-key', type: 3});
+  httpPost.mockResolvedValueOnce({data: {code: 200, profile: {userId: 42}, account: {id: 42}}});
+  expect(await catalog.api.acceptWebSession()).toMatchObject({profile: {userId: 42}});
+  httpPost.mockResolvedValueOnce({data: {code: 200}});
+  await catalog.api.login_out();
+  expect(httpPost.mock.calls[3][0]).toBe('/weapi/logout');
+  expect(cookieClear.mock.calls.map(([origin]) => origin)).toEqual([
+    'https://music.163.com',
+    'https://interface3.music.163.com',
+  ]);
+});
+
+test('停用网易插件后晚到的原生加密结果不能继续发出网络请求', async () => {
+  let complete!: (value: {params: string; encSecKey: string}) => void;
+  let began!: () => void;
+  const entered = new Promise<void>((resolve) => {
+    began = resolve;
+  });
+  weapi.mockImplementation(() => {
+    began();
+    return new Promise((resolve) => {
+      complete = resolve;
+    });
+  });
+  const ctx = await runtime();
+  const fiber = ctx.use(netease, {highQuality: false});
+  await fiber.await();
+  const catalog = ctx.sources.get(netease.manifest.id)!.catalog;
+  if (catalog?.kind !== 'netease') throw new Error('网易目录未注册');
+  const pending = expect(catalog.api.search({keywords: '歌曲'})).rejects.toThrow();
+  await entered;
+  await fiber.dispose();
+  complete({params: 'late', encSecKey: 'late'});
+  await pending;
+  expect(httpPost).not.toHaveBeenCalled();
+});
+
+test('QQ 播放在插件账号作用域内携带音乐授权，退出清除平台会话', async () => {
+  const fetch = jest.spyOn(globalThis, 'fetch');
+  const ctx = await runtime();
+  await ctx.use(qqmusic, {highQuality: true}).await();
+  const source = ctx.sources.get(qqmusic.manifest.id)!;
+  const catalog = source.catalog;
+  if (catalog?.kind !== 'qqmusic') throw new Error('QQ 目录未注册');
+  const session = await catalog.api.acceptWebSession('qqmusic_uin=456; qm_keyst=secret=value');
+  expect(await catalog.api.getSession()).toEqual(session);
+  expect(session.token).not.toBe(5381);
+  expect(catalog.api.parseSession('uin=o000123; qqmusic_key=W_Xtest').loginType).toBe(1);
+  await expect(catalog.api.acceptWebSession('uin=o000123')).rejects.toThrow('音乐授权会话');
+  fetch.mockResolvedValueOnce(
+    qq({track_info: {mid: 'track-mid', type: 0, file: {media_mid: 'media-mid'}}}),
+  );
+  fetch.mockResolvedValueOnce(
+    qq({sip: ['https://audio.example/'], midurlinfo: [{result: 0, purl: 'authorized.mp3'}]}),
+  );
+  expect(await source.resolve('track-mid', {signal: signal()})).toEqual({
+    kind: 'media.uri',
+    payload: {uri: 'https://audio.example/authorized.mp3'},
+  });
+  for (const [, options] of fetch.mock.calls) {
+    const body = JSON.parse(String(options?.body));
+    expect(body.comm).toMatchObject({
+      uin: '456',
+      qq: '456',
+      authst: 'secret=value',
+      tmeLoginType: 2,
+      g_tk: session.token,
+    });
+    expect(options?.headers).toMatchObject({Cookie: session.cookies});
+  }
+  expect(JSON.parse(String(fetch.mock.calls[1][1]?.body)).req_0.param).toMatchObject({
+    filename: ['M800media-mid.mp3'],
+    uin: '456',
+  });
+  await catalog.api.logout();
+  expect((await catalog.api.getSession()).musicKey).toBe('');
+  expect(cookieClear.mock.calls.map(([origin]) => origin)).toEqual([
+    'https://y.qq.com',
+    'https://u.y.qq.com',
+  ]);
+});
+
+test('QQ 切换账号取消旧账号目录请求，新账号仍可发起独立请求', async () => {
+  const fetch = jest.spyOn(globalThis, 'fetch');
+  const ctx = await runtime();
+  await ctx.use(qqmusic, {highQuality: false}).await();
+  const catalog = ctx.sources.get(qqmusic.manifest.id)!.catalog;
+  if (catalog?.kind !== 'qqmusic') throw new Error('QQ 目录未注册');
+  await catalog.api.acceptWebSession('qqmusic_uin=1; qm_keyst=first');
+  let requestSignal: RequestInit['signal'];
+  let began!: () => void;
+  const entered = new Promise<void>((resolve) => {
+    began = resolve;
+  });
+  fetch.mockImplementationOnce(
+    (_url, options) =>
+      new Promise((_resolve, reject) => {
+        requestSignal = options?.signal;
+        requestSignal?.addEventListener('abort', () => reject(new Error('aborted')));
+        began();
+      }),
+  );
+  const pending = expect(catalog.api.searchSongPage('歌曲')).rejects.toThrow('请求已取消');
+  await entered;
+  await catalog.api.acceptWebSession('qqmusic_uin=2; qm_keyst=second');
+  await pending;
+  expect(requestSignal!.aborted).toBe(true);
+  fetch.mockResolvedValueOnce(
+    qq({meta: {sid: 'new', nextpage: -1, nextpage_start: {song: -1}, ret: 0}, body: {}}),
+  );
+  await catalog.api.searchSongPage('新账号');
+  expect(JSON.parse(String(fetch.mock.calls[1][1]?.body)).comm).toMatchObject({
+    uin: '2',
+    authst: 'second',
+  });
 });
