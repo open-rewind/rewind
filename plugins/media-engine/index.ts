@@ -1,7 +1,12 @@
 // Copyright 2026 Sanjeever
 // SPDX-License-Identifier: GPL-3.0-only
 import type {Context} from '@openrewind/core';
-import type {PlaybackBackend, PlaybackSession, SessionSnapshot} from '@openrewind/music';
+import type {
+  AndroidPlaybackBridge,
+  PlaybackBackend,
+  PlaybackSession,
+  SessionSnapshot,
+} from '@openrewind/music';
 import {DeviceEventEmitter, NativeModules} from 'react-native';
 import {z} from 'zod';
 
@@ -14,15 +19,7 @@ export const manifest = {
 export const name = 'media-engine';
 export const inject = ['backends'];
 
-interface NativePlayback {
-  readonly packageName: string;
-  prepare(id: string, endpoint: string, media: string): Promise<string>;
-  play(id: string): Promise<void>;
-  pause(id: string): Promise<void>;
-  seek(id: string, positionMs: number): Promise<void>;
-  release(id: string): Promise<void>;
-}
-const native = NativeModules.RewindPlayback as NativePlayback;
+const native = NativeModules.RewindPlayback as AndroidPlaybackBridge;
 export const Config = z.object({
   packageName: z.string().min(1).default(native.packageName),
   serviceName: z.string().min(1).default('io.github.openrewind.mediaengine.MediaEngineService'),

@@ -35,6 +35,34 @@ export interface PlaybackResource {
   readonly kind: string;
   readonly payload: unknown;
 }
+
+export interface AndroidPlaybackEndpoint {
+  readonly packageName: string;
+  readonly serviceName: string;
+}
+export type AndroidPlaybackMedia = TrackRef & {
+  readonly title: string;
+  readonly artists: readonly string[];
+  readonly album?: string;
+  readonly artwork?: string;
+} & (
+    | {readonly uri: string; readonly resource?: PlaybackResource}
+    | {
+        readonly uri?: string;
+        readonly resource: PlaybackResource;
+      }
+  );
+
+/** NativeModules.RewindPlayback。endpoint/media/snapshot 通过 JSON 跨原生边界。 */
+export interface AndroidPlaybackBridge {
+  readonly packageName: string;
+  prepare(id: string, endpoint: string, media: string): Promise<string>;
+  play(id: string): Promise<void>;
+  pause(id: string): Promise<void>;
+  seek(id: string, positionMs: number): Promise<void>;
+  snapshot(id: string): Promise<string>;
+  release(id: string): Promise<void>;
+}
 export interface MusicSource {
   readonly id: string;
   readonly name: string;

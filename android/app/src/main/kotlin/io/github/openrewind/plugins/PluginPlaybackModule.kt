@@ -8,8 +8,6 @@ import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
 import androidx.core.content.ContextCompat
-import androidx.media3.common.MediaItem
-import androidx.media3.common.MediaMetadata
 import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player
 import androidx.media3.session.MediaController
@@ -25,7 +23,6 @@ import com.facebook.react.bridge.ReactMethod
 import com.facebook.react.modules.core.DeviceEventManagerModule
 import com.google.common.util.concurrent.Futures
 import com.google.common.util.concurrent.ListenableFuture
-import org.json.JSONArray
 import org.json.JSONObject
 import java.util.concurrent.CancellationException
 
@@ -180,15 +177,7 @@ internal class PluginPlaybackModule(private val context: ReactApplicationContext
                         session.listener = listener
                         controller.addListener(listener)
                         controller.pause()
-                        val uri = location(session, data.getString("uri"))
-                        val artists = data.getJSONArray("artists")
-                        val metadata = MediaMetadata.Builder().setTitle(data.getString("title"))
-                            .setArtist((0 until artists.length()).joinToString(" / ") { artists.getString(it) })
-                        if (data.has("album")) metadata.setAlbumTitle(data.getString("album"))
-                        if (data.has("artwork")) metadata.setArtworkUri(location(session, data.getString("artwork")))
-                        val trackKey = JSONArray().put(data.getString("sourceId")).put(data.getString("trackId")).toString()
-                        val item = MediaItem.Builder().setMediaId(trackKey).setUri(uri).setMediaMetadata(metadata.build())
-                            .setRequestMetadata(MediaItem.RequestMetadata.Builder().setMediaUri(uri).build()).build()
+                        val item = playbackMediaItem(data) { source -> location(session, source) }
                         controller.setMediaItem(item)
                         controller.prepare()
                     } catch (error: Exception) { fail(session, error) }
