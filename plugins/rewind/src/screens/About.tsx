@@ -1,5 +1,4 @@
 import {toast} from '../native/toast';
-import Clipboard from '@react-native-clipboard/clipboard';
 import Text from './../components/Text';
 import LottieView from 'lottie-react-native';
 import * as React from 'react';
@@ -36,10 +35,6 @@ class About extends React.PureComponent<ScreenProps<'About'>, {speed: number; en
   };
   onTop = () => {
     return this._scrollView?.scrollToBegin();
-  };
-  onClip = function (e: string) {
-    toast(`${locales.COPIED} ${e}`);
-    Clipboard.setString(e);
   };
   onThanks = () => {
     return this.props.navigation.navigate('Tip', {
@@ -97,39 +92,18 @@ class About extends React.PureComponent<ScreenProps<'About'>, {speed: number; en
     );
   };
   renderPersons = () => {
-    return linkData.persons.map((e, t) => {
-      const subtitle = linkData.qqs[t];
-      const uri = linkData.qqAvatarUrl.replace('%qq', subtitle);
-      return (
-        <CreditsSection
-          key={t}
-          onPress={() => {
-            return this.onClip(subtitle);
-          }}
-          renderAvatar={function () {
-            return (
-              <ReactNative.View style={[styles.avatar]}>
-                <ReactNative.Image
-                  style={[
-                    styles.borderLine,
-                    {
-                      height: 55,
-                      width: 55,
-                      borderRadius: 27.5,
-                    },
-                  ]}
-                  source={{
-                    uri,
-                  }}
-                />
-              </ReactNative.View>
-            );
-          }}
-          title={e.name}
-          subtitle={subtitle}
-        />
-      );
-    });
+    return linkData.persons.map(({name, avatarUrl}) => (
+      <ReactNative.View key={name} style={styles.person}>
+        <ReactNative.View
+          style={styles.personAvatar}
+          importantForAccessibility="no-hide-descendants"
+        >
+          <Index.Icon name={icons.ACCOUNT} size={24} color="rgba(255,255,255,0.7)" />
+          <ReactNative.Image source={{uri: avatarUrl}} style={styles.personImage} />
+        </ReactNative.View>
+        <Text style={styles.personName}>{name}</Text>
+      </ReactNative.View>
+    ));
   };
   render() {
     const state = this.state;

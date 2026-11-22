@@ -57,26 +57,10 @@ const IComponent = function ({info}: {info: typeof linkData}) {
         ]}
         numbers={3}
       />
-      {info.persons.map((e, t) => (
-        <ReactNative.View style={styles.itemStyle} key={t}>
-          <Placeholders.Avatar style={styles.avatar} />
-          <ReactNative.View
-            style={{
-              paddingHorizontal: 10,
-              flex: 1,
-            }}
-          >
-            <Placeholders.Text style={[styles.text]} numbers={5} />
-            <Placeholders.Text
-              style={[
-                styles.text,
-                {
-                  fontSize: 13,
-                },
-              ]}
-              numbers={10}
-            />
-          </ReactNative.View>
+      {info.persons.map(({name}) => (
+        <ReactNative.View style={styles.person} key={name}>
+          <Placeholders.Avatar style={styles.personAvatar} />
+          <Placeholders.Text style={styles.text} numbers={5} />
         </ReactNative.View>
       ))}
       <Placeholders.Text

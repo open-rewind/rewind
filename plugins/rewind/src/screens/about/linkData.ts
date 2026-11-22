@@ -1,16 +1,19 @@
 import icons from '../../theme/icons';
 import * as endpoints from '../../services/endpoints';
-const qqAvatarUrl = `http://q1.qlogo.cn/g?b=qq&nk=%qq&s=640&timestamp=${Date.now()}`;
+const qqAvatarUrl = (qq: string) => `https://q1.qlogo.cn/g?b=qq&nk=${qq}&s=640`;
 const r = {
   persons: [
     {
       name: '鲸落',
+      avatarUrl: qqAvatarUrl('1737787988'),
     },
     {
       name: '一头麋鹿',
+      avatarUrl: qqAvatarUrl('1287976625'),
     },
     {
       name: 'Kuss',
+      avatarUrl: qqAvatarUrl('2360314753'),
     },
   ],
   sites: [
@@ -30,7 +33,5 @@ const r = {
       icon: icons.BELL_OUTLINE,
     },
   ],
-  qqs: ['1737787988', '1287976625', '2360314753'],
-  qqAvatarUrl,
 };
 export default r;

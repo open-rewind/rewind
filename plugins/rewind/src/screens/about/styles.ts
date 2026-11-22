@@ -18,9 +18,32 @@ const d = ReactNative.StyleSheet.create({
     justifyContent: 'center',
     alignItems: 'center',
   },
-  borderLine: {
-    borderWidth: 1,
-    borderColor: constants.COLORS.secondary,
+  person: {
+    minHeight: 64,
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingHorizontal: 10,
+    paddingVertical: 8,
+    gap: 16,
+  },
+  personAvatar: {
+    width: 48,
+    height: 48,
+    borderRadius: 24,
+    overflow: 'hidden',
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: constants.COLORS.primaryAlpha10,
+  },
+  personImage: {
+    ...ReactNative.StyleSheet.absoluteFill,
+    width: 48,
+    height: 48,
+  },
+  personName: {
+    flex: 1,
+    fontSize: 16,
+    fontWeight: '600',
   },
   itemStyle: {
     width: '100%',
