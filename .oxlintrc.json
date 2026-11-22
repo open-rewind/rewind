@@ -221,7 +221,7 @@
       }
     },
     {
-      "files": ["src/**/*.test.{ts,tsx}"],
+      "files": ["**/*.test.{ts,tsx}"],
       "globals": {
         "AsyncDisposableStack": "readonly",
         "DisposableStack": "readonly",

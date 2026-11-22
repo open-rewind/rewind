@@ -287,7 +287,9 @@ export default class PlayerController extends React.PureComponent<PlayerProps, P
         );
       this.setState({pid: command.pid});
       if (command.restore)
-        await this.services.playback.prepare(this.services.history.checkpoint()?.positionMs ?? 0);
+        await this.services.playback.prepare(
+          this.services.get('history')?.checkpoint()?.positionMs ?? 0,
+        );
       else await this.services.playback.play();
     });
   };
@@ -336,14 +338,14 @@ export default class PlayerController extends React.PureComponent<PlayerProps, P
   };
   exit = () =>
     this.run(async () => {
-      await this.services.history.saveProgress();
+      await this.services.get('history')?.saveProgress();
       await this.services.playback.stop();
       shutdown.fire();
     });
   handleAppStateChange = (state: AppStateStatus) => {
     if (state !== 'background' && state !== 'active') return;
     this.setState({isBackground: state === 'background'});
-    if (state === 'background') this.run(() => this.services.history.saveProgress());
+    if (state === 'background') this.run(() => this.services.get('history')?.saveProgress());
   };
   setCloseTimer = (minutes: number) => {
     if (this.closeTimer) timer.clearTimeout(this.closeTimer);

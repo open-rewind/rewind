@@ -414,6 +414,9 @@ class Home extends React.PureComponent<
   componentDidMount() {
     this.active = true;
     const stopUI = getContext().ui.subscribe(() => this.forceUpdate());
+    const stopServices = getContext().on('internal/service', (name) => {
+      if (name === 'history' || name === 'playback' || name === 'playlists') this.forceUpdate();
+    });
     const dispose = getContext().sources.subscribe(() => {
       this.setState((state) => ({
         netEase: isPlatformEnabled('netEase') ? state.netEase : [],
@@ -423,6 +426,7 @@ class Home extends React.PureComponent<
     });
     this.unsubscribeSources = () => {
       stopUI();
+      stopServices();
       void dispose();
     };
     _netinfo.fetch().then(({isConnected}) => {

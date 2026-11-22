@@ -16,5 +16,5 @@
     "packages/core/**/*.tsx",
     "packages/music/**/*.ts"
   ],
-  "exclude": ["node_modules", ".cache", "android", "src/**/*.test.ts", "src/**/*.test.tsx"]
+  "exclude": ["node_modules", ".cache", "android", "**/*.test.ts", "**/*.test.tsx"]
 }

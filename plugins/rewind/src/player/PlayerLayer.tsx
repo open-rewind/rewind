@@ -39,10 +39,23 @@ export default function PlayerLayer({ctx, params}: {ctx: Context; params?: unkno
     if (!queue.currentId) setDisplayNowPlaying(false);
   }, [queue.currentId]);
   useEffect(() => {
-    if (settings.autoLoadLastPlayedTracks)
-      void ctx.history
-        .restore()
-        .catch((error) => toast('恢复播放队列失败：' + errorMessage(error)));
+    if (!settings.autoLoadLastPlayedTracks) return;
+    let active = true;
+    const restore = () => {
+      const history = ctx.get('history');
+      if (!active || !history || ctx.queue.snapshot().entries.length) return;
+      void history.restore().catch((error) => {
+        if (active) toast('恢复播放队列失败：' + errorMessage(error));
+      });
+    };
+    const stopWatching = ctx.on('internal/service', (name) => {
+      if (name === 'history') restore();
+    });
+    restore();
+    return () => {
+      active = false;
+      stopWatching();
+    };
   }, [ctx, settings.autoLoadLastPlayedTracks]);
   return (
     <>

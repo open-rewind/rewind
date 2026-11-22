@@ -10,13 +10,16 @@ import * as queue from '../../plugins/queue';
 import * as playback from '../../plugins/playback';
 import * as history from '../../plugins/history';
 import type {PlayerProps} from '../../plugins/rewind/src/player/types';
+import type {SessionSnapshot} from '@openrewind/music';
 
 Object.assign(globalThis, {IS_REACT_ACT_ENVIRONMENT: true});
 const events: string[] = [];
 let openQueue: () => void;
+let controls: {play(): Promise<void>; pause(): Promise<void>};
 jest.unstable_mockModule('../../plugins/rewind/src/player/index', () => ({
   default: (props: PlayerProps) => {
     openQueue = () => props.setDisplayNowPlaying(true);
+    controls = {play: () => props.ctx.playback.play(), pause: () => props.ctx.playback.pause()};
     useLayoutEffect(() => {
       events.push('player mounted');
       return () => {
@@ -44,7 +47,7 @@ jest.unstable_mockModule('../../plugins/rewind/src/modals/ChangePlaylistModal', 
 jest.unstable_mockModule('../../plugins/rewind/src/native/toast', () => ({toast: jest.fn()}));
 const {default: PlayerLayer} = await import('../../plugins/rewind/src/player/PlayerLayer');
 
-function Root({ctx}: {ctx: Context}) {
+function Root({ctx, autoRestore = false}: {ctx: Context; autoRestore?: boolean}) {
   useSyncExternalStore(
     useCallback((listener) => ctx.ui.subscribe(listener), [ctx]),
     useCallback(() => ctx.ui.getRevision(), [ctx]),
@@ -53,13 +56,16 @@ function Root({ctx}: {ctx: Context}) {
   return entry ? (
     <PluginView
       entry={entry}
-      params={{settings: {autoLoadLastPlayedTracks: false, isRound: true}, bottomPaddingValue: 0}}
+      params={{
+        settings: {autoLoadLastPlayedTracks: autoRestore, isRound: true},
+        bottomPaddingValue: 0,
+      }}
     />
   ) : null;
 }
 
 test.each(['playback', 'history'] as const)(
-  '停用 %s 时真实 React 卸载播放器和已打开队列弹层，队列仍由服务保留',
+  '停用 %s 按依赖撤回界面，历史停用后仍可控制当前会话',
   async (dependency) => {
     events.length = 0;
     const ctx = new Context();
@@ -79,15 +85,49 @@ test.each(['playback', 'history'] as const)(
     let playerScope!: ReturnType<Context['inject']>;
     await owner.inject(['ui', 'storage', 'sources'], (outer) => {
       outer.ui.declareSlot('rewind.player');
-      playerScope = outer.inject(['queue', 'playback', 'history'], (child) => {
+      playerScope = outer.inject(['queue', 'playback'], (child) => {
         child.ui.registerSlot('rewind.player', {id: 'rewind.player', component: PlayerLayer});
       });
     });
     await playerScope;
+    let sessionState: SessionSnapshot = {status: 'ready', positionMs: 0};
+    const listeners = new Set<() => void>();
+    const setStatus = (status: SessionSnapshot['status']) => {
+      sessionState = {...sessionState, status};
+      for (const listener of listeners) listener();
+    };
+    const release = jest.fn<() => void>();
+    await ctx.inject(['sources', 'backends'], (scope) => {
+      scope.sources.register({
+        id: 'third.party',
+        name: 'Third',
+        search: async () => ({tracks: []}),
+        resolve: async () => ({kind: 'test', payload: 'one'}),
+      });
+      scope.backends.register({
+        id: 'test',
+        name: 'Test',
+        supports: () => true,
+        prepare: async () => ({
+          snapshot: () => sessionState,
+          subscribe: (listener) => {
+            listeners.add(listener);
+            return () => {
+              listeners.delete(listener);
+            };
+          },
+          play: () => setStatus('playing'),
+          pause: () => setStatus('paused'),
+          seek: () => {},
+          dispose: release,
+        }),
+      });
+    });
     ctx.queue.replace([
       {ref: {sourceId: 'third.party', trackId: 'one'}, title: 'Song', artists: []},
     ]);
     const snapshot = ctx.queue.snapshot();
+    await ctx.playback.play();
     let tree!: renderer.ReactTestRenderer;
     await act(async () => {
       tree = renderer.create(<Root ctx={ctx} />);
@@ -103,8 +143,25 @@ test.each(['playback', 'history'] as const)(
       await new Promise<void>((resolve) => setTimeout(resolve, 0));
     });
     await stopping;
-    expect(tree.toJSON()).toBeNull();
-    expect(events).toEqual(['player mounted', 'queue opened', 'player unmounted', 'queue closed']);
+    if (dependency === 'playback') {
+      expect(tree.toJSON()).toBeNull();
+      expect(events).toEqual([
+        'player mounted',
+        'queue opened',
+        'player unmounted',
+        'queue closed',
+      ]);
+      expect(release).toHaveBeenCalledTimes(1);
+    } else {
+      expect(events).toEqual(['player mounted', 'queue opened']);
+      expect(tree.root.findAllByProps({testID: 'queue-modal'})).toHaveLength(1);
+      expect(ctx.playback.snapshot().status).toBe('playing');
+      await controls.pause();
+      expect(ctx.playback.snapshot().status).toBe('paused');
+      await controls.play();
+      expect(ctx.playback.snapshot().status).toBe('playing');
+      expect(release).not.toHaveBeenCalled();
+    }
     expect(ctx.queue.snapshot()).toBe(snapshot);
     await act(async () => {
       tree.unmount();
@@ -112,3 +169,49 @@ test.each(['playback', 'history'] as const)(
     await ctx.fiber.dispose();
   },
 );
+
+test.each([false, true])('历史稍后启用只在队列为空时恢复（已有队列：%s）', async (hasQueue) => {
+  const ctx = new Context();
+  await ctx.use(ui).await();
+  await ctx.use(music).await();
+  await ctx.use(queue).await();
+  await ctx.use(playback).await();
+  await ctx.inject(['ui', 'queue', 'playback'], (owner) => {
+    owner.ui.declareSlot('rewind.player');
+    owner.ui.registerSlot('rewind.player', {id: 'rewind.player', component: PlayerLayer});
+  });
+  const current = {
+    ref: {sourceId: 'third.party', trackId: 'current'},
+    title: 'Current',
+    artists: [],
+  };
+  const saved = {ref: {sourceId: 'third.party', trackId: 'saved'}, title: 'Saved', artists: []};
+  if (hasQueue) ctx.queue.replace([current]);
+  const restore = jest.fn(async () => {
+    ctx.queue.replace([saved]);
+  });
+  let tree!: renderer.ReactTestRenderer;
+  await act(async () => {
+    tree = renderer.create(<Root ctx={ctx} autoRestore />);
+  });
+  expect(restore).not.toHaveBeenCalled();
+  let provider!: ReturnType<Context['use']>;
+  await act(async () => {
+    provider = ctx.use({
+      apply(owner: Context) {
+        owner.provide('history', {restore});
+      },
+    });
+    await provider.await();
+  });
+  expect(restore).toHaveBeenCalledTimes(hasQueue ? 0 : 1);
+  expect(ctx.queue.snapshot().entries[0].track.ref.trackId).toBe(hasQueue ? 'current' : 'saved');
+  await act(async () => {
+    await provider.dispose();
+  });
+  expect(ctx.ui.entries('rewind.player')).toHaveLength(1);
+  await act(async () => {
+    tree.unmount();
+  });
+  await ctx.fiber.dispose();
+});
