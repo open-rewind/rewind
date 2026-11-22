@@ -1,16 +1,13 @@
 // Copyright 2026 Sanjeever
 // SPDX-License-Identifier: GPL-3.0-only
-// 设备与作者工具共用此入口。ts 由各端传入，解析声明时不执行源码。
-export function inspectSource(ts, source, standalone, filename = 'source.ts') {
+// 静态读取插件声明，不执行源码。
+export function inspectSource(ts, source, filename = 'plugin.ts') {
   const file = ts.createSourceFile(filename, source, ts.ScriptTarget.ES2020, true);
   if (file.parseDiagnostics.length) {
     throw new Error(ts.flattenDiagnosticMessageText(file.parseDiagnostics[0].messageText, '\n'));
   }
   const manifests = [];
   for (const statement of file.statements) {
-    if (standalone && ts.isImportDeclaration(statement) && !statement.importClause?.isTypeOnly) {
-      throw new Error('单文件音源仅支持 import type');
-    }
     if (!ts.isVariableStatement(statement)) continue;
     if (!statement.modifiers?.some((m) => m.kind === ts.SyntaxKind.ExportKeyword)) continue;
     for (const decl of statement.declarationList.declarations) {
@@ -47,16 +44,4 @@ export function inspectSource(ts, source, standalone, filename = 'source.ts') {
   }
   if (manifests.length !== 1) throw new Error('需要唯一的 export const manifest');
   return literal(manifests[0]);
-}
-
-export function compileSource(ts, source) {
-  const manifest = inspectSource(ts, source, true);
-  const result = ts.transpileModule(source, {
-    compilerOptions: {target: ts.ScriptTarget.ES2020, module: ts.ModuleKind.CommonJS},
-    reportDiagnostics: true,
-  });
-  if (result.diagnostics.length) {
-    throw new Error(ts.flattenDiagnosticMessageText(result.diagnostics[0].messageText, '\n'));
-  }
-  return {manifest, code: result.outputText};
 }

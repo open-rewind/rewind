@@ -45,7 +45,7 @@ export function validateManifest(manifest) {
 }
 
 export async function buildPlugin(entry) {
-  const manifest = validateManifest(inspectSource(ts, await readFile(entry, 'utf8'), false, entry));
+  const manifest = validateManifest(inspectSource(ts, await readFile(entry, 'utf8'), entry));
   const result = await build({
     entryPoints: [entry],
     bundle: true,
@@ -102,7 +102,7 @@ export async function buildPlugin(entry) {
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   const [entry, output, keyFile, ...extra] = process.argv.slice(2);
   if (!entry || !output || !keyFile || extra.length)
-    throw new Error('用法：node pack-plugin.mjs plugin.tsx plugin.orp private.pem');
+    throw new Error('用法：rewind-pack plugin.tsx plugin.orp private.pem');
   const compiled = await buildPlugin(entry);
   await writeFile(output, signPlugin(compiled, await readFile(keyFile)));
 }

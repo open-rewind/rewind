@@ -2,13 +2,12 @@
 // SPDX-License-Identifier: GPL-3.0-only
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {readFile} from 'node:fs/promises';
 import ts from 'typescript';
-import {compileSource, inspectSource} from './compiler.mjs';
+import {inspectSource} from './compiler.mjs';
 
 test('只读取静态声明，拒绝表达式、重复字段及重复导出', () => {
   const declaration = 'export const manifest = ';
-  assert.equal(inspectSource(ts, 'throw new Error();' + declaration + '{id:"a"}', true).id, 'a');
+  assert.equal(inspectSource(ts, 'throw new Error();' + declaration + '{id:"a"}').id, 'a');
   for (const value of [
     'fn()',
     '{...data}',
@@ -16,19 +15,35 @@ test('只读取静态声明，拒绝表达式、重复字段及重复导出', ()
     '{["id"]:"a"}',
     '{}; ' + declaration + '{}',
   ]) {
-    assert.throws(() => inspectSource(ts, declaration + value, true));
+    assert.throws(() => inspectSource(ts, declaration + value));
   }
 });
 
-test('单文件模式拒绝运行时导入，模板可在构建时解析依赖', async () => {
-  const source = await readFile(
-    new URL('../../templates/music-source/source.ts', import.meta.url),
-    'utf8',
+test('TSX 插件允许运行时依赖，静态读取 as const 和 satisfies 声明', () => {
+  const source = `
+    import {Text} from 'react-native';
+    export const manifest = {
+      id: 'example.hello', name: '示例', version: '1.0.0', apiVersion: 3,
+    } as const satisfies Record<string, unknown>;
+    export function apply() { return <Text>示例页面</Text>; }
+  `;
+  assert.deepEqual(
+    {...inspectSource(ts, source, 'plugin.tsx')},
+    {
+      id: 'example.hello',
+      name: '示例',
+      version: '1.0.0',
+      apiVersion: 3,
+    },
   );
-  const compiled = compileSource(ts, source);
-  assert.equal(compiled.manifest.id, 'org.openrewind.media-sample');
-  assert.doesNotMatch(compiled.code, /require\(/);
-  const dependency = 'import "dependency";\n' + source;
-  assert.throws(() => compileSource(ts, dependency), /import type/);
-  assert.deepEqual(inspectSource(ts, dependency, false), compiled.manifest);
+});
+
+test('声明必须为唯一导出的 const，并拒绝语法错误', () => {
+  for (const source of [
+    'const manifest = {};',
+    'export let manifest = {};',
+    'export const manifest = {',
+  ]) {
+    assert.throws(() => inspectSource(ts, source));
+  }
 });
