@@ -21,7 +21,7 @@
 
 应用与测试使用严格 TypeScript/TSX，工程配置和工具脚本使用 ESM。Metro 和 React Native Gradle 插件打包宿主；[插件打包器](../packages/plugin-sdk/pack-plugin.mjs)用 TypeScript 读取静态清单、esbuild 生成完整模块，再用 Babel 转换块级绑定后签名为 `.orp` 包。转换覆盖插件源码和 esbuild 导出 getter，保持当前 Hermes 动态加载路径中的循环闭包语义。[打包回归](../packages/plugin-sdk/pack-plugin.test.mjs)
 
-插件可打入自己的纯 JS 依赖，共享模块以打包器和[宿主模块表](../src/runtime/application.ts)为准。Android 原生代码须纳入 APK 构建，或由已安装的独立 Android 服务提供；安装 JS 插件包不会增加未编译的原生模块。
+插件可打入自己的纯 JS 依赖，共享模块以打包器和宿主模块表为准。根布局的 `MenuProvider` 和各插件的菜单组件通过宿主共享同一个 `react-native-popup-menu` 实例，以便读取同一个 React Context。Android 原生代码须纳入 APK 构建，或由已安装的独立 Android 服务提供。[宿主模块表](../src/runtime/nativeModules.ts) · [菜单打包回归](../packages/plugin-sdk/pack-plugin.test.mjs)
 
 项目尚未发布首个稳定版。当前使用 `apiVersion: 3`，允许接口和数据格式发生破坏性变更，不提供旧单文件音源、JSON 页面扩展和业务数据的兼容迁移。
 

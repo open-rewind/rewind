@@ -28,6 +28,7 @@ export const sharedModules = [
   'react-native-image-crop-picker',
   'react-native-linear-gradient',
   'react-native-pager-view',
+  'react-native-popup-menu',
   'react-native-safe-area-context',
   'react-native-screens',
   'react-native-vector-icons/lib/create-icon-set',

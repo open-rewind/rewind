@@ -116,6 +116,25 @@ test('ESM 插件读取共享原生模块的默认与具名导出', async (t) => 
   assert.deepEqual(module.exports.apply(), ['icon', view, view]);
 });
 
+test('默认布局、在线歌单和播放器独立打包时共用菜单上下文', async () => {
+  const entries = [
+    'rewind/index.tsx',
+    'netease/index.ts',
+    'qqmusic/index.ts',
+    'playlists/index.ts',
+    'rewind-player/index.tsx',
+  ];
+  const packages = await Promise.all(
+    entries.map((entry) =>
+      buildPlugin(fileURLToPath(new URL(`../../plugins/${entry}`, import.meta.url))),
+    ),
+  );
+  for (const {manifest, code} of packages) {
+    assert.match(code, /require\("react-native-popup-menu"\)/, manifest.id);
+    assert.doesNotMatch(code, /Menu component must be ancestor of MenuProvider/, manifest.id);
+  }
+});
+
 test('独立包降级块级绑定，保留导出、共享模块属性和循环闭包', async (t) => {
   const directory = await fixture(t);
   const entry = path.join(directory, 'plugin.ts');

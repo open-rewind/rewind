@@ -10,6 +10,7 @@ import * as BlobUtil from 'react-native-blob-util';
 import * as ImagePicker from 'react-native-image-crop-picker';
 import * as LinearGradient from 'react-native-linear-gradient';
 import * as PagerView from 'react-native-pager-view';
+import * as PopupMenu from 'react-native-popup-menu';
 import * as SafeArea from 'react-native-safe-area-context';
 import * as Screens from 'react-native-screens';
 import * as IconSet from 'react-native-vector-icons/lib/create-icon-set';
@@ -29,6 +30,7 @@ const modules = {
   'react-native-image-crop-picker': ImagePicker,
   'react-native-linear-gradient': LinearGradient,
   'react-native-pager-view': PagerView,
+  'react-native-popup-menu': PopupMenu,
   'react-native-safe-area-context': SafeArea,
   'react-native-screens': Screens,
   'react-native-vector-icons/lib/create-icon-set': IconSet,
