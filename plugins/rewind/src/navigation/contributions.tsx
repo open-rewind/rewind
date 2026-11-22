@@ -28,8 +28,13 @@ declare module 'cordis' {
 export function provideRewindUi(ctx: Context) {
   function navigate(...args: NavigateArgs) {
     const [id, params] = args;
-    if (ctx.ui.pages().some((page) => page.id === id)) {
-      ctx.ui.navigate(id, params);
+    const page = ctx.ui
+      .pages()
+      .find(
+        (entry) => entry.id === id || (entry.route?.name === id && entry.route.accepts(params)),
+      );
+    if (page) {
+      ctx.ui.navigate(page.id, params);
     } else if (navigationRef.isReady() && navigationRef.getRootState()?.routeNames.includes(id)) {
       navigationRef.navigate(...args);
     }
@@ -60,13 +65,17 @@ export function connectRewindView(ctx: Context) {
 export function registerRewindScreen<K extends keyof AppRoutes>(
   ctx: Context,
   id: K,
-  options: Pick<PageEntry, 'title' | 'location' | 'order'>,
+  options: Pick<PageEntry, 'title' | 'location' | 'order' | 'image'> & {
+    accepts?: (params: unknown) => boolean;
+  },
   Screen: ComponentType<ScreenProps<K>>,
 ) {
+  const {accepts, ...page} = options;
   return ctx.ui.registerPage({
-    id,
+    id: accepts ? `${ctx.pluginId}.${id}` : id,
     location: 'hidden',
-    ...options,
+    ...page,
+    route: accepts ? {name: id, accepts} : undefined,
     fullScreen: true,
     component({params}) {
       return (

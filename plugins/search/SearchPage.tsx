@@ -2,41 +2,24 @@ import React, {useMemo, useState, useSyncExternalStore} from 'react';
 import {Keyboard, ScrollView, StyleSheet, View} from 'react-native';
 import {SafeAreaView} from 'react-native-safe-area-context';
 import {TabBar, TabView} from 'react-native-tab-view';
+import {PluginView} from '@openrewind/core';
 import {Background, Icon, Input, TextButton, TouchableBorderless} from '../rewind/src/components';
 import {toast} from '../rewind/src/native/toast';
 import {getContext} from '../rewind/src/runtime';
-import {isOnlineProvider} from '../rewind/src/services/providers';
-import {sourceIds} from '../rewind/src/services/cordisTracks';
 import {COLORS} from '../rewind/src/theme/constants';
 import icons from '../rewind/src/theme/icons';
-import AlbumSearchResults from './results/AlbumSearchResults';
-import VideoSearchResults from './results/VideoSearchResults';
-import PlaylistSearchResults from './results/PlaylistSearchResults';
-import ArtistSearchResults from './results/ArtistSearchResults';
 import AggregateSearchResults from './results/AggregateSearchResults';
 import SearchSuggestions from './results/SearchSuggestions';
 import {searchHistory} from '../rewind/src/storage/history';
 import {errorMessage} from '../rewind/src/utils/types';
 import type {ScreenProps} from '../rewind/src/navigation/types';
-import type {SuggestionItem} from './results/SearchSuggestions';
-import type {SectionKey} from './results/sections';
-
-const routes = [
-  {key: 'songs', title: '单曲'},
-  {key: 'artists', title: '歌手'},
-  {key: 'albums', title: '专辑'},
-  {key: 'playlists', title: '歌单'},
-  {key: 'videos', title: 'MV'},
-];
-const entities = {
-  artists: ArtistSearchResults,
-  albums: AlbumSearchResults,
-  playlists: PlaylistSearchResults,
-  videos: VideoSearchResults,
-};
 
 export default function SearchPage({navigation, route}: ScreenProps<'SearchPage'>) {
   const ctx = getContext();
+  useSyncExternalStore(
+    (listener) => ctx.ui.subscribe(listener),
+    () => ctx.ui.getRevision(),
+  );
   const available = useSyncExternalStore(
     (listener) => {
       const stop = ctx.sources.subscribe(listener);
@@ -52,12 +35,15 @@ export default function SearchPage({navigation, route}: ScreenProps<'SearchPage'
     () => (selected === 'all' ? available : available.filter((source) => source.id === selected)),
     [available, selected],
   );
-  const api =
-    selected === sourceIds.netEase
-      ? 'netEase'
-      : selected === sourceIds.qqMusic
-        ? 'qqMusic'
-        : undefined;
+  const panels = ctx.ui
+    .entries('music.search.results')
+    .filter(({ctx: owner}) => owner.pluginId === selected)
+    .sort((left, right) => (left.order ?? 0) - (right.order ?? 0));
+  const suggestionView = ctx.ui.entries('music.search.suggestions').find(({id}) => id === selected);
+  const routes = [
+    {key: 'songs', title: '单曲'},
+    ...panels.map(({id, title}) => ({key: id, title})),
+  ];
   const [text, setText] = useState(route.params?.text ?? '');
   const [query, setQuery] = useState('');
   const [focusing, setFocusing] = useState(true);
@@ -70,15 +56,9 @@ export default function SearchPage({navigation, route}: ScreenProps<'SearchPage'
     setQuery(trimmed);
     setFocusing(false);
     Keyboard.dismiss();
-    void searchHistory(trimmed, api ?? selected)
+    void searchHistory(trimmed, selected)
       .then(() => setHistoryVersion((version) => version + 1))
       .catch((error) => toast('保存搜索历史失败：' + errorMessage(error)));
-  };
-  const selectSuggestion = (item: SuggestionItem, section: SectionKey) => {
-    if ('text' in item) submit(item.text);
-    else if (section === 'songs') submit(item.name ?? '');
-    else if (isOnlineProvider(api))
-      navigation.navigate(section === 'artists' ? 'ArtistPage' : 'AlbumPage', {item, api});
   };
   return (
     <SafeAreaView edges={['top']} style={styles.container}>
@@ -130,20 +110,29 @@ export default function SearchPage({navigation, route}: ScreenProps<'SearchPage'
       </View>
       {focusing ? (
         <View style={styles.container}>
-          <SearchSuggestions
-            query={text}
-            focusing
-            historyVersion={historyVersion}
-            api={api}
-            onSuggest={selectSuggestion}
-          />
+          {suggestionView ? (
+            <PluginView
+              key={suggestionView.id}
+              entry={suggestionView}
+              params={{query: text, historyVersion, submit}}
+            />
+          ) : (
+            <SearchSuggestions
+              query={text}
+              focusing
+              historyVersion={historyVersion}
+              onSuggest={(item) => {
+                if ('text' in item) submit(item.text);
+              }}
+            />
+          )}
         </View>
       ) : (
         query &&
-        (api ? (
+        (panels.length ? (
           <TabView
             style={styles.container}
-            navigationState={{index, routes}}
+            navigationState={{index: Math.min(index, routes.length - 1), routes}}
             onIndexChange={setIndex}
             lazy
             renderTabBar={(props) => (
@@ -152,8 +141,10 @@ export default function SearchPage({navigation, route}: ScreenProps<'SearchPage'
             renderScene={({route: scene}) => {
               if (scene.key === 'songs')
                 return <AggregateSearchResults query={query} sources={sources} />;
-              const Result = entities[scene.key as keyof typeof entities];
-              return <Result search={query} api={api} index={index} navigation={navigation} />;
+              const entry = panels.find(({id}) => id === scene.key);
+              return entry ? (
+                <PluginView entry={entry} params={{query, activeIndex: index}} />
+              ) : null;
             }}
           />
         ) : (

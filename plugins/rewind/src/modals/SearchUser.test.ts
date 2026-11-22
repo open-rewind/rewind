@@ -12,7 +12,7 @@ jest.unstable_mockModule('react-native', () => ({
   Keyboard: {dismiss() {}},
   StyleSheet: {create: (styles: unknown) => styles},
 }));
-const {default: SearchUser} = await import('./SearchUser');
+const {default: SearchUser} = await import('../../../netease/ui/SearchUser');
 
 function modal() {
   const view = new SearchUser({isOpen: true, onModalClose() {}, onSelected() {}});

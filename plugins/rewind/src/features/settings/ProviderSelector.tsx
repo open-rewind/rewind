@@ -1,5 +1,5 @@
-import _neteaseImage from '../../../assets/images/netease.png';
-import _qqmusicImage from '../../../assets/images/qqmusic.png';
+import _neteaseImage from '../../../../netease/ui/netease.png';
+import _qqmusicImage from '../../../../qqmusic/ui/qqmusic.png';
 import Text from '../../components/Text';
 import * as React from 'react';
 import * as ReactNative from 'react-native';

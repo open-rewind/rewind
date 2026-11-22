@@ -69,4 +69,8 @@ export function apply(ctx: Context, config: Config) {
       },
     }),
   );
+  ctx.inject(['ui', 'rewindUi'], async (owner) => {
+    const {registerQQViews} = await import('./ui/views');
+    registerQQViews(owner);
+  });
 }

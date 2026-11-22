@@ -81,4 +81,8 @@ export function apply(ctx: Context, config: Config) {
       },
     }),
   );
+  ctx.inject(['ui', 'rewindUi'], async (owner) => {
+    const {registerNeteaseViews} = await import('./ui/views');
+    registerNeteaseViews(owner);
+  });
 }

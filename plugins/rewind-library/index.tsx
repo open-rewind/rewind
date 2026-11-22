@@ -5,6 +5,7 @@ import {registerRewindScreen, registerRewindViews} from '../rewind/src/navigatio
 import {MotionProvider} from '../rewind/src/theme/motion';
 import HomeContent from './HomeContent';
 import MusicHistory from './MusicHistory';
+import Favs from './Favs';
 
 export const manifest = {
   id: 'org.openrewind.rewind-library',
@@ -35,6 +36,6 @@ export function apply(ctx: Context) {
         <MusicHistory navigation={navigation} />
       ));
     });
-    return [stopHome, history.dispose];
+    return [stopHome, history.dispose, registerRewindScreen(ctx, 'Favs', {title: '收藏'}, Favs)];
   });
 }

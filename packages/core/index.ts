@@ -52,14 +52,17 @@ export interface PluginViewProps {
 export type PluginComponent = ComponentType<PluginViewProps>;
 export interface ViewEntry {
   id: string;
+  title?: string;
+  order?: number;
   component: PluginComponent;
   ctx: Context;
 }
 export interface PageEntry extends ViewEntry {
   title: string;
-  order?: number;
-  location?: 'menu' | 'settings' | 'hidden';
+  location?: 'menu' | 'settings' | 'account' | 'hidden';
   fullScreen?: boolean;
+  image?: string;
+  route?: {name: string; accepts(params: unknown): boolean};
 }
 export interface PageInstance {
   readonly key: string;
