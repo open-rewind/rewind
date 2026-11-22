@@ -105,9 +105,9 @@ jest.unstable_mockModule('../../../plugins/rewind/src/services/index', async () 
   QQMusic: (await import('../../../plugins/rewind/src/services/qqmusic')).default,
 }));
 
-const {default: Detail} = await import('../../../plugins/rewind/src/modals/DetailModal');
-const {default: Collect} = await import('../../../plugins/rewind/src/modals/CollectModal');
-const {default: LongPress} = await import('../../../plugins/rewind/src/modals/LongPressModal');
+const {default: Detail} = await import('../../../plugins/rewind-player/modals/DetailModal');
+const {default: Collect} = await import('../../../plugins/rewind-player/modals/CollectModal');
+const {default: LongPress} = await import('../../../plugins/rewind-player/modals/LongPressModal');
 const {subscribeModal} = await import('../../../plugins/rewind/src/modals/commands');
 function prepare<T extends React.Component>(component: T): T {
   component.setState = (update) => {

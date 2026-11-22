@@ -5,7 +5,7 @@ import * as React from 'react';
 import * as ReactNative from 'react-native';
 import * as reactNativePopupMenu from 'react-native-popup-menu';
 import * as components from '../components/index';
-import VideoPlayer from '../player/VideoPlayer';
+import VideoPlayer from '../../../rewind-player/player/VideoPlayer';
 import providers from '../services/providers';
 import icons from '../theme/icons';
 import locales from '../locales/index';

@@ -7,7 +7,6 @@ import {MenuProvider} from 'react-native-popup-menu';
 import {PluginView, type Context} from '@openrewind/core';
 import {mergeSettings} from './settings/merge';
 import {storage} from './storage';
-import * as modals from './modals';
 import {defaultSettings} from './settings/defaults';
 import names from './events/names';
 import {emitter} from './events';
@@ -100,13 +99,9 @@ export default function App({ctx}: {ctx: Context}) {
               params={{settings: values, bottomPaddingValue: bottomPadding}}
             />
           ))}
-          <modals.LongPressModal />
-          <modals.DetailModal
-            cloneThroughLinking={values.cloneThroughLinking}
-            isRound={values.isRound}
-          />
-          <modals.CollectModal />
-          <modals.SavePicModal />
+          {ctx.ui.entries('rewind.track-menus').map((entry) => (
+            <PluginView key={entry.id} entry={entry} params={{settings: values}} />
+          ))}
         </SafeAreaProvider>
       </MenuProvider>
     </MotionProvider>

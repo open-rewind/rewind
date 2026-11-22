@@ -11,7 +11,10 @@ import {errorMessage} from '../../utils/types';
 import queue from '../../player/videoActions';
 import users from '../../storage/users';
 import {getTrackKey, getSong, getSinger, getAlbum} from '../../services/trackFields';
-import {requireOnlineTrack, onlineProvider} from '../../modals/trackCapabilities';
+import {
+  requireOnlineTrack,
+  onlineProvider,
+} from '../../../../rewind-player/modals/trackCapabilities';
 export interface PlaylistActionContext {
   state: {
     playlistId: TrackId | null;

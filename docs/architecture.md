@@ -17,7 +17,7 @@
 
 [composition.json](../plugins/composition.json)定义 APK 随附的插件及首次预装范围。`preinstall: false` 的插件保留在「内置插件」目录，供用户安装。组合文件不定义插件角色或启动顺序；服务依赖由 Cordis 处理。官方插件和第三方插件使用相同的入口、接口和包格式。
 
-默认根布局由「倒带界面」插件提供，首页、抽屉、搜索、账号页和歌曲详情均位于该插件内。播放层通过队列与播放服务子作用域挂载，历史服务可选，停用历史后仍可控制播放。界面保留倒带交互，不拥有第二套播放器、队列或最近播放存储；本地歌单编辑调用歌单服务。`app-shell`、`library`、`player`作为可选界面插件随包提供，未默认安装。[默认界面入口](../plugins/rewind/index.tsx) · [播放层](../plugins/rewind/src/player/PlayerLayer.tsx) · [歌单适配](../plugins/rewind/src/storage/playlistFiles.ts)
+「倒带界面」提供默认根布局和导航。「倒带播放器界面」注册播放层和歌曲操作弹层。播放层通过队列与播放服务子作用域挂载，历史服务可选，停用历史后仍可控制播放。本地歌单编辑调用歌单服务。`app-shell`、`library`、`player`作为可选界面插件随包提供，未默认安装。[默认界面入口](../plugins/rewind/index.tsx) · [播放器界面](../plugins/rewind-player/index.tsx) · [歌单适配](../plugins/rewind/src/storage/playlistFiles.ts)
 
 应用与测试使用严格 TypeScript/TSX，工程配置和工具脚本使用 ESM。Metro 和 React Native Gradle 插件打包宿主；[插件打包器](../packages/plugin-sdk/pack-plugin.mjs)用 TypeScript 读取静态清单、esbuild 生成完整模块，再用 Babel 转换块级绑定后签名为 `.orp` 包。转换覆盖插件源码和 esbuild 导出 getter，保持当前 Hermes 动态加载路径中的循环闭包语义。[打包回归](../packages/plugin-sdk/pack-plugin.test.mjs)
 
@@ -59,7 +59,7 @@ UI 服务提供根布局、页面和具名插槽注册。每个条目保存注�
 
 业务队列由队列插件管理，每个位置拥有独立 `entryId`，同一首歌重复入队也不会混淆。列表循环、随机顺序、单曲循环和下一首插入共用这一队列。页面、自动下一首和系统媒体上下首通过同一播放服务处理。原生 Media3 服务维护当前媒体项、音频焦点和系统媒体会话，不另建业务播放列表。停用队列插件会结束该内存实例；停用某个音源或后端不会删除仍在运行的队列内容。[队列](../plugins/queue/index.ts) · [播放协调](../plugins/playback/index.ts)
 
-历史插件在歌曲实际进入播放状态后记录曲目，并持久化队列、播放顺序、模式和位置。恢复只在队列为空时执行，重新解析当前曲目并定位，保持暂停。默认界面的「启动时自动加载上次播放」控制是否调用恢复；该设置默认关闭。历史记录与平台听歌统计分别处理，不能把本地记录成功解释为平台统计成功。[历史服务](../plugins/history/index.ts) · [恢复入口](../plugins/rewind/src/player/PlayerLayer.tsx) · [设置默认值](../plugins/rewind/src/settings/defaults.ts)
+历史插件在歌曲实际进入播放状态后记录曲目，并持久化队列、播放顺序、模式和位置。恢复只在队列为空时执行，重新解析当前曲目并定位，保持暂停。默认界面的「启动时自动加载上次播放」控制是否调用恢复；该设置默认关闭。历史记录与平台听歌统计分别处理，不能把本地记录成功解释为平台统计成功。[历史服务](../plugins/history/index.ts) · [恢复入口](../plugins/rewind-player/player/PlayerLayer.tsx) · [设置默认值](../plugins/rewind/src/settings/defaults.ts)
 
 播放协调器每次准备歌曲时重新向所属音源解析资源，再从按 ID 排序的后端注册表中选择首个支持该种类的后端。当前没有后端优先级协商或跨音源自动匹配。服务缺失报告不可用，解析或执行失败保留错误，不以空结果或假成功代替失败。
 
@@ -89,7 +89,7 @@ UI 服务提供根布局、页面和具名插槽注册。每个条目保存注�
 
 网易云与 QQ 音源在空查询时不联网。倒带插件提供账号界面，音源管理授权会话及目录请求。网易云使用扫码登录，QQ 音乐使用网页授权。确认后，界面必须等对应音源的 `acceptWebSession()` 成功，再保存头像、昵称等展示资料。网易云获取歌单按选定用户读取可访问的列表，授权仍由音源会话决定。QQ 音乐未授权时使用访客身份。界面账号存储不保存 Cookie。退出只清理对应平台会话，账号变更或音源撤回会取消旧请求并拒绝迟到结果。[网易云目录](../plugins/netease/catalog/index.ts) · [QQ 会话](../plugins/qqmusic/catalog/session.ts) · [请求作用域](../plugins/shared/requests.ts)
 
-第三方响应先作为 `unknown`接收并校验，HTTP 与平台拒绝原因应保留。网易云取流拒绝试听地址；账号、会员和整曲授权由平台决定，客户端不内置账号 Cookie 或云凭据。评论、歌词和平台歌单由相应目录能力提供；默认界面还会用本地曲目信息尝试匹配在线歌词。通用音源只需实现搜索与资源解析，不必模拟网易云或 QQ 音乐目录。[音源契约](../packages/music/index.ts) · [歌词匹配](../plugins/rewind/src/player/lyrics.ts)
+第三方响应先作为 `unknown`接收并校验，HTTP 与平台拒绝原因应保留。网易云取流拒绝试听地址；账号、会员和整曲授权由平台决定，客户端不内置账号 Cookie 或云凭据。评论、歌词和平台歌单由相应目录能力提供；默认界面还会用本地曲目信息尝试匹配在线歌词。通用音源只需实现搜索与资源解析，不必模拟网易云或 QQ 音乐目录。[音源契约](../packages/music/index.ts) · [歌词匹配](../plugins/rewind-player/player/lyrics.ts)
 
 默认搜索选择「全部」，一次查询所有已启用音源的歌曲，按来源分组展示。各来源独立维护加载、错误与分页游标，单个来源失败不抹除其它结果；同名歌曲保持各自来源身份。切换来源、提交新关键词或页面退出后，旧请求不能覆盖当前结果。分页沿用来源返回的游标，不能根据已显示条数猜测页码。选择网易云或 QQ 音乐时，还可使用各自的歌手、专辑、歌单和 MV 搜索。列表播放与加入队列调用同一队列和播放服务。[搜索入口](../plugins/rewind/src/screens/SearchPage.tsx) · [聚合请求](../plugins/rewind/src/features/search/AggregateSearch.ts) · [音源回归](../src/runtime/sources.test.ts)
 

@@ -61,7 +61,8 @@ jest.unstable_mockModule('../../plugins/rewind/src/native/dimensions', () => ({
 jest.unstable_mockModule('../../plugins/rewind/src/native/language', () => ({
   default: {language: 'zh_CN'},
 }));
-const {default: NowPlayingModal} = await import('../../plugins/rewind/src/modals/NowPlayingModal');
+const {default: NowPlayingModal} =
+  await import('../../plugins/rewind-player/modals/NowPlayingModal');
 const {default: HistorySelection} =
   await import('../../plugins/rewind/src/features/library/HistorySelection');
 

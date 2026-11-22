@@ -4,9 +4,7 @@ import type {Context} from '@openrewind/core';
 import App from './src/App';
 import {abortConsumer, bindContext} from './src/runtime';
 import {initializeStorage} from './src/storage';
-import {initializeTimers} from './src/native/timer';
 import {emitter} from './src/events';
-import PlayerLayer from './src/player/PlayerLayer';
 import {HomePage, homePageId} from './src/navigation/PluginPages';
 import {provideRewindUi} from './src/navigation/contributions';
 
@@ -25,17 +23,13 @@ export async function apply(ctx: Context) {
   try {
     stopStorage = await initializeStorage(ctx);
     provideRewindUi(ctx);
-    const stopTimers = initializeTimers(ctx);
     ctx.ui.registerPage({id: homePageId, title: '首页', order: -100, component: HomePage});
     ctx.ui.declareSlot('rewind.player');
-    ctx.inject(['queue', 'playback'], (child) => {
-      child.ui.registerSlot('rewind.player', {id: 'rewind.player', component: PlayerLayer});
-    });
+    ctx.ui.declareSlot('rewind.track-menus');
     const removeRoot = ctx.ui.registerRoot(App);
     ctx.effect(() => async () => {
       abortConsumer();
       await removeRoot();
-      await stopTimers();
       await stopStorage!();
       emitter.all.clear();
       unbind();

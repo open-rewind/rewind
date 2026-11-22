@@ -9,11 +9,11 @@ import {normalizeTrack} from '../../../plugins/rewind/src/services/trackInfo';
 import {
   trackActions,
   requireOnlineTrack,
-} from '../../../plugins/rewind/src/modals/trackCapabilities';
+} from '../../../plugins/rewind-player/modals/trackCapabilities';
 import {
   onlineCollection,
   addToLocalPlaylist,
-} from '../../../plugins/rewind/src/modals/collectionActions';
+} from '../../../plugins/rewind-player/modals/collectionActions';
 import type {TrackFields} from '../../../plugins/rewind/src/services/track';
 import type {NeteaseCatalog} from '@openrewind/music';
 

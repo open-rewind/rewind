@@ -3,11 +3,6 @@
   "compilerOptions": {
     "types": ["react", "jest", "node"]
   },
-  "include": [
-    "src/**/*.ts",
-    "src/**/*.tsx",
-    "plugins/rewind/src/**/*.ts",
-    "plugins/rewind/src/**/*.tsx"
-  ],
+  "include": ["src/**/*.ts", "src/**/*.tsx", "plugins/**/*.ts", "plugins/**/*.tsx"],
   "exclude": ["node_modules", ".cache", "android"]
 }
