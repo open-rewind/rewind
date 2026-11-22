@@ -5,6 +5,7 @@ import * as React from 'react';
 import * as ReactNative from 'react-native';
 import * as Scrolling from './../components/Scrolling';
 import * as Index from '../components/index';
+import Text from '../components/Text';
 import providers from '../services/providers';
 import locales from '../locales/index';
 import type {ScreenProps} from '../navigation/types';
@@ -63,8 +64,9 @@ const p = function ({
 }) {
   return (
     <Index.TouchableBorderless accessibilityLabel={label} onPress={onPress} style={b.iconCon}>
-      <ReactNative.View>
+      <ReactNative.View style={{alignItems: 'center', gap: 12}}>
         <ReactNative.Image style={b.icon} source={source} />
+        <Text>{label}</Text>
       </ReactNative.View>
     </Index.TouchableBorderless>
   );
