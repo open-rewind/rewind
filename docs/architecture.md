@@ -71,6 +71,8 @@ UI 服务提供根布局、页面和具名插槽注册。每个条目保存注�
 
 `Track.ref`中的 `sourceId`与 `trackId`共同标识歌曲，独立于插件版本、签名和临时播放地址。同名歌曲或不同来源的同 ID 歌曲不能合并。歌单保存身份与展示元数据，播放时交回对应音源解析；音源停用后引用仍然保留。[曲目类型](../packages/music/index.ts) · [歌单实现](../plugins/playlists/index.ts)
 
+公共音乐契约还定义队列模式与恢复快照、播放结束扩展、最近播放和本地歌单服务。`Track.catalogTrack`携带音源目录元数据，`MusicSource.catalog`可提供网易云或 QQ 音乐目录协议；界面调用当前注册的目录实例，账号会话与请求仍由音源管理。DTO 类型从 `@openrewind/music`导入，响应校验等运行时代码从 `@openrewind/music/catalog`导入并打入插件包。[目录契约](../packages/music/catalog.ts)
+
 本地音源通过 Android 媒体权限读取 MediaStore，以媒体记录 ID 定位歌曲。空查询返回音乐库，播放解析查询指定记录，不依靠每次扫描整库定位歌曲。停用或卸载音源不删除设备媒体文件。[本地音源](../plugins/local/index.ts) · [媒体查询](../android/app/src/main/kotlin/io/github/openrewind/RewindMediaStoreModule.kt)
 
 网易云与 QQ 音源在空查询时不联网。网易云提供可选账号页，扫码请求和轮询归该页面生命周期，取流携带平台会话并拒绝试听地址。QQ 当前使用访客身份，分页沿用服务返回的会话与游标。第三方响应先作为 `unknown`接收并校验，HTTP 与平台拒绝原因应保留。账号、会员和曲目授权由平台决定，客户端不内置账号 Cookie 或云凭据。[网易云](../plugins/netease/index.ts) · [账号页](../plugins/netease/account.tsx) · [QQ 音乐](../plugins/qqmusic/index.ts)

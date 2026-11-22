@@ -1,6 +1,8 @@
 // Copyright 2026 Sanjeever
 // SPDX-License-Identifier: GPL-3.0-only
 export type Dispose = () => void | Promise<void>;
+import type {SourceCatalog, CatalogTrackFields} from './catalog';
+export type * from './catalog';
 export interface TrackRef {
   readonly sourceId: string;
   readonly trackId: string;
@@ -12,6 +14,7 @@ export interface Track {
   readonly album?: string;
   readonly durationMs?: number;
   readonly artwork?: string;
+  readonly catalogTrack?: CatalogTrackFields;
 }
 export interface QueueEntry {
   readonly entryId: string;
@@ -20,12 +23,25 @@ export interface QueueEntry {
 export interface QueueSnapshot {
   readonly entries: readonly QueueEntry[];
   readonly currentId: string | null;
+  readonly mode: PlayMode;
+  readonly order: readonly string[];
+}
+export type PlayMode = 'list' | 'random' | 'circulate';
+export interface QueueRestore {
+  readonly tracks: readonly Track[];
+  readonly index: number;
+  readonly mode: PlayMode;
+  readonly order?: readonly number[];
 }
 export interface Queue {
   snapshot(): QueueSnapshot;
   subscribe(listener: () => void): Dispose;
   replace(tracks: readonly Track[], startIndex?: number): void;
   append(tracks: readonly Track[]): void;
+  insertNext(tracks: readonly Track[]): void;
+  clear(): void;
+  setMode(mode: PlayMode): void;
+  restore(queue: QueueRestore): void;
   select(entryId: string): void;
   remove(entryId: string): void;
   next(): boolean;
@@ -66,6 +82,7 @@ export interface AndroidPlaybackBridge {
 export interface MusicSource {
   readonly id: string;
   readonly name: string;
+  readonly catalog?: SourceCatalog;
   search(
     query: string,
     options: {signal: AbortSignal; cursor?: string},
@@ -115,12 +132,52 @@ export interface PlaybackSnapshot {
 export interface Playback {
   snapshot(): PlaybackSnapshot;
   subscribe(listener: () => void): Dispose;
+  onEnded(
+    handler: (entry: QueueEntry, options: {signal: AbortSignal}) => boolean | Promise<boolean>,
+  ): Dispose;
   playTrack(track: Track): Promise<void>;
   play(): Promise<void>;
+  prepare(positionMs?: number): Promise<void>;
+  stop(): Promise<void>;
   pause(): Promise<void>;
   seek(positionMs: number): Promise<void>;
   next(): Promise<void>;
   previous(): Promise<void>;
+}
+export interface HistoryEntry {
+  readonly track: Track;
+  readonly playedAt: number;
+}
+export interface PlaybackCheckpoint extends QueueRestore {
+  readonly positionMs: number;
+}
+export interface ListeningHistory {
+  snapshot(): readonly HistoryEntry[];
+  subscribe(listener: () => void): Dispose;
+  record(track: Track): Promise<void>;
+  remove(refs: readonly TrackRef[]): Promise<void>;
+  clear(): Promise<void>;
+  last(sourceId: string): Track | undefined;
+  checkpoint(): PlaybackCheckpoint | null;
+  saveProgress(positionMs?: number): Promise<void>;
+  restore(): Promise<void>;
+}
+export interface Playlist {
+  readonly id: string;
+  readonly title: string;
+  readonly artwork?: string;
+  readonly tracks: readonly Track[];
+}
+export interface PlaylistCollection {
+  snapshot(): readonly Playlist[];
+  subscribe(listener: () => void): Dispose;
+  create(title: string): Promise<void>;
+  replace(playlists: readonly (Omit<Playlist, 'id'> & {id?: string})[]): Promise<void>;
+  remove(id: string): Promise<void>;
+  add(id: string, track: Track): Promise<void>;
+  removeTrack(id: string, track: Track): Promise<void>;
+  canPlay(): boolean;
+  play(id: string, index: number): Promise<void>;
 }
 declare module 'cordis' {
   interface Context {
@@ -128,5 +185,7 @@ declare module 'cordis' {
     backends: Registry<PlaybackBackend>;
     queue: Queue;
     playback: Playback;
+    history: ListeningHistory;
+    playlists: PlaylistCollection;
   }
 }
