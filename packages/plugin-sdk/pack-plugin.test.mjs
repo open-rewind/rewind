@@ -88,6 +88,34 @@ test('打包拒绝旧接口清单和未公开的 RN 内部模块', async (t) => 
   await assert.rejects(buildPlugin(entry), /宿主未公开此共享模块/);
 });
 
+test('ESM 插件读取共享原生模块的默认与具名导出', async (t) => {
+  const directory = await fixture(t);
+  await writeFile(path.join(directory, 'package.json'), '{"type":"module"}');
+  const entry = path.join(directory, 'plugin.ts');
+  await writeFile(
+    entry,
+    declaration +
+      `
+    import createIconSet from 'react-native-vector-icons/lib/create-icon-set';
+    import WebView, {WebView as NamedView} from 'react-native-webview';
+    export function apply() { return [createIconSet(), WebView, NamedView]; }
+  `,
+  );
+  const {code} = await buildPlugin(entry);
+  const view = {};
+  const shared = {
+    'react-native-vector-icons/lib/create-icon-set': {__esModule: true, default: () => 'icon'},
+    'react-native-webview': {__esModule: true, default: view, WebView: view},
+  };
+  const module = {exports: {}};
+  new Function('require', 'module', 'exports', code)(
+    (name) => shared[name],
+    module,
+    module.exports,
+  );
+  assert.deepEqual(module.exports.apply(), ['icon', view, view]);
+});
+
 test('独立包降级块级绑定，保留导出、共享模块属性和循环闭包', async (t) => {
   const directory = await fixture(t);
   const entry = path.join(directory, 'plugin.ts');
@@ -147,6 +175,28 @@ test('独立包降级块级绑定，保留导出、共享模块属性和循环�
   assert.equal(result.shared[0], shared.first);
   assert.equal(result.shared[1], shared.second);
   assert.equal(module.exports.revision, 1);
+});
+
+test('降级 Hermes 不支持的异步生成器并保留迭代语义', async (t) => {
+  const directory = await fixture(t);
+  const entry = path.join(directory, 'plugin.ts');
+  await writeFile(
+    entry,
+    declaration +
+      `
+    async function* values() { yield await Promise.resolve(1); yield 2; }
+    export async function apply() {
+      const result = [];
+      for await (const value of values()) result.push(value);
+      return result;
+    }
+  `,
+  );
+  const {code} = await buildPlugin(entry);
+  assert.doesNotMatch(code, /async function\s*\*|for\s+await/);
+  const module = {exports: {}};
+  new Function('module', 'exports', code)(module, module.exports);
+  assert.deepEqual(await module.exports.apply(), [1, 2]);
 });
 
 test('构建目录输出可验签完整包并按 preinstall 声明选择默认插件', async (t) => {

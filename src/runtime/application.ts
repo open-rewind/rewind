@@ -11,6 +11,7 @@ import * as zod from 'zod';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import {PluginRuntime} from './PluginRuntime';
 import type {PluginRecord} from '@openrewind/core';
+import {nativeModules} from './nativeModules';
 
 interface NativePackages {
   catalog(): Promise<string>;
@@ -42,6 +43,7 @@ export function createRuntime() {
       restoreDefaults: () => native.restoreDefaults(),
     },
     {
+      ...nativeModules,
       react: React,
       'react/jsx-runtime': jsxRuntime,
       'react/jsx-dev-runtime': jsxDevRuntime,

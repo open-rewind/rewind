@@ -18,10 +18,26 @@ export const sharedModules = [
   'react/jsx-dev-runtime',
   'react-native',
   '@react-native-async-storage/async-storage',
+  '@react-native-clipboard/clipboard',
+  '@react-native-community/netinfo',
+  '@react-native-community/slider',
+  '@react-navigation/native',
+  '@react-navigation/native-stack',
+  'lottie-react-native',
+  'react-native-blob-util',
+  'react-native-image-crop-picker',
+  'react-native-linear-gradient',
+  'react-native-pager-view',
+  'react-native-safe-area-context',
+  'react-native-screens',
+  'react-native-vector-icons/lib/create-icon-set',
+  'react-native-video',
+  'react-native-webview',
   'cordis',
   '@openrewind/core',
   '@openrewind/music',
   'zod',
+  'zod/mini',
 ];
 
 export function validateManifest(manifest) {
@@ -53,8 +69,23 @@ export async function buildPlugin(entry) {
     platform: 'neutral',
     format: 'cjs',
     target: 'es2020',
+    supported: {'async-generator': false, 'for-await': false},
     jsx: 'automatic',
-    external: sharedModules,
+    plugins: [
+      {
+        name: 'shared-runtime',
+        setup(pluginBuild) {
+          pluginBuild.onResolve({filter: /^[^./]/}, ({path: module}) => {
+            if (sharedModules.includes(module)) return {path: module, external: true};
+            if (
+              module !== '@openrewind/music/catalog' &&
+              sharedModules.some((shared) => module.startsWith(shared + '/'))
+            )
+              throw new Error('宿主未公开此共享模块：' + module);
+          });
+        },
+      },
+    ],
     mainFields: ['react-native', 'browser', 'module', 'main'],
     conditions: ['react-native'],
     resolveExtensions: [
@@ -74,6 +105,7 @@ export async function buildPlugin(entry) {
     ],
     define: {'process.env.NODE_ENV': '"production"'},
     loader: {
+      '.js': 'jsx',
       '.png': 'dataurl',
       '.jpg': 'dataurl',
       '.jpeg': 'dataurl',
@@ -94,7 +126,25 @@ export async function buildPlugin(entry) {
     babelrc: false,
     configFile: false,
     sourceType: 'script',
-    plugins: [blockScoping],
+    plugins: [
+      ({types: t}) => ({
+        visitor: {
+          CallExpression({node}) {
+            // 共享表返回 ESM namespace，不能套用 Node 的 CJS default 规则。
+            const imported = node.arguments[0];
+            if (
+              t.isIdentifier(node.callee, {name: '__toESM'}) &&
+              t.isCallExpression(imported) &&
+              t.isIdentifier(imported.callee, {name: 'require'}) &&
+              t.isStringLiteral(imported.arguments[0]) &&
+              sharedModules.includes(imported.arguments[0].value)
+            )
+              node.arguments = [imported];
+          },
+        },
+      }),
+      blockScoping,
+    ],
   });
   return {manifest, code: transformed.code};
 }

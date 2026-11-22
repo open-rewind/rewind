@@ -130,6 +130,10 @@ val resource = encoded?.let { org.json.JSONObject(it) }
 
 ## 原生引擎验收
 
+宿主共享 React Navigation、原生堆栈、WebView、视频、图片选择、文件传输等已编译模块，完整列表见[模块表](../src/runtime/nativeModules.ts)。独立插件可打入其他纯 JS 依赖。打包器处理 `.js` 中的 JSX，并降级 Hermes 动态加载不支持的异步生成器和块级循环绑定；共享模块保留 ESM 默认导出语义。图片资源打包为 data URI 字符串，React Native 图片使用 `source={{uri: image}}`。
+
+官方媒体内核通过 `RewindAudioControls` 提供系统音量、均衡器、缓存、音频焦点和通知控制设置。默认缓存为 200 MiB，配置保存在 `openrewind.media-engine`。伴生 APK 的对应设置由其自身实现。[通用桥](../android/app/src/main/kotlin/io/github/openrewind/RewindAudioControlsModule.kt) · [原生能力回归](../android/app/src/androidTest/java/io/github/openrewind/NativeCapabilitiesTest.kt)
+
 在仓库根目录运行以下命令，为 ARM64 设备构建宿主、Android 仪器测试及独立 MIDI 引擎 APK。
 
 ```sh

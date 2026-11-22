@@ -77,4 +77,7 @@ dependencies {
     implementation('androidx.core:core-splashscreen:1.0.1')
     implementation('androidx.media3:media3-exoplayer:1.11.1')
     implementation('androidx.media3:media3-session:1.11.1')
+    implementation('androidx.media3:media3-database:1.11.1')
+    implementation('net.jthink:jaudiotagger:3.0.1')
+    implementation('com.hankcs:hanlp:portable-1.8.6')
 }
