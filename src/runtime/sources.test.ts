@@ -13,6 +13,8 @@ interface MediaRow {
 }
 const scan = jest.fn<() => Promise<{data: MediaRow[]}>>();
 const getAudio = jest.fn<(id: string) => Promise<{uri: string; mimeType: string}>>();
+const getArtWork = jest.fn<(id: string) => Promise<string>>();
+const deleteAudio = jest.fn<(id: string) => Promise<boolean>>();
 const check = jest.fn<() => Promise<boolean>>();
 const permission = jest.fn<() => Promise<string>>();
 const cookieGet = jest.fn<() => Promise<Record<string, {name: string; value: string}>>>();
@@ -28,7 +30,7 @@ jest.unstable_mockModule('axios', () => ({
 }));
 jest.unstable_mockModule('react-native', () => ({
   NativeModules: {
-    RNMediaStore: {getPlayList: scan, getAudio},
+    RNMediaStore: {getPlayList: scan, getAudio, getArtWork, deleteAudio},
     RewindCookies: {get: cookieGet, clear: cookieClear},
     RNCrypto: {weapi, eapi},
   },
@@ -59,6 +61,8 @@ beforeEach(() => {
   getAudio
     .mockReset()
     .mockResolvedValue({uri: 'content://media/external/audio/media/42', mimeType: 'audio/mpeg'});
+  getArtWork.mockReset().mockResolvedValue('file:///artwork.jpg');
+  deleteAudio.mockReset().mockResolvedValue(true);
   check.mockReset().mockResolvedValue(true);
   permission.mockReset().mockResolvedValue('denied');
   cookieGet.mockReset().mockResolvedValue({});
@@ -148,6 +152,21 @@ test('本地解析只查询指定记录，MP3 与 MIDI 路由到不同后端资�
   await expect(source.resolve('../42', {signal: signal()})).rejects.toThrow('本地曲目标识无效');
   expect(getAudio.mock.calls.map(([id]) => id)).toEqual(['42', '43', '404']);
   expect(scan).not.toHaveBeenCalled();
+});
+
+test('本地媒体操作随音源撤回，已持有的服务也无法再次删除文件', async () => {
+  const ctx = await runtime();
+  const fiber = ctx.use(local);
+  await fiber.await();
+  const library = ctx.localMedia;
+  expect(await library.artwork('7', {signal: signal()})).toBe('file:///artwork.jpg');
+  expect(getArtWork).toHaveBeenCalledWith('7');
+  await expect(library.remove('../42', {signal: signal()})).rejects.toThrow('本地曲目标识无效');
+  expect(await library.remove('42', {signal: signal()})).toBe(true);
+  await fiber.dispose();
+  expect(ctx.get('localMedia')).toBeUndefined();
+  await expect(library.remove('43', {signal: signal()})).rejects.toThrow('请求作用域已结束');
+  expect(deleteAudio.mock.calls).toEqual([['42']]);
 });
 
 test('网易源没有 UI 依赖，空查询不联网，分页与平台错误保持原义', async () => {

@@ -92,6 +92,10 @@ export interface MusicSource {
   }>;
   resolve(trackId: string, options: {signal: AbortSignal}): Promise<PlaybackResource>;
 }
+export interface LocalMediaLibrary {
+  artwork(albumId: string, options: {signal: AbortSignal}): Promise<string>;
+  remove(trackId: string, options: {signal: AbortSignal}): Promise<boolean>;
+}
 export interface SessionSnapshot {
   readonly status: 'ready' | 'playing' | 'paused' | 'ended' | 'error';
   readonly positionMs: number;
@@ -182,6 +186,7 @@ export interface PlaylistCollection {
 declare module 'cordis' {
   interface Context {
     sources: Registry<MusicSource>;
+    localMedia: LocalMediaLibrary;
     backends: Registry<PlaybackBackend>;
     queue: Queue;
     playback: Playback;

@@ -1,7 +1,7 @@
 import {NativeModules, PermissionsAndroid, Platform} from 'react-native';
 import {extractBasicInfo} from '../services/trackInfo';
 import type {TrackFields, TrackId} from '../services/track';
-import {getContext} from '../runtime';
+import {getConsumerSignal, getContext} from '../runtime';
 
 async function getPlayList(): Promise<{numbers: number; data: MediaTrack[]}> {
   const ctx = getContext();
@@ -37,11 +37,14 @@ export interface MediaTrack {
 }
 
 const native = NativeModules.RNMediaStore as {
-  getPlayList(): Promise<{numbers: number; data: MediaTrack[]}>;
-  getArtWork(id: string): Promise<string>;
   publish(path: string, name: string, mime: string, subdirectory: string): Promise<string>;
-  deleteAudio(id: string): Promise<boolean>;
 };
+
+function localMedia() {
+  const library = getContext().get('localMedia');
+  if (!library) throw new Error('本地音乐插件未启用');
+  return library;
+}
 
 async function writePermission() {
   if (Number(Platform.Version) > 28) return;
@@ -56,14 +59,13 @@ async function writePermission() {
 
 export default {
   getPlayList,
-  getArtWork: (id: TrackId) => native.getArtWork(String(id)),
+  getArtWork: (id: TrackId) => localMedia().artwork(String(id), {signal: getConsumerSignal()}),
   async publish(path: string, name: string, mime: string, subdirectory: string) {
     await writePermission();
     return native.publish(path, name, mime, subdirectory);
   },
-  async deleteAudio(id: TrackId) {
-    await writePermission();
-    return native.deleteAudio(String(id));
+  deleteAudio(id: TrackId) {
+    return localMedia().remove(String(id), {signal: getConsumerSignal()});
   },
   async attachLocalPath<T extends TrackFields>(tracks: T[]) {
     const {data} = await getPlayList();

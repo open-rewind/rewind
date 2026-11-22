@@ -85,7 +85,7 @@ UI 服务提供根布局、页面和具名插槽注册。每个条目保存注�
 
 目录调用方通过 `catalog.api.withSignal(signal)`绑定自身作用域。取消消费者会中止其请求并拒绝晚到结果，音源及其他消费者继续运行。默认界面在卸载根组件前取消该信号，并在停止后撤回计时器与反馈。
 
-本地音源通过 Android 媒体权限读取 MediaStore，以媒体记录 ID 定位歌曲。空查询返回音乐库，播放解析查询指定记录，不依靠每次扫描整库定位歌曲。停用或卸载音源不删除设备媒体文件。[本地音源](../plugins/local/index.ts) · [媒体查询](../android/app/src/main/kotlin/io/github/openrewind/RewindMediaStoreModule.kt)
+本地音源通过 Android 媒体权限读取 MediaStore，以媒体记录 ID 定位歌曲。空查询返回音乐库，播放解析查询指定记录，不依靠每次扫描整库定位歌曲。本地音源提供封面读取和媒体文件删除服务，停用后撤回这两项能力。停用或卸载音源不删除设备媒体文件。[本地音源](../plugins/local/index.ts) · [媒体查询](../android/app/src/main/kotlin/io/github/openrewind/RewindMediaStoreModule.kt)
 
 网易云与 QQ 音源在空查询时不联网。倒带插件提供账号界面，音源管理授权会话及目录请求。网易云使用扫码登录，QQ 音乐使用网页授权。确认后，界面必须等对应音源的 `acceptWebSession()` 成功，再保存头像、昵称等展示资料。网易云获取歌单按选定用户读取可访问的列表，授权仍由音源会话决定。QQ 音乐未授权时使用访客身份。界面账号存储不保存 Cookie。退出只清理对应平台会话，账号变更或音源撤回会取消旧请求并拒绝迟到结果。[网易云目录](../plugins/netease/catalog/index.ts) · [QQ 会话](../plugins/qqmusic/catalog/session.ts) · [请求作用域](../plugins/shared/requests.ts)
 

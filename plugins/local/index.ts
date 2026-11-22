@@ -1,9 +1,10 @@
 // Copyright 2026 Sanjeever
 // SPDX-License-Identifier: GPL-3.0-only
 import type {Context} from '@openrewind/core';
-import type {Track} from '@openrewind/music';
+import type {LocalMediaLibrary, Track} from '@openrewind/music';
 import {NativeModules, PermissionsAndroid, Platform} from 'react-native';
 import {scopeSource} from '../shared/source';
+import {createRequestScope} from '../shared/requests';
 
 export const manifest = {
   id: 'org.openrewind.local',
@@ -26,6 +27,8 @@ interface MediaTrack {
 const media = NativeModules.RNMediaStore as {
   getPlayList(): Promise<{data: MediaTrack[]}>;
   getAudio(id: string): Promise<{uri: string; mimeType: string}>;
+  getArtWork(albumId: string): Promise<string>;
+  deleteAudio(id: string): Promise<boolean>;
 };
 const midiTypes = new Set(['audio/midi', 'audio/x-midi', 'audio/sp-midi']);
 
@@ -43,7 +46,33 @@ async function permission(signal: AbortSignal) {
   signal.throwIfAborted();
 }
 
+async function writePermission(signal: AbortSignal) {
+  signal.throwIfAborted();
+  if (Number(Platform.Version) > 28) return;
+  const storage = PermissionsAndroid.PERMISSIONS.WRITE_EXTERNAL_STORAGE;
+  if (
+    !(await PermissionsAndroid.check(storage)) &&
+    (await PermissionsAndroid.request(storage)) !== PermissionsAndroid.RESULTS.GRANTED
+  )
+    throw new Error('需要媒体文件保存权限');
+  signal.throwIfAborted();
+}
+
 export function apply(ctx: Context) {
+  const requests = createRequestScope(ctx);
+  ctx.provide('localMedia', {
+    artwork(albumId, {signal}) {
+      return requests.run(() => media.getArtWork(albumId), signal);
+    },
+    remove(trackId, {signal}) {
+      return requests.run(async (operation) => {
+        if (!/^\d+$/.test(trackId)) throw new Error('本地曲目标识无效');
+        await writePermission(operation);
+        operation.throwIfAborted();
+        return media.deleteAudio(trackId);
+      }, signal);
+    },
+  } satisfies LocalMediaLibrary);
   ctx.sources.register(
     scopeSource(ctx, {
       id: manifest.id,
