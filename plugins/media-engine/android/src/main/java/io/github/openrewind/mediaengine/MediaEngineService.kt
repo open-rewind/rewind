@@ -108,8 +108,8 @@ class MediaEngineService : MediaSessionService() {
     private fun commands(session: MediaSession, controller: MediaSession.ControllerInfo): Player.Commands {
         val identity = controller.connectionHints.getString("openrewind.sessionId")
         if (identity != null) return if (controller.packageName == packageName && identity == owner)
-            session.player.availableCommands else Player.Commands.EMPTY
-        return MediaEngineSettings.notificationCommands(this, session.player.availableCommands)
+            MediaSession.ConnectionResult.DEFAULT_PLAYER_COMMANDS else Player.Commands.EMPTY
+        return MediaEngineSettings.notificationCommands(this, MediaSession.ConnectionResult.DEFAULT_PLAYER_COMMANDS)
     }
 
     private fun step(action: String) {
