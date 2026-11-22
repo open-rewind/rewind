@@ -78,6 +78,38 @@ test('原生返回同步现有实例，过期导航事件不能恢复弹出的�
   }
 });
 
+test('根布局重启以新首页实例开始，仍注册的扩展详情不会自动重开', async () => {
+  const ctx = new Context();
+  await ctx.use(uiPlugin);
+  await ctx.inject(['ui'], (owner) => {
+    owner.ui.registerPage({id: 'detail', title: '详情', location: 'hidden', component: () => null});
+  });
+  const createRoot = () =>
+    ctx.extend({pluginId: 'experience'}).inject(['ui'], (owner) => {
+      owner.ui.registerPage({id: 'home', title: '首页', component: () => null});
+      owner.ui.registerRoot(() => null);
+    });
+  let root = createRoot();
+  await root;
+  ctx.ui.navigate('detail', {trackId: 'first'});
+  const previous = ctx.ui.stack();
+  await root.dispose();
+  root = createRoot();
+  await root;
+  try {
+    expect(ctx.ui.pages().map(({id}) => id)).toContain('detail');
+    expect(ctx.ui.stack().map(({page}) => page.id)).toEqual(['home']);
+    expect(ctx.ui.stack()[0].key).not.toBe(previous[0].key);
+    expect(ctx.ui.syncStack(previous.map(({key}) => key))).toBe(false);
+    const home = ctx.ui.stack()[0];
+    ctx.ui.navigate('detail', {trackId: 'second'});
+    expect(ctx.ui.syncStack([home.key])).toBe(true);
+    expect(ctx.ui.stack()).toEqual([home]);
+  } finally {
+    await ctx.fiber.dispose();
+  }
+});
+
 test('撤回路由会清空它的整个实例栈，并等待前后台组件全部卸载', async () => {
   const ctx = new Context();
   await ctx.use(uiPlugin);

@@ -17,7 +17,7 @@
 
 [composition.json](../plugins/composition.json)定义 APK 随附的插件及首次预装范围。`preinstall: false` 的插件保留在「内置插件」目录，供用户安装。组合文件不定义插件角色或启动顺序；服务依赖由 Cordis 处理。官方插件和第三方插件使用相同的入口、接口和包格式。
 
-默认根布局由「倒带界面」插件提供，首页、抽屉、搜索、账号页和歌曲详情均位于该插件内。播放层通过可选的队列、播放与历史服务子作用域挂载。界面保留倒带交互，不拥有第二套播放器、队列或最近播放存储；本地歌单编辑调用歌单服务。`app-shell`、`library`、`player`作为可选界面插件随包提供，未默认安装。[默认界面入口](../plugins/rewind/index.tsx) · [播放层](../plugins/rewind/src/player/PlayerLayer.tsx) · [歌单适配](../plugins/rewind/src/storage/playlistFiles.ts)
+默认根布局由「倒带界面」插件提供，首页、抽屉、搜索、账号页和歌曲详情均位于该插件内。播放层通过队列与播放服务子作用域挂载，历史服务可选，停用历史后仍可控制播放。界面保留倒带交互，不拥有第二套播放器、队列或最近播放存储；本地歌单编辑调用歌单服务。`app-shell`、`library`、`player`作为可选界面插件随包提供，未默认安装。[默认界面入口](../plugins/rewind/index.tsx) · [播放层](../plugins/rewind/src/player/PlayerLayer.tsx) · [歌单适配](../plugins/rewind/src/storage/playlistFiles.ts)
 
 应用与测试使用严格 TypeScript/TSX，工程配置和工具脚本使用 ESM。Metro 和 React Native Gradle 插件打包宿主；[插件打包器](../packages/plugin-sdk/pack-plugin.mjs)用 TypeScript 读取静态清单、esbuild 生成完整模块，再用 Babel 转换块级绑定后签名为 `.orp` 包。转换覆盖插件源码和 esbuild 导出 getter，保持当前 Hermes 动态加载路径中的循环闭包语义。[打包回归](../packages/plugin-sdk/pack-plugin.test.mjs)
 
@@ -47,7 +47,7 @@ UI 服务提供根布局、页面和具名插槽注册。每个条目保存注�
 
 撤回条目时，UI 服务先更新注册表和导航，再等待已挂载实例解除绑定。`PluginView`通过 React layout effect 登记与解除挂载；同一条目并发撤回时共用卸载完成信号。因此，注册表删除或页面从列表消失都不能单独证明清理完成。React 卸载确认也不会等待任意异步 effect 清理；需要等待的网络、存储与原生资源释放仍须交给 Cordis 作用域管理。[注册与卸载确认](../plugins/ui/index.ts) · [真实 React 卸载回归](../src/runtime/ui.test.tsx)
 
-页面按 `order`、`id`排序，`location`区分菜单入口、设置入口与隐藏详情。`ui.navigate(id, params)`创建带独立键和参数的页面实例，`ui.stack()`保留返回位置。原生返回操作通过 `syncStack()`同步现有栈前缀；过期事件不能恢复已经撤回的实例。撤回页面注册会清除其全部栈实例，并等待前后台组件全部卸载。[页面栈回归](../src/runtime/navigation.test.tsx)
+页面按 `order`、`id`排序，`location`区分菜单入口、设置入口与隐藏详情。`ui.navigate(id, params)`创建带独立键和参数的页面实例，`ui.stack()`保留返回位置。原生返回操作通过 `syncStack()`同步现有栈前缀；过期事件不能恢复已经撤回的实例。撤回页面注册会清除其全部栈实例，并等待前后台组件全部卸载。根布局退出会清空导航会话，重新启用时从首页开始，其他插件的页面注册仍然保留。[页面栈回归](../src/runtime/navigation.test.tsx)
 
 倒带界面拥有自己的 React Navigation 容器和业务路由，第三方菜单入口加入抽屉，设置入口加入设置页。注册页面通过 `PluginView`挂载，并使用页面自己的上下文；原生导航栈按实例键同步撤回。插槽贡献在声明存在时可见；声明者退出会等待贡献组件卸载，贡献者自己的页面和其它能力仍按自身依赖运行。当前接口使用普通 React Native 组件和页面注册，不定义 JSON 页面描述语言。[导航适配](../plugins/rewind/src/navigation/PluginPages.tsx)
 
@@ -82,6 +82,8 @@ UI 服务提供根布局、页面和具名插槽注册。每个条目保存注�
 `Track.ref`中的 `sourceId`与 `trackId`共同标识歌曲，独立于插件版本、签名和临时播放地址。同名歌曲或不同来源的同 ID 歌曲不能合并。歌单保存身份与展示元数据，播放时交回对应音源解析；音源停用后引用仍然保留。[曲目类型](../packages/music/index.ts) · [歌单实现](../plugins/playlists/index.ts)
 
 公共音乐契约还定义队列模式与恢复快照、播放结束扩展、最近播放和本地歌单服务。`Track.catalogTrack`携带音源目录元数据，`MusicSource.catalog`可提供网易云或 QQ 音乐目录协议；界面调用当前注册的目录实例，账号会话与请求仍由音源管理。DTO 类型从 `@openrewind/music`导入，响应校验等运行时代码从 `@openrewind/music/catalog`导入并打入插件包。[目录契约](../packages/music/catalog.ts)
+
+目录调用方通过 `catalog.api.withSignal(signal)`绑定自身作用域。取消消费者会中止其请求并拒绝晚到结果，音源及其他消费者继续运行。默认界面在卸载根组件前取消该信号，并在停止后撤回计时器与反馈。
 
 本地音源通过 Android 媒体权限读取 MediaStore，以媒体记录 ID 定位歌曲。空查询返回音乐库，播放解析查询指定记录，不依靠每次扫描整库定位歌曲。停用或卸载音源不删除设备媒体文件。[本地音源](../plugins/local/index.ts) · [媒体查询](../android/app/src/main/kotlin/io/github/openrewind/RewindMediaStoreModule.kt)
 

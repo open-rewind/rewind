@@ -59,6 +59,8 @@ class UiService extends Service {
       this.changed();
       return async () => {
         this.state.root = undefined;
+        this.state.history = [];
+        this.state.initial = [];
         await this.removed(entry);
       };
     });
