@@ -1,0 +1,14 @@
+{
+  "name": "@openrewind/core",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "license": "GPL-3.0-only",
+  "exports": {
+    ".": "./index.ts"
+  },
+  "peerDependencies": {
+    "cordis": "4.0.0-rc.13",
+    "react": "19.3.0"
+  }
+}

@@ -1,0 +1,104 @@
+// Copyright 2026 Sanjeever
+// SPDX-License-Identifier: GPL-3.0-only
+export type Dispose = () => void | Promise<void>;
+export interface TrackRef {
+  readonly sourceId: string;
+  readonly trackId: string;
+}
+export interface Track {
+  readonly ref: TrackRef;
+  readonly title: string;
+  readonly artists: readonly string[];
+  readonly album?: string;
+  readonly durationMs?: number;
+  readonly artwork?: string;
+}
+export interface QueueEntry {
+  readonly entryId: string;
+  readonly track: Track;
+}
+export interface QueueSnapshot {
+  readonly entries: readonly QueueEntry[];
+  readonly currentId: string | null;
+}
+export interface Queue {
+  snapshot(): QueueSnapshot;
+  subscribe(listener: () => void): Dispose;
+  replace(tracks: readonly Track[], startIndex?: number): void;
+  append(tracks: readonly Track[]): void;
+  select(entryId: string): void;
+  remove(entryId: string): void;
+  next(): boolean;
+  previous(): boolean;
+}
+export interface PlaybackResource {
+  readonly kind: string;
+  readonly payload: unknown;
+}
+export interface MusicSource {
+  readonly id: string;
+  readonly name: string;
+  search(
+    query: string,
+    options: {signal: AbortSignal; cursor?: string},
+  ): Promise<{
+    tracks: readonly Track[];
+    cursor?: string;
+  }>;
+  resolve(trackId: string, options: {signal: AbortSignal}): Promise<PlaybackResource>;
+}
+export interface SessionSnapshot {
+  readonly status: 'ready' | 'playing' | 'paused' | 'ended' | 'error';
+  readonly positionMs: number;
+  readonly durationMs?: number;
+  readonly error?: string;
+}
+export interface PlaybackSession {
+  snapshot(): SessionSnapshot;
+  subscribe(listener: () => void): Dispose;
+  play(): void | Promise<void>;
+  pause(): void | Promise<void>;
+  seek(positionMs: number): void | Promise<void>;
+  dispose(): void | Promise<void>;
+}
+export interface PlaybackBackend {
+  readonly id: string;
+  readonly name: string;
+  supports(kind: string): boolean;
+  prepare(
+    resource: PlaybackResource,
+    options: {signal: AbortSignal; track: Track},
+  ): Promise<PlaybackSession>;
+}
+export interface Registry<T extends {readonly id: string}> {
+  register(value: T): Dispose;
+  list(): readonly T[];
+  get(id: string): T | undefined;
+  subscribe(listener: () => void): Dispose;
+}
+export interface PlaybackSnapshot {
+  readonly status: 'idle' | 'loading' | 'playing' | 'paused' | 'ended' | 'unavailable' | 'error';
+  readonly entry: QueueEntry | null;
+  readonly positionMs: number;
+  readonly durationMs?: number;
+  readonly backendId?: string;
+  readonly error?: string;
+}
+export interface Playback {
+  snapshot(): PlaybackSnapshot;
+  subscribe(listener: () => void): Dispose;
+  playTrack(track: Track): Promise<void>;
+  play(): Promise<void>;
+  pause(): Promise<void>;
+  seek(positionMs: number): Promise<void>;
+  next(): Promise<void>;
+  previous(): Promise<void>;
+}
+declare module 'cordis' {
+  interface Context {
+    sources: Registry<MusicSource>;
+    backends: Registry<PlaybackBackend>;
+    queue: Queue;
+    playback: Playback;
+  }
+}

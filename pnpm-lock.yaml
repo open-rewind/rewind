@@ -11,6 +11,12 @@ importers:
       '@babel/runtime':
         specifier: 7.28.4
         version: 7.28.4
+      '@openrewind/core':
+        specifier: workspace:*
+        version: link:packages/core
+      '@openrewind/music':
+        specifier: workspace:*
+        version: link:packages/music
       '@react-native-async-storage/async-storage':
         specifier: 3.1.1
         version: 3.1.1(react-native@0.88.1(@babel/core@7.26.10)(@react-native-community/cli@20.2.0(typescript@5.9.3))(@react-native/metro-config@0.88.1(@babel/core@7.26.10))(@types/react@19.3.0)(react@19.3.0))(react@19.3.0)
@@ -126,6 +132,9 @@ importers:
       '@babel/plugin-transform-class-static-block':
         specifier: 7.29.7
         version: 7.29.7(@babel/core@7.26.10)
+      '@babel/plugin-transform-export-namespace-from':
+        specifier: 7.29.15
+        version: 7.29.15(@babel/core@7.26.10)
       '@jest/globals':
         specifier: 29.7.0
         version: 29.7.0
@@ -198,6 +207,21 @@ importers:
       typescript:
         specifier: 5.9.3
         version: 5.9.3
+
+  packages/core:
+    dependencies:
+      cordis:
+        specifier: 4.0.0-rc.13
+        version: 4.0.0-rc.13
+      react:
+        specifier: 19.3.0
+        version: 19.3.0
+
+  packages/music:
+    dependencies:
+      '@openrewind/core':
+        specifier: workspace:*
+        version: link:../core
 
   packages/plugin-sdk:
     dependencies:
@@ -483,6 +507,12 @@ packages:
 
   '@babel/plugin-transform-destructuring@7.29.7':
     resolution: {integrity: sha512-iPX8aD6H9zV5s7ZsqTdNocPN/MGQ5sSMnElKrktxjJRMnB2jN/1p2+R7GkfD6CAYoVFqy5A4XnSIUeGgJzIWpg==}
+    engines: {node: '>=6.9.0'}
+    peerDependencies:
+      '@babel/core': ^7.0.0-0
+
+  '@babel/plugin-transform-export-namespace-from@7.29.15':
+    resolution: {integrity: sha512-wUo8dEPcDN/gO5/ZoNLDcAFqbJ//idBuMpprfa7NAZ6+Y3PRShTNLcgnKnBAW6vnEDMHiPDwDi62mM90qz7mcQ==}
     engines: {node: '>=6.9.0'}
     peerDependencies:
       '@babel/core': ^7.0.0-0
@@ -3891,6 +3921,11 @@ snapshots:
       '@babel/traverse': 7.29.10
     transitivePeerDependencies:
       - supports-color
+
+  '@babel/plugin-transform-export-namespace-from@7.29.15(@babel/core@7.26.10)':
+    dependencies:
+      '@babel/core': 7.26.10
+      '@babel/helper-plugin-utils': 7.29.7
 
   '@babel/plugin-transform-flow-strip-types@7.29.7(@babel/core@7.26.10)':
     dependencies:
