@@ -14,6 +14,7 @@ import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
 import androidx.media3.session.MediaSession
 import androidx.media3.session.MediaSessionService
 import androidx.media3.session.SessionCommand
+import androidx.media3.session.SessionCommands
 import com.google.common.util.concurrent.Futures
 import com.google.common.util.concurrent.ListenableFuture
 
@@ -46,7 +47,15 @@ class MidiService : MediaSessionService() {
         session = MediaSession.Builder(this, controls).setCallback(object : MediaSession.Callback {
             override fun onConnect(session: MediaSession, controller: MediaSession.ControllerInfo): MediaSession.ConnectionResult {
                 if (controller.packageName != host) return super.onConnect(session,controller)
-                controller.connectionHints.getString("openrewind.sessionId")?.let { owner = it }
+                controller.connectionHints.getString("openrewind.sessionId")?.let { nextOwner ->
+                    owner = nextOwner
+                    // 旧连接的断开可能晚到；先撤回其命令，系统通知控制器不携带会话标识。
+                    for (previous in session.connectedControllers) {
+                        val previousOwner = previous.connectionHints.getString("openrewind.sessionId")
+                        if (previous.packageName == host && previousOwner != null && previousOwner != nextOwner)
+                            session.setAvailableCommands(previous, SessionCommands.EMPTY, Player.Commands.EMPTY)
+                    }
+                }
                 return MediaSession.ConnectionResult.AcceptedResultBuilder(session,controller)
                     .setAvailablePlayerCommands(MediaSession.ConnectionResult.DEFAULT_PLAYER_COMMANDS)
                     .setSessionExtras(Bundle().apply { putBoolean("io.github.openrewind.engine.fileReference", true) })
