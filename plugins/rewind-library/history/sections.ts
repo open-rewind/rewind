@@ -1,7 +1,7 @@
 import * as ReactNative from 'react-native';
-import providers from '../../services/providers';
-import type {Provider} from '../../services/providers';
-import locales from '../../locales/index';
+import providers from '../../rewind/src/services/providers';
+import type {Provider} from '../../rewind/src/services/providers';
+import locales from '../../rewind/src/locales/index';
 export const sections = Object.keys(providers) as Provider[];
 export const sectionTitleMap = {
   netEase: locales.NETEASE_MUSIC,

@@ -1,11 +1,11 @@
-import Text from './../components/Text';
+import Text from '../../rewind/src/components/Text';
 import * as React from 'react';
 import * as ReactNative from 'react-native';
 import reactNativeImageCropPicker from 'react-native-image-crop-picker';
-import * as components from '../components/index';
-import icons from '../theme/icons';
-import locales from '../locales/index';
-import * as files from '../storage/files';
+import * as components from '../../rewind/src/components/index';
+import icons from '../../rewind/src/theme/icons';
+import locales from '../../rewind/src/locales/index';
+import * as files from '../../rewind/src/storage/files';
 class CreatePlaylist extends React.PureComponent<
   {showModal: boolean; closeModal(): void; createPL(playlist: {title: string; img: string}): void},
   {coverImg: string; coverTitle: string}

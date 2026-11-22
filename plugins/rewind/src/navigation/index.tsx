@@ -6,10 +6,7 @@ import {navigationRef} from '../utils/universalNavigator';
 import Home from '../screens/Home';
 import Skin from '../screens/Skin';
 import About from '../screens/About';
-import SearchPage from '../screens/SearchPage';
 import Settings from '../screens/Settings';
-import MusicHistory from '../screens/MusicHistory';
-import CustomPlaylist from '../screens/CustomPlaylist';
 import NeteaseLogin from '../screens/NeteaseLogin';
 import QQMusicLogin from '../screens/QQMusicLogin';
 import InitialLogin from '../screens/InitialLogin';
@@ -84,14 +81,9 @@ export default function Navigation({
         />
         <Stack.Screen name="Skin" component={Skin} />
         <Stack.Screen name="About" component={About} />
-        <Stack.Screen name="SearchPage" component={SearchPage} />
         <Stack.Screen name="Settings">
           {({navigation}) => <Settings navigation={navigation} />}
         </Stack.Screen>
-        <Stack.Screen name="MusicHistory">
-          {({navigation}) => <MusicHistory navigation={navigation} />}
-        </Stack.Screen>
-        <Stack.Screen name="CustomPlaylist" component={CustomPlaylist} />
         <Stack.Screen name="NeteaseLogin" component={NeteaseLogin} />
         <Stack.Screen name="QQMusicLogin" component={QQMusicLogin} />
         <Stack.Screen name="InitialLogin" component={InitialLogin} />

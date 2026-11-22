@@ -5,18 +5,20 @@ const document = {
 };
 const save = jest.fn<(value: unknown) => Promise<void>>(async () => {});
 const toast = jest.fn();
-jest.unstable_mockModule('../../storage/playlistFiles', () => ({
+jest.unstable_mockModule('../rewind/src/storage/playlistFiles', () => ({
   default: {getPlaylist: async () => document, toPlaylist: save},
 }));
-jest.unstable_mockModule('../../components/Text', () => ({default: undefined}));
-jest.unstable_mockModule('../../components/Pager', () => ({default: undefined}));
-jest.unstable_mockModule('../../components/index', () => ({}));
-jest.unstable_mockModule('../../components/Scrolling', () => ({}));
-jest.unstable_mockModule('../playlists/PlaylistTabs', () => ({default: undefined}));
-jest.unstable_mockModule('../../modals/CreatePlaylist', () => ({default: undefined}));
-jest.unstable_mockModule('../../native/toast', () => ({toast}));
-jest.unstable_mockModule('../../theme/constants', () => ({}));
-jest.unstable_mockModule('../../locales/index', () => ({default: {}}));
+jest.unstable_mockModule('../rewind/src/components/Text', () => ({default: undefined}));
+jest.unstable_mockModule('../rewind/src/components/Pager', () => ({default: undefined}));
+jest.unstable_mockModule('../rewind/src/components/index', () => ({}));
+jest.unstable_mockModule('../rewind/src/components/Scrolling', () => ({}));
+jest.unstable_mockModule('../rewind/src/features/playlists/PlaylistTabs', () => ({
+  default: undefined,
+}));
+jest.unstable_mockModule('../playlists/rewind/CreatePlaylist', () => ({default: undefined}));
+jest.unstable_mockModule('../rewind/src/native/toast', () => ({toast}));
+jest.unstable_mockModule('../rewind/src/theme/constants', () => ({}));
+jest.unstable_mockModule('../rewind/src/locales/index', () => ({default: {}}));
 jest.unstable_mockModule('react-native', () => ({
   Animated: {Value: class {}},
   StyleSheet: {create: <T>(value: T) => value},
@@ -29,7 +31,6 @@ test('创建与删除本地歌单保留文档未知字段，写入失败不改�
     qqMusic: [],
     navigation: {goBack() {}, navigate() {}},
     Playlist() {},
-    onProviderChange() {},
     onRefresh: async () => {},
   });
   page.setState = (update) => {

@@ -1,8 +1,6 @@
 // Copyright 2026 Sanjeever
 // SPDX-License-Identifier: GPL-3.0-only
 import {useEffect, useSyncExternalStore} from 'react';
-import {useNavigation} from '@react-navigation/native';
-import type {NativeStackNavigationProp} from '@react-navigation/native-stack';
 import {PluginView, type Context} from '@openrewind/core';
 import {navigationRef} from '../utils/universalNavigator';
 import Home from '../screens/Home';
@@ -13,8 +11,7 @@ import PageContainer from '../components/PageContainer';
 export const homePageId = 'rewind.home';
 
 export function HomePage() {
-  const navigation = useNavigation<NativeStackNavigationProp<AppRoutes, 'Home'>>();
-  return <Home navigation={navigation} route={{key: 'rewind.home', name: 'Home'}} />;
+  return <Home />;
 }
 
 export function PluginPage({route, navigation}: ScreenProps<'PluginPage'>) {

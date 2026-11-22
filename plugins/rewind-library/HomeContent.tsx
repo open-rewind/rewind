@@ -1,37 +1,37 @@
-import {togglePersonalRadio} from '../../player/commands';
-import log from '../../services/logger';
-import locales from '../../locales';
-import {toast} from '../../native/toast';
-import Pager from '../../components/Pager';
-import * as appStorage from '../../storage/index';
+import {togglePersonalRadio} from '../rewind/src/player/commands';
+import log from '../rewind/src/services/logger';
+import locales from '../rewind/src/locales';
+import {toast} from '../rewind/src/native/toast';
+import Pager from '../rewind/src/components/Pager';
+import * as appStorage from '../rewind/src/storage/index';
 import * as React from 'react';
 import * as ReactNative from 'react-native';
-import FadingEdge from '../../components/FadingEdge';
-import * as Index from '../../components/index';
-import providers from '../../services/providers';
-import * as defaults from '../../settings/defaults';
-import * as constants from '../../theme/constants';
-import names from '../../events/names';
-import pagesModule from '../../settings/pages';
-import keysModule from '../../storage/keys';
-import * as services from '../../services/index';
-import * as events from '../../events/index';
-import * as utils from '../../utils/index';
-import playlists from '../../storage/playlists';
-import users from '../../storage/users';
+import FadingEdge from '../rewind/src/components/FadingEdge';
+import * as Index from '../rewind/src/components/index';
+import providers from '../rewind/src/services/providers';
+import * as defaults from '../rewind/src/settings/defaults';
+import * as constants from '../rewind/src/theme/constants';
+import names from '../rewind/src/events/names';
+import pagesModule from '../rewind/src/settings/pages';
+import keysModule from '../rewind/src/storage/keys';
+import * as services from '../rewind/src/services/index';
+import * as events from '../rewind/src/events/index';
+import * as utils from '../rewind/src/utils/index';
+import playlists from '../rewind/src/storage/playlists';
+import users from '../rewind/src/storage/users';
 import Playlists from './Playlists';
 import PlaylistHeader from './PlaylistHeader';
 import _netinfo from '@react-native-community/netinfo';
-import type {Navigation} from '../../navigation/types';
-import type {Provider, OnlineProvider} from '../../services/providers';
-import type {TrackId} from '../../services/track';
-import type {Accounts, Playlist} from '../../storage/models';
-import type {Subscription} from '../../events/Emitter';
+import type {Navigation} from '../rewind/src/navigation/types';
+import type {Provider, OnlineProvider} from '../rewind/src/services/providers';
+import type {TrackId} from '../rewind/src/services/track';
+import type {Accounts, Playlist} from '../rewind/src/storage/models';
+import type {Subscription} from '../rewind/src/events/Emitter';
 import type {OpenPlaylist} from './Playlists';
-import type {LargeList} from '../../components/Scrolling';
-import {errorMessage} from '../../utils/types';
-import {isPlatformEnabled} from '../account/platforms';
-import {getContext} from '../../runtime';
+import type {LargeList} from '../rewind/src/components/Scrolling';
+import {errorMessage} from '../rewind/src/utils/types';
+import {isPlatformEnabled} from '../rewind/src/features/account/platforms';
+import {getContext} from '../rewind/src/runtime';
 interface State {
   quickPage: number;
   netEase: Playlist[];
@@ -43,10 +43,7 @@ interface State {
   pagesOrder: typeof pagesModule.pages;
   apisOrder: typeof pagesModule.apis;
 }
-class Home extends React.PureComponent<
-  {navigation: Navigation; onProviderChange(api: OnlineProvider): void},
-  State
-> {
+class Home extends React.PureComponent<{navigation: Navigation}, State> {
   active = false;
   loginTimer?: ReturnType<typeof setTimeout>;
   loginedListener?: Subscription;
@@ -322,7 +319,7 @@ class Home extends React.PureComponent<
     const ctx = getContext();
     const pagesOrder = this.state.pagesOrder.filter(({page}) => {
       if (page === 'localMusic') return ctx.ui.pages().some(({id}) => id === 'LocalMusic');
-      if (page === 'history') return !!ctx.get('history');
+      if (page === 'history') return ctx.ui.pages().some(({id}) => id === 'MusicHistory');
       if (page === 'favs') return isPlatformEnabled('netEase') || isPlatformEnabled('qqMusic');
       if (page === 'privateFM') return isPlatformEnabled('netEase') && !!ctx.get('playback');
       return isPlatformEnabled('netEase');
@@ -491,7 +488,6 @@ class Home extends React.PureComponent<
             qqMusic={qqMusic}
             Playlist={this.Playlist}
             onRefresh={this.loadPlaylistById}
-            onProviderChange={this.props.onProviderChange}
           />
         </FadingEdge>
       </ReactNative.View>

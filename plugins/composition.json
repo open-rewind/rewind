@@ -12,6 +12,8 @@
   {"id": "org.openrewind.history", "source": "history/index.ts"},
   {"id": "org.openrewind.rewind", "source": "rewind/index.tsx"},
   {"id": "org.openrewind.rewind-player", "source": "rewind-player/index.tsx"},
+  {"id": "org.openrewind.rewind-library", "source": "rewind-library/index.tsx"},
+  {"id": "org.openrewind.search", "source": "search/index.ts"},
   {"id": "org.openrewind.playlists", "source": "playlists/index.ts"},
   {"id": "org.openrewind.plugin-manager", "source": "plugin-manager/index.tsx"},
   {"id": "org.openrewind.local", "source": "local/index.ts"},

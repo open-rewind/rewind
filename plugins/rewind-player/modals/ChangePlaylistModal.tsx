@@ -13,7 +13,7 @@ import * as utils from '../../rewind/src/utils/index';
 import '../../rewind/src/utils/types';
 import * as trackInfo from '../../rewind/src/services/trackInfo';
 import users from '../../rewind/src/storage/users';
-import CustomPlaylistHeader from '../../rewind/src/features/playlists/CustomPlaylistHeader';
+import CustomPlaylistHeader from '../../playlists/rewind/CustomPlaylistHeader';
 import PlaylistChoice from '../../rewind/src/features/playlists/PlaylistChoice';
 import {formatPlaylist} from '../../rewind/src/services/playlistInfo';
 import {errorMessage} from '../../rewind/src/utils/types';

@@ -56,10 +56,9 @@ jest.unstable_mockModule('../../../plugins/rewind/src/components/FadingEdge', ()
 jest.unstable_mockModule('../../../plugins/rewind/src/components/Scrolling', () => ({
   SpringScrollView: Host,
 }));
-jest.unstable_mockModule(
-  '../../../plugins/rewind/src/features/playlists/CustomPlaylistHeader',
-  () => ({default: Host}),
-);
+jest.unstable_mockModule('../../../plugins/playlists/rewind/CustomPlaylistHeader', () => ({
+  default: Host,
+}));
 jest.unstable_mockModule('../../../plugins/rewind/src/features/playlists/PlaylistChoice', () => ({
   default: Host,
 }));

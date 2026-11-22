@@ -1,5 +1,6 @@
-import React, {useState} from 'react';
+import React, {useState, useSyncExternalStore} from 'react';
 import {Modal, Pressable, View} from 'react-native';
+import {PluginView} from '@openrewind/core';
 import {useSafeAreaInsets} from 'react-native-safe-area-context';
 import {TouchableBorderless, Icon} from '../components';
 import {DEVICE_WIDTH} from '../theme/constants';
@@ -7,27 +8,32 @@ import icons from '../theme/icons';
 import devMenu from '../native/devMenu';
 import {isDebug} from '../native/info';
 import Drawer from '../features/home/Drawer';
-import HomeContent from '../features/home/HomeContent';
-import type {ScreenProps, Navigation, NavigateArgs} from '../navigation/types';
-import type {OnlineProvider} from '../services/providers';
+import type {Navigation, NavigateArgs} from '../navigation/types';
 import {ReducedMotionContext} from '../theme/motion';
+import {getContext} from '../runtime';
 
-export default function Home({navigation}: ScreenProps<'Home'>) {
+export default function Home() {
+  const ctx = getContext();
+  useSyncExternalStore(
+    (listener) => ctx.ui.subscribe(listener),
+    () => ctx.ui.getRevision(),
+  );
   const reducedMotion = React.useContext(ReducedMotionContext);
   const {top} = useSafeAreaInsets();
   const [drawerOpen, setDrawerOpen] = useState(false);
-  const [api, setApi] = useState<OnlineProvider>('netEase');
   const drawerNavigation: Navigation = {
-    ...navigation,
+    goBack: () => void ctx.ui.back(),
     navigate(...args: NavigateArgs) {
       setDrawerOpen(false);
-      navigation.navigate(...args);
+      ctx.rewindUi.navigate(...args);
     },
   };
   return (
     <>
       <View style={{flex: 1, backgroundColor: '#000'}}>
-        <HomeContent navigation={navigation} onProviderChange={setApi} />
+        {ctx.ui.entries('rewind.home').map((entry) => (
+          <PluginView key={entry.id} entry={entry} />
+        ))}
         <TouchableBorderless
           accessibilityLabel="菜单"
           onPress={() => setDrawerOpen(true)}
@@ -38,13 +44,15 @@ export default function Home({navigation}: ScreenProps<'Home'>) {
         >
           <Icon name={icons.MENU} color="#fff" />
         </TouchableBorderless>
-        <TouchableBorderless
-          accessibilityLabel="搜索"
-          onPress={() => navigation.navigate('SearchPage', {api})}
-          style={{position: 'absolute', top, right: 10}}
-        >
-          <Icon name={icons.MAGNIFY} color="#fff" />
-        </TouchableBorderless>
+        {ctx.ui.pages().some(({id}) => id === 'SearchPage') && (
+          <TouchableBorderless
+            accessibilityLabel="搜索"
+            onPress={() => ctx.ui.navigate('SearchPage')}
+            style={{position: 'absolute', top, right: 10}}
+          >
+            <Icon name={icons.MAGNIFY} color="#fff" />
+          </TouchableBorderless>
+        )}
       </View>
       <Modal
         visible={drawerOpen}

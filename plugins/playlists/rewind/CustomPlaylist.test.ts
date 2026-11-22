@@ -1,5 +1,5 @@
 import {jest} from '@jest/globals';
-import type {TrackFields} from '../services/track';
+import type {TrackFields} from '../../rewind/src/services/track';
 const tracks: TrackFields[] = [
   {id: 1, api: 'netEase', name: '网易'},
   {id: 1, api: 'qqMusic', name: 'QQ'},
@@ -7,7 +7,7 @@ const tracks: TrackFields[] = [
 ];
 const document = {playlists: [{title: '混合', tracks}], legacy: '保留'};
 const saved: unknown[] = [];
-jest.unstable_mockModule('../storage/playlistFiles', () => ({
+jest.unstable_mockModule('../../rewind/src/storage/playlistFiles', () => ({
   default: {
     getPlaylist: async () => document,
     toPlaylist: async (value: unknown) => {
@@ -15,16 +15,18 @@ jest.unstable_mockModule('../storage/playlistFiles', () => ({
     },
   },
 }));
-jest.unstable_mockModule('../native/toast', () => ({toast() {}}));
-jest.unstable_mockModule('../components/Text', () => ({default: undefined}));
-jest.unstable_mockModule('../components/index', () => ({}));
-jest.unstable_mockModule('../features/tracks/SongRow', () => ({default: undefined}));
-jest.unstable_mockModule('../features/playlists/PlaylistForeground', () => ({default: undefined}));
-jest.unstable_mockModule('../components/Scrolling', () => ({}));
-jest.unstable_mockModule('../modals/index', () => ({}));
-jest.unstable_mockModule('../theme/constants', () => ({DEVICE_WIDTH: 400}));
-jest.unstable_mockModule('../locales/index', () => ({default: {}}));
-jest.unstable_mockModule('../utils/index', () => ({}));
+jest.unstable_mockModule('../../rewind/src/native/toast', () => ({toast() {}}));
+jest.unstable_mockModule('../../rewind/src/components/Text', () => ({default: undefined}));
+jest.unstable_mockModule('../../rewind/src/components/index', () => ({}));
+jest.unstable_mockModule('../../rewind/src/features/tracks/SongRow', () => ({default: undefined}));
+jest.unstable_mockModule('../../rewind/src/features/playlists/PlaylistForeground', () => ({
+  default: undefined,
+}));
+jest.unstable_mockModule('../../rewind/src/components/Scrolling', () => ({}));
+jest.unstable_mockModule('../../rewind/src/modals/index', () => ({}));
+jest.unstable_mockModule('../../rewind/src/theme/constants', () => ({DEVICE_WIDTH: 400}));
+jest.unstable_mockModule('../../rewind/src/locales/index', () => ({default: {}}));
+jest.unstable_mockModule('../../rewind/src/utils/index', () => ({}));
 jest.unstable_mockModule('react-native', () => ({
   Animated: {Value: class {}},
   StyleSheet: {create: <T>(value: T) => value},

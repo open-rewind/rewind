@@ -64,7 +64,7 @@ jest.unstable_mockModule('../../plugins/rewind/src/native/language', () => ({
 const {default: NowPlayingModal} =
   await import('../../plugins/rewind-player/modals/NowPlayingModal');
 const {default: HistorySelection} =
-  await import('../../plugins/rewind/src/features/library/HistorySelection');
+  await import('../../plugins/rewind-library/history/HistorySelection');
 
 test('队列过滤后仍按队列条目选中/删除重复歌曲，详情使用该行来源', async () => {
   const ctx = new Context();

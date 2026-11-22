@@ -168,4 +168,8 @@ export async function apply(ctx: Context) {
     );
     scope.ui.registerSlot('detail.actions', {id: 'playlists.add', component: AddToPlaylist});
   });
+  ctx.inject(['rewindUi', 'sources'], async (scope) => {
+    const {registerPlaylistViews} = await import('./rewind/view');
+    registerPlaylistViews(scope);
+  });
 }

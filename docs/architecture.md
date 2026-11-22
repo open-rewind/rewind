@@ -17,7 +17,7 @@
 
 [composition.json](../plugins/composition.json)定义 APK 随附的插件及首次预装范围。`preinstall: false` 的插件保留在「内置插件」目录，供用户安装。组合文件不定义插件角色或启动顺序；服务依赖由 Cordis 处理。官方插件和第三方插件使用相同的入口、接口和包格式。
 
-「倒带界面」提供默认根布局和导航。「倒带播放器界面」注册播放层和歌曲操作弹层。播放层通过队列与播放服务子作用域挂载，历史服务可选，停用历史后仍可控制播放。本地歌单编辑调用歌单服务。`app-shell`、`library`、`player`作为可选界面插件随包提供，未默认安装。[默认界面入口](../plugins/rewind/index.tsx) · [播放器界面](../plugins/rewind-player/index.tsx) · [歌单适配](../plugins/rewind/src/storage/playlistFiles.ts)
+「倒带界面」提供默认根布局和导航。「倒带音乐库」注册首页内容和最近播放，「聚合搜索」注册搜索页。「倒带播放器界面」注册播放层和歌曲操作弹层，播放层在队列与播放服务可用时挂载。历史服务可选，停用后仍可控制播放。「本地歌单」注册歌单页并持久保存歌单。`app-shell`、`library`、`player`作为可选界面插件随包提供，未默认安装。[默认界面](../plugins/rewind/index.tsx) · [音乐库](../plugins/rewind-library/index.tsx) · [播放器界面](../plugins/rewind-player/index.tsx) · [本地歌单](../plugins/playlists/index.ts)
 
 应用与测试使用严格 TypeScript/TSX，工程配置和工具脚本使用 ESM。Metro 和 React Native Gradle 插件打包宿主；[插件打包器](../packages/plugin-sdk/pack-plugin.mjs)用 TypeScript 读取静态清单、esbuild 生成完整模块，再用 Babel 转换块级绑定后签名为 `.orp` 包。转换覆盖插件源码和 esbuild 导出 getter，保持当前 Hermes 动态加载路径中的循环闭包语义。[打包回归](../packages/plugin-sdk/pack-plugin.test.mjs)
 
@@ -91,7 +91,7 @@ UI 服务提供根布局、页面和具名插槽注册。每个条目保存注�
 
 第三方响应先作为 `unknown`接收并校验，HTTP 与平台拒绝原因应保留。网易云取流拒绝试听地址；账号、会员和整曲授权由平台决定，客户端不内置账号 Cookie 或云凭据。评论、歌词和平台歌单由相应目录能力提供；默认界面还会用本地曲目信息尝试匹配在线歌词。通用音源只需实现搜索与资源解析，不必模拟网易云或 QQ 音乐目录。[音源契约](../packages/music/index.ts) · [歌词匹配](../plugins/rewind-player/player/lyrics.ts)
 
-默认搜索选择「全部」，一次查询所有已启用音源的歌曲，按来源分组展示。各来源独立维护加载、错误与分页游标，单个来源失败不抹除其它结果；同名歌曲保持各自来源身份。切换来源、提交新关键词或页面退出后，旧请求不能覆盖当前结果。分页沿用来源返回的游标，不能根据已显示条数猜测页码。选择网易云或 QQ 音乐时，还可使用各自的歌手、专辑、歌单和 MV 搜索。列表播放与加入队列调用同一队列和播放服务。[搜索入口](../plugins/rewind/src/screens/SearchPage.tsx) · [聚合请求](../plugins/rewind/src/features/search/AggregateSearch.ts) · [音源回归](../src/runtime/sources.test.ts)
+默认搜索选择「全部」，一次查询所有已启用音源的歌曲，按来源分组展示。各来源独立维护加载、错误与分页游标，单个来源失败不抹除其它结果；同名歌曲保持各自来源身份。切换来源、提交新关键词或页面退出后，旧请求不能覆盖当前结果。分页沿用来源返回的游标，不能根据已显示条数猜测页码。选择网易云或 QQ 音乐时，还可使用各自的歌手、专辑、歌单和 MV 搜索。列表播放与加入队列调用同一队列和播放服务。[搜索入口](../plugins/search/SearchPage.tsx) · [聚合请求](../plugins/search/results/AggregateSearch.ts) · [音源回归](../src/runtime/sources.test.ts)
 
 ## 安装与数据保护
 

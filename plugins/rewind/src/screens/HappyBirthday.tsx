@@ -13,7 +13,7 @@ class HappyBirthday extends React.PureComponent<
     living: null,
   };
   onCake = () => {
-    this.props.navigation.navigate('SearchPage', {
+    utils.universalNavigator.navigate('SearchPage', {
       text: '生日快乐',
     });
   };

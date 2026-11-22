@@ -1,23 +1,23 @@
-import Text from '../../components/Text';
-import Pager from '../../components/Pager';
+import Text from '../rewind/src/components/Text';
+import Pager from '../rewind/src/components/Pager';
 import * as immer from 'immer';
 import * as React from 'react';
 import * as ReactNative from 'react-native';
-import * as reactNativeLargelist from '../../components/Scrolling';
-import * as components from '../../components/index';
-import PlaylistTabs from '../playlists/PlaylistTabs';
-import * as constants from '../../theme/constants';
-import icons from '../../theme/icons';
-import locales from '../../locales/index';
-import playlistFiles from '../../storage/playlistFiles';
-import CreatePlaylist from '../../modals/CreatePlaylist';
-import netease from '../../../assets/images/netease.png';
-import qqmusic from '../../../assets/images/qqmusic.png';
-import {toast} from '../../native/toast';
-import {errorMessage} from '../../utils/types';
-import type {OnlineProvider} from '../../services/providers';
-import type {Navigation} from '../../navigation/types';
-import type {Playlist, CustomPlaylist} from '../../storage/models';
+import * as reactNativeLargelist from '../rewind/src/components/Scrolling';
+import * as components from '../rewind/src/components/index';
+import PlaylistTabs from '../rewind/src/features/playlists/PlaylistTabs';
+import * as constants from '../rewind/src/theme/constants';
+import icons from '../rewind/src/theme/icons';
+import locales from '../rewind/src/locales/index';
+import playlistFiles from '../rewind/src/storage/playlistFiles';
+import CreatePlaylist from '../playlists/rewind/CreatePlaylist';
+import netease from '../rewind/assets/images/netease.png';
+import qqmusic from '../rewind/assets/images/qqmusic.png';
+import {toast} from '../rewind/src/native/toast';
+import {errorMessage} from '../rewind/src/utils/types';
+import type {OnlineProvider} from '../rewind/src/services/providers';
+import type {Navigation} from '../rewind/src/navigation/types';
+import type {Playlist, CustomPlaylist} from '../rewind/src/storage/models';
 export type PlaylistTab = 'custom' | OnlineProvider;
 export type OpenPlaylist = (
   ...args:
@@ -30,7 +30,6 @@ interface Props {
   qqMusic: Playlist[];
   navigation: Navigation;
   Playlist: OpenPlaylist;
-  onProviderChange(api: OnlineProvider): void;
   onRefresh(api: OnlineProvider, list?: reactNativeLargelist.LargeList<Playlist>): Promise<void>;
 }
 const b = {
@@ -452,8 +451,6 @@ class Playlists extends React.PureComponent<
             ref: this.pager,
             onPageSelected: ({nativeEvent}) => {
               this.setState({page: nativeEvent.position});
-              const api = this.props.apisOrder[nativeEvent.position];
-              if (api && api !== 'custom') this.props.onProviderChange(api);
             },
           },
           this.renderPagerContent(),

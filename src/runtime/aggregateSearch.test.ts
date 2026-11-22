@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 import {expect, jest, test} from '@jest/globals';
 import type {MusicSource, Track} from '@openrewind/music';
-import {AggregateSearch} from '../../plugins/rewind/src/features/search/AggregateSearch';
+import {AggregateSearch} from '../../plugins/search/results/AggregateSearch';
 
 const tick = () => new Promise((resolve) => setTimeout(resolve, 0));
 const track = (sourceId: string, trackId = '1'): Track => ({

@@ -1,4 +1,4 @@
-import locales from '../../locales/index';
+import locales from '../../rewind/src/locales/index';
 export const SECTION_NAMES = {
   songs: locales.ARTIST_SONGS,
   albums: locales.ARTIST_ALBUM,

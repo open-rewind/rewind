@@ -1,8 +1,8 @@
 import 'react';
-import * as components from '../../components/index';
+import * as components from '../rewind/src/components/index';
 import {View} from 'react-native';
-import Text from '../../components/Text';
-import type {IconProps} from '../../components/Icon';
+import Text from '../rewind/src/components/Text';
+import type {IconProps} from '../rewind/src/components/Icon';
 const IComponent = function ({
   icon,
   title,

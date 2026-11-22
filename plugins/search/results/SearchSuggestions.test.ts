@@ -1,7 +1,7 @@
 import {jest} from '@jest/globals';
 import assert from 'node:assert/strict';
-import type {OnlineProvider} from '../../services/providers';
-import type {SearchHistoryEntry} from '../../storage/models';
+import type {OnlineProvider} from '../../rewind/src/services/providers';
+import type {SearchHistoryEntry} from '../../rewind/src/storage/models';
 async function suggestions(
   storage: {load(): Promise<SearchHistoryEntry[]>; remove(): Promise<void>} = {
     load: async () => [],
@@ -34,23 +34,23 @@ async function suggestions(
       Object.assign(callback, {
         cancel() {},
       }),
-    '../../components/FadingEdge': {},
-    '../../components/Scrolling': {
+    '../../rewind/src/components/FadingEdge': {},
+    '../../rewind/src/components/Scrolling': {
       SpringScrollView: undefined,
     },
-    '../../components': {
+    '../../rewind/src/components': {
       Icon: undefined,
     },
-    '../../components/Text': {},
-    '../../theme/constants': {
+    '../../rewind/src/components/Text': {},
+    '../../rewind/src/theme/constants': {
       STATUS_BAR_HEIGHT: undefined,
     },
-    '../../theme/icons': {},
-    '../../storage': {
+    '../../rewind/src/theme/icons': {},
+    '../../rewind/src/storage': {
       storage,
     },
-    '../../storage/keys': {},
-    '../../services': {
+    '../../rewind/src/storage/keys': {},
+    '../../rewind/src/services': {
       Netease: {
         search_suggest: () => request('netEase'),
       },

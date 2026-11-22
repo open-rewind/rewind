@@ -5,7 +5,7 @@ import ParallaxList from '../components/ParallaxList';
 import providers from '../services/providers';
 import * as constants from '../theme/constants';
 import icons from '../theme/icons';
-import PlaylistSearchResults from '../features/search/PlaylistSearchResults';
+import PlaylistSearchResults from '../../../search/results/PlaylistSearchResults';
 import * as services from '../services/index';
 import PlaylistFilters from '../features/playlists/PlaylistFilters';
 import type {Playlist} from '../storage/models';
