@@ -8,6 +8,7 @@ import {Context} from '@openrewind/core';
 import type {NeteaseCatalog, QQMusicCatalog} from '@openrewind/music';
 import * as music from '../../../music-services';
 import {bindContext} from '../runtime';
+import {createRequestScope, type RequestScope} from '../../../shared/requests';
 Object.assign(globalThis, {IS_REACT_ACT_ENVIRONMENT: true});
 const Host = ({children}: {children?: React.ReactNode}) =>
   React.createElement('View', {}, children);
@@ -115,6 +116,18 @@ beforeEach(async () => {
     .use({
       inject: ['sources'],
       apply(owner: Context) {
+        const qqCatalog = (scope: RequestScope): QQMusicCatalog =>
+          scope.guard({
+            withSignal: (signal: AbortSignal) => qqCatalog(scope.withSignal(signal)),
+            getSession: async () => ({
+              musicId: '2',
+              musicKey: 'key',
+              cookies: 'session=test',
+              token: 1,
+              loginType: 2,
+            }),
+            like: qqLike,
+          }) as unknown as QQMusicCatalog;
         owner.sources.register({
           id: 'org.openrewind.netease',
           name: 'Netease',
@@ -129,16 +142,7 @@ beforeEach(async () => {
           name: 'QQ',
           catalog: {
             kind: 'qqmusic',
-            api: {
-              getSession: async () => ({
-                musicId: '2',
-                musicKey: 'key',
-                cookies: 'session=test',
-                token: 1,
-                loginType: 2,
-              }),
-              like: qqLike,
-            } as unknown as QQMusicCatalog,
+            api: qqCatalog(createRequestScope(owner)),
           },
           search: async () => ({tracks: []}),
           resolve: async () => {

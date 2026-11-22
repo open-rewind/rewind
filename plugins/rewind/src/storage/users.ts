@@ -13,9 +13,9 @@ import type {
 } from './models';
 import type {defaultSettings} from '../settings/defaults';
 
-async function read<T extends object>(key: string): Promise<T | null> {
+async function read<T extends object>(key: string, owner = storage): Promise<T | null> {
   try {
-    const value: unknown = await storage.load<unknown>({key});
+    const value: unknown = await owner.load<unknown>({key});
     if (!value || typeof value !== 'object') throw new Error('存储数据格式无效：' + key);
     return value as T;
   } catch (error) {
@@ -24,18 +24,20 @@ async function read<T extends object>(key: string): Promise<T | null> {
   }
 }
 
-let writes = Promise.resolve();
+const writes = new WeakMap<typeof storage, Promise<void>>();
 function saveProvider(key: string, api: Provider, data: unknown) {
+  const owner = storage;
   const write = async () => {
     const current: Partial<Record<Provider, unknown>> = {
-      ...(await read<Partial<Record<Provider, unknown>>>(key)),
+      ...(await read<Partial<Record<Provider, unknown>>>(key, owner)),
     };
     if (data === undefined) delete current[api];
     else current[api] = data;
-    await storage.save({key, data: current});
+    await owner.save({key, data: current});
   };
-  writes = writes.then(write, write);
-  return writes;
+  const result = (writes.get(owner) ?? Promise.resolve()).then(write, write);
+  writes.set(owner, result);
+  return result;
 }
 
 export default {
@@ -64,23 +66,25 @@ export default {
     saveProvider(keys.playlist, api, playlists),
   saveUserLikeList: (list: TrackId[], api: Provider) => saveProvider(keys.likelist, api, list),
   async saveNeteasePlayListCache(id: TrackId, name: string, tracks: TrackFields[]) {
-    const stored = await read<PlaylistCache[]>(keys.netEasePlaylistCache);
+    const owner = storage;
+    const stored = await read<PlaylistCache[]>(keys.netEasePlaylistCache, owner);
     if (stored !== null && !Array.isArray(stored)) throw new Error('歌单缓存格式无效');
     const entries = stored === null ? [] : stored.filter((item) => item.id !== id);
     if (entries.length > 64) entries.splice(0, 32);
     entries.push({tracks, name, id});
-    return storage.save({key: keys.netEasePlaylistCache, data: entries});
+    return owner.save({key: keys.netEasePlaylistCache, data: entries});
   },
   async removeNetEasePlaylistCache(id?: TrackId) {
+    const owner = storage;
     if (!id) {
-      const playlists = await read<ProviderPlaylists>(keys.playlist);
+      const playlists = await read<ProviderPlaylists>(keys.playlist, owner);
       if (!playlists?.netEase?.length) return;
       id = playlists.netEase[0].id;
     }
-    const entries = await read<PlaylistCache[]>(keys.netEasePlaylistCache);
+    const entries = await read<PlaylistCache[]>(keys.netEasePlaylistCache, owner);
     if (entries === null) return;
     if (!Array.isArray(entries)) throw new Error('歌单缓存格式无效');
-    return storage.save({
+    return owner.save({
       key: keys.netEasePlaylistCache,
       data: entries.filter((item) => item.id !== id),
     });

@@ -18,9 +18,11 @@ export async function initializeStorage(ctx: Context) {
     return result;
   };
   const backend = {
-    getItem(key: string) {
+    async getItem(key: string) {
       check();
-      return ctx.storage.get<string | null>(key, null);
+      const value = await ctx.storage.get<string | null>(key, null);
+      check();
+      return value;
     },
     setItem: (key: string, value: string) => write(() => ctx.storage.set(key, value)),
     removeItem: (key: string) => write(() => ctx.storage.delete(key)),
