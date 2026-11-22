@@ -1,79 +1,55 @@
-import * as constants from '../../../shared/rewind-ui/theme/constants';
-import * as React from 'react';
-import * as ReactNative from 'react-native';
-import * as Scrolling from '../../../shared/rewind-ui/components/Scrolling';
-import * as Index from '../../../shared/rewind-ui/components/index';
-import Text from '../../../shared/rewind-ui/components/Text';
-import locales from '../../../shared/rewind-ui/locales/index';
+import React from 'react';
+import {ScrollView, StyleSheet} from 'react-native';
+import AccountRow from '../../../shared/catalog-ui/AccountRow';
+import {PageContainer} from '../../../shared/rewind-ui/components';
+import {emitter} from '../../../shared/rewind-ui/events';
+import names from '../../../shared/rewind-ui/events/names';
+import locales from '../../../shared/rewind-ui/locales';
 import type {ScreenProps} from '../../../shared/rewind-ui/navigation/types';
 import {getContext} from '../../../shared/rewind-ui/runtime';
-class InitialLogin extends React.Component<ScreenProps<'InitialLogin'>> {
-  unsubscribe?: () => void;
+
+export default class InitialLogin extends React.Component<ScreenProps<'InitialLogin'>> {
+  stops: (() => unknown)[] = [];
+
   componentDidMount() {
-    this.unsubscribe = getContext().ui.subscribe(() => this.forceUpdate());
+    const {ui, catalogAccounts} = getContext();
+    const refresh = () => this.forceUpdate();
+    this.stops = [
+      ui.subscribe(refresh),
+      catalogAccounts.subscribe(refresh),
+      emitter.addListener(names.UserLogined, refresh).remove,
+    ];
   }
+
   componentWillUnmount() {
-    this.unsubscribe?.();
+    for (const stop of this.stops) stop();
   }
+
   render() {
-    const {ui} = getContext();
+    const {ui, catalogAccounts} = getContext();
+    const accounts = catalogAccounts.list();
     return (
-      <Index.PageContainer
-        title={locales.LOG_IN}
-        goBack={() => {
-          return this.props.navigation.goBack();
-        }}
-        headerStyle={{
-          marginBottom: 30,
-        }}
-      >
-        <Scrolling.SpringScrollView>
-          <ReactNative.View style={b.con}>
-            {ui.pages('account').map((page) =>
-              React.createElement(p, {
-                key: page.id,
-                label: page.title,
-                source: page.image ? {uri: page.image} : undefined,
-                onPress: () => ui.navigate(page.id),
-              }),
-            )}
-          </ReactNative.View>
-        </Scrolling.SpringScrollView>
-      </Index.PageContainer>
+      <PageContainer title={locales.MANAGE_ACCOUNTS} goBack={this.props.navigation.goBack}>
+        <ScrollView contentContainerStyle={styles.content}>
+          {ui.pages('account').map((page) => {
+            const profile = accounts.find(({page: id}) => id === page.id)?.snapshot().profile;
+            const user = profile?.nickname || profile?.userId;
+            return (
+              <AccountRow
+                key={page.id}
+                title={page.title}
+                detail={user ? `${locales.PLAYLIST_USER} · ${user}` : undefined}
+                image={page.image ? {uri: page.image} : undefined}
+                onPress={() => ui.navigate(page.id)}
+              />
+            );
+          })}
+        </ScrollView>
+      </PageContainer>
     );
   }
 }
-const p = function ({
-  onPress,
-  source,
-  label,
-}: {
-  onPress(): void;
-  source?: ReactNative.ImageSourcePropType;
-  label: string;
-}) {
-  return (
-    <Index.TouchableBorderless accessibilityLabel={label} onPress={onPress} style={b.iconCon}>
-      <ReactNative.View style={{alignItems: 'center', gap: 12}}>
-        {source && <ReactNative.Image style={b.icon} source={source} />}
-        <Text>{label}</Text>
-      </ReactNative.View>
-    </Index.TouchableBorderless>
-  );
-};
-const b = ReactNative.StyleSheet.create({
-  con: {
-    height: constants.DEVICE_HEIGHT - (40 + constants.STATUS_BAR_HEIGHT),
-    width: constants.DEVICE_WIDTH,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  iconCon: {
-    marginBottom: 100,
-  },
-  icon: {
-    height: 35,
-    width: 35,
-  },
+
+const styles = StyleSheet.create({
+  content: {padding: 16, gap: 8},
 });
-export default InitialLogin;

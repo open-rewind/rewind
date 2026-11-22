@@ -1,4 +1,6 @@
 const zhCN = {
+  MANAGE_ACCOUNTS: '账号管理',
+  PLAYLIST_USER: '歌单用户',
   ABOUT: '关于',
   CLOSE_ACCOUNT_DIALOG: '关闭',
   FETCHING_PLAYLIST: '正在获取歌单…',

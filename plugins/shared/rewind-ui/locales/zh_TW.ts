@@ -1,5 +1,7 @@
 import type {Locale} from './zh_CN';
 export default {
+  MANAGE_ACCOUNTS: '帳號管理',
+  PLAYLIST_USER: '歌單使用者',
   CLOSE_ACCOUNT_DIALOG: '關閉',
   FETCHING_PLAYLIST: '正在取得歌單…',
   QR_LOADING: '正在取得 QR Code',

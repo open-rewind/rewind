@@ -1,5 +1,7 @@
 import type {Locale} from './zh_CN';
 export default {
+  MANAGE_ACCOUNTS: 'Music accounts',
+  PLAYLIST_USER: 'Playlist owner',
   CLOSE_ACCOUNT_DIALOG: 'Close',
   FETCHING_PLAYLIST: 'Fetching playlists…',
   QR_LOADING: 'Loading QR code…',
