@@ -2,6 +2,7 @@ package io.github.openrewind
 
 import android.content.ContentUris
 import android.content.ContentValues
+import android.content.Context
 import android.app.Activity
 import android.app.RecoverableSecurityException
 import android.content.Intent
@@ -16,7 +17,20 @@ import com.facebook.react.bridge.ReactContextBaseJavaModule
 import com.facebook.react.bridge.ReactMethod
 import java.util.concurrent.Executors
 import java.io.File
+import java.io.FileNotFoundException
 import com.facebook.react.bridge.BaseActivityEventListener
+
+internal data class AudioRecord(val uri: android.net.Uri, val mimeType: String)
+
+internal fun readAudio(context: Context, id: String): AudioRecord {
+    val recordId = requireNotNull(id.toLongOrNull()?.takeIf { it > 0 }) { "本地曲目标识无效" }
+    val uri = ContentUris.withAppendedId(MediaStore.Audio.Media.EXTERNAL_CONTENT_URI, recordId)
+    val mime = context.contentResolver.query(uri, arrayOf(MediaStore.MediaColumns.MIME_TYPE), null, null, null)?.use { cursor ->
+        if (!cursor.moveToFirst()) throw FileNotFoundException("本地音乐已不存在")
+        requireNotNull(cursor.getString(0)?.takeIf { it.isNotBlank() }) { "本地音乐缺少媒体类型" }
+    } ?: throw FileNotFoundException("媒体库未返回该曲目")
+    return AudioRecord(uri, mime)
+}
 
 class RewindMediaStoreModule(private val context: ReactApplicationContext) : ReactContextBaseJavaModule(context) {
     private val executor = Executors.newSingleThreadExecutor()
@@ -64,6 +78,21 @@ class RewindMediaStoreModule(private val context: ReactApplicationContext) : Rea
                 promise.resolve(result)
             } catch (error: Exception) {
                 promise.reject("E_MEDIA_SCAN", "扫描本地音乐失败", error)
+            }
+        }
+    }
+
+    @ReactMethod
+    fun getAudio(id: String, promise: Promise) {
+        executor.execute {
+            try {
+                val audio = readAudio(context, id)
+                promise.resolve(Arguments.createMap().apply {
+                    putString("uri", audio.uri.toString())
+                    putString("mimeType", audio.mimeType)
+                })
+            } catch (error: Exception) {
+                promise.reject("E_MEDIA_LOOKUP", "读取本地音乐失败：${error.message}", error)
             }
         }
     }
