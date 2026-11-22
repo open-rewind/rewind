@@ -91,11 +91,19 @@ test('PluginView 的真实 React 卸载提交完成后，页面 Cordis 作用域
 test('官方布局向页面传递拥有者上下文，撤回页面和布局会完成实际组件卸载', async () => {
   const ctx = new Context();
   await ctx.use(uiPlugin);
-  const page = ctx.extend({pluginId: 'feature'}).inject(['ui'], (owner) => {
+  await ctx.use((provider) => {
+    provider.provide('pageData', '页面服务');
+  });
+  const page = ctx.extend({pluginId: 'feature'}).inject(['ui', 'pageData'], (owner) => {
     owner.ui.registerPage({
       id: 'feature',
       title: '功能',
-      component: ({ctx: context}) => createElement('Text', {testID: 'owner'}, context.pluginId),
+      component: ({ctx: context}) =>
+        createElement(
+          'Text',
+          {testID: 'owner'},
+          context.pluginId + '/' + (context as Context & {pageData: string}).pageData,
+        ),
     });
   });
   await page;
@@ -105,7 +113,7 @@ test('官方布局向页面传递拥有者上下文，撤回页面和布局会�
   await act(async () => {
     tree = renderer.create(<Root ctx={ctx} />);
   });
-  expect(tree.root.findByProps({testID: 'owner'}).props.children).toBe('feature');
+  expect(tree.root.findByProps({testID: 'owner'}).props.children).toBe('feature/页面服务');
   let stopping!: Promise<void>;
   await act(async () => {
     stopping = page.dispose();

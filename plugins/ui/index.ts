@@ -49,7 +49,7 @@ class UiService extends Service {
     await release?.promise;
   }
   registerRoot(component: PluginComponent) {
-    const entry = {id: this.ctx.pluginId, component, ctx: this.ctx};
+    const entry = {id: this.ctx.pluginId, component, ctx: this.ctx.fiber.ctx};
     return this.ctx.effect(() => {
       if (this.state.root) throw new Error('已有活动应用布局');
       this.state.root = entry;
@@ -61,7 +61,7 @@ class UiService extends Service {
     });
   }
   registerPage(page: Omit<PageEntry, 'ctx'>) {
-    const entry = {...page, ctx: this.ctx};
+    const entry = {...page, ctx: this.ctx.fiber.ctx};
     return this.ctx.effect(() => {
       if (this.state.pages.has(entry.id)) throw new Error('页面标识重复：' + entry.id);
       this.state.pages.set(entry.id, entry);
@@ -88,7 +88,7 @@ class UiService extends Service {
     });
   }
   registerSlot(slot: string, view: Omit<ViewEntry, 'ctx'>) {
-    const entry = {...view, ctx: this.ctx};
+    const entry = {...view, ctx: this.ctx.fiber.ctx};
     return this.ctx.effect(() => {
       let entries = this.state.slots.get(slot);
       if (!entries) this.state.slots.set(slot, (entries = new Map()));
