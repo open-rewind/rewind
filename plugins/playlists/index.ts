@@ -1,7 +1,8 @@
 // Copyright 2026 Sanjeever
 // SPDX-License-Identifier: GPL-3.0-only
 import {Context, Service, type PluginManifest} from '@openrewind/core';
-import type {Track} from '@openrewind/music';
+import type {Track, Playlist, PlaylistCollection} from '@openrewind/music';
+export type {Playlist, PlaylistCollection} from '@openrewind/music';
 import {AddToPlaylist, PlaylistsPage} from './view';
 
 export const manifest = {
@@ -12,29 +13,6 @@ export const manifest = {
 } satisfies PluginManifest;
 export const name = 'playlists';
 export const inject = ['ui', 'storage'];
-
-export interface Playlist {
-  readonly id: string;
-  readonly title: string;
-  readonly tracks: readonly Track[];
-}
-
-export interface PlaylistCollection {
-  snapshot(): readonly Playlist[];
-  subscribe(listener: () => void): () => void;
-  create(title: string): Promise<void>;
-  remove(id: string): Promise<void>;
-  add(id: string, track: Track): Promise<void>;
-  removeTrack(id: string, track: Track): Promise<void>;
-  canPlay(): boolean;
-  play(id: string, index: number): Promise<void>;
-}
-
-declare module 'cordis' {
-  interface Context {
-    playlists: PlaylistCollection;
-  }
-}
 
 function sameTrack(left: Track, right: Track) {
   return left.ref.sourceId === right.ref.sourceId && left.ref.trackId === right.ref.trackId;
@@ -136,6 +114,20 @@ class LocalPlaylists extends Service implements PlaylistCollection {
     return this.update((value) => value.filter((playlist) => playlist.id !== id));
   }
 
+  replace(playlists: readonly (Omit<Playlist, 'id'> & {id?: string})[]) {
+    return this.update(() => {
+      const ids = new Set<string>();
+      return playlists.map((playlist) => {
+        const title = playlist.title.trim();
+        if (!title) throw new Error('请输入歌单名称');
+        const id = playlist.id ?? `${Date.now()}-${++this.data.sequence}`;
+        if (ids.has(id)) throw new Error('歌单标识重复');
+        ids.add(id);
+        return {...playlist, id, title, tracks: [...playlist.tracks]};
+      });
+    });
+  }
+
   add(id: string, track: Track) {
     return this.update((value) => {
       if (!value.some((playlist) => playlist.id === id)) throw new Error('歌单不存在');
@@ -161,7 +153,12 @@ class LocalPlaylists extends Service implements PlaylistCollection {
 export async function apply(ctx: Context) {
   const initial = await ctx.storage.get<readonly Playlist[]>('playlists', []);
   const playlists = new LocalPlaylists(ctx, initial);
-  ctx.ui.registerPage({id: 'playlists', title: '歌单', component: PlaylistsPage});
+  ctx.ui.registerPage({
+    id: 'playlists',
+    title: '歌单',
+    location: 'hidden',
+    component: PlaylistsPage,
+  });
   ctx.inject(['playback', 'queue'], (scope) => {
     scope.effect(() =>
       playlists.connectPlayback(async (tracks, index) => {

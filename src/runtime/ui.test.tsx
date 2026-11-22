@@ -220,3 +220,88 @@ test('停用歌单插件会等待已接受的持久化写入', async () => {
   expect(stopped).toBe(true);
   await ctx.fiber.dispose();
 });
+
+test('批量替换保留既有歌单ID，为新歌单生成独立ID并持久化跨来源引用', async () => {
+  const writes: {owner: string; value: readonly Playlist[]}[] = [];
+  const {ctx} = await playlistRuntime(async (owner, value) => {
+    writes.push({owner, value: JSON.parse(JSON.stringify(value))});
+  });
+  await ctx.playlists.create('原歌单');
+  const originalId = ctx.playlists.snapshot()[0].id;
+  const mixed = [
+    {
+      ref: {sourceId: 'org.openrewind.netease', trackId: '1'},
+      title: '网易',
+      artists: ['歌手'],
+      catalogTrack: {id: 1, name: '网易'},
+    },
+    {ref: {sourceId: 'org.openrewind.qqmusic', trackId: '1'}, title: 'QQ', artists: ['歌手']},
+    {ref: {sourceId: 'third.party', trackId: 'opaque:1'}, title: '第三方', artists: []},
+  ];
+  const input = [
+    {id: originalId, title: ' 更新后 ', artwork: 'https://example.org/cover', tracks: mixed},
+    {title: '新歌单一', tracks: []},
+    {title: '新歌单二', tracks: []},
+  ];
+  await ctx.extend({pluginId: 'rewind-ui'}).playlists.replace(input);
+  const snapshot = ctx.playlists.snapshot();
+  expect(snapshot.map(({title}) => title)).toEqual(['更新后', '新歌单一', '新歌单二']);
+  expect(snapshot[0]).toMatchObject({
+    id: originalId,
+    artwork: 'https://example.org/cover',
+    tracks: mixed,
+  });
+  expect(new Set(snapshot.map(({id}) => id)).size).toBe(3);
+  expect(snapshot.every(({id}) => typeof id === 'string' && id.length > 0)).toBe(true);
+  expect(snapshot[0].tracks).not.toBe(mixed);
+  expect(input[0].title).toBe(' 更新后 ');
+  expect(input[1]).not.toHaveProperty('id');
+  expect(writes.at(-1)).toEqual({owner: 'org.openrewind.playlists', value: snapshot});
+  expect(writes.at(-1)?.value[0].tracks.map(({ref}) => ref)).toEqual(mixed.map(({ref}) => ref));
+  await ctx.fiber.dispose();
+});
+
+test('批量替换重复ID在写入前失败，既有快照与订阅保持不变', async () => {
+  const write = jest.fn(async (_owner: string, _value: readonly Playlist[]) => {});
+  const {ctx} = await playlistRuntime(write);
+  await ctx.playlists.replace([{id: 'original', title: '原歌单', tracks: []}]);
+  const snapshot = ctx.playlists.snapshot();
+  const changed = jest.fn();
+  const unsubscribe = ctx.playlists.subscribe(changed);
+  await expect(
+    ctx.playlists.replace([
+      {id: 'duplicate', title: '一', tracks: []},
+      {id: 'duplicate', title: '二', tracks: []},
+    ]),
+  ).rejects.toThrow('歌单标识重复');
+  expect(ctx.playlists.snapshot()).toBe(snapshot);
+  expect(write).toHaveBeenCalledTimes(1);
+  expect(changed).not.toHaveBeenCalled();
+  unsubscribe();
+  await ctx.fiber.dispose();
+});
+
+test('批量替换写入失败保留旧快照，下次替换写入成功才发布', async () => {
+  const writing = deferred<void>();
+  let count = 0;
+  const {ctx} = await playlistRuntime(async () => {
+    if (++count === 2) await writing.promise;
+  });
+  await ctx.playlists.replace([{id: 'original', title: '原歌单', tracks: []}]);
+  const snapshot = ctx.playlists.snapshot();
+  const changed = jest.fn();
+  ctx.playlists.subscribe(changed);
+  const failed = ctx.playlists.replace([{id: 'changed', title: '未写入', tracks: []}]);
+  const rejected = expect(failed).rejects.toThrow('磁盘不可写');
+  await new Promise<void>((resolve) => setTimeout(resolve, 0));
+  expect(ctx.playlists.snapshot()).toBe(snapshot);
+  expect(changed).not.toHaveBeenCalled();
+  writing.reject(new Error('磁盘不可写'));
+  await rejected;
+  expect(ctx.playlists.snapshot()).toBe(snapshot);
+  expect(changed).not.toHaveBeenCalled();
+  await ctx.playlists.replace([{id: 'original', title: '重试成功', tracks: []}]);
+  expect(ctx.playlists.snapshot()).toEqual([{id: 'original', title: '重试成功', tracks: []}]);
+  expect(changed).toHaveBeenCalledTimes(1);
+  await ctx.fiber.dispose();
+});

@@ -20,6 +20,8 @@ interface MediaTrack {
   singer: string;
   album: string;
   duration: number;
+  albumId: string;
+  path: string;
 }
 const media = NativeModules.RNMediaStore as {
   getPlayList(): Promise<{data: MediaTrack[]}>;
@@ -65,6 +67,10 @@ export function apply(ctx: Context) {
             artists: item.singer ? [item.singer] : [],
             album: item.album,
             durationMs: item.duration,
+            ...(item.albumId
+              ? {artwork: 'content://media/external/audio/albumart/' + item.albumId}
+              : {}),
+            catalogTrack: {...item, api: 'local'},
           }));
         return {tracks};
       },
