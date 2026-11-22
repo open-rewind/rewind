@@ -2,7 +2,6 @@
 // SPDX-License-Identifier: GPL-3.0-only
 package io.github.openrewind.midiengine
 
-import android.net.Uri
 import android.os.Bundle
 import androidx.media3.common.AudioAttributes
 import androidx.media3.common.C
@@ -22,14 +21,14 @@ import com.google.common.util.concurrent.ListenableFuture
 class MidiService : MediaSessionService() {
     private lateinit var session: MediaSession
     private val host = "io.github.openrewind"
-    private val trackReference = Regex("rewind-track:[0-9a-f]{64}")
+    private var owner: String? = null
 
     override fun onCreate() {
         super.onCreate()
         val renderers = DefaultRenderersFactory(this)
             .setExtensionRendererMode(DefaultRenderersFactory.EXTENSION_RENDERER_MODE_ON)
         val player = ExoPlayer.Builder(this, renderers)
-            .setMediaSourceFactory(DefaultMediaSourceFactory { CurrentAudio(contentResolver) }).build().apply {
+            .setMediaSourceFactory(DefaultMediaSourceFactory(this)).build().apply {
             setAudioAttributes(AudioAttributes.DEFAULT, true)
             setHandleAudioBecomingNoisy(true)
             setWakeMode(C.WAKE_MODE_LOCAL)
@@ -47,6 +46,7 @@ class MidiService : MediaSessionService() {
         session = MediaSession.Builder(this, controls).setCallback(object : MediaSession.Callback {
             override fun onConnect(session: MediaSession, controller: MediaSession.ControllerInfo): MediaSession.ConnectionResult {
                 if (controller.packageName != host) return super.onConnect(session,controller)
+                controller.connectionHints.getString("openrewind.sessionId")?.let { owner = it }
                 return MediaSession.ConnectionResult.AcceptedResultBuilder(session,controller)
                     .setAvailablePlayerCommands(MediaSession.ConnectionResult.DEFAULT_PLAYER_COMMANDS)
                     .setSessionExtras(Bundle().apply { putBoolean("io.github.openrewind.engine.fileReference", true) })
@@ -54,13 +54,13 @@ class MidiService : MediaSessionService() {
             }
             override fun onAddMediaItems(session: MediaSession, controller: MediaSession.ControllerInfo,
                 mediaItems: List<MediaItem>): ListenableFuture<List<MediaItem>> {
-                if (controller.packageName != host) return Futures.immediateFailedFuture(SecurityException("仅宿主可选曲"))
+                if (controller.packageName != host || controller.connectionHints.getString("openrewind.sessionId") != owner)
+                    return Futures.immediateFailedFuture(SecurityException("播放会话已改变"))
                 return try {
                     val items = mediaItems.map { item ->
-                        val fileReference = item.mediaId.matches(trackReference)
-                        val uri = if (fileReference) requireNotNull(item.requestMetadata.mediaUri) else Uri.parse(item.mediaId)
-                        require(uri.scheme == "content" && uri.authority == "$host.engine-audio" && uri.pathSegments.size == 1)
-                        if (fileReference) android.util.Log.i("RewindEngine", "已接收文件曲目标识和临时读权")
+                        val uri = requireNotNull(item.requestMetadata.mediaUri)
+                        require(uri.scheme == "content") { "MIDI 引擎需要可读取的内容 URI" }
+                        android.util.Log.i("RewindEngine", "已接收曲目标识和会话读权")
                         item.buildUpon().setUri(uri).build()
                     }
                     Futures.immediateFuture(items)
@@ -69,7 +69,8 @@ class MidiService : MediaSessionService() {
                 }
             }
             override fun onDisconnected(session: MediaSession, controller: MediaSession.ControllerInfo) {
-                if (controller.packageName == host) {
+                if (controller.packageName == host && owner != null && controller.connectionHints.getString("openrewind.sessionId") == owner) {
+                    owner = null
                     player.stop()
                     player.clearMediaItems()
                     stopSelf()
@@ -78,7 +79,9 @@ class MidiService : MediaSessionService() {
         }).build()
     }
     private fun step(action: String) {
-        val controller = session.connectedControllers.firstOrNull { it.packageName == host } ?: return
+        val controller = session.connectedControllers.firstOrNull {
+            it.packageName == host && it.connectionHints.getString("openrewind.sessionId") == owner
+        } ?: return
         session.sendCustomCommand(controller, SessionCommand("io.github.openrewind.$action", Bundle.EMPTY), Bundle.EMPTY)
     }
     override fun onGetSession(controllerInfo: MediaSession.ControllerInfo): MediaSession? =

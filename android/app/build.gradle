@@ -19,9 +19,8 @@ android {
         versionName '3.5.0-dev'
         testInstrumentationRunner 'androidx.test.runner.AndroidJUnitRunner'
     }
-    sourceSets.main.java.srcDirs = ['src/main/kotlin']
+    sourceSets.main.java.srcDirs = ['src/main/kotlin', '../../plugins/media-engine/android/src/main/java']
     testBuildType 'standalone'
-    sourceSets.main.assets.srcDir(layout.buildDirectory.dir('generated/pluginAssets').get().asFile)
     externalNativeBuild.cmake.path = file('src/main/jni/CMakeLists.txt')
     buildTypes {
         release {
@@ -43,18 +42,32 @@ def developmentKey = tasks.register('generateDevelopmentPluginKey', Exec) {
     doFirst { localPluginKey.parentFile.mkdirs() }
     commandLine 'node',rootProject.file('../packages/plugin-sdk/development-key.mjs'), localPluginKey
 }
-def compilerAssets = tasks.register('generatePluginCompiler', Exec) {
+
+def completePluginAssets = tasks.register('generateCompletePlugins', Exec) {
     if (pluginKey == localPluginKey) dependsOn(developmentKey)
     def sdk = rootProject.file('../packages/plugin-sdk')
-    def output = layout.buildDirectory.dir('generated/pluginAssets').get().asFile
-    def catalog = rootProject.file('../plugins/catalog.json')
-    inputs.files(catalog,pluginKey,new File(sdk,'sign.mjs'))
-    inputs.files(new groovy.json.JsonSlurper().parse(catalog).collect { new File(catalog.parentFile, it.source) })
-    inputs.files(new File(sdk, 'compiler.mjs'), new File(sdk, 'android-compiler.mjs'), rootProject.file('../pnpm-lock.yaml'), rootProject.file('../LICENSES/QuickJS.txt'))
+    def output = layout.buildDirectory.dir('generated/completePluginAssets').get().asFile
+    def catalog = rootProject.file('../plugins/composition.json')
+    inputs.files(catalog, pluginKey, rootProject.file('../pnpm-lock.yaml'))
+    inputs.files(fileTree(rootProject.file('../plugins')) { include '**/*.ts', '**/*.tsx', '**/*.png' })
+    inputs.files(fileTree(sdk) { include '*.mjs' })
     outputs.dir(output)
-    commandLine 'node', new File(sdk, 'android-compiler.mjs'), output, pluginKey
+    commandLine 'node', new File(sdk, 'build-plugins.mjs'), catalog, output, pluginKey
 }
-tasks.named('preBuild').configure { dependsOn(compilerAssets) }
+android.sourceSets.main.assets.srcDir(layout.buildDirectory.dir('generated/completePluginAssets').get().asFile)
+tasks.named('preBuild').configure { dependsOn(completePluginAssets) }
+
+def runtimeFixtureAssets = tasks.register('generateRuntimeFixturePlugins', Exec) {
+    if (pluginKey == localPluginKey) dependsOn(developmentKey)
+    def sdk = rootProject.file('../packages/plugin-sdk')
+    def output = layout.buildDirectory.dir('generated/runtimeFixtureAssets').get().asFile
+    inputs.files(pluginKey, rootProject.file('../pnpm-lock.yaml'))
+    inputs.files(fileTree(sdk) { include '*.mjs', 'fixtures/runtime-ui/**' })
+    outputs.dir(output)
+    commandLine 'node', new File(sdk, 'build-runtime-fixtures.mjs'), output, pluginKey
+}
+android.sourceSets.androidTest.assets.srcDir(layout.buildDirectory.dir('generated/runtimeFixtureAssets').get().asFile)
+tasks.matching { it.name == 'preStandaloneAndroidTestBuild' }.configureEach { dependsOn(runtimeFixtureAssets) }
 
 dependencies {
     androidTestImplementation('androidx.test.ext:junit:1.2.1')
@@ -64,8 +77,6 @@ dependencies {
     implementation('androidx.core:core-splashscreen:1.0.1')
     implementation('androidx.media3:media3-exoplayer:1.11.1')
     implementation('androidx.media3:media3-session:1.11.1')
-    implementation('androidx.media3:media3-database:1.11.1')
-    implementation('androidx.media3:media3-datasource-okhttp:1.11.1')
     implementation('net.jthink:jaudiotagger:3.0.1')
     implementation('com.hankcs:hanlp:portable-1.8.6')
 }

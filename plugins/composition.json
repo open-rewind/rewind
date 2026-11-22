@@ -1,0 +1,17 @@
+[
+  {"id": "org.openrewind.ui", "source": "ui/index.ts"},
+  {"id": "org.openrewind.storage", "source": "storage/index.ts"},
+  {"id": "org.openrewind.music-services", "source": "music-services/index.ts"},
+  {"id": "org.openrewind.queue", "source": "queue/index.ts"},
+  {"id": "org.openrewind.playback", "source": "playback/index.ts"},
+  {"id": "org.openrewind.media-engine", "source": "media-engine/index.ts"},
+  {"id": "org.openrewind.midi-engine", "source": "midi-engine/index.ts", "preinstall": false},
+  {"id": "org.openrewind.app-shell", "source": "app-shell/index.tsx"},
+  {"id": "org.openrewind.library", "source": "library/index.tsx"},
+  {"id": "org.openrewind.player", "source": "player/index.tsx"},
+  {"id": "org.openrewind.playlists", "source": "playlists/index.ts"},
+  {"id": "org.openrewind.plugin-manager", "source": "plugin-manager/index.tsx"},
+  {"id": "org.openrewind.local", "source": "local/index.ts"},
+  {"id": "org.openrewind.netease", "source": "netease/index.ts"},
+  {"id": "org.openrewind.qqmusic", "source": "qqmusic/index.ts"}
+]

@@ -62,9 +62,6 @@ class RewindDeviceModule(private val context: ReactApplicationContext) : ReactCo
     @ReactMethod
     fun close() {
         handler.post {
-            io.github.openrewind.player.PlayerBridge.closeController?.invoke()
-            io.github.openrewind.player.PlayerBridge.stopService?.invoke()
-            context.stopService(Intent(context, io.github.openrewind.player.PlaybackService::class.java))
             context.currentActivity?.finishAndRemoveTask()
         }
     }

@@ -72,6 +72,14 @@ internal class PluginPackagesModule(private val context: ReactApplicationContext
 
     @ReactMethod fun list(promise: Promise) = run(promise) { store.list().toString() }
     @ReactMethod fun catalog(promise: Promise) = run(promise) { catalogEntries().toString() }
+    @ReactMethod fun installBundled(id: String, promise: Promise) = run(promise) {
+        val catalog = catalogEntries()
+        val manifest = (0 until catalog.length()).map(catalog::getJSONObject).single { it.getString("id") == id }
+        val candidate = context.assets.open("plugins-v3/$id.orp").bufferedReader().use { PluginPackage.signed(it.readText()) }
+        require(manifest.keys().asSequence().all { candidate.manifest.get(it) == manifest.get(it) }) { "随附插件包与目录不一致" }
+        store.install(candidate)
+        null
+    }
     @ReactMethod fun restoreDefaults(promise: Promise) = run(promise) { store.restoreDefaults(); null }
     @ReactMethod fun setEnabled(id: String, enabled: Boolean, promise: Promise) = run(promise) { store.setEnabled(id, enabled); null }
     @ReactMethod fun setConfig(id: String, json: String, promise: Promise) = run(promise) { store.setConfig(id, json); null }
