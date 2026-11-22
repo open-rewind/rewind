@@ -10,6 +10,7 @@ import androidx.media3.common.Player
 import androidx.media3.session.MediaController
 import androidx.media3.session.SessionToken
 import androidx.test.platform.app.InstrumentationRegistry
+import io.github.openrewind.mediaengine.MediaEngineSettings
 import com.google.common.util.concurrent.ListenableFuture
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -35,6 +36,9 @@ class MediaSessionOwnershipTest {
         val context = instrumentation.targetContext
         val service = ComponentName(context.packageName, "io.github.openrewind.mediaengine.MediaEngineService")
         val futures = mutableListOf<ListenableFuture<MediaController>>()
+        val settings = MediaEngineSettings.preferences(context)
+        val stopWasConfigured = settings.contains("control.stop")
+        val previousStop = settings.getBoolean("control.stop", true)
         fun connect(owner: String?): MediaController {
             val future = onMain {
                 MediaController.Builder(context, SessionToken(context, service))
@@ -47,6 +51,8 @@ class MediaSessionOwnershipTest {
         }
 
         try {
+            // 无身份控制器遵循用户通知配置；本回归显式启用 STOP，再验证会话归属。
+            onMain { MediaEngineSettings.setControl(context, "stop", true) }
             val previous = connect("test.previous.${UUID.randomUUID()}")
             val unscoped = connect(null)
             val revoked = CountDownLatch(1)
@@ -69,7 +75,13 @@ class MediaSessionOwnershipTest {
                 assertTrue(unscoped.isCommandAvailable(Player.COMMAND_STOP))
             }
         } finally {
-            onMain { futures.forEach(MediaController::releaseFuture) }
+            onMain {
+                futures.forEach(MediaController::releaseFuture)
+                val editor = settings.edit()
+                if (stopWasConfigured) editor.putBoolean("control.stop", previousStop)
+                else editor.remove("control.stop")
+                check(editor.commit()) { "恢复测试前通知配置失败" }
+            }
         }
     }
 }

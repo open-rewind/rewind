@@ -86,9 +86,7 @@ export function apply(ctx: Context) {
       {
         label: '测试停用布局',
         run: () =>
-          void run('测试布局已停用', () =>
-            ctx.plugins.setEnabled('org.openrewind.app-shell', false),
-          ),
+          void run('测试布局已停用', () => ctx.plugins.setEnabled('org.openrewind.rewind', false)),
       },
       {
         label: '测试停用界面服务',
@@ -105,6 +103,7 @@ export function apply(ctx: Context) {
       `测试卸载次数 ${value.disposals}`,
       `测试事件响应 ${value.responses}`,
       `测试贡献数量 ${entries.length}`,
+      `测试页面数量 ${ctx.ui.pages().filter((page) => page.id === 'test.runtime-fixture').length}`,
       value.operation,
     ];
     return (

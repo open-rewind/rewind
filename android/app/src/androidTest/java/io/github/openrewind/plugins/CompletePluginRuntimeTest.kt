@@ -7,6 +7,7 @@ import android.content.Intent
 import android.net.Uri
 import android.os.SystemClock
 import android.util.Log
+import android.view.KeyEvent
 import android.view.accessibility.AccessibilityNodeInfo
 import androidx.test.platform.app.InstrumentationRegistry
 import org.junit.Assert.assertEquals
@@ -59,6 +60,43 @@ class CompletePluginRuntimeTest {
         assertTrue("控件无法点击：$name", node?.isEnabled == true && node.performAction(AccessibilityNodeInfo.ACTION_CLICK))
     }
 
+    private fun reveal(vararg names: String): String {
+        var match: String? = null
+        var lastScroll = 0L
+        await("滚动查找 ${names.joinToString(" / ")}") {
+            match = names.firstOrNull { named(it).isNotEmpty() }
+            if (match != null) return@await true
+            val now = SystemClock.elapsedRealtime()
+            if (now - lastScroll >= 350) {
+                nodes().firstOrNull { it.isVisibleToUser && it.isScrollable }
+                    ?.performAction(AccessibilityNodeInfo.ACTION_SCROLL_FORWARD)
+                lastScroll = now
+            }
+            false
+        }
+        return requireNotNull(match)
+    }
+
+    private fun home() {
+        // 插件页不再有常驻底栏，使用真实返回栈回到倒带主页。
+        repeat(6) {
+            if (named("关闭菜单").isNotEmpty()) click("关闭菜单")
+            if (named("菜单").isNotEmpty()) return
+            instrumentation.sendKeyDownUpSync(KeyEvent.KEYCODE_BACK)
+            SystemClock.sleep(350)
+        }
+        text("菜单")
+    }
+
+    private fun manager() {
+        home()
+        click("菜单")
+        click(reveal("设置", "設定", "設置", "Setting"))
+        click(reveal("插件"))
+        text("安装插件")
+        text("内置插件")
+    }
+
     private fun install(id: String) {
         Log.i("RewindPluginTest", "经 ACTION_VIEW 安装 $id")
         val file = File(context.cacheDir, "$id.orp")
@@ -71,11 +109,21 @@ class CompletePluginRuntimeTest {
             .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP))
     }
 
-    private fun control() { click("测试控制"); text("测试打开页面") }
+    private fun control() {
+        if (named("测试打开页面").isNotEmpty()) return
+        home()
+        click("菜单")
+        click(reveal("测试控制"))
+        text("测试打开页面")
+    }
 
     private fun restoreInterface() {
         text("插件恢复")
         click("恢复默认组合")
+        await("倒带布局恢复") {
+            named("菜单").isNotEmpty() || named("测试打开页面").isNotEmpty()
+        }
+        manager()
         control()
         absent("插件恢复")
     }
@@ -84,6 +132,8 @@ class CompletePluginRuntimeTest {
         var completed = false
         try {
             install(driver)
+            text("测试打开页面")
+            manager()
             control()
             click("测试重置记录")
             text("测试已重置")
@@ -92,6 +142,7 @@ class CompletePluginRuntimeTest {
             install(fixture)
             text("测试运行次数 1")
             text("测试贡献数量 1")
+            text("测试页面数量 1")
             assertEquals("首次安装应有一个插槽贡献", 1, named("测试唯一贡献").size)
             click("测试打开页面")
             text("测试计数 0")
@@ -107,6 +158,7 @@ class CompletePluginRuntimeTest {
             text("测试停用完成")
             text("测试卸载次数 1")
             text("测试贡献数量 0")
+            text("测试页面数量 0")
             absent("测试页面")
             absent("测试唯一贡献")
             click("测试发送事件")
@@ -117,6 +169,7 @@ class CompletePluginRuntimeTest {
             text("测试启用完成")
             text("测试运行次数 2")
             text("测试贡献数量 1")
+            text("测试页面数量 1")
             assertEquals("重启用不应留下重复贡献", 1, named("测试唯一贡献").size)
             click("测试打开页面")
             text("测试计数 0")
@@ -130,6 +183,7 @@ class CompletePluginRuntimeTest {
             text("测试卸载完成")
             text("测试卸载次数 2")
             text("测试贡献数量 0")
+            text("测试页面数量 0")
             absent("测试页面")
             absent("测试唯一贡献")
             click("测试发送事件")
@@ -141,6 +195,7 @@ class CompletePluginRuntimeTest {
                 absent("测试控制")
                 restoreInterface()
                 text("测试贡献数量 0")
+                text("测试页面数量 0")
                 absent("测试页面")
                 absent("测试唯一贡献")
             }
@@ -154,7 +209,7 @@ class CompletePluginRuntimeTest {
             if (!completed) {
                 try {
                     if (named("插件恢复").isNotEmpty()) restoreInterface()
-                    if (named("测试控制").isNotEmpty()) {
+                    if (File(context.filesDir, "plugins-v3/$driver.json").exists()) {
                         control()
                         click("测试重置记录")
                         text("测试已重置")
