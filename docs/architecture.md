@@ -83,7 +83,7 @@ UI 服务提供根布局、页面和具名插槽注册。每个条目保存注�
 
 公共音乐契约还定义队列模式与恢复快照、播放结束扩展、最近播放和本地歌单服务。`Track.catalogTrack`携带音源目录元数据，`MusicSource.catalog`可提供网易云或 QQ 音乐目录协议；界面调用当前注册的目录实例，账号会话与请求仍由音源管理。DTO 类型从 `@openrewind/music`导入，响应校验等运行时代码从 `@openrewind/music/catalog`导入并打入插件包。[目录契约](../packages/music/catalog.ts)
 
-目录调用方通过 `catalog.api.withSignal(signal)`绑定自身作用域。取消消费者会中止其请求并拒绝晚到结果，音源及其他消费者继续运行。默认界面在卸载根组件前取消该信号，并在停止后撤回计时器与反馈。
+目录调用方通过 `catalog.api.withSignal(signal)` 绑定自身作用域。界面插件在撤回页面前取消目录请求，音源和其他消费者继续运行。后台计时器由播放器界面在退出作用域时清理。
 
 本地音源通过 Android 媒体权限读取 MediaStore，以媒体记录 ID 定位歌曲。空查询返回音乐库，播放解析查询指定记录，不依靠每次扫描整库定位歌曲。倒带界面可用时，本地音源注册「本地音乐」页面。停用音源会撤回页面、封面读取和媒体文件删除服务。停用或卸载音源不删除设备媒体文件。[本地音源](../plugins/local/index.ts) · [媒体查询](../android/app/src/main/kotlin/io/github/openrewind/RewindMediaStoreModule.kt)
 
