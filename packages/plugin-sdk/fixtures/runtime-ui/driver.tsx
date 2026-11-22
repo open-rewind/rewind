@@ -84,6 +84,18 @@ export function apply(ctx: Context) {
           }),
       },
       {
+        label: '测试停用布局',
+        run: () =>
+          void run('测试布局已停用', () =>
+            ctx.plugins.setEnabled('org.openrewind.app-shell', false),
+          ),
+      },
+      {
+        label: '测试停用界面服务',
+        run: () =>
+          void run('测试界面服务已停用', () => ctx.plugins.setEnabled('org.openrewind.ui', false)),
+      },
+      {
         label: '测试卸载控制插件',
         run: () => void run('测试控制已卸载', () => ctx.plugins.uninstall(manifest.id)),
       },

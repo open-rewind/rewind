@@ -73,6 +73,13 @@ class CompletePluginRuntimeTest {
 
     private fun control() { click("测试控制"); text("测试打开页面") }
 
+    private fun restoreInterface() {
+        text("插件恢复")
+        click("恢复默认组合")
+        control()
+        absent("插件恢复")
+    }
+
     @Test(timeout = 180_000) fun installedReactPluginRendersHooksImageAndReleasesContributions() {
         var completed = false
         try {
@@ -128,6 +135,15 @@ class CompletePluginRuntimeTest {
             click("测试发送事件")
             text("测试发送完成")
             text("测试事件响应 2")
+            for (button in listOf("测试停用布局", "测试停用界面服务")) {
+                click(button)
+                text("插件恢复")
+                absent("测试控制")
+                restoreInterface()
+                text("测试贡献数量 0")
+                absent("测试页面")
+                absent("测试唯一贡献")
+            }
             click("测试卸载控制插件")
             absent("测试控制")
             await("测试包安装记录已删除") {
@@ -135,13 +151,16 @@ class CompletePluginRuntimeTest {
             }
             completed = true
         } finally {
-            if (!completed && named("测试控制").isNotEmpty()) {
+            if (!completed) {
                 try {
-                    control()
-                    click("测试重置记录")
-                    text("测试已重置")
-                    click("测试卸载控制插件")
-                    absent("测试控制")
+                    if (named("插件恢复").isNotEmpty()) restoreInterface()
+                    if (named("测试控制").isNotEmpty()) {
+                        control()
+                        click("测试重置记录")
+                        text("测试已重置")
+                        click("测试卸载控制插件")
+                        absent("测试控制")
+                    }
                 } catch (error: Throwable) { Log.e("RewindPluginTest", "测试插件清理未完成", error) }
             }
             copied.forEach { it.delete() }
