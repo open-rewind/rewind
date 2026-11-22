@@ -32,44 +32,48 @@ function Recovery({
     }
   };
   return (
-    <ScrollView contentContainerStyle={{padding: 24, gap: 16}}>
-      <Text style={{fontSize: 24, color: '#202028'}}>插件恢复</Text>
-      {failure && (
-        <Text selectable style={{color: '#a02020'}}>
-          {failure}
-        </Text>
-      )}
-      {retry && (
-        <Pressable disabled={busy} onPress={retry}>
-          <Text style={{padding: 12, color: '#6350aa'}}>重试界面</Text>
-        </Pressable>
-      )}
-      <Pressable disabled={busy} onPress={() => void run(runtime.restoreDefaults)}>
-        <Text style={{padding: 12, color: '#6350aa'}}>恢复默认组合</Text>
-      </Pressable>
-      <Pressable disabled={busy} onPress={() => void run(runtime.install)}>
-        <Text style={{padding: 12, color: '#6350aa'}}>安装插件</Text>
-      </Pressable>
-      {records.map((record) => (
-        <View key={record.manifest.id} style={{gap: 4}}>
-          <Text style={{color: '#202028'}}>{record.manifest.name}</Text>
-          {record.error && (
-            <Text selectable style={{color: '#a02020'}}>
-              {record.error}
-            </Text>
-          )}
-          <Pressable
-            disabled={busy}
-            onPress={() => void run(() => runtime.setEnabled(record.manifest.id, !record.enabled))}
-          >
-            <Text style={{paddingVertical: 12, color: '#6350aa'}}>
-              {record.enabled ? '停用' : '启用'}
-            </Text>
+    <SafeAreaView style={{flex: 1, backgroundColor: '#f5f5f8'}}>
+      <ScrollView contentContainerStyle={{padding: 24, gap: 16}}>
+        <Text style={{fontSize: 24, color: '#202028'}}>插件恢复</Text>
+        {failure && (
+          <Text selectable style={{color: '#a02020'}}>
+            {failure}
+          </Text>
+        )}
+        {retry && (
+          <Pressable disabled={busy} onPress={retry}>
+            <Text style={{padding: 12, color: '#6350aa'}}>重试界面</Text>
           </Pressable>
-        </View>
-      ))}
-      {busy && <ActivityIndicator />}
-    </ScrollView>
+        )}
+        <Pressable disabled={busy} onPress={() => void run(runtime.restoreDefaults)}>
+          <Text style={{padding: 12, color: '#6350aa'}}>恢复默认组合</Text>
+        </Pressable>
+        <Pressable disabled={busy} onPress={() => void run(runtime.install)}>
+          <Text style={{padding: 12, color: '#6350aa'}}>安装插件</Text>
+        </Pressable>
+        {records.map((record) => (
+          <View key={record.manifest.id} style={{gap: 4}}>
+            <Text style={{color: '#202028'}}>{record.manifest.name}</Text>
+            {record.error && (
+              <Text selectable style={{color: '#a02020'}}>
+                {record.error}
+              </Text>
+            )}
+            <Pressable
+              disabled={busy}
+              onPress={() =>
+                void run(() => runtime.setEnabled(record.manifest.id, !record.enabled))
+              }
+            >
+              <Text style={{paddingVertical: 12, color: '#6350aa'}}>
+                {record.enabled ? '停用' : '启用'}
+              </Text>
+            </Pressable>
+          </View>
+        ))}
+        {busy && <ActivityIndicator />}
+      </ScrollView>
+    </SafeAreaView>
   );
 }
 
@@ -136,7 +140,7 @@ export default function Root() {
   const ui = runtime.context.get('ui');
   return (
     <SafeAreaProvider>
-      <SafeAreaView style={{flex: 1, backgroundColor: '#f5f5f8'}}>
+      <View style={{flex: 1}}>
         {error ? (
           <Recovery runtime={runtime} error={error} retry={() => setError(undefined)} />
         ) : !ready ? (
@@ -146,7 +150,7 @@ export default function Root() {
         ) : (
           <Recovery runtime={runtime} />
         )}
-      </SafeAreaView>
+      </View>
     </SafeAreaProvider>
   );
 }

@@ -93,10 +93,18 @@ export class PluginRuntime implements PluginManager {
         pending.push(
           current.fiber.await().catch((error: unknown) => {
             current.error = error instanceof Error ? error.message : String(error);
+            console.error(
+              '插件启动失败：' + record.manifest.id,
+              error instanceof Error ? error.stack : String(error),
+            );
           }),
         );
       } catch (error) {
         current.error = error instanceof Error ? error.message : String(error);
+        console.error(
+          '插件加载失败：' + record.manifest.id,
+          error instanceof Error ? error.stack : String(error),
+        );
       }
     }
     await Promise.all(pending);

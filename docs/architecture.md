@@ -43,6 +43,8 @@
 
 UI 服务提供根布局、页面和具名插槽注册。每个条目保存注册者上下文，渲染必须通过 `PluginView`将该上下文传给组件。布局不能用自己的上下文替代页面或插槽贡献者的上下文。[UI 接口](../packages/core/index.ts) · [PluginView](../packages/core/view.tsx)
 
+根布局负责正常界面的背景与安全区域间距。宿主提供安全区域上下文，恢复页自行处理系统栏，避免外层固定背景覆盖插件主题。
+
 撤回条目时，UI 服务先更新注册表和导航，再等待已挂载实例解除绑定。`PluginView`通过 React layout effect 登记与解除挂载；同一条目并发撤回时共用卸载完成信号。因此，注册表删除或页面从列表消失都不能单独证明清理完成。React 卸载确认也不会等待任意异步 effect 清理；需要等待的网络、存储与原生资源释放仍须交给 Cordis 作用域管理。[注册与卸载确认](../plugins/ui/index.ts) · [真实 React 卸载回归](../src/runtime/ui.test.tsx)
 
 页面按 `order`、`id`排序，`location`区分菜单入口、设置入口与隐藏详情。`ui.navigate(id, params)`创建带独立键和参数的页面实例，`ui.stack()`保留返回位置。原生返回操作通过 `syncStack()`同步现有栈前缀；过期事件不能恢复已经撤回的实例。撤回页面注册会清除其全部栈实例，并等待前后台组件全部卸载。[页面栈回归](../src/runtime/navigation.test.tsx)
