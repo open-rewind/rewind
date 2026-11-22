@@ -183,7 +183,6 @@ const zhCN = {
   UPDATE_NOT_READY: '暂无更新，开发者划水中',
   UPDATE_READY: '可以更新啦',
   WARN: '提示',
-  WECHAT_LOGIN_LIMIT: '由于微信限制，使用另一台设备扫码登入才有效',
   WEEKLY: '最近一周',
 };
 export type Locale = typeof zhCN;

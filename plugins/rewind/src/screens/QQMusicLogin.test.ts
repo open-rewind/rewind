@@ -39,7 +39,6 @@ jest.unstable_mockModule('../locales/index', () => ({
 }));
 jest.unstable_mockModule('react-native', () => ({}));
 jest.unstable_mockModule('../features/account/LoginView', () => ({default: undefined}));
-jest.unstable_mockModule('../features/account/QQMusicHelp', () => ({default: undefined}));
 jest.unstable_mockModule('react-native-webview', () => ({WebView: undefined}));
 const {default: QQMusicLogin} = await import('./QQMusicLogin');
 function page() {

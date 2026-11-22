@@ -184,6 +184,5 @@ export default {
   UPDATE_NOT_READY: '暫無更新，開發者划水中',
   UPDATE_READY: '可以更新啦',
   WARN: '提示',
-  WECHAT_LOGIN_LIMIT: '由於微信限制，使用另一台設備掃碼登入才有效',
   WEEKLY: '最近一週',
 } satisfies Locale;

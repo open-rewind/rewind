@@ -16,7 +16,6 @@ import * as components from '../components/index';
 import * as modals from '../modals/index';
 import providers from '../services/providers';
 import names from '../events/names';
-import icons from '../theme/icons';
 import keys from '../storage/keys';
 import locales from '../locales/index';
 import * as services from '../services/index';
@@ -25,7 +24,6 @@ import '../utils/index';
 import '../utils/types';
 import users from '../storage/users';
 import LoginView from '../features/account/LoginView';
-import NeteaseHelp from '../features/account/NeteaseHelp';
 import NeteaseQrLogin from '../features/account/NeteaseQrLogin';
 import {isPlatformEnabled} from '../features/account/platforms';
 import {getContext} from '../runtime';
@@ -51,7 +49,6 @@ interface State {
   nickname?: string;
   modalOpen: boolean;
   api: 'netEase';
-  guideModalOpen: boolean;
   showWebView: boolean;
   webViewUrl: string | null;
   showQrLogin: boolean;
@@ -67,7 +64,6 @@ class NeteaseLogin extends React.PureComponent<ScreenProps<'NeteaseLogin'>, Stat
     nickname: '',
     modalOpen: false,
     api: providers.netEase,
-    guideModalOpen: false,
     showWebView: false,
     webViewUrl: '',
     showQrLogin: false,
@@ -155,7 +151,6 @@ class NeteaseLogin extends React.PureComponent<ScreenProps<'NeteaseLogin'>, Stat
         nickname: '',
         modalOpen: false,
         api: providers.netEase,
-        guideModalOpen: false,
       });
     } catch (error) {
       toast(`退出失败：${errorMessage(error)}`);
@@ -300,14 +295,6 @@ class NeteaseLogin extends React.PureComponent<ScreenProps<'NeteaseLogin'>, Stat
         goBack={() => {
           return this.props.navigation.goBack();
         }}
-        rightIcon={{
-          name: icons.HELP_CIRCLE_OUTLINE,
-          onPress: () => {
-            return this.setState({
-              guideModalOpen: true,
-            });
-          },
-        }}
       >
         <reactNativeSpringScrollview.SpringScrollView>
           <LoginView
@@ -372,14 +359,6 @@ class NeteaseLogin extends React.PureComponent<ScreenProps<'NeteaseLogin'>, Stat
             });
           }}
           onSelected={this.onSelected}
-        />
-        <NeteaseHelp
-          isOpen={this.state.guideModalOpen}
-          onRequestClose={() => {
-            return this.setState({
-              guideModalOpen: false,
-            });
-          }}
         />
       </components.PageContainer>
     );

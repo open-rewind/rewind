@@ -18,14 +18,12 @@ import * as reactNativeSpringScrollview from './../components/Scrolling';
 import * as components from '../components/index';
 import providers from '../services/providers';
 import names from '../events/names';
-import icons from '../theme/icons';
 import locales from '../locales/index';
 import * as services from '../services/index';
 import * as events from '../events/index';
 import '../utils/types';
 import users from '../storage/users';
 import LoginView from '../features/account/LoginView';
-import QQMusicHelp from '../features/account/QQMusicHelp';
 import {getContext} from '../runtime';
 import {isPlatformEnabled} from '../features/account/platforms';
 const loginUrl = 'https://y.qq.com/n/ryqq/profile';
@@ -36,7 +34,6 @@ interface State {
   nickname?: string;
   modalOpen: boolean;
   api: 'qqMusic';
-  tipModalOpen: boolean;
   searchText: string;
   showWebView: boolean;
   url: null;
@@ -53,7 +50,6 @@ class QQMusicLogin extends React.PureComponent<ScreenProps<'QQMusicLogin'>, Stat
     nickname: '',
     modalOpen: false,
     api: providers.qqMusic,
-    tipModalOpen: false,
     searchText: '',
     showWebView: false,
     url: null,
@@ -261,14 +257,6 @@ class QQMusicLogin extends React.PureComponent<ScreenProps<'QQMusicLogin'>, Stat
         headerStyle={{
           marginBottom: 30,
         }}
-        rightIcon={{
-          name: icons.HELP_CIRCLE_OUTLINE,
-          onPress: () => {
-            return this.setState({
-              tipModalOpen: true,
-            });
-          },
-        }}
       >
         <reactNativeSpringScrollview.SpringScrollView>
           <LoginView
@@ -313,14 +301,6 @@ class QQMusicLogin extends React.PureComponent<ScreenProps<'QQMusicLogin'>, Stat
             <components.Spinkit />
           </ReactNative.View>
         ) : null}
-        <QQMusicHelp
-          isOpen={this.state.tipModalOpen}
-          onRequestClose={() => {
-            return this.setState({
-              tipModalOpen: false,
-            });
-          }}
-        />
       </components.PageContainer>
     );
   }
@@ -350,12 +330,6 @@ class QQMusicLoginScreen extends React.PureComponent<
         },
       );
     }
-  };
-  login = (e?: string) => {
-    if (e === 'wechat') {
-      toast(locales.WECHAT_LOGIN_LIMIT);
-    }
-    this.props.onClosed();
   };
   onMessage = (e: WebViewMessageEvent) => {
     try {

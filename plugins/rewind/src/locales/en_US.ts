@@ -184,6 +184,5 @@ export default {
   UPDATE_NOT_READY: 'Update not ready yet',
   UPDATE_READY: 'Update is ready',
   WARN: 'Warn',
-  WECHAT_LOGIN_LIMIT: 'Sorry, You need to use another device to scan',
   WEEKLY: 'Weekly',
 } satisfies Locale;
