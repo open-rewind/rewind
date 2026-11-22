@@ -10,14 +10,10 @@ import locales from '../locales/index';
 import _mediaStore from '../native/mediaStore';
 import type {Subscription} from '../events/Emitter';
 import {errorMessage} from '../utils/types';
-const m =
-  'alipays://platformapi/startapp?saId=10000007&qrcode=https://qr.alipay.com/fkx05853auiq7gkm8jbmccb';
-const uri = 'https://s2.ax1x.com/2020/02/27/301NcV.jpg';
 interface State {
   img?: string;
   song?: string;
   mainModalShow: boolean;
-  type: string;
 }
 class SavePicModal extends React.PureComponent<Record<string, never>, State> {
   sub!: Subscription;
@@ -25,31 +21,23 @@ class SavePicModal extends React.PureComponent<Record<string, never>, State> {
     img: '',
     song: '',
     mainModalShow: false,
-    type: '',
-  };
-  sponsorSave = () => {
-    return this.downloadSource(uri, 'thanks.jpg', '赞赏码');
   };
   saveTo = async () => {
     const state = this.state;
     const {img, song} = state;
     try {
-      if (state.type !== 'sponsor') {
-        if (!img) {
-          throw new Error('封面地址为空');
-        }
-        const o = `${song}_${String(Date.now())}`;
-        const l = img.replace(/\?param=.+y.+/gi, '');
-        await this.downloadSource(l, `${o.replace(/[\\/:*?"<>|]/g, '_')}.jpg`, '封面');
-      } else {
-        await this.sponsorSave();
+      if (!img) {
+        throw new Error('封面地址为空');
       }
+      const filename = `${song}_${Date.now()}`.replace(/[\\/:*?"<>|]/g, '_');
+      const source = img.replace(/\?param=.+y.+/gi, '');
+      await this.downloadSource(source, `${filename}.jpg`);
       this.onClosed();
     } catch (error) {
       toast(`${locales.SAVE_FAILED}：${errorMessage(error)}`);
     }
   };
-  downloadSource = async (source: string, name: string, folder: string) => {
+  downloadSource = async (source: string, name: string) => {
     const temporary = `${paths.cache_dir}cover-${Date.now()}.jpg`;
     try {
       let path = source;
@@ -68,7 +56,7 @@ class SavePicModal extends React.PureComponent<Record<string, never>, State> {
         }
         path = temporary;
       }
-      await _mediaStore.publish(path, name, 'image/jpeg', folder);
+      await _mediaStore.publish(path, name, 'image/jpeg', '封面');
     } finally {
       if (await rnFetchBlob.fs.exists(temporary)) {
         await rnFetchBlob.fs.unlink(temporary);
@@ -79,18 +67,13 @@ class SavePicModal extends React.PureComponent<Record<string, never>, State> {
     this.setState({
       img: '',
       mainModalShow: false,
-      type: '',
     });
-  };
-  onAliPay = function () {
-    ReactNative.Linking.openURL(m);
   };
   componentDidMount() {
     this.sub = subscribeModal('SavePicModal', (t) => {
       this.setState({
         img: t.img,
         song: t.song,
-        type: t.type || '',
         mainModalShow: true,
       });
     });
@@ -100,7 +83,7 @@ class SavePicModal extends React.PureComponent<Record<string, never>, State> {
   }
   render() {
     const state = this.state;
-    const {type, img} = state;
+    const {img} = state;
     return (
       <ReactNative.Modal
         animationType={'fade'}
@@ -112,20 +95,11 @@ class SavePicModal extends React.PureComponent<Record<string, never>, State> {
           <ReactNative.TouchableWithoutFeedback onPress={this.onClosed}>
             <ReactNative.View style={[ReactNative.StyleSheet.absoluteFill]} />
           </ReactNative.TouchableWithoutFeedback>
-          {img !== '' ? (
+          {img ? (
             <ReactNativeAnimatable.Image
               animation={'zoomIn'}
               source={{
                 uri: img,
-              }}
-              style={g.img}
-            />
-          ) : null}
-          {type === 'sponsor' ? (
-            <ReactNativeAnimatable.Image
-              animation={'zoomIn'}
-              source={{
-                uri,
               }}
               style={g.img}
             />
@@ -135,20 +109,6 @@ class SavePicModal extends React.PureComponent<Record<string, never>, State> {
               {locales.SAVE}
             </ReactNativeAnimatable.Text>
           </ReactNative.TouchableOpacity>
-          {type === 'sponsor' ? (
-            <ReactNative.TouchableOpacity onPress={this.onAliPay}>
-              <ReactNativeAnimatable.Text
-                animation={'fadeIn'}
-                style={[
-                  {
-                    marginTop: 20,
-                  },
-                ]}
-              >
-                {locales.ALI_PAY}
-              </ReactNativeAnimatable.Text>
-            </ReactNative.TouchableOpacity>
-          ) : null}
         </ReactNative.View>
       </ReactNative.Modal>
     );

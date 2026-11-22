@@ -37,11 +37,5 @@ const f = [
       name: icons.INFORMATION_OUTLINE,
     },
   },
-  {
-    name: locales.SPONSOR,
-    icon: {
-      name: icons.THUMB_UP_OUTLINE,
-    },
-  },
 ];
 export default f;

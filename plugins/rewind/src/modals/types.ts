@@ -16,7 +16,7 @@ export interface ModalEvents {
     | {song: TrackFields; data?: never}
     | {song?: never; data: TrackFields[]}
   );
-  SavePicModal: {img?: string; song?: string; type?: 'sponsor'};
+  SavePicModal: {img?: string; song?: string};
   ChangePlaylist: undefined;
   NowPlayingModal: {forceClose: boolean};
 }

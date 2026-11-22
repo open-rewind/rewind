@@ -52,7 +52,6 @@ const _ = {
   COG_OUTLINE: 'cog-outline',
   UPDATE: 'update',
   INFORMATION_OUTLINE: 'information-outline',
-  THUMB_UP_OUTLINE: 'thumb-up-outline',
   MUSIC_NOTE: 'music-note',
   HISTORY: 'history',
   CALENDAT_RANGE: 'calendar-range',

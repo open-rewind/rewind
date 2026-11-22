@@ -1,4 +1,3 @@
-import {savePicture} from '../../modals/commands';
 import {toast} from '../../native/toast';
 import Text from '../../components/Text';
 import * as React from 'react';
@@ -49,12 +48,6 @@ class DrawerActions extends React.PureComponent<Props, {netEaseLogined: boolean}
       if (this.mounted && isPlatformEnabled('netEase')) toast(errorMessage(error));
     }
   };
-  sponsor = function () {
-    savePicture({
-      type: 'sponsor',
-      song: 'sponsor',
-    });
-  };
   onPress = (e: (typeof actions)[number]) => {
     const props = this.props;
     const {envelop, about, settings, timer, cloud, feature} = props;
@@ -70,9 +63,6 @@ class DrawerActions extends React.PureComponent<Props, {netEaseLogined: boolean}
         break;
       case locales.COUNTDOWN:
         timer();
-        break;
-      case locales.SPONSOR:
-        this.sponsor();
         break;
       case locales.CLOUD_DRIVE:
         cloud();
