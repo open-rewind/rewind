@@ -1,7 +1,7 @@
 import type {Provider} from '../services/providers';
 import type {TrackId} from '../services/track';
 export interface AppEvents {
-  DeleteFromLocal: {deleteIndex: number};
+  DeleteFromLocal: {trackId: string};
   DeleteFromPlaylist: {api: Provider; trackid: TrackId} | undefined;
   UserLogined: undefined;
   SettingsChanged: undefined;

@@ -49,7 +49,7 @@ UI 服务提供根布局、页面和具名插槽注册。每个条目保存注�
 
 页面按 `order`、`id`排序，`location`区分菜单入口、设置入口与隐藏详情。`ui.navigate(id, params)`创建带独立键和参数的页面实例，`ui.stack()`保留返回位置。原生返回操作通过 `syncStack()`同步现有栈前缀；过期事件不能恢复已经撤回的实例。撤回页面注册会清除其全部栈实例，并等待前后台组件全部卸载。根布局退出会清空导航会话，重新启用时从首页开始，其他插件的页面注册仍然保留。[页面栈回归](../src/runtime/navigation.test.tsx)
 
-倒带界面拥有自己的 React Navigation 容器和业务路由，第三方菜单入口加入抽屉，设置入口加入设置页。注册页面通过 `PluginView`挂载，并使用页面自己的上下文；原生导航栈按实例键同步撤回。插槽贡献在声明存在时可见；声明者退出会等待贡献组件卸载，贡献者自己的页面和其它能力仍按自身依赖运行。当前接口使用普通 React Native 组件和页面注册，不定义 JSON 页面描述语言。[导航适配](../plugins/rewind/src/navigation/PluginPages.tsx)
+倒带界面拥有 React Navigation 容器。插件注册的菜单入口加入抽屉，设置入口加入设置页。注册页面通过 `PluginView`挂载，并使用页面自己的上下文；原生导航栈按实例键同步撤回。自带页头的页面可用 `fullScreen` 接管整页。插槽贡献在声明存在时可见；声明者退出会等待贡献组件卸载，贡献者自己的页面和其它能力仍按自身依赖运行。[导航适配](../plugins/rewind/src/navigation/PluginPages.tsx)
 
 应用布局、底部播放器和插件管理页均为插件。宿主保留恢复界面，在 UI 服务、根布局不可用或渲染失败时提供启停、安装与恢复默认组合操作。该入口保证插件组合可以修复，不承担音乐业务。[应用布局](../plugins/rewind/src/App.tsx) · [恢复入口](../src/runtime/Root.tsx)
 
@@ -85,7 +85,7 @@ UI 服务提供根布局、页面和具名插槽注册。每个条目保存注�
 
 目录调用方通过 `catalog.api.withSignal(signal)`绑定自身作用域。取消消费者会中止其请求并拒绝晚到结果，音源及其他消费者继续运行。默认界面在卸载根组件前取消该信号，并在停止后撤回计时器与反馈。
 
-本地音源通过 Android 媒体权限读取 MediaStore，以媒体记录 ID 定位歌曲。空查询返回音乐库，播放解析查询指定记录，不依靠每次扫描整库定位歌曲。本地音源提供封面读取和媒体文件删除服务，停用后撤回这两项能力。停用或卸载音源不删除设备媒体文件。[本地音源](../plugins/local/index.ts) · [媒体查询](../android/app/src/main/kotlin/io/github/openrewind/RewindMediaStoreModule.kt)
+本地音源通过 Android 媒体权限读取 MediaStore，以媒体记录 ID 定位歌曲。空查询返回音乐库，播放解析查询指定记录，不依靠每次扫描整库定位歌曲。倒带界面可用时，本地音源注册「本地音乐」页面。停用音源会撤回页面、封面读取和媒体文件删除服务。停用或卸载音源不删除设备媒体文件。[本地音源](../plugins/local/index.ts) · [媒体查询](../android/app/src/main/kotlin/io/github/openrewind/RewindMediaStoreModule.kt)
 
 网易云与 QQ 音源在空查询时不联网。倒带插件提供账号界面，音源管理授权会话及目录请求。网易云使用扫码登录，QQ 音乐使用网页授权。确认后，界面必须等对应音源的 `acceptWebSession()` 成功，再保存头像、昵称等展示资料。网易云获取歌单按选定用户读取可访问的列表，授权仍由音源会话决定。QQ 音乐未授权时使用访客身份。界面账号存储不保存 Cookie。退出只清理对应平台会话，账号变更或音源撤回会取消旧请求并拒绝迟到结果。[网易云目录](../plugins/netease/catalog/index.ts) · [QQ 会话](../plugins/qqmusic/catalog/session.ts) · [请求作用域](../plugins/shared/requests.ts)
 

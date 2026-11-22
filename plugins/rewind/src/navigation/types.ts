@@ -1,4 +1,4 @@
-import type {NativeStackScreenProps} from '@react-navigation/native-stack';
+import type {RouteProp} from '@react-navigation/native';
 import type {Provider, OnlineProvider} from '../services/providers';
 import type {TrackFields, TrackId} from '../services/track';
 import type {SearchEntity} from '../services/searchEntities';
@@ -71,7 +71,10 @@ export type AppRoutes = {
   SubNewSongs: undefined;
   Video: {mvid: TrackId; api: Provider};
 };
-export type ScreenProps<K extends keyof AppRoutes> = NativeStackScreenProps<AppRoutes, K>;
+export interface ScreenProps<K extends keyof AppRoutes> {
+  navigation: Navigation;
+  route: RouteProp<AppRoutes, K>;
+}
 export interface Navigation {
   goBack(): void;
   navigate(...args: NavigateArgs): void;

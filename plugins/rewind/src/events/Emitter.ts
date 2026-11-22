@@ -56,4 +56,12 @@ export default function createEmitter<E extends object = AppEvents>(): Emitter<E
     },
   };
 }
-export const emitter = createEmitter();
+export let emitter = createEmitter();
+
+export function bindAppEvents(events: typeof emitter) {
+  const previous = emitter;
+  emitter = events;
+  return () => {
+    emitter = previous;
+  };
+}

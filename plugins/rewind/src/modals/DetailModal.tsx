@@ -44,7 +44,6 @@ interface State {
   api: Provider | null;
   tools: Tool[];
   artists: Artist[];
-  index?: number;
   playlistId?: TrackId | null;
   mainModalShow: boolean;
   sonModalShow: boolean;
@@ -97,7 +96,6 @@ class DetailModal extends React.PureComponent<
     this.setState({
       song,
       songItem,
-      index: e.index,
       api,
       tools,
       artists: artists || [],
@@ -152,17 +150,18 @@ class DetailModal extends React.PureComponent<
   };
   deleteFromLocal = async () => {
     const state = this.state;
-    const {songItem, index} = state;
+    const {songItem} = state;
     try {
-      if (songItem?.id == null || index == null) throw new Error('歌曲缺少本地标识');
+      const id = songItem?.sourceRef?.trackId ?? songItem?.id;
+      if (id == null || !songItem) throw new Error('歌曲缺少本地标识');
       if (getApi(songItem, state.api ?? undefined) !== 'local')
         throw new Error('歌曲不属于本地媒体库');
       if (songItem.sourceRef && songItem.sourceRef.sourceId !== 'org.openrewind.local')
         throw new Error('歌曲不属于本地媒体库');
-      const removed = await _mediaStore.deleteAudio(songItem.id);
+      const removed = await _mediaStore.deleteAudio(id);
       if (removed) {
         events.emitter.emit(names.DeleteFromLocal, {
-          deleteIndex: index,
+          trackId: String(id),
         });
         this.onClose();
       }

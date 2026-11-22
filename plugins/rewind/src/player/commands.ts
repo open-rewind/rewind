@@ -4,7 +4,15 @@ import type {PlaybackCommand, QueueSelection, InsertCommand} from './types';
 import type {Provider} from '../services/providers';
 import type {TrackFields} from '../services/track';
 
-const commands = createEmitter<PlaybackEvents>();
+export let commands = createEmitter<PlaybackEvents>();
+
+export function bindPlaybackCommands(events: typeof commands) {
+  const previous = commands;
+  commands = events;
+  return () => {
+    commands = previous;
+  };
+}
 
 export function subscribePlaybackEvent<K extends keyof PlaybackEvents>(
   name: K,

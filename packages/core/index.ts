@@ -59,6 +59,7 @@ export interface PageEntry extends ViewEntry {
   title: string;
   order?: number;
   location?: 'menu' | 'settings' | 'hidden';
+  fullScreen?: boolean;
 }
 export interface PageInstance {
   readonly key: string;

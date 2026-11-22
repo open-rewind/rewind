@@ -321,7 +321,7 @@ class Home extends React.PureComponent<
   renderPager = () => {
     const ctx = getContext();
     const pagesOrder = this.state.pagesOrder.filter(({page}) => {
-      if (page === 'localMusic') return !!ctx.sources.get('org.openrewind.local');
+      if (page === 'localMusic') return ctx.ui.pages().some(({id}) => id === 'LocalMusic');
       if (page === 'history') return !!ctx.get('history');
       if (page === 'favs') return isPlatformEnabled('netEase') || isPlatformEnabled('qqMusic');
       if (page === 'privateFM') return isPlatformEnabled('netEase') && !!ctx.get('playback');
@@ -384,7 +384,7 @@ class Home extends React.PureComponent<
   goToPage = (e: string) => {
     switch (e) {
       case 'localMusic':
-        this.props.navigation.navigate('LocalMusic');
+        getContext().ui.navigate('LocalMusic');
         break;
       case 'history':
         this.props.navigation.navigate('MusicHistory');

@@ -14,7 +14,6 @@ import NeteaseLogin from '../screens/NeteaseLogin';
 import QQMusicLogin from '../screens/QQMusicLogin';
 import InitialLogin from '../screens/InitialLogin';
 import Playlist from '../screens/Playlist';
-import LocalMusic from '../screens/LocalMusic';
 import ArtistPage from '../screens/ArtistPage';
 import AlbumPage from '../screens/AlbumPage';
 import Msg from '../screens/Msg';
@@ -97,7 +96,6 @@ export default function Navigation({
         <Stack.Screen name="QQMusicLogin" component={QQMusicLogin} />
         <Stack.Screen name="InitialLogin" component={InitialLogin} />
         <Stack.Screen name="Playlist" component={Playlist} />
-        <Stack.Screen name="LocalMusic" component={LocalMusic} />
         <Stack.Screen name="ArtistPage" component={ArtistPage} />
         <Stack.Screen name="AlbumPage" component={AlbumPage} />
         <Stack.Screen name="Msg" component={Msg} />

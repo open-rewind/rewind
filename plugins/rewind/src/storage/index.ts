@@ -5,6 +5,14 @@ import Storage from 'react-native-storage';
 
 export let storage: Storage;
 
+export function bindStorage(configured: Storage) {
+  const previous = storage;
+  storage = configured;
+  return () => {
+    storage = previous;
+  };
+}
+
 export async function initializeStorage(ctx: Context) {
   let active = true;
   let writes = Promise.resolve();

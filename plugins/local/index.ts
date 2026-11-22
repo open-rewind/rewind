@@ -114,4 +114,8 @@ export function apply(ctx: Context) {
       },
     }),
   );
+  ctx.inject(['ui', 'rewindUi'], async (scope) => {
+    const {registerLocalViews} = await import('./view');
+    registerLocalViews(scope);
+  });
 }

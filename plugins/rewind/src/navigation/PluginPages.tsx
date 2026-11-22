@@ -24,11 +24,15 @@ export function PluginPage({route, navigation}: ScreenProps<'PluginPage'>) {
     () => ctx.ui.getRevision(),
   );
   const instance = ctx.ui.stack().find(({key}) => key === route.params.instance);
-  return instance ? (
+  if (!instance) return null;
+  const page = <PluginView entry={instance.page} params={instance.params} />;
+  return instance.page.fullScreen ? (
+    page
+  ) : (
     <PageContainer title={instance.page.title} goBack={() => navigation.goBack()}>
-      <PluginView entry={instance.page} params={instance.params} />
+      {page}
     </PageContainer>
-  ) : null;
+  );
 }
 
 export function synchronizePluginStack(ctx: Context) {
