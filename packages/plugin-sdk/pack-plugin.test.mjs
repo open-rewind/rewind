@@ -11,6 +11,7 @@ import path from 'node:path';
 import process from 'node:process';
 import {promisify} from 'node:util';
 import {fileURLToPath} from 'node:url';
+import ts from 'typescript';
 import {buildPlugin} from './pack-plugin.mjs';
 
 const declaration =
@@ -85,6 +86,67 @@ test('打包拒绝旧接口清单和未公开的 RN 内部模块', async (t) => 
     declaration + "export {default as internal} from 'react-native/Libraries/Image/AssetRegistry';",
   );
   await assert.rejects(buildPlugin(entry), /宿主未公开此共享模块/);
+});
+
+test('独立包降级块级绑定，保留导出、共享模块属性和循环闭包', async (t) => {
+  const directory = await fixture(t);
+  const entry = path.join(directory, 'plugin.ts');
+  await writeFile(
+    entry,
+    `
+    import * as schema from 'zod';
+    ${declaration}
+    export const name = 'test-closures';
+    export const inject = ['ui'];
+    export let revision = 0;
+    export function apply() {
+      revision++;
+      const callbacks = [];
+      for (let index = 0; index < 3; index++) {
+        const value = 'item' + index;
+        callbacks.push(() => [index, value]);
+      }
+      return {
+        values: callbacks.map(callback => callback()),
+        shared: [schema.first, schema.second],
+      };
+    }
+  `,
+  );
+  const {manifest, code} = await buildPlugin(entry);
+  // Hermes 的动态编译默认不为循环中的 let/const 创建逐轮绑定。
+  const source = ts.createSourceFile('plugin.js', code, ts.ScriptTarget.Latest, true);
+  function inspect(node) {
+    if (ts.isVariableDeclarationList(node)) {
+      assert.equal(node.flags & ts.NodeFlags.BlockScoped, 0, node.getText(source));
+    }
+    ts.forEachChild(node, inspect);
+  }
+  inspect(source);
+  const shared = {first: {}, second: {}};
+  const module = {exports: {}};
+  new Function('require', 'module', 'exports', code)(
+    (name) => {
+      assert.equal(name, 'zod');
+      return shared;
+    },
+    module,
+    module.exports,
+  );
+  assert.equal(typeof module.exports.apply, 'function');
+  assert.deepEqual(module.exports.manifest, {...manifest});
+  assert.deepEqual(module.exports.inject, ['ui']);
+  assert.equal(module.exports.name, 'test-closures');
+  assert.equal(module.exports.revision, 0);
+  const result = module.exports.apply();
+  assert.deepEqual(result.values, [
+    [0, 'item0'],
+    [1, 'item1'],
+    [2, 'item2'],
+  ]);
+  assert.equal(result.shared[0], shared.first);
+  assert.equal(result.shared[1], shared.second);
+  assert.equal(module.exports.revision, 1);
 });
 
 test('构建目录输出可验签完整包并按 preinstall 声明选择默认插件', async (t) => {

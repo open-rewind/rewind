@@ -5,6 +5,8 @@ import {readFile, writeFile} from 'node:fs/promises';
 import path from 'node:path';
 import process from 'node:process';
 import {fileURLToPath} from 'node:url';
+import {transformAsync} from '@babel/core';
+import blockScoping from '@babel/plugin-transform-block-scoping';
 import {build} from 'esbuild';
 import ts from 'typescript';
 import {inspectSource} from './compiler.mjs';
@@ -87,7 +89,14 @@ export async function buildPlugin(entry) {
       }
     }
   }
-  return {manifest, code: result.outputFiles[0].text};
+  // Hermes 动态编译默认共享循环内的块级绑定；同时转换源码与 esbuild 导出 getter。
+  const transformed = await transformAsync(result.outputFiles[0].text, {
+    babelrc: false,
+    configFile: false,
+    sourceType: 'script',
+    plugins: [blockScoping],
+  });
+  return {manifest, code: transformed.code};
 }
 
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {

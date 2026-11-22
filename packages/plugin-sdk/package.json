@@ -23,6 +23,8 @@
     "LICENSE"
   ],
   "dependencies": {
+    "@babel/core": "7.26.10",
+    "@babel/plugin-transform-block-scoping": "7.29.11",
     "esbuild": "0.25.12",
     "typescript": "5.9.3"
   }
