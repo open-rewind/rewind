@@ -1,4 +1,6 @@
 const zhCN = {
+  SWITCH_LOGIN_ACCOUNT: '切换登录账号',
+  CONFIRM_SWITCH_LOGIN_ACCOUNT: '退出当前账号并切换？',
   HOME_PLAYLISTS: '首页歌单',
   SHOW_MY_PLAYLISTS: '查看本人歌单',
   SIGNED_IN_ACCOUNT: '登录账号',

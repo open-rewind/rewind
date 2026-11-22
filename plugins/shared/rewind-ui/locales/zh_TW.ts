@@ -1,5 +1,7 @@
 import type {Locale} from './zh_CN';
 export default {
+  SWITCH_LOGIN_ACCOUNT: '切換登入帳號',
+  CONFIRM_SWITCH_LOGIN_ACCOUNT: '登出目前帳號並切換？',
   HOME_PLAYLISTS: '首頁歌單',
   SHOW_MY_PLAYLISTS: '查看本人的歌單',
   SIGNED_IN_ACCOUNT: '登入帳號',

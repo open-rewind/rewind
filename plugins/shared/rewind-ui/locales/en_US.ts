@@ -1,5 +1,7 @@
 import type {Locale} from './zh_CN';
 export default {
+  SWITCH_LOGIN_ACCOUNT: 'Switch account',
+  CONFIRM_SWITCH_LOGIN_ACCOUNT: 'Sign out and switch accounts?',
   HOME_PLAYLISTS: 'Home playlists',
   SHOW_MY_PLAYLISTS: 'Show my playlists',
   SIGNED_IN_ACCOUNT: 'Signed-in account',

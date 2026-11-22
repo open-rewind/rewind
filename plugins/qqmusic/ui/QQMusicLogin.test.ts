@@ -15,6 +15,8 @@ const getSession = jest.fn<() => Promise<typeof session>>();
 const snapshot = jest.fn<() => CatalogAccountState>();
 const save = jest.fn<(info: NeteaseAccount, api: string, select?: boolean) => Promise<void>>();
 const select = jest.fn<(info: NeteaseAccount, api: string, list: Playlist[]) => Promise<void>>();
+const logout = jest.fn<() => Promise<void>>();
+const clear = jest.fn<(info: NeteaseAccount, api: string) => Promise<void>>();
 const emit = jest.fn();
 const notice = jest.fn();
 
@@ -30,10 +32,10 @@ jest.unstable_mockModule('../../shared/catalog-ui/services/qqmusic/session', () 
   getSession,
   acceptWebSession: accept,
   parseSession: jest.fn(),
-  logout: jest.fn(),
+  logout,
 }));
 jest.unstable_mockModule('../../shared/catalog-ui/storage/users', () => ({
-  default: {snapshot, saveLoginProfile: save, selectPlaylistUser: select},
+  default: {snapshot, saveLoginProfile: save, selectPlaylistUser: select, clearLoginProfile: clear},
 }));
 jest.unstable_mockModule('../../shared/rewind-ui/events', () => ({emitter: {emit}}));
 jest.unstable_mockModule('../../shared/rewind-ui/native/toast', () => ({toast: notice}));
@@ -73,6 +75,7 @@ function page() {
 beforeEach(() => {
   jest.clearAllMocks();
   accept.mockResolvedValue(session);
+  logout.mockResolvedValue();
   getSession.mockResolvedValue(session);
   snapshot.mockReturnValue({});
   profile.mockResolvedValue({
@@ -166,4 +169,19 @@ test('音源拒绝授权时保留网页，关闭后忽略迟到的网页消息',
   view.closeDialog();
   await view.onQQMusicMessage(loginMessage);
   expect(accept).toHaveBeenCalledTimes(1);
+});
+
+test('切换登录账号在退出成功后打开网页，退出失败保留当前账号', async () => {
+  const view = page();
+  view.setState({session: account});
+  logout.mockRejectedValueOnce(new Error('退出失败'));
+  await view.logout(true);
+  expect(view.state.session).toEqual(account);
+  expect(view.state.dialog).toBeUndefined();
+  expect(clear).not.toHaveBeenCalled();
+
+  await view.logout(true);
+  expect(logout.mock.invocationCallOrder[1]).toBeLessThan(clear.mock.invocationCallOrder[0]);
+  expect(clear).toHaveBeenCalledWith(account, 'qqMusic');
+  expect(view.state).toMatchObject({session: null, dialog: 'web'});
 });

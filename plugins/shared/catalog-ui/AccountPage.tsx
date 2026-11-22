@@ -24,7 +24,7 @@ interface Props {
   loginLabel: string;
   goBack(): void;
   login(): void;
-  logout(): void;
+  logout(switchAccount?: boolean): void;
   retrySession(): void;
   findUsers(): void;
   select(profile: NeteaseAccount): void;
@@ -91,6 +91,17 @@ export default function AccountPage({
                     onPress={() => select(session)}
                   />
                 )}
+                <AccountAction
+                  label={locales.SWITCH_LOGIN_ACCOUNT}
+                  disabled={busy}
+                  onPress={() =>
+                    confirm(
+                      locales.CONFIRM_SWITCH_LOGIN_ACCOUNT,
+                      locales.SWITCH_LOGIN_ACCOUNT,
+                      () => logout(true),
+                    )
+                  }
+                />
                 <AccountAction
                   label={locales.LOG_OUT}
                   disabled={busy}

@@ -114,7 +114,7 @@ export default class NeteaseLogin extends React.PureComponent<
   removeUser = (profile: NeteaseAccount) =>
     this.run(locales.REMOVE, () => users.removePlaylistUser(profile, api));
 
-  logout = () =>
+  logout = (switchAccount = false) =>
     this.run(
       locales.SIGNING_OUT,
       async () => {
@@ -123,7 +123,7 @@ export default class NeteaseLogin extends React.PureComponent<
         const response = await Netease.login_out();
         if (response.code !== 200) throw new Error(response.message || locales.ERROR);
         await users.clearLoginProfile(session, api);
-        if (this.active) this.setState({session: null});
+        if (this.active) this.setState({session: null, dialog: switchAccount ? 'qr' : undefined});
       },
       true,
     );

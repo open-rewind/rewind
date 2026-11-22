@@ -138,7 +138,7 @@ export default class QQMusicLogin extends React.PureComponent<ScreenProps<'QQMus
   removeUser = (profile: NeteaseAccount) =>
     this.run(locales.REMOVE, () => users.removePlaylistUser(profile, api));
 
-  logout = () =>
+  logout = (switchAccount = false) =>
     this.run(
       locales.SIGNING_OUT,
       async () => {
@@ -146,7 +146,7 @@ export default class QQMusicLogin extends React.PureComponent<ScreenProps<'QQMus
         if (!session) return;
         await logout();
         await users.clearLoginProfile(session, api);
-        if (this.active) this.setState({session: null});
+        if (this.active) this.setState({session: null, dialog: switchAccount ? 'web' : undefined});
       },
       true,
     );
