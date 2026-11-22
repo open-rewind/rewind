@@ -6,6 +6,7 @@ import * as utils from '../../utils/index';
 import ProfileHeader from '../account/ProfileHeader';
 import DrawerActions from './DrawerActions';
 import type {Navigation} from '../../navigation/types';
+import {getContext} from '../../runtime';
 class Drawer extends React.PureComponent<{navigation: Navigation; onClose(): void}> {
   _nativeOffset = {
     x: new ReactNative.Animated.Value(0),
@@ -25,15 +26,14 @@ class Drawer extends React.PureComponent<{navigation: Navigation; onClose(): voi
           onNativeContentOffsetExtract={this._nativeOffset}
         >
           <ProfileHeader
-            onNavigate={function (t) {
-              return navigation.navigate(t);
+            onLogin={() => navigation.navigate('InitialLogin')}
+            onAccount={(id) => {
+              this.props.onClose();
+              getContext().ui.navigate(id);
             }}
             nativeOffset={this._nativeOffset}
           />
           <DrawerActions
-            envelop={function () {
-              return navigation.navigate('Msg');
-            }}
             about={function () {
               return navigation.navigate('About');
             }}
@@ -43,9 +43,6 @@ class Drawer extends React.PureComponent<{navigation: Navigation; onClose(): voi
             onClose={this.props.onClose}
             timer={function () {
               return utils.stopTimer.open();
-            }}
-            cloud={function () {
-              return navigation.navigate('Cloud');
             }}
             feature={function () {
               return navigation.navigate('FeaturePage');

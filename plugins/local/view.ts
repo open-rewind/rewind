@@ -3,9 +3,17 @@
 import type {Context} from '@openrewind/core';
 import {registerRewindScreen, registerRewindViews} from '../rewind/src/navigation/contributions';
 import LocalMusic from './LocalMusic';
+import {registerShortcut} from '../shared/catalog-ui/shortcuts';
+import tabIcons from '../rewind/src/theme/tabIcons';
+import locales from '../rewind/src/locales';
 
 export function registerLocalViews(ctx: Context) {
   registerRewindViews(ctx, () => [
     registerRewindScreen(ctx, 'LocalMusic', {title: '本地音乐'}, LocalMusic),
+    registerShortcut(
+      ctx,
+      {id: 'localMusic', title: locales.LOCAL_MUSIC, icon: tabIcons.LOCAL, order: 0},
+      () => ctx.ui.navigate('LocalMusic'),
+    ),
   ]);
 }

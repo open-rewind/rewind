@@ -27,10 +27,8 @@ const {default: Playlists} = await import('./Playlists');
 test('创建与删除本地歌单保留文档未知字段，写入失败不改变页面列表', async () => {
   const page = new Playlists({
     apisOrder: ['custom'],
-    netEase: [],
-    qqMusic: [],
+    accounts: [],
     navigation: {goBack() {}, navigate() {}},
-    Playlist() {},
     onRefresh: async () => {},
   });
   page.setState = (update) => {

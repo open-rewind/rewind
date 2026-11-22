@@ -2,8 +2,7 @@ import type {Provider} from '../../rewind/src/services/providers';
 import type {TrackFields, TrackId} from '../../rewind/src/services/track';
 import {extractFullInfo} from '../../rewind/src/services/trackInfo';
 import providers from '../../rewind/src/services/providers';
-import {storage} from '../../rewind/src/storage';
-import keys from '../../rewind/src/storage/keys';
+import users from '../../rewind/src/storage/users';
 import {errorMessage, hasErrorCode} from '../../rewind/src/utils/types';
 import {toast} from '../../rewind/src/native/toast';
 import mediaStore from '../../rewind/src/native/mediaStore';
@@ -40,12 +39,10 @@ export default class TrackResources {
 
   async loadLikes(song: TrackFields, api: Provider, request: number) {
     try {
-      const likes = await storage.load<Partial<Record<Provider, TrackId[]>>>({key: keys.likelist});
+      const likes = await users.getUserLikes(api);
       if (this.host.isCurrent(request))
         this.host.setLiked(
-          (likes[api] || []).includes(
-            (api === providers.qqMusic ? song.mid || song.songmid : song.id)!,
-          ),
+          likes.includes((api === providers.qqMusic ? song.mid || song.songmid : song.id)!),
         );
     } catch (error) {
       if (!this.host.isCurrent(request)) return;

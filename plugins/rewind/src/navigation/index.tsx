@@ -13,7 +13,6 @@ import WebViewPage from '../screens/WebViewPage';
 import Tip from '../screens/Tip';
 import LanguagePage from '../screens/LanguagePage';
 import FeaturePage from '../screens/FeaturePage';
-import OrderPage from '../screens/OrderPage';
 import MusicNotificationPage from '../screens/MusicNotificationPage';
 
 import type {AppRoutes} from './types';
@@ -68,9 +67,6 @@ export default function Navigation({
         <Stack.Screen name="Tip" component={Tip} />
         <Stack.Screen name="LanguagePage" component={LanguagePage} />
         <Stack.Screen name="FeaturePage" component={FeaturePage} />
-        <Stack.Screen name="OrderPage">
-          {({navigation}) => <OrderPage navigation={navigation} />}
-        </Stack.Screen>
         <Stack.Screen name="MusicNotificationPage">
           {({navigation}) => <MusicNotificationPage navigation={navigation} />}
         </Stack.Screen>

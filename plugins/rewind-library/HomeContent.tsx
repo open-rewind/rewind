@@ -1,509 +1,261 @@
-import {togglePersonalRadio} from '../rewind/src/player/commands';
-import log from '../rewind/src/services/logger';
-import locales from '../rewind/src/locales';
-import {toast} from '../rewind/src/native/toast';
+import React from 'react';
+import {StyleSheet, View} from 'react-native';
+import NetInfo from '@react-native-community/netinfo';
+import {PluginView, type ViewEntry} from '@openrewind/core';
+import type {CatalogAccount} from '../shared/catalog-ui/accounts';
+import {readLegacy} from '../shared/catalog-ui/accounts';
 import Pager from '../rewind/src/components/Pager';
-import * as appStorage from '../rewind/src/storage/index';
-import * as React from 'react';
-import * as ReactNative from 'react-native';
+import Background from '../rewind/src/components/Background';
 import FadingEdge from '../rewind/src/components/FadingEdge';
-import * as Index from '../rewind/src/components/index';
-import providers from '../rewind/src/services/providers';
-import * as defaults from '../rewind/src/settings/defaults';
-import * as constants from '../rewind/src/theme/constants';
-import names from '../rewind/src/events/names';
-import pagesModule from '../rewind/src/settings/pages';
-import keysModule from '../rewind/src/storage/keys';
-import * as services from '../rewind/src/services/index';
-import * as events from '../rewind/src/events/index';
-import * as utils from '../rewind/src/utils/index';
-import playlists from '../rewind/src/storage/playlists';
-import users from '../rewind/src/storage/users';
-import Playlists from './Playlists';
-import PlaylistHeader from './PlaylistHeader';
-import _netinfo from '@react-native-community/netinfo';
-import type {Navigation} from '../rewind/src/navigation/types';
-import type {Provider, OnlineProvider} from '../rewind/src/services/providers';
-import type {TrackId} from '../rewind/src/services/track';
-import type {Accounts, Playlist} from '../rewind/src/storage/models';
-import type {Subscription} from '../rewind/src/events/Emitter';
-import type {OpenPlaylist} from './Playlists';
-import type {LargeList} from '../rewind/src/components/Scrolling';
-import {errorMessage} from '../rewind/src/utils/types';
-import {isPlatformEnabled} from '../rewind/src/features/account/platforms';
 import {getContext} from '../rewind/src/runtime';
+import {emitter} from '../rewind/src/events';
+import names from '../rewind/src/events/names';
+import {storage} from '../rewind/src/storage';
+import keys from '../rewind/src/storage/keys';
+import {toast} from '../rewind/src/native/toast';
+import log from '../rewind/src/services/logger';
+import {groupedArray, swap} from '../rewind/src/utils';
+import {errorMessage} from '../rewind/src/utils/types';
+import {STATUS_BAR_HEIGHT} from '../rewind/src/theme/constants';
+import {defaultSettings} from '../rewind/src/settings/defaults';
+import type {Navigation} from '../rewind/src/navigation/types';
+import Playlists from './Playlists';
+
 interface State {
   quickPage: number;
-  netEase: Playlist[];
-  qqMusic: Playlist[];
-  showList: boolean;
-  isConnected: boolean | null;
-  userId: TrackId;
   autoSetPlaylistOrder: boolean;
-  pagesOrder: typeof pagesModule.pages;
-  apisOrder: typeof pagesModule.apis;
+  pagesOrder: string[];
+  apisOrder: string[];
 }
-class Home extends React.PureComponent<{navigation: Navigation}, State> {
-  active = false;
-  loginTimer?: ReturnType<typeof setTimeout>;
-  loginedListener?: Subscription;
-  playlistSetOrderListener?: Subscription;
-  setStateListener?: Subscription;
-  unsubscribeSources?: () => void;
+
+function ordered<T>(items: readonly T[], order: readonly string[], key: (item: T) => string) {
+  const positions = new Map(order.map((id, index) => [id, index]));
+  return [...items].sort(
+    (a, b) => (positions.get(key(a)) ?? Infinity) - (positions.get(key(b)) ?? Infinity),
+  );
+}
+
+export default class HomeContent extends React.PureComponent<{navigation: Navigation}, State> {
   state: State = {
     quickPage: 0,
-    netEase: [],
-    qqMusic: [],
-    showList: true,
-    isConnected: true,
-    userId: 0,
-    autoSetPlaylistOrder: defaults.defaultSettings.autoSetPlaylistOrder.on,
-    pagesOrder: pagesModule.pages,
-    apisOrder: pagesModule.apis,
+    autoSetPlaylistOrder: defaultSettings.autoSetPlaylistOrder.on,
+    pagesOrder: [],
+    apisOrder: [],
   };
-  dailySignin = async () => {
-    if (!isPlatformEnabled('netEase')) return;
+  private lifetime = new AbortController();
+  private stop: (() => unknown)[] = [];
+  private requests = new Map<CatalogAccount, AbortController>();
+  private opened = new Set<CatalogAccount>();
+  private connected = false;
+
+  async loadOrder() {
     try {
-      return await services.Netease.daily_signin();
+      const [pages, apis] = await Promise.all([
+        readLegacy<{page: string}[]>(storage, keys.pagesOrder),
+        readLegacy<string[]>(storage, keys.apisOrder),
+      ]);
+      if (!this.lifetime.signal.aborted)
+        this.setState({pagesOrder: pages?.map(({page}) => page) ?? [], apisOrder: apis ?? []});
     } catch (error) {
-      log('签到失败', errorMessage(error));
+      if (!this.lifetime.signal.aborted) toast('读取排序失败：' + errorMessage(error));
     }
-  };
-  happyBirthday = async () => {
-    if (!isPlatformEnabled('netEase')) return;
-    const id = (await users.getUserInfo())?.netEase?.userId;
-    if (!id) {
-      return;
+  }
+
+  syncAccounts = () => {
+    const accounts = getContext().catalogAccounts.list();
+    for (const [account, request] of this.requests) {
+      if (accounts.includes(account)) continue;
+      request.abort();
+      this.requests.delete(account);
     }
-    const response = await services.Netease.profile(id);
-    if (
-      this.active &&
-      response?.code === 200 &&
-      response.profile?.birthday != null &&
-      utils.timeFormatter.isToday(response.profile.birthday)
-    ) {
-      this.props.navigation.navigate('HappyBirthday', {
-        profile: {...response.profile, birthday: response.profile.birthday},
+    for (const account of this.opened) {
+      if (!accounts.includes(account)) this.opened.delete(account);
+    }
+    for (const account of accounts) {
+      if (this.opened.has(account)) continue;
+      this.opened.add(account);
+      const signal = this.lifetime.signal;
+      void account.home?.onOpen?.(account.snapshot(), signal).catch((error) => {
+        if (!signal.aborted && this.opened.has(account)) log('账号初始化失败', errorMessage(error));
       });
+      if (this.connected) void this.refresh(account);
     }
+    this.forceUpdate();
   };
-  loadOrder = () => {
-    appStorage.storage
-      .load<State['pagesOrder']>({
-        key: keysModule.pagesOrder,
-      })
-      .then((pagesOrder) => {
-        if (this.active && pagesOrder) {
-          this.setState({
-            pagesOrder,
-          });
-        }
-      })
-      .catch(this.onOrderError);
-    appStorage.storage
-      .load<State['apisOrder']>({
-        key: keysModule.apisOrder,
-      })
-      .then((apisOrder) => {
-        if (this.active && apisOrder) {
-          this.setState({
-            apisOrder,
-          });
-        }
-      })
-      .catch(this.onOrderError);
-  };
-  onOrderError = (error: unknown) => {
-    if (this.active && !(error instanceof Error && error.name === 'NotFoundError'))
-      toast('读取排序失败：' + errorMessage(error));
-  };
-  loadStorage = async () => {
+
+  refresh = async (account: CatalogAccount) => {
+    if (!this.connected || !account.home) return;
+    this.requests.get(account)?.abort();
+    const request = new AbortController();
+    this.requests.set(account, request);
+    const snapshot = account.snapshot();
     try {
-      const stored = await users.getUserPlayList();
-      if (!this.active) return;
-      if (stored) {
-        if (stored.netEase) {
-          this.setState({
-            netEase: stored.netEase,
-          });
-        }
-        if (stored.qqMusic) {
-          this.setState({
-            qqMusic: stored.qqMusic,
-          });
-        }
-      } else {
-        await this.loadPlaylistById();
-      }
-    } catch (error) {
-      if (this.active) toast('读取歌单失败：' + errorMessage(error));
-    }
-  };
-  loadPlaylistById = async (api?: OnlineProvider, list?: LargeList<Playlist>) => {
-    try {
-      if (this.state.isConnected !== true) {
-        return;
-      }
-      const accounts = await users.getUserInfo();
-      if (!accounts) {
-        return;
-      }
-      if (api) {
-        if (isPlatformEnabled(api))
-          await (api === 'netEase' ? this.loadPlaylist_netEase : this.loadPlaylist_qqMusic)(
-            accounts,
-          );
-      } else {
-        await this.loadPlaylist_netEase(accounts);
-        await this.loadPlaylist_qqMusic(accounts);
-      }
-    } catch (error) {
-      if (this.active) toast(`歌单加载失败：${errorMessage(error)}`);
-    } finally {
-      list?.endRefresh?.();
-    }
-  };
-  loadPlaylist_netEase = async (accounts: Accounts) => {
-    if (!isPlatformEnabled('netEase')) return;
-    const userId = accounts?.netEase?.userId;
-    if (!userId) {
-      return;
-    }
-    this.setState({
-      userId,
-    });
-    await this.getNeteasePlaylist(userId);
-    await this.netEaselikelist(userId);
-  };
-  loadPlaylist_qqMusic = async (accounts: Accounts) => {
-    if (!isPlatformEnabled('qqMusic')) return;
-    const id = accounts?.qqMusic?.userId;
-    if (!id) {
-      return;
-    }
-    await this.getQQMusicPlaylist(id);
-    await this.qqMusicLikelist();
-  };
-  setDefaultState = () => {
-    this.setState({
-      netEase: [],
-      qqMusic: [],
-      showList: true,
-      isConnected: true,
-      userId: 0,
-    });
-  };
-  netEaseRefreshLogin = async () => {
-    if (isPlatformEnabled('netEase') && this.state.isConnected === true) {
-      try {
-        return await services.Netease.login_refresh();
-      } catch (error) {
-        log('刷新登录失败', errorMessage(error));
-      }
-    }
-  };
-  netEaselikelist = async (id: TrackId) => {
-    if (!id || !isPlatformEnabled('netEase')) {
-      return;
-    }
-    const response = await services.Netease.likelist(id);
-    if (this.active && isPlatformEnabled('netEase') && response?.code === 200 && response.ids) {
-      await users.saveUserLikeList(response.ids, providers.netEase);
-    }
-  };
-  qqMusicLikelist = async () => {
-    if (!isPlatformEnabled('qqMusic')) return;
-    const saved = await users.getUserPlayList();
-    const id = saved?.qqMusic?.[0]?.id;
-    if (!id) return;
-    const playlists = await services.QQMusic.disslist({
-      id,
-    });
-    if (this.active && isPlatformEnabled('qqMusic') && playlists?.[0]?.songlist)
-      await users.saveUserLikeList(
-        playlists[0].songlist.map((song) => {
-          const id = song.songmid || song.mid;
-          if (!id) throw new Error('QQ 喜欢列表缺少歌曲标识');
-          return id;
-        }),
-        providers.qqMusic,
+      const update = await account.home.refresh(
+        snapshot,
+        this.state.autoSetPlaylistOrder,
+        request.signal,
       );
-  };
-  getQQMusicPlaylist = async (id: TrackId) => {
-    if (!id) {
-      return;
-    }
-    const profile = await services.QQMusic.profile(id);
-    if (!profile?.mymusic) {
-      throw new Error(locales.PLAYLIST_FETCH_FAILED);
-    }
-    const created = await services.QQMusic.user_created_list(id);
-    const liked = profile.mymusic.find((item) => item.title === '喜欢' || item.title === '我喜欢');
-    if (!profile.mydiss?.list || !created) throw new Error(locales.PLAYLIST_FETCH_FAILED);
-    const items = [...(liked ? [liked] : []), ...profile.mydiss.list, ...created];
-    const ordered = await playlists.newOrder({
-      api: providers.qqMusic,
-      newArr: items,
-      on: this.state.autoSetPlaylistOrder,
-    });
-    if (!this.active || !isPlatformEnabled('qqMusic')) return;
-    await users.saveUserPlayList(ordered, providers.qqMusic);
-    if (this.active) this.setState({qqMusic: ordered});
-  };
-  getNeteasePlaylist = async (id: TrackId) => {
-    if (!id) {
-      return;
-    }
-    const response = await services.Netease.user_playlist(id);
-    if (!Array.isArray(response?.playlist)) {
-      throw new Error(response?.message || locales.PLAYLIST_FETCH_FAILED);
-    }
-    const ordered = await playlists.newOrder({
-      api: providers.netEase,
-      newArr: response.playlist,
-      on: this.state.autoSetPlaylistOrder,
-    });
-    if (!this.active || !isPlatformEnabled('netEase')) return;
-    await users.saveUserPlayList(ordered, providers.netEase);
-    if (this.active) this.setState({netEase: ordered});
-  };
-  Playlist: OpenPlaylist = (...args) => {
-    const [playlist, t, index] = args;
-    const userId = this.state.userId;
-    switch (t) {
-      case providers.netEase:
-        this.props.navigation.navigate('Playlist', {
-          playlist,
-          userId,
-          api: providers.netEase,
-          index,
-          subscribed: true,
-        });
-        break;
-      case providers.qqMusic:
-        this.props.navigation.navigate('Playlist', {
-          playlist,
-          api: providers.qqMusic,
-          index,
-          subscribed: true,
-        });
-        break;
-      case providers.local:
-        this.props.navigation.navigate('CustomPlaylist', {
-          playlist,
-          index,
-        });
-    }
-  };
-  collectPlaylistOrder = async ({api, index}: {api: Provider; index: number}) => {
-    try {
-      const result = await playlists.collect({
-        playlist: {
-          netEase: this.state.netEase,
-          qqMusic: this.state.qqMusic,
-        },
-        api,
-        index,
-      });
-      if (result) {
-        this.setState({
-          ...this.state,
-          [api]: result,
-        });
-      }
+      if (request.signal.aborted || !update || account.snapshot().profile !== snapshot.profile)
+        return;
+      await account.update((current) => ({...current, ...update}));
+      if (!request.signal.aborted) this.forceUpdate();
     } catch (error) {
-      toast(`保存歌单顺序失败：${errorMessage(error)}`);
+      if (!request.signal.aborted) toast('歌单加载失败：' + errorMessage(error));
+    } finally {
+      if (this.requests.get(account) === request) this.requests.delete(account);
     }
   };
-  renderPager = () => {
+
+  async collectOrder(api: string, index: number) {
+    if (!index || !this.state.autoSetPlaylistOrder) return;
+    const account = getContext()
+      .catalogAccounts.list()
+      .find(({key}) => key === api);
+    if (!account) return;
+    try {
+      await account.update((current) => {
+        if (!current.playlists?.[index]) return {...current};
+        const playlists = [...current.playlists];
+        swap(playlists, index, 1);
+        return {...current, playlists};
+      });
+      if (!this.lifetime.signal.aborted) this.forceUpdate();
+    } catch (error) {
+      if (!this.lifetime.signal.aborted) toast('保存歌单顺序失败：' + errorMessage(error));
+    }
+  }
+
+  componentDidMount() {
     const ctx = getContext();
-    const pagesOrder = this.state.pagesOrder.filter(({page}) => {
-      if (page === 'localMusic') return ctx.ui.pages().some(({id}) => id === 'LocalMusic');
-      if (page === 'history') return ctx.ui.pages().some(({id}) => id === 'MusicHistory');
-      if (page === 'favs') return isPlatformEnabled('netEase') || isPlatformEnabled('qqMusic');
-      if (page === 'privateFM') return isPlatformEnabled('netEase') && !!ctx.get('playback');
-      return isPlatformEnabled('netEase');
-    });
-    return utils.groupedArray(pagesOrder, 4).map((e, t) => (
-      <ReactNative.View style={M.compCon} key={t}>
-        {e.map((e, t) => (
-          <PlaylistHeader
-            icon={e.icon}
-            title={e.title}
-            key={t}
-            onPress={() => {
-              return this.goToPage(e.page);
-            }}
-          />
-        ))}
-      </ReactNative.View>
-    ));
-  };
-  renderHeader = () => {
-    const pages = this.renderPager();
+    this.stop.push(
+      ctx.ui.subscribe(() => this.forceUpdate()),
+      ctx.catalogAccounts.subscribe(this.syncAccounts),
+      ctx.on('internal/service', (name) => {
+        if (name === 'playlists') this.forceUpdate();
+      }),
+      emitter.addListener(names.UserLogined, () => {
+        this.forceUpdate();
+        for (const account of ctx.catalogAccounts.list()) void this.refresh(account);
+      }).remove,
+      emitter.addListener(names.PlaylistSetOrder, ({api, index}) => {
+        void this.collectOrder(api, index);
+      }).remove,
+      emitter.addListener(names.SetHomeState, (state) => this.setState(state)).remove,
+    );
+    this.syncAccounts();
+    void this.loadOrder();
+    void NetInfo.fetch()
+      .then(({isConnected}) => {
+        if (this.lifetime.signal.aborted) return;
+        this.connected = isConnected === true;
+        if (this.connected) {
+          for (const account of ctx.catalogAccounts.list()) void this.refresh(account);
+        }
+      })
+      .catch((error) => {
+        if (!this.lifetime.signal.aborted) log('网络状态读取失败', errorMessage(error));
+      });
+  }
+
+  componentWillUnmount() {
+    this.lifetime.abort();
+    for (const request of this.requests.values()) request.abort();
+    for (const release of this.stop) release();
+  }
+
+  renderShortcuts(entries: readonly ViewEntry[]) {
+    if (!entries.length) return null;
+    const items = ordered(
+      [...entries].sort((a, b) => (a.order ?? 0) - (b.order ?? 0)),
+      this.state.pagesOrder,
+      ({id}) => id,
+    );
+    const pages = groupedArray(items, 4);
     return (
-      <ReactNative.View style={{marginBottom: 8}}>
+      <View style={{marginBottom: 8}}>
         <Pager
+          key={items.map(({id}) => id).join(',')}
           initialPage={0}
           style={{height: 68, width: '100%'}}
           onPageSelected={(event) => this.setState({quickPage: event.nativeEvent.position})}
         >
-          {pages}
+          {pages.map((page, index) => (
+            <View style={styles.shortcuts} key={index}>
+              {page.map((entry) => (
+                <PluginView key={entry.id} entry={entry} />
+              ))}
+            </View>
+          ))}
         </Pager>
         {pages.length > 1 && (
-          <ReactNative.View
+          <View
             accessible
-            accessibilityLabel={`快捷功能，第 ${this.state.quickPage + 1} 页，共 ${pages.length} 页`}
-            style={{
-              height: 12,
-              flexDirection: 'row',
-              gap: 5,
-              justifyContent: 'center',
-              alignItems: 'center',
-            }}
+            accessibilityLabel={`快捷功能，第 ${Math.min(this.state.quickPage + 1, pages.length)} 页，共 ${pages.length} 页`}
+            style={styles.indicators}
           >
-            {pages.map((_, index) => (
-              <ReactNative.View
-                key={index}
-                style={{
-                  height: 3,
-                  width: this.state.quickPage === index ? 12 : 3,
-                  borderRadius: 2,
-                  backgroundColor: this.state.quickPage === index ? '#bdbdbd' : '#454545',
-                }}
-              />
-            ))}
-          </ReactNative.View>
+            {pages.map((_, index) => {
+              const selected = Math.min(this.state.quickPage, pages.length - 1) === index;
+              return (
+                <View
+                  key={index}
+                  style={{
+                    height: 3,
+                    width: selected ? 12 : 3,
+                    borderRadius: 2,
+                    backgroundColor: selected ? '#bdbdbd' : '#454545',
+                  }}
+                />
+              );
+            })}
+          </View>
         )}
-      </ReactNative.View>
+      </View>
     );
-  };
-  goToPage = (e: string) => {
-    switch (e) {
-      case 'localMusic':
-        getContext().ui.navigate('LocalMusic');
-        break;
-      case 'history':
-        this.props.navigation.navigate('MusicHistory');
-        break;
-      case 'recommend':
-        this.props.navigation.navigate('MusicRecommend');
-        break;
-      case 'radio':
-        this.props.navigation.navigate('Radio');
-        break;
-      case 'privateFM':
-        togglePersonalRadio();
-        break;
-      case 'charts':
-        this.props.navigation.navigate('Charts');
-        break;
-      case 'favs':
-        this.props.navigation.navigate('Favs');
-        break;
-      case 'hotPlaylist':
-        this.props.navigation.navigate('HotPlaylist');
-        break;
-      case 'subNewSongs':
-        this.props.navigation.navigate('SubNewSongs');
-    }
-  };
-  componentDidMount() {
-    this.active = true;
-    const stopUI = getContext().ui.subscribe(() => this.forceUpdate());
-    const stopServices = getContext().on('internal/service', (name) => {
-      if (name === 'history' || name === 'playback' || name === 'playlists') this.forceUpdate();
-    });
-    const dispose = getContext().sources.subscribe(() => {
-      this.setState((state) => ({
-        netEase: isPlatformEnabled('netEase') ? state.netEase : [],
-        qqMusic: isPlatformEnabled('qqMusic') ? state.qqMusic : [],
-      }));
-      void this.loadPlaylistById();
-    });
-    this.unsubscribeSources = () => {
-      stopUI();
-      stopServices();
-      void dispose();
-    };
-    _netinfo.fetch().then(({isConnected}) => {
-      if (!this.active) return;
-      this.setState(
-        {
-          isConnected,
-        },
-        () => {
-          this.loadStorage();
-          this.loadPlaylistById();
-        },
-      );
-    });
-    this.loginedListener = events.emitter.addListener(names.UserLogined, () => {
-      clearTimeout(this.loginTimer);
-      this.loginTimer = setTimeout(() => {
-        this.loadStorage();
-        this.loadPlaylistById();
-      }, 500);
-    });
-    this.playlistSetOrderListener = events.emitter.addListener(
-      names.PlaylistSetOrder,
-      ({index, api}) => {
-        if (this.state.autoSetPlaylistOrder === true) {
-          this.collectPlaylistOrder({
-            index,
-            api,
-          });
-        }
-      },
-    );
-    this.setStateListener = events.emitter.addListener(names.SetHomeState, (t) => {
-      this.setState(t);
-    });
-    this.loadOrder();
-    this.happyBirthday().catch((error) => log('生日检查失败', errorMessage(error)));
-    this.netEaseRefreshLogin();
   }
-  componentWillUnmount() {
-    this.active = false;
-    clearTimeout(this.loginTimer);
-    this.loginedListener?.remove();
-    this.playlistSetOrderListener?.remove();
-    this.setStateListener?.remove();
-    this.unsubscribeSources?.();
-  }
+
   render() {
-    const state = this.state;
-    const {netEase, qqMusic, apisOrder} = state;
+    const ctx = getContext();
+    const accounts = ctx.catalogAccounts.list();
+    const tabs = accounts
+      .filter(({home}) => home !== undefined)
+      .sort((a, b) => (a.home?.order ?? 0) - (b.home?.order ?? 0))
+      .map(({key}) => key);
+    const apisOrder = ordered(
+      ctx.get('playlists') ? ['custom', ...tabs] : tabs,
+      this.state.apisOrder,
+      (key) => key,
+    );
     return (
-      <ReactNative.View style={M.container}>
-        <Index.Background />
-        {this.renderHeader()}
+      <View style={styles.container}>
+        <Background />
+        {this.renderShortcuts(ctx.ui.entries('rewind.shortcuts'))}
         <FadingEdge top={0}>
           <Playlists
-            apisOrder={apisOrder.filter((api) =>
-              api === 'custom' ? !!getContext().get('playlists') : isPlatformEnabled(api),
-            )}
+            apisOrder={apisOrder}
+            accounts={accounts}
             navigation={this.props.navigation}
-            netEase={netEase}
-            qqMusic={qqMusic}
-            Playlist={this.Playlist}
-            onRefresh={this.loadPlaylistById}
+            onRefresh={this.refresh}
           />
         </FadingEdge>
-      </ReactNative.View>
+      </View>
     );
   }
 }
-export default Home;
-const M = ReactNative.StyleSheet.create({
-  container: {
-    flex: 1,
-    paddingTop: constants.STATUS_BAR_HEIGHT + 42,
-  },
-  compCon: {
+
+const styles = StyleSheet.create({
+  container: {flex: 1, paddingTop: STATUS_BAR_HEIGHT + 42},
+  shortcuts: {
+    height: 68,
     paddingVertical: 0,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-around',
+  },
+  indicators: {
+    height: 12,
+    flexDirection: 'row',
+    gap: 5,
+    justifyContent: 'center',
+    alignItems: 'center',
   },
 });

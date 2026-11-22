@@ -4,10 +4,19 @@ import type {Context} from '@openrewind/core';
 import {registerRewindScreen, registerRewindViews} from '../../rewind/src/navigation/contributions';
 import locales from '../../rewind/src/locales';
 import {registerCatalogViews} from '../../shared/catalog-ui/views';
+import {openCatalogAccount} from '../../shared/catalog-ui/accounts';
+import {qqHome} from './home';
 import QQMusicLogin from './QQMusicLogin';
 import image from './qqmusic.png';
 
-export function registerQQViews(ctx: Context) {
+export async function registerQQViews(ctx: Context) {
+  const account = await openCatalogAccount(ctx, {
+    key: 'qqMusic',
+    page: 'QQMusicLogin',
+    home: qqHome(ctx),
+    normalize: ({uin, headpic, nick}) => ({userId: uin, avatarUrl: headpic, nickname: nick}),
+  });
+  ctx.catalogAccounts.register(account);
   registerRewindViews(ctx, () => [
     ...registerCatalogViews(ctx, 'qqMusic'),
     registerRewindScreen(

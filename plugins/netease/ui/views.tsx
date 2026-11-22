@@ -4,6 +4,14 @@ import type {Context} from '@openrewind/core';
 import {registerRewindScreen, registerRewindViews} from '../../rewind/src/navigation/contributions';
 import locales from '../../rewind/src/locales';
 import {registerCatalogViews} from '../../shared/catalog-ui/views';
+import {openCatalogAccount, readLegacy} from '../../shared/catalog-ui/accounts';
+import {neteaseHome} from './home';
+import {registerShortcut} from '../../shared/catalog-ui/shortcuts';
+import tabIcons from '../../rewind/src/theme/tabIcons';
+import {togglePersonalRadio} from '../../rewind/src/player/commands';
+import DrawerLinks from './DrawerLinks';
+import keys from '../../rewind/src/storage/keys';
+import type {NeteaseAccount, Playlist, PlaylistCache} from '../../rewind/src/storage/models';
 import image from './netease.png';
 import Charts from './Charts';
 import Cloud from './Cloud';
@@ -22,8 +30,62 @@ import SubNewSongs from './SubNewSongs';
 import UserInfo from './UserInfo';
 import UserManager from './UserManager';
 
-export function registerNeteaseViews(ctx: Context) {
+export async function registerNeteaseViews(ctx: Context) {
+  const account = await openCatalogAccount(ctx, {
+    key: 'netEase',
+    page: 'NeteaseLogin',
+    home: neteaseHome(ctx),
+    normalize: ({userId, avatarUrl, nickname, signature}) => ({
+      userId,
+      avatarUrl,
+      nickname,
+      signature,
+    }),
+    avatar: (url) => url + '?param=200y200',
+    async migrateDetails(legacy) {
+      const [playlistCache, charts, otherUsers] = await Promise.all([
+        readLegacy<PlaylistCache[]>(legacy, keys.netEasePlaylistCache),
+        readLegacy<Playlist[]>(legacy, keys.charts),
+        readLegacy<NeteaseAccount[]>(legacy, keys.restUsers),
+      ]);
+      return {playlistCache, charts, otherUsers};
+    },
+  });
+  ctx.catalogAccounts.register(account);
   registerRewindViews(ctx, () => [
+    ctx.ui.registerSlot('rewind.drawer', {id: 'netease.links', component: DrawerLinks}),
+    registerShortcut(
+      ctx,
+      {id: 'recommend', title: locales.RECOMMEND, icon: tabIcons.DATE, order: 2},
+      () => ctx.ui.navigate('MusicRecommend'),
+    ),
+    registerShortcut(
+      ctx,
+      {id: 'radio', title: locales.RADIOS, icon: tabIcons.RADIO, order: 4},
+      () => ctx.ui.navigate('Radio'),
+    ),
+    ctx.inject(['playback', 'queue'], (scope) => {
+      registerShortcut(
+        scope,
+        {id: 'privateFM', title: locales.PRIVATE_FM, icon: tabIcons.FM, order: 5},
+        togglePersonalRadio,
+      );
+    }).dispose,
+    registerShortcut(
+      ctx,
+      {id: 'hotPlaylist', title: locales.HOT_PLAYLISTS, icon: tabIcons.PLAY_LIST, order: 6},
+      () => ctx.ui.navigate('HotPlaylist'),
+    ),
+    registerShortcut(
+      ctx,
+      {id: 'charts', title: locales.CHARTS, icon: tabIcons.CHARTS, order: 7},
+      () => ctx.ui.navigate('Charts'),
+    ),
+    registerShortcut(
+      ctx,
+      {id: 'subNewSongs', title: locales.SUB_NEW_SONGS, icon: tabIcons.SUB_NEW_SONGS, order: 8},
+      () => ctx.ui.navigate('SubNewSongs'),
+    ),
     ...registerCatalogViews(ctx, 'netEase'),
     registerRewindScreen(
       ctx,

@@ -1,6 +1,6 @@
-import tabIcons from '../theme/tabIcons';
-import locales from '../locales/index';
-import type {OnlineProvider} from '../services/providers';
+import tabIcons from '../rewind/src/theme/tabIcons';
+import locales from '../rewind/src/locales/index';
+import type {OnlineProvider} from '../rewind/src/services/providers';
 const f = {
   pages: [
     {

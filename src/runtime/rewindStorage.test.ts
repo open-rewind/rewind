@@ -10,7 +10,7 @@ const ActualStorage = jest.requireActual<{default: typeof import('react-native-s
 ).default;
 jest.unstable_mockModule('react-native-storage', () => ({default: ActualStorage}));
 const storageModule = await import('../../plugins/rewind/src/storage');
-const {default: users} = await import('../../plugins/rewind/src/storage/users');
+const {openCatalogAccount} = await import('../../plugins/shared/catalog-ui/accounts');
 
 const contexts: Context[] = [];
 const stops: (() => Promise<void>)[] = [];
@@ -47,7 +47,7 @@ async function openStorage() {
   });
   const stop = await storageModule.initializeStorage(ctx);
   stops.push(stop);
-  return {instance: storageModule.storage, stop, read, write, values};
+  return {ctx, instance: storageModule.storage, stop, read, write, values};
 }
 
 afterEach(async () => {
@@ -73,29 +73,56 @@ test('停用后迟到的读取拒绝交付，重新初始化不会复活旧存�
   expect(await current.instance.load({key: keys.settings})).toEqual({current: true});
 });
 
-test('账号写队列捕获调用时实例，读取中和排队中的旧写入都不能跨重启保存', async () => {
-  const previous = await openStorage();
-  const read = deferred<unknown>();
-  const entered = deferred<void>();
-  previous.read.mockImplementationOnce(() => {
-    entered.resolve();
-    return read.promise;
+test('迁移按音源写入账号数据，停用结清已开始的写入并拒绝队列中的旧写入', async () => {
+  const legacy = await openStorage();
+  await legacy.instance.save({
+    key: keys.userInfo,
+    data: {netEase: {userId: 1, nickname: '网易资料'}, qqMusic: {userId: 2, nickname: 'QQ 资料'}},
   });
-  const first = expect(
-    users.saveUserStorage({userId: 1, nickname: '旧账号'}, 'netEase'),
-  ).rejects.toThrow('界面存储已停止');
-  const queued = expect(
-    users.saveUserStorage({uin: 2, nick: '排队账号'}, 'qqMusic'),
-  ).rejects.toThrow('界面存储已停止');
+  await legacy.instance.save({key: keys.likelist, data: {netEase: [10], qqMusic: ['mid']}});
+  const source = await openStorage();
+  source.ctx.provide('rewindUi', {storage: legacy.instance});
+  async function activate() {
+    let account!: Awaited<ReturnType<typeof openCatalogAccount>>;
+    const fiber = source.ctx.extend({pluginId: 'org.openrewind.netease'}).use({
+      inject: ['storage', 'rewindUi'],
+      async apply(ctx: Context) {
+        account = await openCatalogAccount(ctx, {
+          key: 'netEase',
+          page: 'login',
+          normalize: ({userId, nickname}) => ({userId, nickname}),
+        });
+      },
+    });
+    await fiber.await();
+    return {fiber, account};
+  }
+  const {fiber, account} = await activate();
+  expect(account.snapshot()).toMatchObject({
+    profile: {userId: 1, nickname: '网易资料'},
+    likes: [10],
+  });
+  const pending = deferred<void>();
+  const entered = deferred<void>();
+  source.write.mockImplementationOnce(async (key, value) => {
+    entered.resolve();
+    await pending.promise;
+    source.values.set(key, value);
+  });
+  const first = account.update((current) => ({...current, profile: undefined}));
   await entered.promise;
-  await previous.stop();
-  const current = await openStorage();
-  await users.saveUserStorage({userId: 3, nickname: '当前账号'}, 'netEase');
-  read.resolve(JSON.stringify({rawData: {}}));
-  await Promise.all([first, queued]);
-  expect(current.write.mock.calls.filter(([key]) => key === keys.userInfo)).toHaveLength(1);
-  expect(previous.write.mock.calls.filter(([key]) => key === keys.userInfo)).toEqual([]);
-  expect(await users.getUserInfo()).toEqual({netEase: {userId: 3, nickname: '当前账号'}});
+  const queued = expect(account.update((current) => ({...current, likes: [99]}))).rejects.toThrow(
+    '音源账号存储已停止',
+  );
+  const closing = fiber.dispose();
+  pending.resolve();
+  await Promise.all([first, queued, closing]);
+  const restarted = await activate();
+  expect(restarted.account.snapshot().profile).toBeUndefined();
+  expect(restarted.account.snapshot().likes).toEqual([10]);
+  expect(await legacy.instance.load({key: keys.userInfo})).toMatchObject({
+    qqMusic: {userId: 2, nickname: 'QQ 资料'},
+  });
 });
 
 test('停用等待已接受的写入，写入失败仍交给调用方并允许后续重启', async () => {

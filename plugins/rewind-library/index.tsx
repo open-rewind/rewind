@@ -6,6 +6,10 @@ import {MotionProvider} from '../rewind/src/theme/motion';
 import HomeContent from './HomeContent';
 import MusicHistory from './MusicHistory';
 import Favs from './Favs';
+import OrderPage from './OrderPage';
+import {registerShortcut} from '../shared/catalog-ui/shortcuts';
+import tabIcons from '../rewind/src/theme/tabIcons';
+import locales from '../rewind/src/locales';
 
 export const manifest = {
   id: 'org.openrewind.rewind-library',
@@ -13,7 +17,7 @@ export const manifest = {
   version: '1.0.0',
   apiVersion: 3,
 } as const;
-export const inject = ['ui', 'rewindUi', 'sources'];
+export const inject = ['ui', 'rewindUi', 'sources', 'catalogAccounts'];
 
 function LibraryHome({ctx}: PluginViewProps) {
   return (
@@ -31,11 +35,28 @@ export function apply(ctx: Context) {
       id: 'music-library',
       component: LibraryHome,
     });
+    const stopShortcuts = ctx.ui.declareSlot('rewind.shortcuts');
     const history = ctx.inject(['history'], (scope) => {
       registerRewindScreen(scope, 'MusicHistory', {title: '最近播放'}, ({navigation}) => (
         <MusicHistory navigation={navigation} />
       ));
+      registerShortcut(
+        scope,
+        {id: 'history', title: locales.RECENT_PLAY, icon: tabIcons.HISTORY, order: 1},
+        () => scope.ui.navigate('MusicHistory'),
+      );
     });
-    return [stopHome, history.dispose, registerRewindScreen(ctx, 'Favs', {title: '收藏'}, Favs)];
+    return [
+      stopHome,
+      stopShortcuts,
+      history.dispose,
+      registerRewindScreen(ctx, 'Favs', {title: '收藏'}, Favs),
+      registerShortcut(ctx, {id: 'favs', title: locales.FAVS, icon: tabIcons.FAVS, order: 3}, () =>
+        ctx.ui.navigate('Favs'),
+      ),
+      registerRewindScreen(ctx, 'OrderPage', {title: locales.ORDER}, ({navigation}) => (
+        <OrderPage navigation={navigation} />
+      )),
+    ];
   });
 }

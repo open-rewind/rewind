@@ -3,7 +3,7 @@ import SongRow from '../../rewind/src/features/tracks/SongRow';
 import type {ScreenProps, PlaylistParams, Navigation} from '../../rewind/src/navigation/types';
 import type {TrackFields, TrackId} from '../../rewind/src/services/track';
 import type {Provider} from '../../rewind/src/services/providers';
-import type {Playlist as PlaylistModel, PlaylistCache} from '../../rewind/src/storage/models';
+import type {Playlist as PlaylistModel} from '../../rewind/src/storage/models';
 import type {
   PlaylistActionContext,
   PlaylistData,
@@ -12,7 +12,7 @@ import type {Subscription} from '../../rewind/src/events/Emitter';
 import {errorMessage} from '../../rewind/src/utils/types';
 import {toast} from '../../rewind/src/native/toast';
 import Clipboard from '@react-native-clipboard/clipboard';
-import * as appStorage from '../../rewind/src/storage/index';
+import users from '../../rewind/src/storage/users';
 import * as React from 'react';
 import * as ReactNative from 'react-native';
 import * as reactNativeLargelist from '../../rewind/src/components/Scrolling';
@@ -23,7 +23,6 @@ import PlaylistForeground from '../../rewind/src/features/playlists/PlaylistFore
 import providers from '../../rewind/src/services/providers';
 import * as constants from '../../rewind/src/theme/constants';
 import names from '../../rewind/src/events/names';
-import keys from '../../rewind/src/storage/keys';
 import locales from '../../rewind/src/locales/index';
 import * as events from '../../rewind/src/events/index';
 import * as utils from '../../rewind/src/utils/index';
@@ -259,10 +258,8 @@ class Playlist extends React.PureComponent<
   };
   netEaseStorageList = (e?: TrackId) => {
     if (e) {
-      appStorage.storage
-        .load<PlaylistCache[]>({
-          key: keys.netEasePlaylistCache,
-        })
+      users
+        .getNeteasePlaylistCache()
         .then((t) => {
           if (!this.active || this.networkLoaded) return;
           const a = t.find((t) => t.id === e);

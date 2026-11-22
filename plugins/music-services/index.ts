@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 import {Context, Service} from '@openrewind/core';
 import type {MusicSource, PlaybackBackend, Registry} from '@openrewind/music';
+import type {CatalogAccount} from '../shared/catalog-ui/accounts';
 
 class MusicRegistry<T extends {readonly id: string}> extends Service implements Registry<T> {
   private readonly values = new Map<string, T>();
@@ -53,4 +54,5 @@ export const name = manifest.id;
 export function apply(ctx: Context) {
   new MusicRegistry<MusicSource>(ctx, 'sources');
   new MusicRegistry<PlaybackBackend>(ctx, 'backends');
+  new MusicRegistry<CatalogAccount>(ctx, 'catalogAccounts');
 }

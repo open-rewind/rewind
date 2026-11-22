@@ -7,6 +7,7 @@ import languageModule from '../native/language';
 import type {ScreenProps} from '../navigation/types';
 import {toast} from '../native/toast';
 import {errorMessage} from '../utils/types';
+import {getContext} from '../runtime';
 class FeaturePage extends React.PureComponent<ScreenProps<'FeaturePage'>> {
   openEqualizer = async () => {
     try {
@@ -30,7 +31,10 @@ class FeaturePage extends React.PureComponent<ScreenProps<'FeaturePage'>> {
       {
         title: locales.ORDER,
         subtitle: locales.ORDER_SUB,
-        onPress: () => this.props.navigation.navigate('OrderPage'),
+        visible: getContext()
+          .ui.pages()
+          .some(({id}) => id === 'OrderPage'),
+        onPress: () => getContext().rewindUi.navigate('OrderPage'),
       },
       {
         title: locales.CACHE,
@@ -46,7 +50,7 @@ class FeaturePage extends React.PureComponent<ScreenProps<'FeaturePage'>> {
         subtitle: locales.EQUALIZER_SUB,
         onPress: this.openEqualizer,
       },
-    ];
+    ].filter((item) => item.visible !== false);
     return (
       <components.PageContainer
         title={locales.FEATURE}

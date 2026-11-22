@@ -13,8 +13,6 @@ import locales from '../../rewind/src/locales/index';
 import {toast} from '../../rewind/src/native/toast';
 import {getContext} from '../../rewind/src/runtime';
 import {Netease} from '../../rewind/src/services/index';
-import {storage} from '../../rewind/src/storage/index';
-import keys from '../../rewind/src/storage/keys';
 import users from '../../rewind/src/storage/users';
 import {COLORS} from '../../rewind/src/theme/constants';
 import icons from '../../rewind/src/theme/icons';
@@ -100,10 +98,7 @@ export default class NeteaseLogin extends React.PureComponent<ScreenProps<'Netea
     try {
       const response = await Netease.login_out();
       if (response.code !== 200) throw new Error(response.message || locales.ERROR);
-      await users.removeProvider(keys.userInfo, 'netEase');
-      await users.removeProvider(keys.playlist, 'netEase');
-      await users.removeProvider(keys.likelist, 'netEase');
-      await storage.remove({key: keys.netEasePlaylistCache});
+      await users.clearUser('netEase');
       if (this.active) this.setState({profile: null});
       emitter.emit(names.UserLogined);
     } catch (error) {

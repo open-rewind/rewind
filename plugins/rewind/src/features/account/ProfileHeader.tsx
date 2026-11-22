@@ -6,70 +6,33 @@ import * as constants from '../../theme/constants';
 import names from '../../events/names';
 import icons from '../../theme/icons';
 import * as events from '../../events/index';
-import '../../utils/types';
-import users from '../../storage/users';
 import type {Subscription} from '../../events/Emitter';
-import {enabledPlatforms, isPlatformEnabled} from './platforms';
 import {getContext} from '../../runtime';
-import {errorMessage} from '../../utils/types';
 interface Profile {
   avatarUrl: string;
   nickname?: string;
-  page: 'NeteaseLogin' | 'QQMusicLogin';
+  page: string;
 }
-class ProfileHeader extends React.PureComponent<
-  {
-    onNavigate(route: 'NeteaseLogin' | 'QQMusicLogin' | 'InitialLogin'): void;
-    nativeOffset: {y: ReactNative.Animated.Value};
-  },
-  {data: Profile[]}
-> {
+class ProfileHeader extends React.PureComponent<{
+  onAccount(page: string): void;
+  onLogin(): void;
+  nativeOffset: {y: ReactNative.Animated.Value};
+}> {
   sub!: Subscription;
-  active = false;
-  unsubscribe?: () => void;
-  state: {data: Profile[]} = {
-    data: [],
-  };
-  getUserInfo = async () => {
-    const accounts = await users.getUserInfo();
-    if (!this.active) return;
-    const data: Profile[] = [];
-    if (isPlatformEnabled('netEase') && typeof accounts?.netEase?.avatarUrl === 'string') {
-      data.push({
-        avatarUrl: `${accounts.netEase.avatarUrl}?param=200y200`,
-        nickname: accounts.netEase.nickname,
-        page: 'NeteaseLogin',
-      });
-    }
-    if (isPlatformEnabled('qqMusic') && typeof accounts?.qqMusic?.avatarUrl === 'string') {
-      data.push({
-        avatarUrl: accounts.qqMusic.avatarUrl,
-        nickname: accounts.qqMusic.nickname,
-        page: 'QQMusicLogin',
-      });
-    }
-    this.setState({
-      data,
-    });
-  };
-  refresh = () => {
-    void this.getUserInfo().catch((error) => {
-      if (this.active) toast(errorMessage(error));
-    });
-  };
+  stop?: () => void;
   easterEgg = function (e?: string) {
     toast(`你好啊，${e}`);
   };
-  renderAvatars = () => {
+  renderAvatars = (profiles: Profile[]) => {
     const props = this.props;
-    const {onNavigate, nativeOffset} = props;
-    return this.state.data.map((e, r) => {
+    const {onAccount, nativeOffset} = props;
+    return profiles.map((e, r) => {
       if (e) {
         return (
           <ReactNative.TouchableNativeFeedback
             key={r}
             onPress={function () {
-              return onNavigate(e.page);
+              return onAccount(e.page);
             }}
             onLongPress={() => {
               return this.easterEgg(e.nickname);
@@ -134,41 +97,40 @@ class ProfileHeader extends React.PureComponent<
     });
   };
   componentDidMount() {
-    this.active = true;
-    this.refresh();
-    this.sub = events.emitter.addListener(names.UserLogined, this.refresh);
-    const dispose = getContext().sources.subscribe(() => {
-      this.setState(({data}) => ({
-        data: data.filter((profile) =>
-          isPlatformEnabled(profile.page === 'NeteaseLogin' ? 'netEase' : 'qqMusic'),
-        ),
-      }));
-      this.refresh();
-    });
-    this.unsubscribe = () => {
-      void dispose();
-    };
+    const ctx = getContext();
+    this.sub = events.emitter.addListener(names.UserLogined, () => this.forceUpdate());
+    this.stop = ctx.ui.subscribe(() => this.forceUpdate());
   }
   componentWillUnmount() {
-    this.active = false;
     this.sub.remove?.();
-    this.unsubscribe?.();
+    this.stop?.();
   }
   render() {
-    const onNavigate = this.props.onNavigate;
-    const data = this.state.data;
+    const ctx = getContext();
+    const pages = ctx.ui.pages('account');
+    const accounts = ctx.get('catalogAccounts')?.list() ?? [];
+    const data = pages.flatMap(({id}): Profile[] => {
+      const account = accounts.find(({page}) => page === id);
+      const profile = account?.snapshot().profile;
+      if (!profile?.avatarUrl) return [];
+      return [
+        {
+          page: id,
+          avatarUrl: account?.avatar?.(profile.avatarUrl) ?? profile.avatarUrl,
+          nickname: profile.nickname,
+        },
+      ];
+    });
     return (
       <ReactNative.Animated.View style={m.container}>
-        {this.renderAvatars()}
-        {data.length < enabledPlatforms().length && (
+        {this.renderAvatars(data)}
+        {data.length < pages.length && (
           <ReactNative.View style={m.con}>
             <components.Icon
               name={data.length ? icons.ACCOUNT_PLUS : icons.ACCOUNT}
               accessibilityLabel="登录音乐平台"
               size={40}
-              onPress={function () {
-                return onNavigate('InitialLogin');
-              }}
+              onPress={this.props.onLogin}
               style={{
                 marginLeft: 10,
               }}

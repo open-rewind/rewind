@@ -11,39 +11,24 @@ import icons from '../rewind/src/theme/icons';
 import locales from '../rewind/src/locales/index';
 import playlistFiles from '../rewind/src/storage/playlistFiles';
 import CreatePlaylist from '../playlists/rewind/CreatePlaylist';
-import netease from '../netease/ui/netease.png';
-import qqmusic from '../qqmusic/ui/qqmusic.png';
 import {toast} from '../rewind/src/native/toast';
 import {errorMessage} from '../rewind/src/utils/types';
-import type {OnlineProvider} from '../rewind/src/services/providers';
 import type {Navigation} from '../rewind/src/navigation/types';
-import type {Playlist, CustomPlaylist} from '../rewind/src/storage/models';
-export type PlaylistTab = 'custom' | OnlineProvider;
-export type OpenPlaylist = (
-  ...args:
-    | [playlist: Playlist, api: OnlineProvider, index: number]
-    | [playlist: CustomPlaylist, api: 'local', index: number]
-) => void;
+import type {CustomPlaylist} from '../rewind/src/storage/models';
+import type {CatalogAccount} from '../shared/catalog-ui/accounts';
+import {getContext} from '../rewind/src/runtime';
 interface Props {
-  apisOrder: PlaylistTab[];
-  netEase: Playlist[];
-  qqMusic: Playlist[];
+  apisOrder: string[];
+  accounts: readonly CatalogAccount[];
   navigation: Navigation;
-  Playlist: OpenPlaylist;
-  onRefresh(api: OnlineProvider, list?: reactNativeLargelist.LargeList<Playlist>): Promise<void>;
+  onRefresh(account: CatalogAccount): Promise<void>;
 }
-const b = {
-  custom: '无本地歌单，点击创建。',
-  netEase: '无网易云歌单，点击获取',
-  qqMusic: '无QQ音乐歌单，点击获取',
-};
 class Playlists extends React.PureComponent<
   Props,
   {custom: CustomPlaylist[]; showModal: boolean; page: number}
 > {
   pager = React.createRef<React.ElementRef<typeof Pager>>();
   active = false;
-  lists: Partial<Record<OnlineProvider, reactNativeLargelist.LargeList<Playlist>>> = {};
   _customScrollView: reactNativeLargelist.LargeList<CustomPlaylist> | null = null;
   _nativeOffset = {
     x: new ReactNative.Animated.Value(0),
@@ -52,27 +37,36 @@ class Playlists extends React.PureComponent<
   state: {custom: CustomPlaylist[]; showModal: boolean; page: number} = {
     custom: [],
     showModal: false,
-    page: Math.min(1, this.props.apisOrder.length - 1),
+    page: this.props.apisOrder.length > 1 ? 1 : 0,
   };
   renderPagerContent = () => {
     return this.props.apisOrder.map((e) => this.renderContent(e));
   };
-  renderContent = (e: PlaylistTab) => {
+  account(key: string) {
+    return this.props.accounts.find((item) => item.key === key);
+  }
+  renderContent = (e: string) => {
     if (e === 'custom') {
       return this.renderCustomContainer();
     }
-    const onRefresh = this.props.onRefresh;
-    const items = this.props[e];
+    const account = this.account(e);
+    const home = account?.home;
+    if (!account || !home) return null;
+    const {playlists: items = [], profile} = account.snapshot();
+    let list: reactNativeLargelist.LargeList<(typeof items)[number]> | null = null;
     return (
       <ReactNative.View key={e}>
         {items?.length > 0 ? (
           <reactNativeLargelist.LargeList
-            ref={(t) => {
-              if (t) this.lists[e] = t;
-              else delete this.lists[e];
+            ref={(value) => {
+              list = value;
             }}
-            onRefresh={() => {
-              return onRefresh(e, this.lists[e]);
+            onRefresh={async () => {
+              try {
+                await this.props.onRefresh(account);
+              } finally {
+                list?.endRefresh();
+              }
             }}
             refreshHeader={PlaylistTabs}
             renderHeader={() => {
@@ -86,12 +80,12 @@ class Playlists extends React.PureComponent<
             heightForIndexPath={function () {
               return constants.ITEM_HEIGHT;
             }}
-            renderIndexPath={({row}) => {
-              return (e === 'netEase' ? this._render_netEase : this._render_qqMusic)({
-                item: items[row],
-                index: row,
-              });
-            }}
+            renderIndexPath={({row}) => (
+              <components.ListItem
+                {...home.displayPlaylist(items[row])}
+                onPress={() => home.openPlaylist(items[row], row, profile)}
+              />
+            )}
             onNativeContentOffsetExtract={this._nativeOffset}
           />
         ) : (
@@ -136,21 +130,9 @@ class Playlists extends React.PureComponent<
       </ReactNative.View>
     );
   };
-  onHeader = (e: PlaylistTab) => {
-    let url;
-    switch (e) {
-      case 'netEase':
-        this.props.navigation.navigate('UserManager');
-        break;
-      case 'qqMusic':
-        url = 'https://y.qq.com/';
-        this.props.navigation.navigate('WebViewPage', {
-          url,
-        });
-        break;
-      case 'custom':
-        this.createLocal();
-    }
+  onHeader = (key: string) => {
+    if (key === 'custom') this.createLocal();
+    else this.account(key)?.home?.openHeader();
   };
   createLocal = () => {
     this.setState({
@@ -230,7 +212,7 @@ class Playlists extends React.PureComponent<
       toast('删除歌单失败：' + errorMessage(error));
     }
   };
-  emptyTip = (e: PlaylistTab) => {
+  emptyTip = (e: string) => {
     return (
       <reactNativeLargelist.SpringScrollView
         contentStyle={{
@@ -252,34 +234,22 @@ class Playlists extends React.PureComponent<
             }}
           >
             <ReactNative.View style={P.btnCon}>
-              <Text style={P.labelText}>{b[e]}</Text>
+              <Text style={P.labelText}>
+                {e === 'custom' ? '无本地歌单，点击创建。' : this.account(e)?.home?.emptyLabel}
+              </Text>
             </ReactNative.View>
           </ReactNative.TouchableNativeFeedback>
         </ReactNative.View>
       </reactNativeLargelist.SpringScrollView>
     );
   };
-  onEmptyTip = (e: PlaylistTab) => {
-    switch (e) {
-      case 'netEase':
-        this.props.navigation.navigate('NeteaseLogin');
-        break;
-      case 'qqMusic':
-        this.props.navigation.navigate('QQMusicLogin');
-        break;
-      case 'custom':
-        this.createLocal();
-    }
+  onEmptyTip = (key: string) => {
+    if (key === 'custom') return this.createLocal();
+    const account = this.account(key);
+    if (account) getContext().ui.navigate(account.page);
   };
-  renderHeader = (e: PlaylistTab) => {
-    let source;
-    switch (e) {
-      case 'netEase':
-        source = netease;
-        break;
-      case 'qqMusic':
-        source = qqmusic;
-    }
+  renderHeader = (e: string) => {
+    const source = this.account(e)?.home?.image;
     return (
       <ReactNative.Animated.View
         style={[
@@ -331,7 +301,7 @@ class Playlists extends React.PureComponent<
         title={item.title}
         subtitle={String(item.tracks.length)}
         onPress={() => {
-          return this.props.Playlist(item, 'local', index);
+          return this.props.navigation.navigate('CustomPlaylist', {playlist: item, index});
         }}
         onLongPress={() => {
           return this.alertDeleteLocalPL(item, index);
@@ -339,73 +309,27 @@ class Playlists extends React.PureComponent<
       />
     );
   };
-  _render_netEase = ({item, index}: {item: Playlist; index: number}) => {
-    let title = item.name || '';
-    if ((title = title.replace(/\s\u6700\u61c2\u4f60.+\u9996$/, '')).includes('私人雷达')) {
-      title = '[私人雷达]';
-    }
-    return (
-      <components.ListItem
-        img={`${item.coverImgUrl}?param=200y200`}
-        title={title}
-        subtitle={`${item.trackCount} ${locales.SONG_COUNT}`}
-        onPress={() => {
-          return this.props.Playlist(item, 'netEase', index);
-        }}
-      />
-    );
-  };
-  _render_qqMusic = ({item, index}: {item: Playlist; index: number}) => {
-    const a = this.formatItem(item);
-    return (
-      <components.ListItem
-        img={a.picurl}
-        title={a.title}
-        subtitle={a.num == null ? undefined : `${a.num} ${locales.SONG_COUNT}`}
-        onPress={() => {
-          return this.props.Playlist(a, 'qqMusic', index);
-        }}
-      />
-    );
-  };
-  formatItem = function (e: Playlist) {
-    const r: Playlist & {num?: string | number} = {};
-    if (e.title) {
-      r.title = e.title;
-      r.picurl = e.picurl || undefined;
-      r.num = e.subtitle ? e.subtitle.replace(/首.+/, '') : undefined;
-      r.id = e.id || e.dissid;
-      r.dirid = e.dirid;
-    } else {
-      r.title = e.dissname;
-      r.num = e.songnum;
-      r.picurl = e.logo;
-      r.id = e.dissid;
-      r.dirid = e.dirid;
-    }
-    return r;
-  };
   componentDidMount() {
     this.active = true;
-    this.loadLocalPlaylist();
+    if (this.props.apisOrder.includes('custom')) this.loadLocalPlaylist();
   }
   componentWillUnmount() {
     this.active = false;
   }
   componentDidUpdate(previous: Props) {
+    if (!previous.apisOrder.includes('custom') && this.props.apisOrder.includes('custom'))
+      void this.loadLocalPlaylist();
     if (previous.apisOrder.join(',') !== this.props.apisOrder.join(',')) {
       const selected = previous.apisOrder[this.state.page];
-      const page = Math.max(0, this.props.apisOrder.indexOf(selected));
+      const page =
+        previous.apisOrder.length < 2 && this.props.apisOrder.length > 1
+          ? 1
+          : Math.max(0, this.props.apisOrder.indexOf(selected));
       this.setState({page});
       this.pager.current?.setPage(page);
     }
   }
   render() {
-    const labels = {
-      custom: '本地歌单',
-      netEase: locales.NETEASE_MUSIC,
-      qqMusic: locales.QQ_MUSIC,
-    };
     return (
       <ReactNative.View
         style={{
@@ -435,7 +359,7 @@ class Playlists extends React.PureComponent<
                   opacity: this.state.page === index ? 1 : 0.55,
                 }}
               >
-                {labels[api]}
+                {api === 'custom' ? '本地歌单' : this.account(api)?.home?.label}
               </Text>
             </ReactNative.TouchableOpacity>
           ))}

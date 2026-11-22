@@ -1,20 +1,20 @@
 import React from 'react';
 import {BackHandler, StyleSheet, View} from 'react-native';
 import type {NativeEventSubscription} from 'react-native';
-import {PageContainer, Icon} from '../components';
-import {SpringScrollView} from '../components/Scrolling';
-import TabbedViewPager from '../native/TabbedViewPager';
-import ProviderSelector from '../features/settings/ProviderSelector';
-import pagesModule from '../settings/pages';
-import {storage} from '../storage';
-import keys from '../storage/keys';
-import icons from '../theme/icons';
-import locales from '../locales';
-import restart from '../native/restart';
-import {toast} from '../native/toast';
-import {errorMessage} from '../utils/types';
+import {PageContainer, Icon} from '../rewind/src/components';
+import {SpringScrollView} from '../rewind/src/components/Scrolling';
+import TabbedViewPager from '../rewind/src/native/TabbedViewPager';
+import ProviderSelector from './ProviderSelector';
+import pagesModule from './defaultOrder';
+import {storage} from '../rewind/src/storage';
+import keys from '../rewind/src/storage/keys';
+import icons from '../rewind/src/theme/icons';
+import locales from '../rewind/src/locales';
+import restart from '../rewind/src/native/restart';
+import {toast} from '../rewind/src/native/toast';
+import {errorMessage} from '../rewind/src/utils/types';
 import {Alert} from 'react-native';
-import type {Navigation} from '../navigation/types';
+import type {Navigation} from '../rewind/src/navigation/types';
 
 type Page = (typeof pagesModule.pages)[number];
 interface State {

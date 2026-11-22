@@ -29,7 +29,9 @@ jest.unstable_mockModule('../../rewind/src/runtime', () => ({
 jest.unstable_mockModule('../../rewind/src/storage/lastSong', () => ({
   default: {get: async () => null},
 }));
-jest.unstable_mockModule('../../rewind/src/storage/index', () => ({storage: {load: loadCached}}));
+jest.unstable_mockModule('../../rewind/src/storage/users', () => ({
+  default: {getNeteasePlaylistCache: loadCached},
+}));
 jest.unstable_mockModule('../../rewind/src/components/Text', () => ({default: undefined}));
 jest.unstable_mockModule('@react-native-clipboard/clipboard', () => ({default: {}}));
 jest.unstable_mockModule('../../rewind/src/theme/constants', () => ({

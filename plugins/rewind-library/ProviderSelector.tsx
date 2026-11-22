@@ -1,11 +1,11 @@
-import _neteaseImage from '../../../../netease/ui/netease.png';
-import _qqmusicImage from '../../../../qqmusic/ui/qqmusic.png';
-import Text from '../../components/Text';
+import _neteaseImage from '../netease/ui/netease.png';
+import _qqmusicImage from '../qqmusic/ui/qqmusic.png';
+import Text from '../rewind/src/components/Text';
 import * as React from 'react';
 import * as ReactNative from 'react-native';
-import * as Index from '../../components/index';
-import providers from '../../services/providers';
-import icons from '../../theme/icons';
+import * as Index from '../rewind/src/components/index';
+import providers from '../rewind/src/services/providers';
+import icons from '../rewind/src/theme/icons';
 type Props = {active?: boolean} & (
   | {type: 'pages'; data: {icon: {name: string}; title: string}}
   | {type: 'apis'; data: string}
