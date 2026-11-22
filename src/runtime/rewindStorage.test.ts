@@ -3,6 +3,8 @@
 import {afterEach, expect, jest, test} from '@jest/globals';
 import {Context} from '@openrewind/core';
 import keys from '../../plugins/shared/rewind-ui/storage/keys';
+import {apply as registerMusicServices} from '../../plugins/music-services';
+import {bindContext} from '../../plugins/shared/rewind-ui/runtime';
 
 // Jest 的 ESM 加载器保留 CJS default 层，仍使用库本身的存储实现。
 const ActualStorage = jest.requireActual<{default: typeof import('react-native-storage').default}>(
@@ -11,6 +13,7 @@ const ActualStorage = jest.requireActual<{default: typeof import('react-native-s
 jest.unstable_mockModule('react-native-storage', () => ({default: ActualStorage}));
 const storageModule = await import('../../plugins/shared/rewind-ui/storage');
 const {openCatalogAccount} = await import('../../plugins/shared/catalog-ui/accounts');
+const {default: users} = await import('../../plugins/shared/catalog-ui/storage/users');
 
 const contexts: Context[] = [];
 const stops: (() => Promise<void>)[] = [];
@@ -90,7 +93,6 @@ test('迁移按音源写入账号数据，停用结清已开始的写入并拒�
         account = await openCatalogAccount(ctx, {
           key: 'netEase',
           page: 'login',
-          normalize: ({userId, nickname}) => ({userId, nickname}),
         });
       },
     });
@@ -123,6 +125,47 @@ test('迁移按音源写入账号数据，停用结清已开始的写入并拒�
   expect(await legacy.instance.load({key: keys.userInfo})).toMatchObject({
     qqMusic: {userId: 2, nickname: 'QQ 资料'},
   });
+});
+
+test('切换歌单用户原子更新列表，退出授权仍保留选中的公开用户', async () => {
+  const {ctx, instance, values, write} = await openStorage();
+  ctx.provide('rewindUi', {storage: instance});
+  registerMusicServices(ctx);
+  const release = bindContext(ctx);
+  try {
+    const account = await openCatalogAccount(ctx, {key: 'netEase', page: 'login'});
+    ctx.catalogAccounts.register(account);
+    const own = {userId: 1, nickname: '本人'};
+    const guest = {userId: 2, nickname: '其他用户'};
+    await users.saveLoginProfile(own, 'netEase', true);
+    await users.saveUserPlayList([{id: 10}], 'netEase');
+    await users.saveUserLikeList([11], 'netEase');
+
+    write.mockRejectedValueOnce(new Error('磁盘写入失败'));
+    await expect(users.selectPlaylistUser(guest, 'netEase', [{id: 20}])).rejects.toThrow(
+      '磁盘写入失败',
+    );
+    expect(account.snapshot()).toMatchObject({profile: own, playlists: [{id: 10}]});
+
+    await users.selectPlaylistUser(guest, 'netEase', [{id: 20}]);
+    expect(values.get('catalog-account')).toMatchObject({
+      loginProfile: own,
+      profile: guest,
+      playlists: [{id: 20}],
+      likes: [11],
+      otherUsers: [own],
+    });
+    await users.clearLoginProfile(own, 'netEase');
+    expect(account.snapshot()).toMatchObject({
+      profile: guest,
+      loginProfile: undefined,
+      playlists: undefined,
+      likes: undefined,
+      otherUsers: [],
+    });
+  } finally {
+    release();
+  }
 });
 
 test('停用等待已接受的写入，写入失败仍交给调用方并允许后续重启', async () => {

@@ -17,7 +17,6 @@ export async function registerQQViews(ctx: Context) {
     key: 'qqMusic',
     page: 'QQMusicLogin',
     home: qqHome(ctx),
-    normalize: ({uin, headpic, nick}) => ({userId: uin, avatarUrl: headpic, nickname: nick}),
   });
   ctx.catalogAccounts.register(account);
   registerRewindViews(ctx, () => [

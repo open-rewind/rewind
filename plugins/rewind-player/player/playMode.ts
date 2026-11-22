@@ -12,11 +12,14 @@ async function refreshNeteaseLikes() {
     await users.saveUserLikeList(response.ids, providers.netEase);
 }
 
-async function refreshQQLikes() {
-  const playlists = await users.getUserPlayList();
-  const playlist = playlists?.qqMusic?.[0];
-  if (!playlist) return;
-  const response = await services.QQMusic.disslist({id: (playlist.id || playlist.dissid)!});
+async function refreshQQLikes(qq: string) {
+  const profile = await services.QQMusic.profile(qq);
+  const playlist = profile?.mymusic.find(
+    (item) => item.title === '喜欢' || item.title === '我喜欢',
+  );
+  const id = playlist?.id || playlist?.dissid;
+  if (!id) return;
+  const response = await services.QQMusic.disslist({id, qq});
   if (response?.[0]?.songlist)
     await users.saveUserLikeList(
       response[0].songlist.map((song) => song.songmid!),
@@ -29,8 +32,12 @@ async function likeNetease(song: TrackFields, isLike: boolean) {
   if (response?.code === 200) await refreshNeteaseLikes();
   else if (response?.code === 512) toast(locales.PAIDSONG_CANT_COLLECT);
   else if (response?.code === -460) {
-    const playlists = await users.getUserPlayList();
-    const id = playlists?.netEase?.[0]?.id;
+    const status = await services.Netease.login_status();
+    const owner = status.code === 200 ? status.profile?.userId : undefined;
+    if (owner == null) throw new Error('请先登录网易云音乐');
+    const playlists = await services.Netease.user_playlist(owner);
+    if (playlists.code !== 200) throw new Error(playlists.message || locales.PLAYLIST_FETCH_FAILED);
+    const id = playlists.playlist?.[0]?.id;
     if (id)
       await services.Netease.playlist_tracks({
         op: isLike ? 'add' : 'del',
@@ -42,14 +49,14 @@ async function likeNetease(song: TrackFields, isLike: boolean) {
 
 async function likeQQ(song: TrackFields, isLike: boolean) {
   const account = await services.QQMusic.getSession();
-  if (!account.musicId || !account.cookies) throw new Error('请先登录 QQ 音乐');
+  if (!account.musicKey) throw new Error('请先登录 QQ 音乐');
   if (isLike) {
     await services.QQMusic.like({
       songmid: (song.mid || song.songmid)!,
       qq: account.musicId,
       cookies: account.cookies,
     });
-    await refreshQQLikes();
+    await refreshQQLikes(account.musicId);
   } else {
     const response = await services.QQMusic.dislike({
       id: (song.id || song.songid)!,

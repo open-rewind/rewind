@@ -31,20 +31,12 @@ import Radio from './Radio';
 import RadioDetail from './RadioDetail';
 import SubNewSongs from './SubNewSongs';
 import UserInfo from './UserInfo';
-import UserManager from './UserManager';
 
 export async function registerNeteaseViews(ctx: Context) {
   const account = await openCatalogAccount(ctx, {
     key: 'netEase',
     page: 'NeteaseLogin',
     home: neteaseHome(ctx),
-    normalize: ({userId, avatarUrl, nickname, signature}) => ({
-      userId,
-      avatarUrl,
-      nickname,
-      signature,
-    }),
-    avatar: (url) => url + '?param=200y200',
     async migrateDetails(legacy) {
       const [playlistCache, charts, otherUsers] = await Promise.all([
         readLegacy<PlaylistCache[]>(legacy, keys.netEasePlaylistCache),
@@ -106,7 +98,7 @@ export async function registerNeteaseViews(ctx: Context) {
       ctx,
       'NeteaseLogin',
       {title: locales.NETEASE_MUSIC, location: 'account', order: 10, image},
-      NeteaseLogin,
+      ({navigation}) => <NeteaseLogin navigation={navigation} />,
     ),
     registerRewindScreen(ctx, 'Charts', {title: locales.CHARTS}, Charts),
     registerRewindScreen(ctx, 'Cloud', {title: locales.CLOUD_DRIVE}, Cloud),
@@ -126,6 +118,8 @@ export async function registerNeteaseViews(ctx: Context) {
     )),
     registerRewindScreen(ctx, 'SubNewSongs', {title: locales.SUB_NEW_SONGS}, SubNewSongs),
     registerRewindScreen(ctx, 'UserInfo', {title: '用户资料'}, UserInfo),
-    registerRewindScreen(ctx, 'UserManager', {title: '账号管理'}, UserManager),
+    registerRewindScreen(ctx, 'UserManager', {title: locales.MANAGE_ACCOUNTS}, ({navigation}) => (
+      <NeteaseLogin navigation={navigation} />
+    )),
   ]);
 }

@@ -95,9 +95,12 @@ export default class HomeContent extends React.PureComponent<{navigation: Naviga
         this.state.autoSetPlaylistOrder,
         request.signal,
       );
-      if (request.signal.aborted || !update || account.snapshot().profile !== snapshot.profile)
-        return;
-      await account.update((current) => ({...current, ...update}));
+      if (request.signal.aborted || !update) return;
+      await account.update((current) =>
+        request.signal.aborted || current.profile !== snapshot.profile
+          ? current
+          : {...current, ...update},
+      );
       if (!request.signal.aborted) this.forceUpdate();
     } catch (error) {
       if (!request.signal.aborted) toast('歌单加载失败：' + errorMessage(error));
@@ -136,6 +139,11 @@ export default class HomeContent extends React.PureComponent<{navigation: Naviga
       emitter.addListener(names.UserLogined, () => {
         this.forceUpdate();
         for (const account of ctx.catalogAccounts.list()) void this.refresh(account);
+      }).remove,
+      emitter.addListener(names.PlaylistUserChanged, (key) => {
+        const account = ctx.catalogAccounts.list().find((item) => item.key === key);
+        if (account) this.requests.get(account)?.abort();
+        this.forceUpdate();
       }).remove,
       emitter.addListener(names.PlaylistSetOrder, ({api, index}) => {
         void this.collectOrder(api, index);

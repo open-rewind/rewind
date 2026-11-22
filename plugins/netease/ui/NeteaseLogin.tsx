@@ -1,213 +1,164 @@
 import React from 'react';
-import {ActivityIndicator, Image, Pressable, ScrollView, StyleSheet, View} from 'react-native';
-import type {ScreenProps, UserProfile} from '../../shared/rewind-ui/navigation/types';
-import type {NeteaseAccount} from '../../shared/rewind-ui/storage/models';
-import {PageContainer, Icon} from '../../shared/rewind-ui/components/index';
-import Text from '../../shared/rewind-ui/components/Text';
-import NeteaseQrLogin from './NeteaseQrLogin';
-import {isPlatformEnabled} from '../../shared/rewind-ui/features/account/platforms';
-import SearchUser from './SearchUser';
-import {emitter} from '../../shared/rewind-ui/events/index';
-import names from '../../shared/rewind-ui/events/names';
-import locales from '../../shared/rewind-ui/locales/index';
-import {toast} from '../../shared/rewind-ui/native/toast';
-import {getContext} from '../../shared/rewind-ui/runtime';
-import {Netease} from '../../shared/catalog-ui/services/index';
+import AccountPage from '../../shared/catalog-ui/AccountPage';
+import {samePlaylistUser} from '../../shared/catalog-ui/accounts';
+import {Netease} from '../../shared/catalog-ui/services';
 import users from '../../shared/catalog-ui/storage/users';
-import {COLORS} from '../../shared/rewind-ui/theme/constants';
-import icons from '../../shared/rewind-ui/theme/icons';
+import {emitter} from '../../shared/rewind-ui/events';
+import names from '../../shared/rewind-ui/events/names';
+import {isPlatformEnabled} from '../../shared/rewind-ui/features/account/platforms';
+import locales from '../../shared/rewind-ui/locales';
+import {toast} from '../../shared/rewind-ui/native/toast';
+import type {ScreenProps, UserProfile} from '../../shared/rewind-ui/navigation/types';
+import {getContext} from '../../shared/rewind-ui/runtime';
+import type {NeteaseAccount} from '../../shared/rewind-ui/storage/models';
 import {errorMessage} from '../../shared/rewind-ui/utils/types';
+import NeteaseQrLogin from './NeteaseQrLogin';
+import SearchUser from './SearchUser';
+
+const api = 'netEase';
 
 interface State {
-  profile: NeteaseAccount | null;
-  dialog: 'qr' | 'search' | null;
-  pending: 'playlist' | 'logout' | null;
+  session?: NeteaseAccount | null;
+  sessionError?: string;
+  dialog?: 'qr' | 'search';
+  activity?: string;
 }
 
-export default class NeteaseLogin extends React.PureComponent<ScreenProps<'NeteaseLogin'>, State> {
+export default class NeteaseLogin extends React.PureComponent<
+  Pick<ScreenProps<'NeteaseLogin'>, 'navigation'>,
+  State
+> {
   active = false;
-  unsubscribeSources?: () => void;
-  state: State = {profile: null, dialog: null, pending: null};
+  stops: (() => unknown)[] = [];
+  state: State = {};
 
   componentDidMount() {
     this.active = true;
     const closeIfDisabled = () => {
-      if (!isPlatformEnabled('netEase')) this.props.navigation.goBack();
+      if (!isPlatformEnabled(api)) this.props.navigation.goBack();
     };
-    const dispose = getContext().sources.subscribe(closeIfDisabled);
-    this.unsubscribeSources = () => void dispose();
-    if (!isPlatformEnabled('netEase')) {
-      closeIfDisabled();
-      return;
-    }
-    void this.loadProfile();
+    this.stops = [
+      getContext().sources.subscribe(closeIfDisabled),
+      emitter.addListener(names.SelectedUser, this.rememberUser).remove,
+    ];
+    if (isPlatformEnabled(api)) void this.loadSession();
+    else closeIfDisabled();
   }
 
   componentWillUnmount() {
     this.active = false;
-    this.unsubscribeSources?.();
+    for (const stop of this.stops) stop();
   }
 
-  loadProfile = async () => {
+  loadSession = async () => {
+    this.setState({session: undefined, sessionError: undefined});
     try {
-      const accounts = await users.getUserInfo();
-      if (this.active) this.setState({profile: accounts?.netEase ?? null});
+      const response = await Netease.login_status();
+      if (!this.active) return;
+      if (response.code !== 200 && response.code !== 301)
+        throw new Error(response.message || `${locales.ERROR} (${response.code})`);
+      const session = response.code === 200 ? (response.profile ?? null) : null;
+      const previous = users.snapshot(api).loginProfile;
+      if (session && !samePlaylistUser(previous, session)) {
+        await users.saveLoginProfile(session, api);
+        emitter.emit(names.UserLogined);
+      } else if (!session && previous) {
+        await users.clearLoginProfile(previous, api);
+        emitter.emit(names.UserLogined);
+      }
+      if (this.active) this.setState({session});
+    } catch (error) {
+      if (this.active) this.setState({sessionError: errorMessage(error)});
+    }
+  };
+
+  rememberUser = async (profile: UserProfile) => {
+    try {
+      await users.rememberPlaylistUser(profile, api);
+      if (this.active) this.forceUpdate();
     } catch (error) {
       if (this.active) toast(errorMessage(error));
     }
   };
 
-  saveProfile = async (profile: UserProfile) => {
-    if (!this.active || !isPlatformEnabled('netEase')) return;
-    await users.saveUserStorage(profile, 'netEase');
-    if (this.active) this.setState({profile});
-    emitter.emit(names.UserLogined);
+  run = async (activity: string, action: () => Promise<void>, loginChanged = false) => {
+    if (this.state.activity) return;
+    this.setState({activity, dialog: undefined});
+    try {
+      await action();
+      if (loginChanged) emitter.emit(names.UserLogined);
+      else emitter.emit(names.PlaylistUserChanged, api);
+    } catch (error) {
+      if (this.active) toast(errorMessage(error));
+    } finally {
+      if (this.active) this.setState({activity: undefined});
+    }
   };
 
   onLoggedIn = async (profile: UserProfile) => {
-    await this.saveProfile(profile);
-    if (!this.active || !isPlatformEnabled('netEase')) return;
-    this.closeDialog();
-    try {
-      const response = await Netease.likelist(profile.userId);
-      if (this.active && response.code === 200 && response.ids) {
-        await users.saveUserLikeList(response.ids, 'netEase');
-      }
-    } catch (error) {
-      if (this.active) toast('登录后的账号同步失败：' + errorMessage(error));
-    }
+    await users.saveLoginProfile(profile, api, true);
+    if (this.active) this.setState({session: profile, dialog: undefined});
+    emitter.emit(names.UserLogined);
   };
 
-  onSelected = async (profile: UserProfile) => {
-    this.setState({dialog: null, pending: 'playlist'});
-    try {
+  selectUser = (profile: NeteaseAccount) =>
+    this.run(locales.FETCHING_PLAYLIST, async () => {
+      if (profile.userId == null) throw new Error(locales.PLAYLIST_FETCH_FAILED);
       const response = await Netease.user_playlist(profile.userId);
-      if (response.code !== 200 || !response.playlist?.length) {
+      if (!this.active) return;
+      if (response.code !== 200 || !response.playlist)
         throw new Error(response.message || locales.PLAYLIST_FETCH_FAILED);
-      }
-      await this.saveProfile(profile);
-    } catch (error) {
-      if (this.active) toast(errorMessage(error));
-    } finally {
-      if (this.active) this.setState({pending: null});
-    }
-  };
+      await users.selectPlaylistUser(profile, api, response.playlist);
+    });
 
-  logout = async () => {
-    this.setState({pending: 'logout'});
-    try {
-      const response = await Netease.login_out();
-      if (response.code !== 200) throw new Error(response.message || locales.ERROR);
-      await users.clearUser('netEase');
-      if (this.active) this.setState({profile: null});
-      emitter.emit(names.UserLogined);
-    } catch (error) {
-      if (this.active) toast(`退出失败：${errorMessage(error)}`);
-    } finally {
-      if (this.active) this.setState({pending: null});
-    }
-  };
+  removeUser = (profile: NeteaseAccount) =>
+    this.run(locales.REMOVE, () => users.removePlaylistUser(profile, api));
 
-  closeDialog = () => this.setState({dialog: null});
+  logout = () =>
+    this.run(
+      locales.SIGNING_OUT,
+      async () => {
+        const session = this.state.session;
+        if (!session) return;
+        const response = await Netease.login_out();
+        if (response.code !== 200) throw new Error(response.message || locales.ERROR);
+        await users.clearLoginProfile(session, api);
+        if (this.active) this.setState({session: null});
+      },
+      true,
+    );
+
+  closeDialog = () => this.setState({dialog: undefined});
 
   render() {
-    const {profile, dialog, pending} = this.state;
-    const disabled = pending !== null;
+    const {session, sessionError, dialog, activity} = this.state;
     return (
-      <PageContainer title={locales.NETEASE_MUSIC} goBack={this.props.navigation.goBack}>
-        <ScrollView contentContainerStyle={styles.content}>
-          {profile && (
-            <View style={styles.profile}>
-              {profile.avatarUrl ? (
-                <Image source={{uri: profile.avatarUrl}} style={styles.avatar} />
-              ) : (
-                <Icon name={icons.ACCOUNT} size={24} style={styles.avatar} />
-              )}
-              <Text style={styles.nickname}>{profile.nickname || locales.NETEASE_ACCOUNT}</Text>
-              <Pressable
-                accessibilityRole="button"
-                accessibilityLabel={locales.LOG_OUT}
-                accessibilityState={{disabled, busy: pending === 'logout'}}
-                disabled={disabled}
-                onPress={this.logout}
-                style={styles.logout}
-              >
-                {pending === 'logout' ? (
-                  <ActivityIndicator color="#fff" />
-                ) : (
-                  <Text>{locales.LOG_OUT}</Text>
-                )}
-              </Pressable>
-            </View>
-          )}
-          <Pressable
-            accessibilityRole="button"
-            accessibilityState={{disabled}}
-            disabled={disabled}
-            onPress={() => this.setState({dialog: 'qr'})}
-            style={({pressed}) => [styles.button, styles.primary, pressed && styles.pressed]}
-          >
-            <Text style={[styles.buttonText, styles.primaryText]}>{locales.QR_LOGIN}</Text>
-          </Pressable>
-          <Pressable
-            accessibilityRole="button"
-            accessibilityState={{disabled, busy: pending === 'playlist'}}
-            accessibilityLabel={locales.FETCH_PLAYLIST}
-            disabled={disabled}
-            onPress={() => this.setState({dialog: 'search'})}
-            style={({pressed}) => [styles.button, styles.secondary, pressed && styles.pressed]}
-          >
-            {pending === 'playlist' && <ActivityIndicator color="#fff" />}
-            <Text style={styles.buttonText} accessibilityLiveRegion="polite">
-              {pending === 'playlist' ? locales.FETCHING_PLAYLIST : locales.FETCH_PLAYLIST}
-            </Text>
-          </Pressable>
-        </ScrollView>
+      <AccountPage
+        title={locales.NETEASE_MUSIC}
+        account={users.snapshot(api)}
+        session={session}
+        sessionError={sessionError}
+        activity={activity}
+        loginLabel={locales.QR_LOGIN}
+        goBack={this.props.navigation.goBack}
+        login={() => this.setState({dialog: 'qr'})}
+        retrySession={this.loadSession}
+        logout={this.logout}
+        findUsers={() => this.setState({dialog: 'search'})}
+        select={this.selectUser}
+        refresh={this.selectUser}
+        remove={this.removeUser}
+        openProfile={({userId}) => {
+          if (userId != null) this.props.navigation.navigate('UserInfo', {userId});
+        }}
+      >
         {dialog === 'qr' && (
           <NeteaseQrLogin onClose={this.closeDialog} onLoggedIn={this.onLoggedIn} />
         )}
         {dialog === 'search' && (
-          <SearchUser isOpen onModalClose={this.closeDialog} onSelected={this.onSelected} />
+          <SearchUser isOpen onModalClose={this.closeDialog} onSelected={this.selectUser} />
         )}
-      </PageContainer>
+      </AccountPage>
     );
   }
 }
-
-const styles = StyleSheet.create({
-  content: {
-    alignSelf: 'center',
-    width: '100%',
-    maxWidth: 440,
-    paddingHorizontal: 24,
-    paddingVertical: 28,
-    gap: 12,
-  },
-  profile: {
-    alignItems: 'center',
-    flexDirection: 'row',
-    gap: 12,
-    marginBottom: 8,
-    padding: 12,
-    borderRadius: 14,
-    backgroundColor: COLORS.primaryAlpha10,
-  },
-  avatar: {width: 44, height: 44, borderRadius: 22, backgroundColor: COLORS.primaryAlpha10},
-  nickname: {flex: 1, fontSize: 16, fontWeight: '600'},
-  logout: {minWidth: 48, minHeight: 48, alignItems: 'center', justifyContent: 'center'},
-  button: {
-    minHeight: 52,
-    paddingHorizontal: 16,
-    paddingVertical: 12,
-    borderRadius: 14,
-    flexDirection: 'row',
-    gap: 8,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  primary: {backgroundColor: COLORS.primary},
-  primaryText: {color: '#141414'},
-  secondary: {borderWidth: 1, borderColor: COLORS.primaryAlpha50},
-  buttonText: {fontSize: 16, fontWeight: '600', textAlign: 'center', flexShrink: 1},
-  pressed: {opacity: 0.75},
-});

@@ -5,11 +5,12 @@ import type {Registry} from '@openrewind/music';
 import type Storage from 'react-native-storage';
 import type {OnlineProvider} from './services/providers';
 import type {TrackId} from './services/track';
-import type {NeteaseAccount, Playlist, PlaylistCache, QQProfile} from '../rewind-ui/storage/models';
+import type {NeteaseAccount, Playlist, PlaylistCache} from '../rewind-ui/storage/models';
 import keys from '../rewind-ui/storage/keys';
 
 export interface CatalogAccountState {
   profile?: NeteaseAccount;
+  loginProfile?: NeteaseAccount;
   playlists?: Playlist[];
   likes?: TrackId[];
   playlistCache?: PlaylistCache[];
@@ -20,10 +21,21 @@ export interface CatalogAccountState {
 export interface CatalogAccountOptions {
   key: OnlineProvider;
   page: string;
-  normalize(input: NeteaseAccount & QQProfile): NeteaseAccount;
-  avatar?(url: string): string;
   migrateDetails?(legacy: Storage): Promise<Partial<CatalogAccountState>>;
   home?: CatalogHome;
+}
+
+export function samePlaylistUser(a?: NeteaseAccount | null, b?: NeteaseAccount | null) {
+  return a?.userId != null && b?.userId != null && String(a.userId) === String(b.userId);
+}
+
+export function playlistUsers(state: Readonly<CatalogAccountState>) {
+  const users: NeteaseAccount[] = [];
+  for (const profile of [state.profile, ...(state.otherUsers ?? [])]) {
+    if (profile?.userId != null && !users.some((item) => samePlaylistUser(item, profile)))
+      users.push(profile);
+  }
+  return users;
 }
 
 export interface CatalogHome {
@@ -31,7 +43,6 @@ export interface CatalogHome {
   readonly image: string;
   readonly emptyLabel: string;
   readonly order: number;
-  openHeader(): void;
   openPlaylist(item: Playlist, index: number, profile?: NeteaseAccount): void;
   displayPlaylist(item: Playlist): {title?: string | null; img?: string; subtitle?: string};
   refresh(
@@ -119,6 +130,7 @@ export async function openCatalogAccount(ctx: Context, options: CatalogAccountOp
       const result = pending.then(async () => {
         check();
         const next = change(state);
+        if (next === state) return;
         await storage.set(accountKey, next);
         state = next;
       });

@@ -12,12 +12,12 @@ export default class InitialLogin extends React.Component<ScreenProps<'InitialLo
   stops: (() => unknown)[] = [];
 
   componentDidMount() {
-    const {ui, catalogAccounts} = getContext();
+    const {ui} = getContext();
     const refresh = () => this.forceUpdate();
     this.stops = [
       ui.subscribe(refresh),
-      catalogAccounts.subscribe(refresh),
       emitter.addListener(names.UserLogined, refresh).remove,
+      emitter.addListener(names.PlaylistUserChanged, refresh).remove,
     ];
   }
 
@@ -26,8 +26,9 @@ export default class InitialLogin extends React.Component<ScreenProps<'InitialLo
   }
 
   render() {
-    const {ui, catalogAccounts} = getContext();
-    const accounts = catalogAccounts.list();
+    const ctx = getContext();
+    const {ui} = ctx;
+    const accounts = ctx.get('catalogAccounts')?.list() ?? [];
     return (
       <PageContainer title={locales.MANAGE_ACCOUNTS} goBack={this.props.navigation.goBack}>
         <ScrollView contentContainerStyle={styles.content}>

@@ -87,7 +87,9 @@ UI 服务提供根布局、页面和具名插槽注册。每个条目保存注�
 
 本地音源通过 Android 媒体权限读取 MediaStore，以媒体记录 ID 定位歌曲。空查询返回音乐库，播放解析查询指定记录，不依靠每次扫描整库定位歌曲。倒带界面可用时，本地音源注册「本地音乐」页面。停用音源会撤回页面、封面读取和媒体文件删除服务。停用或卸载音源不删除设备媒体文件。[本地音源](../plugins/local/index.ts) · [媒体查询](../android/app/src/main/kotlin/io/github/openrewind/RewindMediaStoreModule.kt)
 
-网易云与 QQ 音源在空查询时不联网。两家音源各自管理授权会话和目录请求，并注册账号、目录详情与搜索分类。停用音源会撤回其页面和分类。网易云使用扫码登录，QQ 音乐使用网页授权。界面等对应音源的 `acceptWebSession()` 成功后保存头像、昵称等展示资料。网易云获取歌单按选定用户读取可访问的列表，授权由音源会话决定。QQ 音乐未授权时使用访客身份。退出账号清理所属平台的会话和展示资料，账号变更或音源撤回会取消旧请求并拒绝迟到结果。[网易云界面](../plugins/netease/ui/views.tsx) · [QQ 音乐界面](../plugins/qqmusic/ui/views.ts) · [请求作用域](../plugins/shared/requests.ts)
+网易云与 QQ 音源在空查询时不联网。两家音源各自管理授权会话和目录请求，并注册账号、目录详情与搜索分类。停用音源会撤回其页面和分类。网易云使用扫码登录，QQ 音乐使用网页授权。界面等对应音源的 `acceptWebSession()` 成功后保存头像、昵称等展示资料。[网易云界面](../plugins/netease/ui/views.tsx) · [QQ 音乐界面](../plugins/qqmusic/ui/views.ts)
+
+账号存储分别保存授权身份的展示资料、首页歌单用户和候选用户。切换歌单用户在目标列表读取成功后同时保存用户和列表。旧记录继续以原用户作为首页歌单用户，授权身份从所属音源确认。退出清理该平台的会话和歌单缓存，保留另行选中的公开用户。首页更新在同一次存储操作内确认用户仍有效，音源停用或会话变更会取消旧请求。QQ 音乐未授权时使用访客身份。[账号存储](../plugins/shared/catalog-ui/storage/users.ts) · [首页刷新](../plugins/rewind-library/HomeContent.tsx) · [请求作用域](../plugins/shared/requests.ts)
 
 第三方响应先作为 `unknown`接收并校验，HTTP 与平台拒绝原因应保留。网易云取流拒绝试听地址。账号、会员和整曲授权由平台决定，客户端不内置账号 Cookie 或云凭据。评论、歌词和平台歌单由音源的目录能力提供。通用音源实现搜索与资源解析即可接入聚合搜索和播放。[音源契约](../packages/music/index.ts)
 

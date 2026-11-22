@@ -2,6 +2,7 @@ const names = {
   DeleteFromLocal: 'DeleteFromLocal',
   DeleteFromPlaylist: 'DeleteFromPlaylist',
   UserLogined: 'UserLogined',
+  PlaylistUserChanged: 'PlaylistUserChanged',
   SettingsChanged: 'SettingsChanged',
   BottomPaddingChange: 'BottomPaddingChange',
   ChangeBackground: 'ChangeBackground',

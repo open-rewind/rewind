@@ -1,16 +1,10 @@
 import {storage} from '../../rewind-ui/storage/index';
 import {getContext} from '../../rewind-ui/runtime';
 import keys from '../../rewind-ui/storage/keys';
-import {readLegacy} from '../accounts';
+import {playlistUsers, readLegacy, samePlaylistUser} from '../accounts';
 import type {Provider} from '../services/providers';
 import type {TrackFields, TrackId} from '../services/track';
-import type {
-  Accounts,
-  NeteaseAccount,
-  QQProfile,
-  Playlist,
-  ProviderPlaylists,
-} from '../../rewind-ui/storage/models';
+import type {NeteaseAccount, Playlist, ProviderPlaylists} from '../../rewind-ui/storage/models';
 import type {defaultSettings} from '../../rewind-ui/settings/defaults';
 import type {CatalogAccountState} from '../accounts';
 
@@ -31,13 +25,13 @@ function update(
   return store.update(change);
 }
 
+function displayProfile({userId, avatarUrl, nickname, signature}: NeteaseAccount): NeteaseAccount {
+  return {userId, avatarUrl, nickname, signature};
+}
+
 export default {
-  async getUserInfo(): Promise<Accounts | null> {
-    const profiles = accounts().flatMap((item) => {
-      const {profile} = item.snapshot();
-      return profile ? [[item.key, profile]] : [];
-    });
-    return profiles.length ? Object.fromEntries(profiles) : null;
+  snapshot(api: Provider): Readonly<CatalogAccountState> {
+    return account(api)?.snapshot() ?? {};
   },
   async getUserPlayList(): Promise<ProviderPlaylists | null> {
     const lists = accounts().flatMap((item) => {
@@ -49,19 +43,66 @@ export default {
   async getUserLikes(api: Provider) {
     return account(api)?.snapshot().likes ?? [];
   },
-  async saveUserStorage(info: NeteaseAccount & QQProfile, api: Provider) {
-    const store = account(api);
-    if (!store) throw new Error('音源账号存储不可用：' + api);
-    return store.update((current) => ({...current, profile: store.normalize(info)}));
-  },
-  clearUser: (api: Provider) =>
-    update(api, (current) => ({
+  selectPlaylistUser(profile: NeteaseAccount, api: Provider, playlists: Playlist[]) {
+    return update(api, (current) => ({
       ...current,
-      profile: undefined,
+      profile: displayProfile(profile),
+      playlists,
+      otherUsers: playlistUsers(current).filter((item) => !samePlaylistUser(item, profile)),
+    }));
+  },
+  rememberPlaylistUser(profile: NeteaseAccount, api: Provider) {
+    return update(api, (current) => ({
+      ...current,
+      otherUsers: samePlaylistUser(profile, current.profile)
+        ? current.otherUsers
+        : [
+            displayProfile(profile),
+            ...(current.otherUsers ?? []).filter((item) => !samePlaylistUser(item, profile)),
+          ],
+    }));
+  },
+  removePlaylistUser(profile: NeteaseAccount, api: Provider) {
+    return update(api, (current) => {
+      const selected = samePlaylistUser(current.profile, profile);
+      return {
+        ...current,
+        profile: selected ? undefined : current.profile,
+        playlists: selected ? undefined : current.playlists,
+        otherUsers: current.otherUsers?.filter((item) => !samePlaylistUser(item, profile)),
+      };
+    });
+  },
+  saveLoginProfile(profile: NeteaseAccount, api: Provider, select = false) {
+    return update(api, (current) => {
+      const sameLogin = samePlaylistUser(current.loginProfile ?? current.profile, profile);
+      const changedLogin = current.loginProfile != null && !sameLogin;
+      const sameSelection = samePlaylistUser(current.profile, profile);
+      const display = displayProfile(profile);
+      return {
+        ...current,
+        loginProfile: display,
+        profile: select || sameSelection ? display : current.profile,
+        playlists: (select && !sameSelection) || changedLogin ? undefined : current.playlists,
+        likes: sameLogin ? current.likes : undefined,
+        playlistCache: sameLogin ? current.playlistCache : undefined,
+        otherUsers: select
+          ? playlistUsers(current).filter((item) => !samePlaylistUser(item, profile))
+          : current.otherUsers,
+      };
+    });
+  },
+  clearLoginProfile(profile: NeteaseAccount, api: Provider) {
+    return update(api, (current) => ({
+      ...current,
+      loginProfile: undefined,
+      profile: samePlaylistUser(current.profile, profile) ? undefined : current.profile,
       playlists: undefined,
       likes: undefined,
       playlistCache: undefined,
-    })),
+      otherUsers: current.otherUsers?.filter((item) => !samePlaylistUser(item, profile)),
+    }));
+  },
   saveUserPlayList: (playlists: Playlist[], api: Provider) =>
     update(api, (current) => ({...current, playlists})),
   saveUserLikeList: (likes: TrackId[], api: Provider) =>
@@ -91,9 +132,4 @@ export default {
     return account('netEase')?.snapshot().charts;
   },
   saveCharts: (charts: Playlist[]) => update('netEase', (current) => ({...current, charts})),
-  async getRestUsers() {
-    return account('netEase')?.snapshot().otherUsers;
-  },
-  saveRestUsers: (otherUsers: NeteaseAccount[]) =>
-    update('netEase', (current) => ({...current, otherUsers})),
 };

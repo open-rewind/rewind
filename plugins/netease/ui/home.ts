@@ -19,7 +19,6 @@ export function neteaseHome(ctx: Context): CatalogHome {
     image,
     emptyLabel: '无网易云歌单，点击获取',
     order: 10,
-    openHeader: () => ctx.rewindUi.navigate('UserManager'),
     openPlaylist: (playlist, index, profile) =>
       ctx.rewindUi.navigate('Playlist', {
         playlist,
@@ -49,8 +48,8 @@ export function neteaseHome(ctx: Context): CatalogHome {
         sort,
         (item) => item.id,
       );
-      const likes = await api.likelist(id);
-      return {playlists, likes: likes?.code === 200 ? (likes.ids ?? state.likes) : state.likes};
+      const likes = await api.likelist();
+      return likes?.code === 200 ? {playlists, likes: likes.ids ?? []} : {playlists};
     },
     async onOpen(state, signal) {
       const api = catalog(ctx, signal);

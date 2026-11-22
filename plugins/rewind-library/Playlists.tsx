@@ -132,7 +132,7 @@ class Playlists extends React.PureComponent<
   };
   onHeader = (key: string) => {
     if (key === 'custom') this.createLocal();
-    else this.account(key)?.home?.openHeader();
+    else this.onEmptyTip(key);
   };
   createLocal = () => {
     this.setState({
@@ -249,7 +249,7 @@ class Playlists extends React.PureComponent<
     if (account) getContext().ui.navigate(account.page);
   };
   renderHeader = (e: string) => {
-    const source = this.account(e)?.home?.image;
+    const home = this.account(e)?.home;
     return (
       <ReactNative.Animated.View
         style={[
@@ -267,20 +267,17 @@ class Playlists extends React.PureComponent<
           },
         ]}
       >
-        {source ? (
-          <ReactNative.TouchableOpacity
-            onPress={() => {
-              return this.onHeader(e);
-            }}
+        {home ? (
+          <ReactNative.Pressable
+            accessibilityRole="button"
+            accessibilityLabel={`${home.label} · ${locales.MANAGE_ACCOUNTS}`}
+            onPress={() => this.onHeader(e)}
+            style={P.accountLink}
           >
-            <ReactNative.Image
-              source={{uri: source}}
-              style={{
-                height: 22,
-                width: 22,
-              }}
-            />
-          </ReactNative.TouchableOpacity>
+            <ReactNative.Image source={{uri: home.image}} style={P.accountIcon} />
+            <Text style={P.labelText}>{locales.MANAGE_ACCOUNTS}</Text>
+            <components.Icon name={icons.CHEVRON_RIGHT} size={16} />
+          </ReactNative.Pressable>
         ) : (
           <components.Icon
             name={icons.DISC}
@@ -395,11 +392,18 @@ class Playlists extends React.PureComponent<
 export default Playlists;
 const P = ReactNative.StyleSheet.create({
   headerCon: {
-    height: 30,
-    padding: 5,
+    minHeight: 48,
     alignItems: 'center',
     flexDirection: 'row',
   },
+  accountLink: {
+    minHeight: 48,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    paddingHorizontal: 12,
+  },
+  accountIcon: {width: 20, height: 20},
   labelText: {
     fontSize: 13,
     opacity: 0.9,

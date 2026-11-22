@@ -1,11 +1,33 @@
 // Copyright 2026 Sanjeever
 // SPDX-License-Identifier: GPL-3.0-only
 import type {Context} from '@openrewind/core';
+import type {QQMusicCatalog} from '@openrewind/music';
 import type {CatalogHome} from '../../shared/catalog-ui/accounts';
 import {preservePlaylistOrder} from '../../shared/catalog-ui/accounts';
+import type {TrackId} from '../../shared/catalog-ui/services/track';
 import type {Playlist} from '../../shared/rewind-ui/storage/models';
 import locales from '../../shared/rewind-ui/locales';
 import image from './qqmusic.png';
+
+export async function readQQPlaylists(api: QQMusicCatalog, id: TrackId) {
+  const [data, created, session] = await Promise.all([
+    api.profile(id),
+    api.user_created_list(id),
+    api.getSession(),
+  ]);
+  if (!data?.mymusic || !data.mydiss?.list || !created)
+    throw new Error(locales.PLAYLIST_FETCH_FAILED);
+  const own = Boolean(session.musicKey) && String(id) === session.musicId;
+  const liked = data.mymusic.find(
+    (item) => (item.title === '喜欢' || item.title === '我喜欢') && (own || item.type !== 0),
+  );
+  return {
+    profile: {userId: id, avatarUrl: data.creator.headpic, nickname: data.creator.nick},
+    playlists: [...(liked ? [liked] : []), ...data.mydiss.list, ...created],
+    own,
+    liked,
+  };
+}
 
 function describe(item: Playlist) {
   return item.title
@@ -31,7 +53,6 @@ export function qqHome(ctx: Context): CatalogHome {
     image,
     emptyLabel: '无QQ音乐歌单，点击获取',
     order: 20,
-    openHeader: () => ctx.rewindUi.navigate('WebViewPage', {url: 'https://y.qq.com/'}),
     openPlaylist: (item, index) =>
       ctx.rewindUi.navigate('Playlist', {
         playlist: describe(item),
@@ -53,29 +74,21 @@ export function qqHome(ctx: Context): CatalogHome {
       const source = ctx.sources.get(ctx.pluginId)?.catalog;
       if (source?.kind !== 'qqmusic') throw new Error('QQ 音乐音源未启用');
       const api = source.api.withSignal(signal);
-      const profile = await api.profile(id);
-      if (!profile?.mymusic || !profile.mydiss?.list)
-        throw new Error(locales.PLAYLIST_FETCH_FAILED);
-      const created = await api.user_created_list(id);
-      if (!created) throw new Error(locales.PLAYLIST_FETCH_FAILED);
-      const liked = profile.mymusic.find(
-        (item) => item.title === '喜欢' || item.title === '我喜欢',
-      );
-      const items = [...(liked ? [liked] : []), ...profile.mydiss.list, ...created];
+      const {playlists: items, own, liked} = await readQQPlaylists(api, id);
       const playlists = preservePlaylistOrder(
         state.playlists,
         items,
         sort,
         (item) => item.id || item.dissid,
       );
-      const list = playlists[0]?.id;
-      const tracks = list ? (await api.disslist({id: list}))?.[0]?.songlist : undefined;
+      const list = own ? liked?.id || liked?.dissid : undefined;
+      const tracks = list ? (await api.disslist({id: list, qq: id}))?.[0]?.songlist : undefined;
       const likes = tracks?.map((song) => {
         const mid = song.songmid || song.mid;
         if (!mid) throw new Error('QQ 喜欢列表缺少歌曲标识');
         return mid;
       });
-      return {playlists, likes: likes ?? state.likes};
+      return likes ? {playlists, likes} : {playlists};
     },
   };
 }
