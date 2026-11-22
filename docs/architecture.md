@@ -11,11 +11,13 @@
 | 宿主           | React Native 启动、共享模块、插件安装与生命周期、恢复界面 | [runtime](../src/runtime/)                                                                                                                                                                                           |
 | 公共接口       | 上下文、UI、存储、插件管理，以及音乐领域契约              | [core](../packages/core/index.ts)、[music](../packages/music/index.ts)                                                                                                                                               |
 | 基础插件       | UI 注册、命名空间存储、音源与后端注册表                   | [ui](../plugins/ui/index.ts)、[storage](../plugins/storage/index.ts)、[music-services](../plugins/music-services/index.ts)                                                                                           |
-| 音乐业务插件   | 队列、播放协调、本地歌单                                  | [queue](../plugins/queue/index.ts)、[playback](../plugins/playback/index.ts)、[playlists](../plugins/playlists/index.ts)                                                                                             |
-| 界面插件       | 应用布局、音乐库、播放页、插件管理                        | [app-shell](../plugins/app-shell/index.tsx)、[library](../plugins/library/index.tsx)、[player](../plugins/player/index.tsx)、[plugin-manager](../plugins/plugin-manager/index.tsx)                                   |
+| 音乐业务插件   | 队列、播放协调、本地歌单、最近播放与恢复快照              | [queue](../plugins/queue/index.ts)、[playback](../plugins/playback/index.ts)、[playlists](../plugins/playlists/index.ts)、[history](../plugins/history/index.ts)                                                     |
+| 界面插件       | 倒带默认界面、导航、播放器展示与插件管理                  | [rewind](../plugins/rewind/index.tsx)、[plugin-manager](../plugins/plugin-manager/index.tsx)                                                                                                                         |
 | 音源与后端插件 | 搜索与资源解析、媒体会话实现                              | [local](../plugins/local/index.ts)、[netease](../plugins/netease/index.ts)、[qqmusic](../plugins/qqmusic/index.ts)、[media-engine](../plugins/media-engine/index.ts)、[midi-engine](../plugins/midi-engine/index.ts) |
 
 [composition.json](../plugins/composition.json)定义 APK 随附的插件及首次预装范围。`preinstall: false` 的插件保留在「内置插件」目录，供用户安装。组合文件不定义插件角色或启动顺序；服务依赖由 Cordis 处理。官方插件和第三方插件使用相同的入口、接口和包格式。
+
+默认根布局由「倒带界面」插件提供，首页、抽屉、搜索、账号页和歌曲详情均位于该插件内。播放层通过可选的队列、播放与历史服务子作用域挂载。界面保留倒带交互，不拥有第二套播放器、队列或最近播放存储；本地歌单编辑调用歌单服务。`app-shell`、`library`、`player`作为可选界面插件随包提供，未默认安装。[默认界面入口](../plugins/rewind/index.tsx) · [播放层](../plugins/rewind/src/player/PlayerLayer.tsx) · [歌单适配](../plugins/rewind/src/storage/playlistFiles.ts)
 
 应用与测试使用严格 TypeScript/TSX，工程配置和工具脚本使用 ESM。Metro 和 React Native Gradle 插件打包宿主；[插件打包器](../packages/plugin-sdk/pack-plugin.mjs)用 TypeScript 读取静态清单、esbuild 生成完整模块，再用 Babel 转换块级绑定后签名为 `.orp` 包。转换覆盖插件源码和 esbuild 导出 getter，保持当前 Hermes 动态加载路径中的循环闭包语义。[打包回归](../packages/plugin-sdk/pack-plugin.test.mjs)
 
@@ -43,15 +45,19 @@ UI 服务提供根布局、页面和具名插槽注册。每个条目保存注�
 
 撤回条目时，UI 服务先更新注册表和导航，再等待已挂载实例解除绑定。`PluginView`通过 React layout effect 登记与解除挂载；同一条目并发撤回时共用卸载完成信号。因此，注册表删除或页面从列表消失都不能单独证明清理完成。React 卸载确认也不会等待任意异步 effect 清理；需要等待的网络、存储与原生资源释放仍须交给 Cordis 作用域管理。[注册与卸载确认](../plugins/ui/index.ts) · [真实 React 卸载回归](../src/runtime/ui.test.tsx)
 
-页面按 `order`、`id`排序，导航记录已注册的页面 ID。页面撤回时移除其历史记录。插槽贡献在声明存在时可见；声明者退出会等待贡献组件卸载，贡献者自己的页面和其它能力仍按自身依赖运行。当前接口使用普通 React Native 组件和页面注册，不定义 JSON 页面描述语言。
+页面按 `order`、`id`排序，`location`区分菜单入口、设置入口与隐藏详情。`ui.navigate(id, params)`创建带独立键和参数的页面实例，`ui.stack()`保留返回位置。原生返回操作通过 `syncStack()`同步现有栈前缀；过期事件不能恢复已经撤回的实例。撤回页面注册会清除其全部栈实例，并等待前后台组件全部卸载。[页面栈回归](../src/runtime/navigation.test.tsx)
 
-应用布局、底部播放器和插件管理页均为插件。宿主保留恢复界面，在 UI 服务、根布局不可用或渲染失败时提供启停、安装与恢复默认组合操作。该入口保证插件组合可以修复，不承担音乐业务。[应用布局](../plugins/app-shell/index.tsx) · [恢复入口](../src/runtime/Root.tsx)
+倒带界面拥有自己的 React Navigation 容器和业务路由，第三方菜单入口加入抽屉，设置入口加入设置页。注册页面通过 `PluginView`挂载，并使用页面自己的上下文；原生导航栈按实例键同步撤回。插槽贡献在声明存在时可见；声明者退出会等待贡献组件卸载，贡献者自己的页面和其它能力仍按自身依赖运行。当前接口使用普通 React Native 组件和页面注册，不定义 JSON 页面描述语言。[导航适配](../plugins/rewind/src/navigation/PluginPages.tsx)
+
+应用布局、底部播放器和插件管理页均为插件。宿主保留恢复界面，在 UI 服务、根布局不可用或渲染失败时提供启停、安装与恢复默认组合操作。该入口保证插件组合可以修复，不承担音乐业务。[应用布局](../plugins/rewind/src/App.tsx) · [恢复入口](../src/runtime/Root.tsx)
 
 ## 播放归属与生命周期
 
 音乐接口将搜索和取流、队列、播放协调、媒体执行分开。音源返回 `PlaybackResource`，其中 `kind`标识资源种类，`payload`由对应后端解释。音源不选择页面、队列或具体原生播放器。后端声明 `supports(kind)`并创建 `PlaybackSession`，负责播放、暂停、定位、状态订阅与释放。[音乐契约](../packages/music/index.ts)
 
-业务队列由队列插件管理，每个位置拥有独立 `entryId`，同一首歌重复入队也不会混淆。页面、自动下一首和系统媒体上下首通过同一队列与播放服务处理。原生 Media3 服务维护当前媒体项、音频焦点和系统媒体会话，不另建业务播放列表。队列当前保存在内存中，停用队列插件会结束该实例；停用某个音源或后端不会删除仍在运行的队列内容。[队列](../plugins/queue/index.ts) · [播放协调](../plugins/playback/index.ts)
+业务队列由队列插件管理，每个位置拥有独立 `entryId`，同一首歌重复入队也不会混淆。列表循环、随机顺序、单曲循环和下一首插入共用这一队列。页面、自动下一首和系统媒体上下首通过同一播放服务处理。原生 Media3 服务维护当前媒体项、音频焦点和系统媒体会话，不另建业务播放列表。停用队列插件会结束该内存实例；停用某个音源或后端不会删除仍在运行的队列内容。[队列](../plugins/queue/index.ts) · [播放协调](../plugins/playback/index.ts)
+
+历史插件在歌曲实际进入播放状态后记录曲目，并持久化队列、播放顺序、模式和位置。恢复只在队列为空时执行，重新解析当前曲目并定位，保持暂停。默认界面的「启动时自动加载上次播放」控制是否调用恢复；该设置默认关闭。历史记录与平台听歌统计分别处理，不能把本地记录成功解释为平台统计成功。[历史服务](../plugins/history/index.ts) · [恢复入口](../plugins/rewind/src/player/PlayerLayer.tsx) · [设置默认值](../plugins/rewind/src/settings/defaults.ts)
 
 播放协调器每次准备歌曲时重新向所属音源解析资源，再从按 ID 排序的后端注册表中选择首个支持该种类的后端。当前没有后端优先级协商或跨音源自动匹配。服务缺失报告不可用，解析或执行失败保留错误，不以空结果或假成功代替失败。
 
@@ -65,6 +71,8 @@ UI 服务提供根布局、页面和具名插槽注册。每个条目保存注�
 
 默认 Media3 后端处理 `media.uri`，其 Android 服务源码归属[媒体后端插件](../plugins/media-engine/android/)，构建时纳入宿主 APK。可选 MIDI 插件处理 `media.midi`，连接独立 MIDI 引擎 APK。本地音源根据系统媒体类型选择这两种资源；缺少 MIDI 插件或独立服务时应显示不可用或连接错误。[本地资源解析](../plugins/local/index.ts) · [MIDI 插件](../plugins/midi-engine/index.ts)
 
+官方媒体内核通过 `CacheDataSource`与 LRU 缓存读写音频，缓存上限、音频焦点和通知控制设置由该内核持久保存并应用。系统音量和均衡器入口通过原生桥提供；这些官方内核设置不管理第三方伴生 APK 的内部缓存或 SDK 状态。原生模块退出时结清待回调任务、清理计时器和对话框，媒体服务释放播放器、会话与缓存引用。[内核缓存](../plugins/media-engine/android/src/main/java/io/github/openrewind/mediaengine/MediaEngineCache.kt) · [原生控制桥](../android/app/src/main/kotlin/io/github/openrewind/RewindAudioControlsModule.kt)
+
 退出应用遵循 Activity 和 React Native 生命周期，清理由所属插件及原生模块执行。不以提前强制销毁 ReactHost 代替媒体资源释放。
 
 ## 歌曲与搜索边界
@@ -75,9 +83,11 @@ UI 服务提供根布局、页面和具名插槽注册。每个条目保存注�
 
 本地音源通过 Android 媒体权限读取 MediaStore，以媒体记录 ID 定位歌曲。空查询返回音乐库，播放解析查询指定记录，不依靠每次扫描整库定位歌曲。停用或卸载音源不删除设备媒体文件。[本地音源](../plugins/local/index.ts) · [媒体查询](../android/app/src/main/kotlin/io/github/openrewind/RewindMediaStoreModule.kt)
 
-网易云与 QQ 音源在空查询时不联网。网易云提供可选账号页，扫码请求和轮询归该页面生命周期，取流携带平台会话并拒绝试听地址。QQ 当前使用访客身份，分页沿用服务返回的会话与游标。第三方响应先作为 `unknown`接收并校验，HTTP 与平台拒绝原因应保留。账号、会员和曲目授权由平台决定，客户端不内置账号 Cookie 或云凭据。[网易云](../plugins/netease/index.ts) · [账号页](../plugins/netease/account.tsx) · [QQ 音乐](../plugins/qqmusic/index.ts)
+网易云与 QQ 音源在空查询时不联网。默认账号界面由倒带插件提供，音源拥有授权会话、目录请求、歌单、评论与歌词接口。网易云扫码确认或 WebView 授权成功后，界面必须先等待 `acceptWebSession()`，再保存头像、昵称等展示资料。QQ 同样由音源持久化授权，未授权时使用访客身份；界面账号存储不保存 Cookie。退出某个平台只清理该平台会话，账号变更或音源撤回会取消旧请求并拒绝迟到结果。[网易云目录](../plugins/netease/catalog/index.ts) · [QQ 会话](../plugins/qqmusic/catalog/session.ts) · [请求作用域](../plugins/shared/requests.ts)
 
-搜索区分加载、空结果和失败。切换来源、提交新关键词或页面退出后，旧请求不能覆盖当前结果；分页沿用当前来源返回的游标，不能根据已显示条数猜测页码。列表播放使用队列与播放服务，搜索组件不另建播放器。[音乐库](../plugins/library/index.tsx) · [音源回归](../src/runtime/sources.test.ts)
+第三方响应先作为 `unknown`接收并校验，HTTP 与平台拒绝原因应保留。网易云取流拒绝试听地址；账号、会员和整曲授权由平台决定，客户端不内置账号 Cookie 或云凭据。评论、歌词和平台歌单由相应目录能力提供；默认界面还会用本地曲目信息尝试匹配在线歌词。通用音源只需实现搜索与资源解析，不必模拟网易云或 QQ 音乐目录。[音源契约](../packages/music/index.ts) · [歌词匹配](../plugins/rewind/src/player/lyrics.ts)
+
+默认搜索选择「全部」，一次查询所有已启用音源的歌曲，按来源分组展示。各来源独立维护加载、错误与分页游标，单个来源失败不抹除其它结果；同名歌曲保持各自来源身份。切换来源、提交新关键词或页面退出后，旧请求不能覆盖当前结果。分页沿用来源返回的游标，不能根据已显示条数猜测页码。选择网易云或 QQ 音乐时，还可使用各自的歌手、专辑、歌单和 MV 搜索。列表播放与加入队列调用同一队列和播放服务。[搜索入口](../plugins/rewind/src/screens/SearchPage.tsx) · [聚合请求](../plugins/rewind/src/features/search/AggregateSearch.ts) · [音源回归](../src/runtime/sources.test.ts)
 
 ## 安装与数据保护
 
