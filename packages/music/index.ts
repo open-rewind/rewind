@@ -96,6 +96,27 @@ export interface LocalMediaLibrary {
   artwork(albumId: string, options: {signal: AbortSignal}): Promise<string>;
   remove(trackId: string, options: {signal: AbortSignal}): Promise<boolean>;
 }
+export interface LyricRow {
+  readonly txt: string;
+  readonly total?: number;
+  readonly trans?: LyricRow;
+}
+export interface TrackLyrics {
+  readonly lyric: LyricRow[];
+  readonly hasTrans: boolean;
+}
+export interface CrossSourceMatching {
+  lyrics(track: CatalogTrackFields, options: {signal: AbortSignal}): Promise<TrackLyrics>;
+  download(
+    track: CatalogTrackFields,
+    source: string,
+    options: {signal: AbortSignal},
+  ): Promise<string | null>;
+  localMatches(
+    tracks: readonly CatalogTrackFields[],
+    options: {signal: AbortSignal},
+  ): Promise<readonly (string | undefined)[]>;
+}
 export interface SessionSnapshot {
   readonly status: 'ready' | 'playing' | 'paused' | 'ended' | 'error';
   readonly positionMs: number;
@@ -187,6 +208,7 @@ declare module 'cordis' {
   interface Context {
     sources: Registry<MusicSource>;
     localMedia: LocalMediaLibrary;
+    crossSource: CrossSourceMatching;
     backends: Registry<PlaybackBackend>;
     queue: Queue;
     playback: Playback;

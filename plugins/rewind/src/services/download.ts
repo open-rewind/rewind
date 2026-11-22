@@ -114,7 +114,7 @@ const R = async (
   if (url) {
     type = response.data?.[0]?.type ?? undefined;
   } else {
-    url = await services.provider.getUrlFromOther(obj);
+    url = (await services.provider.getUrlFromOther({...obj, id}, api)) ?? undefined;
     type = 'mp3';
   }
   if (!url) {
@@ -147,7 +147,7 @@ const v = async (
   }
   if (!url) {
     try {
-      url = await services.provider.getUrlFromOther(obj, providers.qqMusic);
+      url = await services.provider.getUrlFromOther({...obj, id}, api);
       if (!url) {
         throw new Error('歌曲当前不可下载');
       }

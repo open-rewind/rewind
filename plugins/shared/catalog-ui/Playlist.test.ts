@@ -23,8 +23,8 @@ jest.unstable_mockModule('../../rewind/src/features/playlists/PlaylistTabs', () 
 jest.unstable_mockModule('../../rewind/src/modals/index', () => ({}));
 jest.unstable_mockModule('../../rewind/src/utils/index', () => ({}));
 jest.unstable_mockModule('../../rewind/src/native/toast', () => ({toast}));
-jest.unstable_mockModule('../../rewind/src/native/mediaStore', () => ({
-  default: {attachLocalPath: async (tracks: object[]) => tracks},
+jest.unstable_mockModule('../../rewind/src/runtime', () => ({
+  getContext: () => ({get: () => undefined}),
 }));
 jest.unstable_mockModule('../../rewind/src/storage/lastSong', () => ({
   default: {get: async () => null},

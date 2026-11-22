@@ -27,7 +27,7 @@ import keys from '../../rewind/src/storage/keys';
 import locales from '../../rewind/src/locales/index';
 import * as events from '../../rewind/src/events/index';
 import * as utils from '../../rewind/src/utils/index';
-import mediaStore from '../../rewind/src/native/mediaStore';
+import {getContext} from '../../rewind/src/runtime';
 import lastSong from '../../rewind/src/storage/lastSong';
 import * as sortModes from '../../rewind/src/features/playlists/sortModes';
 import actions from '../../rewind/src/features/playlists/actions';
@@ -67,6 +67,7 @@ class Playlist extends React.PureComponent<
   heartBusy = false;
   subscribeBusy = false;
   loadRequest = 0;
+  localMatchRequest?: AbortController;
   networkLoaded = false;
   _list: reactNativeLargelist.LargeList<TrackFields> | null = null;
   deleteSub!: Subscription;
@@ -282,15 +283,21 @@ class Playlist extends React.PureComponent<
         });
     }
   };
-  attachLocalPath = (e: TrackFields[]) => {
-    if (!(e.length < 1)) {
-      mediaStore.attachLocalPath(e).then((tracks) => {
-        if (!this.active || this.state.oriList !== e) return;
-        this.setState({
-          playlist: tracks,
-          oriList: tracks,
-        });
-      });
+  attachLocalPath = async (tracks: TrackFields[]) => {
+    this.localMatchRequest?.abort();
+    const matching = getContext().get('crossSource');
+    if (!matching || !tracks.length) return;
+    const request = (this.localMatchRequest = new AbortController());
+    try {
+      const paths = await matching.localMatches(tracks, {signal: request.signal});
+      if (!this.active || request.signal.aborted || this.state.oriList !== tracks) return;
+      const withLocal = tracks.map((track, index) =>
+        paths[index] ? {...track, localPath: paths[index]} : track,
+      );
+      this.setState({playlist: withLocal, oriList: withLocal});
+    } catch (error) {
+      if (this.active && !request.signal.aborted && getContext().get('crossSource') === matching)
+        toast('匹配本地歌曲失败：' + errorMessage(error));
     }
   };
   searchSong = (e: string, a = true, n = true) => {
@@ -612,6 +619,7 @@ class Playlist extends React.PureComponent<
     });
   }
   componentWillUnmount() {
+    this.localMatchRequest?.abort();
     this.active = false;
     this.deleteSub.remove();
     this.playerSub.remove();

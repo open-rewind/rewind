@@ -1,5 +1,10 @@
 import {jest} from '@jest/globals';
+import {Context} from '@openrewind/core';
+import type {MusicSource, NeteaseCatalog, QQMusicCatalog} from '@openrewind/music';
+import * as music from '../../music-services';
+import * as crossSource from '../../cross-source';
 import parseLyric from '../../rewind/src/utils/parseLyric';
+import {bindContext} from '../../rewind/src/runtime';
 import type {TrackFields} from '../../rewind/src/services/track';
 import type {extractFullInfo} from '../../rewind/src/services/trackInfo';
 const search = jest.fn<() => Promise<{code: number; result: {songs: TrackFields[]}}>>();
@@ -41,13 +46,48 @@ test('本地歌词不因时长相近或首项位置选择错误歌手或现场�
       ],
     },
   });
-  const result = await lyrics.getLyric({
-    api: 'local',
-    obj: info,
-    songItem: {title: 'Hello', singer: 'Adele', duration: 295000},
-  });
-  expect(result).toEqual({lyric: [], hasTrans: false});
-  expect(lyric).not.toHaveBeenCalled();
+  const ctx = new Context();
+  await ctx.use(music).await();
+  const netease = {search, lyric, withSignal: () => netease} as unknown as NeteaseCatalog;
+  const qqmusic = {
+    searchSong: qqSearch,
+    getLyric: qqLyric,
+    withSignal: () => qqmusic,
+  } as unknown as QQMusicCatalog;
+  function add(id: string, catalog: MusicSource['catalog']) {
+    ctx.sources.register({
+      id,
+      name: id,
+      catalog,
+      async search() {
+        return {tracks: []};
+      },
+      async resolve() {
+        throw new Error('该测试仅读取歌词');
+      },
+    });
+  }
+  add('org.openrewind.netease', {kind: 'netease', api: netease});
+  add('org.openrewind.qqmusic', {kind: 'qqmusic', api: qqmusic});
+  const matching = ctx.use(crossSource);
+  await matching.await();
+  const unbind = bindContext(ctx);
+  try {
+    const input = {
+      api: 'local',
+      obj: info,
+      songItem: {title: 'Hello', singer: 'Adele', duration: 295000},
+    };
+    await expect(lyrics.getLyric(input)).resolves.toEqual({lyric: [], hasTrans: false});
+    expect(lyric).not.toHaveBeenCalled();
+    expect(qqSearch).toHaveBeenCalledTimes(1);
+    await matching.dispose();
+    await expect(lyrics.getLyric(input)).resolves.toEqual({lyric: [], hasTrans: false});
+    expect(qqSearch).toHaveBeenCalledTimes(1);
+  } finally {
+    unbind();
+    await ctx.fiber.dispose();
+  }
 });
 
 test('纯音乐不触发跨平台匹配，翻译的小时间偏差按顺序匹配且不重复使用', async () => {
