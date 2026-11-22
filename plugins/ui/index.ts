@@ -4,6 +4,7 @@ import {
   Context,
   Service,
   type PageEntry,
+  type PageInstance,
   type ViewEntry,
   type PluginComponent,
 } from '@openrewind/core';
@@ -26,7 +27,9 @@ class UiService extends Service {
     listeners: new Set<() => void>(),
     mounted: new Map<ViewEntry, number>(),
     released: new Map<ViewEntry, {promise: Promise<void>; resolve(): void}>(),
-    history: [] as string[],
+    history: [] as readonly PageInstance[],
+    initial: [] as readonly PageInstance[],
+    sequence: 0,
   };
 
   constructor(ctx: Context) {
@@ -61,14 +64,15 @@ class UiService extends Service {
     });
   }
   registerPage(page: Omit<PageEntry, 'ctx'>) {
-    const entry = {...page, ctx: this.ctx.fiber.ctx};
+    const entry = {...page, location: page.location ?? 'menu', ctx: this.ctx.fiber.ctx};
     return this.ctx.effect(() => {
       if (this.state.pages.has(entry.id)) throw new Error('页面标识重复：' + entry.id);
       this.state.pages.set(entry.id, entry);
       this.changed();
       return async () => {
         this.state.pages.delete(entry.id);
-        this.state.history = this.state.history.filter((id) => id !== entry.id);
+        this.state.history = this.state.history.filter(({page}) => page !== entry);
+        this.state.initial = this.state.initial.filter(({page}) => page !== entry);
         await this.removed(entry);
       };
     });
@@ -105,10 +109,36 @@ class UiService extends Service {
   root() {
     return this.state.root;
   }
-  pages() {
-    return [...this.state.pages.values()].sort(
-      (left, right) => (left.order ?? 0) - (right.order ?? 0) || left.id.localeCompare(right.id),
-    );
+  pages(location?: PageEntry['location']) {
+    return [...this.state.pages.values()]
+      .filter((page) => location === undefined || page.location === location)
+      .sort(
+        (left, right) => (left.order ?? 0) - (right.order ?? 0) || left.id.localeCompare(right.id),
+      );
+  }
+  private instance(page: PageEntry, params?: unknown): PageInstance {
+    return {key: page.id + ':' + ++this.state.sequence, page, params};
+  }
+  stack() {
+    if (this.state.history.length) return this.state.history;
+    const page = this.pages('menu')[0];
+    if (this.state.initial[0]?.page !== page)
+      this.state.initial = page ? [this.instance(page)] : [];
+    return this.state.initial;
+  }
+  syncStack(keys: readonly string[]) {
+    const stack = this.stack();
+    if (
+      (!keys.length && stack.length > 0) ||
+      keys.length > stack.length ||
+      keys.some((key, index) => key !== stack[index].key)
+    )
+      return false;
+    if (keys.length !== stack.length) {
+      this.state.history = stack.slice(0, keys.length);
+      this.changed();
+    }
+    return true;
   }
   entries(slot: string) {
     return this.state.declared.has(slot) ? [...(this.state.slots.get(slot)?.values() ?? [])] : [];
@@ -123,17 +153,20 @@ class UiService extends Service {
     return this.state.revision;
   }
   get currentPage() {
-    return this.state.history.at(-1) ?? this.pages()[0]?.id;
+    return this.stack().at(-1)?.page.id;
   }
-  navigate(id: string) {
-    if (!this.state.pages.has(id)) throw new Error('页面不可用：' + id);
-    if (!this.state.history.length && this.currentPage) this.state.history.push(this.currentPage);
-    if (this.currentPage !== id) this.state.history.push(id);
+  navigate(id: string, params?: unknown) {
+    const page = this.state.pages.get(id);
+    if (!page) throw new Error('页面不可用：' + id);
+    const stack = this.stack();
+    if (stack.at(-1)?.page === page && params === undefined) return;
+    this.state.history = [...stack, this.instance(page, params)];
     this.changed();
   }
   back() {
-    if (this.state.history.length < 2) return false;
-    this.state.history.pop();
+    const stack = this.stack();
+    if (stack.length < 2) return false;
+    this.state.history = stack.slice(0, -1);
     this.changed();
     return true;
   }

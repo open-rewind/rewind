@@ -45,7 +45,11 @@ export interface PluginStorage {
   delete(key: string): Promise<void>;
 }
 
-export type PluginComponent = ComponentType<{ctx: Context}>;
+export interface PluginViewProps {
+  ctx: Context;
+  params?: unknown;
+}
+export type PluginComponent = ComponentType<PluginViewProps>;
 export interface ViewEntry {
   id: string;
   component: PluginComponent;
@@ -54,6 +58,12 @@ export interface ViewEntry {
 export interface PageEntry extends ViewEntry {
   title: string;
   order?: number;
+  location?: 'menu' | 'settings' | 'hidden';
+}
+export interface PageInstance {
+  readonly key: string;
+  readonly page: PageEntry;
+  readonly params?: unknown;
 }
 
 export interface UserInterface {
@@ -62,11 +72,14 @@ export interface UserInterface {
   declareSlot(name: string): () => Promise<void>;
   registerSlot(slot: string, entry: Omit<ViewEntry, 'ctx'>): () => Promise<void>;
   root(): ViewEntry | undefined;
-  pages(): readonly PageEntry[];
+  pages(location?: PageEntry['location']): readonly PageEntry[];
+  stack(): readonly PageInstance[];
+  /** 同步原生导航的返回操作；过期或不属于当前栈的实例返回 false。 */
+  syncStack(keys: readonly string[]): boolean;
   entries(slot: string): readonly ViewEntry[];
   subscribe(listener: () => void): () => void;
   getRevision(): number;
-  navigate(id: string): void;
+  navigate(id: string, params?: unknown): void;
   back(): boolean;
   readonly currentPage: string | undefined;
   /** 渲染器以 layout effect 绑定挂载实例，卸载完成后解除绑定。 */
