@@ -49,6 +49,17 @@ function SourceLinks() {
   const ctx = getContext();
   const sources = ctx.ui.pages('source');
   const extensions = ctx.ui.pages('extension');
+  const providers = useSyncExternalStore(
+    (listener) => {
+      const stop = ctx.sources.subscribe(listener);
+      return () => {
+        void stop();
+      };
+    },
+    () => ctx.sources.list(),
+  );
+  const withPage = new Set(sources.map(({ctx: owner}) => owner.pluginId));
+  const withoutPage = providers.filter(({id}) => !withPage.has(id));
   const rows = (pages: readonly PageEntry[]) =>
     pages.map(({id, title}) => (
       <Pressable
@@ -66,7 +77,12 @@ function SourceLinks() {
   return (
     <ScrollView contentContainerStyle={styles.sources}>
       {rows(sources)}
-      {sources.length === 0 && <Text style={styles.secondary}>暂无可用音源</Text>}
+      {withoutPage.map(({id, name}) => (
+        <View key={id} style={styles.sourceRow}>
+          <Text style={styles.sourceTitle}>{name}</Text>
+        </View>
+      ))}
+      {providers.length === 0 && <Text style={styles.secondary}>暂无可用音源</Text>}
       {extensions.length > 0 && (
         <View style={styles.section}>
           <Text accessibilityRole="header" style={styles.secondary}>
