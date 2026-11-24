@@ -11,6 +11,24 @@ import TrackTitle from './TrackTitle';
 import type {TrackFields} from '../../shared/catalog-ui/services/track';
 import type {PlayMode, PlayState} from '../../shared/rewind-ui/player/types';
 import type {PagerViewOnPageSelectedEvent} from 'react-native-pager-view';
+
+function Artwork({
+  uri,
+  style,
+}: {
+  uri: string;
+  style: Pick<ReactNative.ImageStyle, 'width' | 'height' | 'position' | 'borderRadius'>;
+}) {
+  const [failed, setFailed] = React.useState(false);
+  if (uri && !failed)
+    return <ReactNative.Image source={{uri}} style={style} onError={() => setFailed(true)} />;
+  return (
+    <ReactNative.View style={[m.placeholder, style]}>
+      <components.Icon name="music-note" color="#a8b8a6" size={54} />
+    </ReactNative.View>
+  );
+}
+
 interface Props {
   onTap(): void;
   playerClose(): void;
@@ -87,12 +105,7 @@ class Cover extends React.Component<Props> {
     if (isRound === false) {
       return (
         <React.Fragment>
-          <ReactNative.Image
-            source={{
-              uri: url,
-            }}
-            style={m.img}
-          />
+          <Artwork key={url} uri={url} style={m.img} />
           {showTool && (
             <React.Fragment>
               <components.GradientMask
@@ -136,10 +149,9 @@ class Cover extends React.Component<Props> {
             },
           ]}
         >
-          <ReactNative.Image
-            source={{
-              uri: url,
-            }}
+          <Artwork
+            key={url}
+            uri={url}
             style={{
               width: d,
               height: d,
@@ -276,5 +288,6 @@ const m = ReactNative.StyleSheet.create({
     width: '100%',
     height: '100%',
   },
+  placeholder: {backgroundColor: '#252d26', alignItems: 'center', justifyContent: 'center'},
 });
 export default Cover;

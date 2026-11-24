@@ -9,7 +9,9 @@ import locales from '../locales/index';
 import * as components from './index';
 import Input from './Input';
 import type {IconProps} from './Icon';
-type HeaderIcon = Pick<IconProps, 'name' | 'size' | 'color'> & {onPress?: () => void};
+type HeaderIcon = Pick<IconProps, 'name' | 'size' | 'color' | 'accessibilityLabel'> & {
+  onPress?: () => void;
+};
 export interface HeaderBarProps {
   title?: React.ReactNode;
   bold?: boolean;
@@ -228,6 +230,7 @@ class HeaderBar extends React.PureComponent<
             onPress: goBack,
             name: backIcon?.name || icons.ARROW_LEFT,
             color: iconColor,
+            accessibilityLabel: '返回',
           })}
           {this.titleOrTextInput()}
         </ReactNative.View>
@@ -237,9 +240,14 @@ class HeaderBar extends React.PureComponent<
     );
   }
 }
-const h = function ({onPress, name, size}: HeaderIcon) {
+const h = function ({onPress, name, size, accessibilityLabel}: HeaderIcon) {
   return (
-    <components.TouchableBorderless style={b.padding} onPress={onPress}>
+    <components.TouchableBorderless
+      style={b.padding}
+      onPress={onPress}
+      accessibilityRole={onPress ? 'button' : undefined}
+      accessibilityLabel={accessibilityLabel}
+    >
       <components.Icon style={b.iconStyle} name={name} size={size} />
     </components.TouchableBorderless>
   );

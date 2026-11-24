@@ -123,23 +123,38 @@ class MiniPlayerContent extends React.PureComponent<Props> {
                 justifyContent: 'center',
               }}
             >
-              <ReactNative.Image
-                style={[
-                  {
+              {P.img ? (
+                <ReactNative.Image
+                  style={[
+                    {
+                      width: '90%',
+                      height: '90%',
+                      borderRadius: 5,
+                    },
+                    isRound && {
+                      width: '95%',
+                      height: '95%',
+                      borderRadius: 25,
+                    },
+                  ]}
+                  source={{
+                    uri: P.img,
+                  }}
+                />
+              ) : (
+                <ReactNative.View
+                  style={{
                     width: '90%',
                     height: '90%',
-                    borderRadius: 5,
-                  },
-                  isRound && {
-                    width: '95%',
-                    height: '95%',
-                    borderRadius: 25,
-                  },
-                ]}
-                source={{
-                  uri: P.img,
-                }}
-              />
+                    borderRadius: isRound ? 25 : 5,
+                    backgroundColor: '#252d26',
+                    justifyContent: 'center',
+                    alignItems: 'center',
+                  }}
+                >
+                  <components.Icon name="music-note" size={21} color="#a8b8a6" />
+                </ReactNative.View>
+              )}
             </TouchableScale>
           )}
         </ReactNative.View>
@@ -164,8 +179,17 @@ class MiniPlayerContent extends React.PureComponent<Props> {
     );
   };
   render() {
+    const track = this.props.data[this.props.index];
+    const title = track ? trackInfo.extractFullInfo(track).song : undefined;
     return (
       <Pager
+        accessible
+        accessibilityRole="button"
+        accessibilityLabel={title ? `展开播放器，${title}` : '展开播放器'}
+        accessibilityActions={[{name: 'activate'}]}
+        onAccessibilityAction={({nativeEvent}) => {
+          if (nativeEvent.actionName === 'activate') this.props.playerOpen();
+        }}
         ref={(t) => {
           this.pager = t;
         }}
