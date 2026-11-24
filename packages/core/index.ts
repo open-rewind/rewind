@@ -50,6 +50,18 @@ export interface PluginViewProps {
   params?: unknown;
 }
 export type PluginComponent = ComponentType<PluginViewProps>;
+export interface ExtensionPage {
+  id: string;
+  title: string;
+  component: PluginComponent;
+  /** 默认列在「音源 → 社区扩展」，详情页可关闭此入口。 */
+  entry?: boolean;
+}
+export interface ExtensionPages {
+  register(page: ExtensionPage): () => Promise<void>;
+  navigate(id: string, params?: unknown): void;
+  back(): boolean;
+}
 export interface ViewEntry {
   id: string;
   title?: string;
@@ -59,7 +71,7 @@ export interface ViewEntry {
 }
 export interface PageEntry extends ViewEntry {
   title: string;
-  location?: 'menu' | 'settings' | 'account' | 'hidden';
+  location?: 'menu' | 'settings' | 'account' | 'source' | 'extension' | 'hidden';
   fullScreen?: boolean;
   image?: string;
   route?: {name: string; accepts(params: unknown): boolean};
@@ -94,6 +106,7 @@ declare module 'cordis' {
   interface Context {
     pluginId: string;
     ui: UserInterface;
+    pages: ExtensionPages;
     storage: PluginStorage;
     plugins: PluginManager;
   }

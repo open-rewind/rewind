@@ -217,6 +217,16 @@ class Settings extends React.Component<
           }}
         >
           {this.renderSettingItems()}
+          <components.SettingItem
+            title={locales.FEATURE}
+            showChevron
+            onPress={() => getContext().rewindUi.navigate('FeaturePage')}
+          />
+          <components.SettingItem
+            title={locales.ABOUT}
+            showChevron
+            onPress={() => getContext().rewindUi.navigate('About')}
+          />
           {getContext()
             .ui.pages('settings')
             .map((page) => (

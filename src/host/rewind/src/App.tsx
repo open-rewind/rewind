@@ -1,7 +1,7 @@
 // Copyright 2026 Sanjeever
 // SPDX-License-Identifier: GPL-3.0-only
 import React, {useEffect, useState, useSyncExternalStore} from 'react';
-import {ActivityIndicator, Pressable, StatusBar, Text, View} from 'react-native';
+import {ActivityIndicator, Keyboard, Pressable, StatusBar, Text, View} from 'react-native';
 import {SafeAreaProvider} from 'react-native-safe-area-context';
 import {MenuProvider} from 'react-native-popup-menu';
 import {PluginView, type Context} from '@openrewind/core';
@@ -15,6 +15,7 @@ import {extractKeyValue} from '../../shared/rewind-ui/utils';
 import {errorMessage} from '../../shared/rewind-ui/utils/types';
 import Navigation from './navigation';
 import {MotionProvider} from '../../shared/rewind-ui/theme/motion';
+import {HomeTabBar, type HomeTab} from './screens/Home';
 
 export default function App({ctx}: {ctx: Context}) {
   const [settings, setSettings] = useState(defaultSettings);
@@ -22,6 +23,17 @@ export default function App({ctx}: {ctx: Context}) {
   const [ready, setReady] = useState(false);
   const [failure, setFailure] = useState<string>();
   const [attempt, setAttempt] = useState(0);
+  const [tab, setTab] = useState<HomeTab>('library');
+  const [isHome, setIsHome] = useState(true);
+  const [keyboardVisible, setKeyboardVisible] = useState(false);
+  useEffect(() => {
+    const show = Keyboard.addListener('keyboardDidShow', () => setKeyboardVisible(true));
+    const hide = Keyboard.addListener('keyboardDidHide', () => setKeyboardVisible(false));
+    return () => {
+      show.remove();
+      hide.remove();
+    };
+  }, []);
   useSyncExternalStore(
     (listener) => ctx.ui.subscribe(listener),
     () => ctx.ui.getRevision(),
@@ -59,6 +71,7 @@ export default function App({ctx}: {ctx: Context}) {
     };
   }, [attempt]);
   const values = extractKeyValue(settings, 'on');
+  const showTabs = isHome && !keyboardVisible;
   if (!ready || failure)
     return (
       <View
@@ -89,6 +102,8 @@ export default function App({ctx}: {ctx: Context}) {
           <StatusBar hidden={values.hideStatusBar} barStyle="light-content" />
           <Navigation
             ctx={ctx}
+            tab={tab}
+            onHomeChange={setIsHome}
             animationEnabled={!values.disabledRouterTransition}
             statusBarHidden={values.hideStatusBar}
           />
@@ -96,9 +111,13 @@ export default function App({ctx}: {ctx: Context}) {
             <PluginView
               key={entry.id}
               entry={entry}
-              params={{settings: values, bottomPaddingValue: bottomPadding}}
+              params={{
+                settings: showTabs ? {...values, navbarPadding: false} : values,
+                bottomPaddingValue: bottomPadding,
+              }}
             />
           ))}
+          {showTabs && <HomeTabBar current={tab} onChange={setTab} />}
           {ctx.ui.entries('rewind.track-menus').map((entry) => (
             <PluginView key={entry.id} entry={entry} params={{settings: values}} />
           ))}

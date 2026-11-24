@@ -3,11 +3,10 @@ import type {Context} from '@openrewind/core';
 import {NavigationContainer, DarkTheme} from '@react-navigation/native';
 import {createNativeStackNavigator} from '@react-navigation/native-stack';
 import {navigationRef} from '../../../shared/rewind-ui/utils/universalNavigator';
-import Home from '../screens/Home';
+import Home, {type HomeTab} from '../screens/Home';
 import Skin from '../screens/Skin';
 import About from '../screens/About';
 import Settings from '../screens/Settings';
-import InitialLogin from '../screens/InitialLogin';
 import CachePage from '../screens/CachePage';
 import WebViewPage from '../screens/WebViewPage';
 import Tip from '../screens/Tip';
@@ -22,10 +21,14 @@ const Stack = createNativeStackNavigator<AppRoutes>();
 
 export default function Navigation({
   ctx,
+  tab,
+  onHomeChange,
   animationEnabled = true,
   statusBarHidden = false,
 }: {
   ctx: Context;
+  tab: HomeTab;
+  onHomeChange(isHome: boolean): void;
   animationEnabled?: boolean;
   statusBarHidden?: boolean;
 }) {
@@ -37,7 +40,10 @@ export default function Navigation({
       ref={navigationRef}
       theme={DarkTheme}
       onReady={() => setReady(true)}
-      onStateChange={() => synchronizePluginStack(ctx)}
+      onStateChange={() => {
+        synchronizePluginStack(ctx);
+        onHomeChange(navigationRef.getCurrentRoute()?.name === 'Home');
+      }}
     >
       <Stack.Navigator
         screenOptions={{
@@ -48,7 +54,7 @@ export default function Navigation({
           animation: animationEnabled && !reducedMotion ? 'slide_from_right' : 'none',
         }}
       >
-        <Stack.Screen name="Home" component={Home} />
+        <Stack.Screen name="Home">{() => <Home tab={tab} />}</Stack.Screen>
         <Stack.Screen
           name="PluginPage"
           component={PluginPage}
@@ -59,7 +65,6 @@ export default function Navigation({
         <Stack.Screen name="Settings">
           {({navigation}) => <Settings navigation={navigation} />}
         </Stack.Screen>
-        <Stack.Screen name="InitialLogin" component={InitialLogin} />
         <Stack.Screen name="CachePage">
           {({navigation}) => <CachePage navigation={navigation} />}
         </Stack.Screen>

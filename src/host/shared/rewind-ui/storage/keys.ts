@@ -5,7 +5,6 @@ export default {
   charts: 'charts',
   restUsers: 'restUsers',
   apisOrder: 'apiOrder',
-  pagesOrder: 'pagesOrder',
   lastPlayedSong: 'lastPlayedSong',
   musicNotification: 'musicNotification',
   lyricFontSize: 'lyricFontSize',

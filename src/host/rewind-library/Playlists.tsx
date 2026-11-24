@@ -1,12 +1,9 @@
-import Text from '../shared/rewind-ui/components/Text';
-import Pager from '../shared/rewind-ui/components/Pager';
-import * as immer from 'immer';
-import * as React from 'react';
-import * as ReactNative from 'react-native';
-import * as reactNativeLargelist from '../shared/rewind-ui/components/Scrolling';
-import * as components from '../shared/rewind-ui/components/index';
-import PlaylistTabs from '../shared/catalog-ui/playlists/PlaylistTabs';
-import * as constants from '../shared/rewind-ui/theme/constants';
+// Copyright 2026 Sanjeever
+// SPDX-License-Identifier: GPL-3.0-only
+import React from 'react';
+import {Alert, FlatList, Pressable, StyleSheet, Text, View} from 'react-native';
+import type {Dispose} from '@openrewind/music';
+import {ListItem} from '../shared/rewind-ui/components';
 import icons from '../shared/rewind-ui/theme/icons';
 import locales from '../shared/rewind-ui/locales/index';
 import playlistFiles from '../shared/rewind-ui/storage/playlistFiles';
@@ -17,401 +14,214 @@ import type {Navigation} from '../shared/rewind-ui/navigation/types';
 import type {CustomPlaylist} from '../shared/rewind-ui/storage/models';
 import type {CatalogAccount} from '../shared/catalog-ui/accounts';
 import {getContext} from '../shared/rewind-ui/runtime';
+
 interface Props {
-  apisOrder: string[];
+  apisOrder: readonly string[];
   accounts: readonly CatalogAccount[];
   navigation: Navigation;
   onRefresh(account: CatalogAccount): Promise<void>;
 }
-class Playlists extends React.PureComponent<
+
+interface LibraryRow {
+  id: string;
+  title: string;
+  subtitle: string;
+  image?: string;
+  open(): void;
+  remove?(): void;
+}
+
+export default class Playlists extends React.PureComponent<
   Props,
-  {custom: CustomPlaylist[]; showModal: boolean; page: number}
+  {custom: CustomPlaylist[]; showModal: boolean; refreshing: boolean}
 > {
-  pager = React.createRef<React.ElementRef<typeof Pager>>();
-  active = false;
-  _customScrollView: reactNativeLargelist.LargeList<CustomPlaylist> | null = null;
-  _nativeOffset = {
-    x: new ReactNative.Animated.Value(0),
-    y: new ReactNative.Animated.Value(0),
-  };
-  state: {custom: CustomPlaylist[]; showModal: boolean; page: number} = {
-    custom: [],
-    showModal: false,
-    page: this.props.apisOrder.length > 1 ? 1 : 0,
-  };
-  renderPagerContent = () => {
-    return this.props.apisOrder.map((e) => this.renderContent(e));
-  };
-  account(key: string) {
-    return this.props.accounts.find((item) => item.key === key);
+  state = {custom: [] as CustomPlaylist[], showModal: false, refreshing: false};
+  private active = false;
+  private unsubscribe?: Dispose;
+
+  componentDidMount() {
+    this.active = true;
+    this.unsubscribe = getContext().get('playlists')?.subscribe(this.loadLocalPlaylist);
+    void this.loadLocalPlaylist();
   }
-  renderContent = (e: string) => {
-    if (e === 'custom') {
-      return this.renderCustomContainer();
+
+  componentWillUnmount() {
+    this.active = false;
+    void this.unsubscribe?.();
+  }
+
+  loadLocalPlaylist = async () => {
+    try {
+      const {playlists} = await playlistFiles.getPlaylist();
+      if (this.active) this.setState({custom: playlists});
+    } catch (error) {
+      if (this.active) toast('读取歌单失败：' + errorMessage(error));
     }
-    const account = this.account(e);
-    const home = account?.home;
-    if (!account || !home) return null;
-    const {playlists: items = [], profile} = account.snapshot();
-    let list: reactNativeLargelist.LargeList<(typeof items)[number]> | null = null;
-    return (
-      <ReactNative.View key={e}>
-        {items?.length > 0 ? (
-          <reactNativeLargelist.LargeList
-            ref={(value) => {
-              list = value;
-            }}
-            onRefresh={async () => {
-              try {
-                await this.props.onRefresh(account);
-              } finally {
-                list?.endRefresh();
-              }
-            }}
-            refreshHeader={PlaylistTabs}
-            renderHeader={() => {
-              return this.renderHeader(e);
-            }}
-            data={[
-              {
-                items,
-              },
-            ]}
-            heightForIndexPath={function () {
-              return constants.ITEM_HEIGHT;
-            }}
-            renderIndexPath={({row}) => (
-              <components.ListItem
-                {...home.displayPlaylist(items[row])}
-                onPress={() => home.openPlaylist(items[row], row, profile)}
-              />
-            )}
-            onNativeContentOffsetExtract={this._nativeOffset}
-          />
-        ) : (
-          this.emptyTip(e)
-        )}
-      </ReactNative.View>
-    );
   };
-  renderCustomContainer = () => {
-    const custom = this.state.custom;
-    return (
-      <ReactNative.View key={'custom'}>
-        {custom?.length > 0 ? (
-          <reactNativeLargelist.LargeList
-            ref={(e) => {
-              this._customScrollView = e;
-            }}
-            onRefresh={this.refreshLocal}
-            refreshHeader={PlaylistTabs}
-            renderHeader={() => {
-              return this.renderHeader('custom');
-            }}
-            data={[
-              {
-                items: custom,
-              },
-            ]}
-            heightForIndexPath={function () {
-              return constants.ITEM_HEIGHT;
-            }}
-            renderIndexPath={({row}) => {
-              return this._renderLocal({
-                item: custom[row],
-                index: row,
-              });
-            }}
-            onNativeContentOffsetExtract={this._nativeOffset}
-          />
-        ) : (
-          this.emptyTip('custom')
-        )}
-      </ReactNative.View>
-    );
-  };
-  onHeader = (key: string) => {
-    if (key === 'custom') this.createLocal();
-    else this.onEmptyTip(key);
-  };
-  createLocal = () => {
-    this.setState({
-      showModal: !this.state.showModal,
-    });
-  };
+
   createPL = async ({title, img}: {title: string; img: string}) => {
     try {
       const current = await playlistFiles.getPlaylist();
-      const playlists = [
-        ...current.playlists,
-        {
-          title,
-          img,
-          tracks: [],
-        },
-      ];
-      await playlistFiles.toPlaylist({
-        ...current,
-        playlists,
-      });
-      this.setState({
-        custom: playlists,
-        showModal: false,
-      });
+      const playlists = [...current.playlists, {title, img, tracks: []}];
+      await playlistFiles.toPlaylist({...current, playlists});
+      this.setState({custom: playlists, showModal: false});
     } catch (error) {
       toast('创建歌单失败：' + errorMessage(error));
     }
   };
-  refreshLocal = () => {
-    return this.loadLocalPlaylist();
-  };
-  loadLocalPlaylist = async () => {
-    try {
-      const {playlists} = await playlistFiles.getPlaylist();
-      if (!this.active) return;
-      this.setState({
-        custom: playlists,
-      });
-    } catch (error) {
-      if (this.active) toast('读取歌单失败：' + errorMessage(error));
-    } finally {
-      this._customScrollView?.endRefresh();
-    }
-  };
-  alertDeleteLocalPL = (_item: CustomPlaylist, t: number) => {
-    ReactNative.Alert.alert(locales.CONFIRM_DELETE_CUSTOM_MIX, locales.CAN_NOT_RECOVER, [
-      {
-        text: locales.CANCEL,
-        onPress: function () {
-          return null;
-        },
-        style: 'cancel',
-      },
-      {
-        text: locales.CONFIRM,
-        onPress: () => {
-          return this.deleteLocalPL(t);
-        },
-      },
-    ]);
-  };
-  deleteLocalPL = async (e: number) => {
+
+  deleteLocalPL = async (index: number) => {
     try {
       const current = await playlistFiles.getPlaylist();
-      const t = immer.produce(current.playlists, function (t) {
-        t.splice(e, 1);
-      });
-      await playlistFiles.toPlaylist({
-        ...current,
-        playlists: t,
-      });
-      this.setState({
-        custom: t,
-      });
+      const playlists = current.playlists.filter((_, position) => position !== index);
+      await playlistFiles.toPlaylist({...current, playlists});
+      this.setState({custom: playlists});
     } catch (error) {
       toast('删除歌单失败：' + errorMessage(error));
     }
   };
-  emptyTip = (e: string) => {
-    return (
-      <reactNativeLargelist.SpringScrollView
-        contentStyle={{
-          flex: 1,
-        }}
-      >
-        {this.renderHeader(e)}
-        <ReactNative.View
-          style={{
-            height: '100%',
-            alignItems: 'center',
-            justifyContent: 'center',
-            flex: 1,
-          }}
-        >
-          <ReactNative.TouchableNativeFeedback
-            onPress={() => {
-              return this.onEmptyTip(e);
-            }}
-          >
-            <ReactNative.View style={P.btnCon}>
-              <Text style={P.labelText}>
-                {e === 'custom' ? '无本地歌单，点击创建。' : this.account(e)?.home?.emptyLabel}
-              </Text>
-            </ReactNative.View>
-          </ReactNative.TouchableNativeFeedback>
-        </ReactNative.View>
-      </reactNativeLargelist.SpringScrollView>
-    );
+
+  refresh = async () => {
+    if (this.state.refreshing) return;
+    this.setState({refreshing: true});
+    try {
+      await Promise.all([
+        this.loadLocalPlaylist(),
+        ...this.props.accounts.map(this.props.onRefresh),
+      ]);
+    } finally {
+      if (this.active) this.setState({refreshing: false});
+    }
   };
-  onEmptyTip = (key: string) => {
-    if (key === 'custom') return this.createLocal();
-    const account = this.account(key);
-    if (account) getContext().ui.navigate(account.page);
-  };
-  renderHeader = (e: string) => {
-    const home = this.account(e)?.home;
+
+  rows(): LibraryRow[] {
+    return this.props.apisOrder.flatMap((source): LibraryRow[] => {
+      if (source === 'custom')
+        return this.state.custom.map((playlist, index) => ({
+          id: 'rewind/' + (playlist.id ?? index),
+          title: playlist.title,
+          image: playlist.img,
+          subtitle: '回听歌单 · ' + playlist.tracks.length + ' 首',
+          open: () => this.props.navigation.navigate('CustomPlaylist', {playlist, index}),
+          remove: () =>
+            Alert.alert(locales.CONFIRM_DELETE_CUSTOM_MIX, locales.CAN_NOT_RECOVER, [
+              {text: locales.CANCEL, style: 'cancel'},
+              {
+                text: locales.CONFIRM,
+                style: 'destructive',
+                onPress: () => void this.deleteLocalPL(index),
+              },
+            ]),
+        }));
+      const account = this.props.accounts.find(({key}) => key === source);
+      if (!account?.home) return [];
+      const {home} = account;
+      const {playlists = [], profile} = account.snapshot();
+      return playlists.map((playlist, index) => {
+        const item = home.displayPlaylist(playlist);
+        return {
+          id: source + '/' + (playlist.id ?? playlist.dissid ?? index),
+          title: item.title || '未命名歌单',
+          image: item.img,
+          subtitle: [home.label, item.subtitle].filter(Boolean).join(' · '),
+          open: () => home.openPlaylist(playlist, index, profile),
+        };
+      });
+    });
+  }
+
+  render() {
+    const {ui} = getContext();
+    const local = ui.pages('source').find(({id}) => id === 'LocalMusic');
     return (
-      <ReactNative.Animated.View
-        style={[
-          P.headerCon,
-          {
-            alignItems: 'center',
-            justifyContent: 'center',
-          },
-          {
-            opacity: this._nativeOffset.y.interpolate({
-              inputRange: [-80, 0],
-              outputRange: [0, 1],
-              extrapolate: 'clamp',
-            }),
-          },
-        ]}
-      >
-        {home ? (
-          <ReactNative.Pressable
-            accessibilityRole="button"
-            accessibilityLabel={`${home.label} · ${locales.MANAGE_ACCOUNTS}`}
-            onPress={() => this.onHeader(e)}
-            style={P.accountLink}
-          >
-            <ReactNative.Image source={{uri: home.image}} style={P.accountIcon} />
-            <Text style={P.labelText}>{locales.MANAGE_ACCOUNTS}</Text>
-            <components.Icon name={icons.CHEVRON_RIGHT} size={16} />
-          </ReactNative.Pressable>
-        ) : (
-          <components.Icon
-            name={icons.DISC}
-            onPress={() => {
-              return this.onHeader(e);
-            }}
+      <>
+        <FlatList
+          data={this.rows()}
+          keyExtractor={({id}) => id}
+          contentContainerStyle={styles.content}
+          refreshing={this.state.refreshing}
+          onRefresh={() => void this.refresh()}
+          ListHeaderComponent={
+            <View style={styles.header}>
+              <Pressable
+                accessibilityRole="button"
+                style={styles.link}
+                onPress={() => ui.navigate('MusicHistory')}
+              >
+                <Text style={styles.label}>最近播放</Text>
+                <Text style={styles.arrow}>›</Text>
+              </Pressable>
+              <Pressable
+                accessibilityRole="button"
+                style={styles.link}
+                onPress={() => ui.navigate('Favs')}
+              >
+                <Text style={styles.label}>收藏</Text>
+                <Text style={styles.arrow}>›</Text>
+              </Pressable>
+              {local && (
+                <Pressable
+                  accessibilityRole="button"
+                  style={styles.link}
+                  onPress={() => ui.navigate(local.id)}
+                >
+                  <Text style={styles.label}>本地歌曲</Text>
+                  <Text style={styles.arrow}>›</Text>
+                </Pressable>
+              )}
+              <View style={[styles.link, styles.playlistHeader]}>
+                <Text accessibilityRole="header" style={styles.label}>
+                  歌单
+                </Text>
+                <Pressable
+                  accessibilityRole="button"
+                  style={styles.add}
+                  onPress={() => this.setState({showModal: true})}
+                >
+                  <Text style={styles.action}>新建歌单</Text>
+                </Pressable>
+              </View>
+            </View>
+          }
+          ListEmptyComponent={<Text style={styles.empty}>暂无歌单</Text>}
+          renderItem={({item}) => (
+            <ListItem
+              title={item.title}
+              subtitle={item.subtitle}
+              img={item.image}
+              errorIconName={icons.DISC}
+              onPress={item.open}
+              onLongPress={item.remove}
+            />
+          )}
+        />
+        {this.state.showModal && (
+          <CreatePlaylist
+            showModal
+            closeModal={() => this.setState({showModal: false})}
+            createPL={this.createPL}
           />
         )}
-      </ReactNative.Animated.View>
-    );
-  };
-  _renderLocal = ({item, index}: {item: CustomPlaylist; index: number}) => {
-    return (
-      <components.ListItem
-        errorIconName={icons.DISC}
-        img={item.img}
-        key={index}
-        title={item.title}
-        subtitle={String(item.tracks.length)}
-        onPress={() => {
-          return this.props.navigation.navigate('CustomPlaylist', {playlist: item, index});
-        }}
-        onLongPress={() => {
-          return this.alertDeleteLocalPL(item, index);
-        }}
-      />
-    );
-  };
-  componentDidMount() {
-    this.active = true;
-    if (this.props.apisOrder.includes('custom')) this.loadLocalPlaylist();
-  }
-  componentWillUnmount() {
-    this.active = false;
-  }
-  componentDidUpdate(previous: Props) {
-    if (!previous.apisOrder.includes('custom') && this.props.apisOrder.includes('custom'))
-      void this.loadLocalPlaylist();
-    if (previous.apisOrder.join(',') !== this.props.apisOrder.join(',')) {
-      const selected = previous.apisOrder[this.state.page];
-      const page =
-        previous.apisOrder.length < 2 && this.props.apisOrder.length > 1
-          ? 1
-          : Math.max(0, this.props.apisOrder.indexOf(selected));
-      this.setState({page});
-      this.pager.current?.setPage(page);
-    }
-  }
-  render() {
-    return (
-      <ReactNative.View
-        style={{
-          flex: 1,
-        }}
-      >
-        <ReactNative.View style={{flexDirection: 'row', paddingHorizontal: 16, gap: 8}}>
-          {this.props.apisOrder.map((api, index) => (
-            <ReactNative.TouchableOpacity
-              key={api}
-              accessibilityRole="tab"
-              accessibilityState={{selected: this.state.page === index}}
-              onPress={() => this.pager.current?.setPage(index)}
-              style={{
-                flex: 1,
-                minHeight: 48,
-                alignItems: 'center',
-                justifyContent: 'center',
-                borderBottomWidth: 1,
-                borderBottomColor: this.state.page === index ? '#bdbdbd' : 'transparent',
-              }}
-            >
-              <Text
-                style={{
-                  fontSize: 13,
-                  fontWeight: this.state.page === index ? '600' : '400',
-                  opacity: this.state.page === index ? 1 : 0.55,
-                }}
-              >
-                {api === 'custom' ? '本地歌单' : this.account(api)?.home?.label}
-              </Text>
-            </ReactNative.TouchableOpacity>
-          ))}
-        </ReactNative.View>
-        {React.createElement(
-          Pager,
-          {
-            style: {
-              flex: 1,
-            },
-            key: this.props.apisOrder.join(','),
-            initialPage: Math.min(this.state.page, this.props.apisOrder.length - 1),
-            ref: this.pager,
-            onPageSelected: ({nativeEvent}) => {
-              this.setState({page: nativeEvent.position});
-            },
-          },
-          this.renderPagerContent(),
-        )}
-        <CreatePlaylist
-          showModal={this.state.showModal}
-          closeModal={() => {
-            return this.setState({
-              showModal: false,
-            });
-          }}
-          createPL={this.createPL}
-        />
-      </ReactNative.View>
+      </>
     );
   }
 }
-export default Playlists;
-const P = ReactNative.StyleSheet.create({
-  headerCon: {
-    minHeight: 48,
-    alignItems: 'center',
+
+const styles = StyleSheet.create({
+  content: {paddingHorizontal: 12, paddingBottom: 16},
+  header: {paddingHorizontal: 8},
+  link: {
+    minHeight: 52,
     flexDirection: 'row',
-  },
-  accountLink: {
-    minHeight: 48,
-    flexDirection: 'row',
+    justifyContent: 'space-between',
     alignItems: 'center',
-    gap: 6,
-    paddingHorizontal: 12,
+    borderBottomWidth: StyleSheet.hairlineWidth,
+    borderBottomColor: '#353934',
   },
-  accountIcon: {width: 20, height: 20},
-  labelText: {
-    fontSize: 13,
-    opacity: 0.9,
-  },
-  btnCon: {
-    height: 50,
-    padding: 10,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
+  playlistHeader: {marginTop: 8},
+  label: {color: '#f4f3ee', fontSize: 16, fontWeight: '600'},
+  arrow: {color: '#b6beb2', fontSize: 22, marginRight: 4},
+  add: {minHeight: 48, justifyContent: 'center', paddingHorizontal: 6},
+  action: {color: '#bad8ba', fontWeight: '600'},
+  empty: {color: '#b6beb2', padding: 12},
 });

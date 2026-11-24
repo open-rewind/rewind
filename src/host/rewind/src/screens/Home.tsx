@@ -1,76 +1,181 @@
+// Copyright 2026 Sanjeever
+// SPDX-License-Identifier: GPL-3.0-only
 import React, {useState, useSyncExternalStore} from 'react';
-import {Modal, Pressable, View} from 'react-native';
-import {PluginView} from '@openrewind/core';
-import {useSafeAreaInsets} from 'react-native-safe-area-context';
-import {TouchableBorderless, Icon} from '../../../shared/rewind-ui/components';
-import {DEVICE_WIDTH} from '../../../shared/rewind-ui/theme/constants';
-import icons from '../../../shared/rewind-ui/theme/icons';
-import devMenu from '../../../shared/rewind-ui/native/devMenu';
-import {isDebug} from '../../../shared/rewind-ui/native/info';
-import Drawer from '../features/home/Drawer';
-import type {Navigation, NavigateArgs} from '../../../shared/rewind-ui/navigation/types';
-import {ReducedMotionContext} from '../../../shared/rewind-ui/theme/motion';
+import {Keyboard, Pressable, ScrollView, StyleSheet, Text, View} from 'react-native';
+import {SafeAreaView} from 'react-native-safe-area-context';
+import {PluginView, type PageEntry} from '@openrewind/core';
+import SearchPage from '../../../search/SearchPage';
 import {getContext} from '../../../shared/rewind-ui/runtime';
+import {Icon} from '../../../shared/rewind-ui/components';
+import stopTimer from '../../../shared/rewind-ui/utils/stopTimer';
 
-export default function Home() {
+const tabs = [
+  {id: 'library', title: '音乐库', icon: 'playlist-music'},
+  {id: 'search', title: '搜索', icon: 'magnify'},
+  {id: 'sources', title: '音源', icon: 'music-circle-outline'},
+] as const;
+export type HomeTab = (typeof tabs)[number]['id'];
+
+export function HomeTabBar({current, onChange}: {current: HomeTab; onChange(tab: HomeTab): void}) {
+  return (
+    <SafeAreaView edges={['bottom', 'left', 'right']} style={styles.tabArea}>
+      <View style={styles.tabs}>
+        {tabs.map(({id, title, icon}) => (
+          <Pressable
+            key={id}
+            accessibilityRole="tab"
+            accessibilityLabel={title}
+            accessibilityState={{selected: current === id}}
+            onPress={() => {
+              Keyboard.dismiss();
+              onChange(id);
+            }}
+            style={({pressed}) => [
+              styles.tab,
+              current === id && styles.selected,
+              pressed && styles.pressed,
+            ]}
+          >
+            <Icon name={icon} size={21} color={current === id ? '#c8e5c8' : '#b6beb2'} />
+            <Text style={[styles.tabLabel, current === id && styles.activeLabel]}>{title}</Text>
+          </Pressable>
+        ))}
+      </View>
+    </SafeAreaView>
+  );
+}
+
+function SourceLinks() {
   const ctx = getContext();
+  const sources = ctx.ui.pages('source');
+  const extensions = ctx.ui.pages('extension');
+  const rows = (pages: readonly PageEntry[]) =>
+    pages.map(({id, title}) => (
+      <Pressable
+        key={id}
+        accessibilityRole="button"
+        onPress={() => ctx.ui.navigate(id)}
+        style={({pressed}) => [styles.sourceRow, pressed && styles.pressed]}
+      >
+        <Text style={styles.sourceTitle}>{title}</Text>
+        <Text style={styles.arrow} importantForAccessibility="no">
+          ›
+        </Text>
+      </Pressable>
+    ));
+  return (
+    <ScrollView contentContainerStyle={styles.sources}>
+      {rows(sources)}
+      {sources.length === 0 && <Text style={styles.secondary}>暂无可用音源</Text>}
+      {extensions.length > 0 && (
+        <View style={styles.section}>
+          <Text accessibilityRole="header" style={styles.secondary}>
+            社区扩展
+          </Text>
+          {rows(extensions)}
+        </View>
+      )}
+      <View style={styles.section}>
+        <Pressable
+          accessibilityRole="button"
+          style={styles.sourceRow}
+          onPress={() => ctx.ui.navigate('plugins')}
+        >
+          <Text style={styles.sourceTitle}>插件管理</Text>
+          <Text style={styles.arrow}>›</Text>
+        </Pressable>
+        <Pressable
+          accessibilityRole="button"
+          style={styles.sourceRow}
+          onPress={() => stopTimer.open()}
+        >
+          <Text style={styles.sourceTitle}>睡眠定时</Text>
+          <Text style={styles.arrow}>›</Text>
+        </Pressable>
+        <Pressable
+          accessibilityRole="button"
+          style={styles.sourceRow}
+          onPress={() => ctx.rewindUi.navigate('Settings')}
+        >
+          <Text style={styles.sourceTitle}>设置</Text>
+          <Text style={styles.arrow}>›</Text>
+        </Pressable>
+      </View>
+    </ScrollView>
+  );
+}
+
+export default function Home({tab}: {tab: HomeTab}) {
+  const ctx = getContext();
+  const [visitedSearch, setVisitedSearch] = useState(false);
+  if (tab === 'search' && !visitedSearch) setVisitedSearch(true);
   useSyncExternalStore(
     (listener) => ctx.ui.subscribe(listener),
     () => ctx.ui.getRevision(),
   );
-  const reducedMotion = React.useContext(ReducedMotionContext);
-  const {top} = useSafeAreaInsets();
-  const [drawerOpen, setDrawerOpen] = useState(false);
-  const drawerNavigation: Navigation = {
-    goBack: () => void ctx.ui.back(),
-    navigate(...args: NavigateArgs) {
-      setDrawerOpen(false);
-      ctx.rewindUi.navigate(...args);
-    },
-  };
   return (
-    <>
-      <View style={{flex: 1, backgroundColor: '#000'}}>
+    <SafeAreaView edges={['top', 'left', 'right']} style={styles.surface}>
+      <View style={styles.heading}>
+        <Text accessibilityRole="header" style={styles.title}>
+          {tabs.find(({id}) => id === tab)?.title}
+        </Text>
+      </View>
+      <View style={tab === 'library' ? styles.area : styles.hidden}>
         {ctx.ui.entries('rewind.home').map((entry) => (
           <PluginView key={entry.id} entry={entry} />
         ))}
-        <TouchableBorderless
-          accessibilityLabel="菜单"
-          onPress={() => setDrawerOpen(true)}
-          onLongPress={() => {
-            if (isDebug) devMenu.show();
-          }}
-          style={{position: 'absolute', top, left: 10}}
-        >
-          <Icon name={icons.MENU} color="#fff" />
-        </TouchableBorderless>
-        {ctx.ui.pages().some(({id}) => id === 'SearchPage') && (
-          <TouchableBorderless
-            accessibilityLabel="搜索"
-            onPress={() => ctx.ui.navigate('SearchPage')}
-            style={{position: 'absolute', top, right: 10}}
-          >
-            <Icon name={icons.MAGNIFY} color="#fff" />
-          </TouchableBorderless>
-        )}
       </View>
-      <Modal
-        visible={drawerOpen}
-        transparent
-        animationType={reducedMotion ? 'none' : 'fade'}
-        onRequestClose={() => setDrawerOpen(false)}
-      >
-        <View style={{flex: 1, flexDirection: 'row', backgroundColor: 'rgba(0,0,0,0.6)'}}>
-          <View style={{width: DEVICE_WIDTH * 0.7}}>
-            <Drawer navigation={drawerNavigation} onClose={() => setDrawerOpen(false)} />
-          </View>
-          <Pressable
-            accessibilityLabel="关闭菜单"
-            style={{flex: 1}}
-            onPress={() => setDrawerOpen(false)}
+      {visitedSearch && (
+        <View style={tab === 'search' ? styles.area : styles.hidden}>
+          <SearchPage
+            embedded
+            navigation={{navigate: ctx.rewindUi.navigate, goBack: () => void ctx.ui.back()}}
+            route={{key: 'search', name: 'SearchPage', params: undefined}}
           />
         </View>
-      </Modal>
-    </>
+      )}
+      {tab === 'sources' && <SourceLinks />}
+    </SafeAreaView>
   );
 }
+
+const styles = StyleSheet.create({
+  surface: {flex: 1, backgroundColor: '#141615'},
+  heading: {paddingHorizontal: 20, paddingTop: 12, paddingBottom: 10},
+  title: {fontSize: 26, color: '#f4f3ee', fontWeight: '700'},
+  area: {flex: 1},
+  hidden: {display: 'none'},
+  sources: {paddingHorizontal: 20, paddingBottom: 16},
+  sourceRow: {
+    minHeight: 52,
+    paddingVertical: 10,
+    flexDirection: 'row',
+    gap: 8,
+    alignItems: 'center',
+    borderBottomWidth: StyleSheet.hairlineWidth,
+    borderBottomColor: '#363c36',
+  },
+  sourceTitle: {flex: 1, fontSize: 16, color: '#f4f3ee'},
+  arrow: {fontSize: 22, color: '#b6beb2', marginRight: 4},
+  section: {marginTop: 20},
+  secondary: {color: '#b6beb2', paddingVertical: 8},
+  tabArea: {
+    backgroundColor: '#20251f',
+    borderTopWidth: StyleSheet.hairlineWidth,
+    borderTopColor: '#3b443a',
+  },
+  tabs: {flexDirection: 'row', padding: 4, gap: 4},
+  tab: {
+    flex: 1,
+    minHeight: 52,
+    borderRadius: 12,
+    alignItems: 'center',
+    justifyContent: 'center',
+    padding: 4,
+    gap: 3,
+  },
+  tabLabel: {color: '#b6beb2', fontSize: 12},
+  activeLabel: {color: '#c8e5c8', fontWeight: '700'},
+  selected: {backgroundColor: '#364a37'},
+  pressed: {opacity: 0.75},
+});

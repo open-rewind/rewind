@@ -39,7 +39,6 @@ export type AppRoutes = {
   CustomPlaylist: {playlist: CustomPlaylist; index: number};
   NeteaseLogin: undefined;
   QQMusicLogin: undefined;
-  InitialLogin: undefined;
   Playlist: PlaylistParams;
   LocalMusic: undefined;
   ArtistPage: {item: SearchEntity & {is_follow?: number}; api: Provider};

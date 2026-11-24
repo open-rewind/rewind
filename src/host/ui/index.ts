@@ -7,6 +7,8 @@ import {
   type PageInstance,
   type ViewEntry,
   type PluginComponent,
+  type ExtensionPage,
+  type ExtensionPages,
 } from '@openrewind/core';
 
 export const name = 'org.openrewind.ui';
@@ -180,6 +182,37 @@ class UiService extends Service {
   }
 }
 
+class ExtensionPageService extends Service implements ExtensionPages {
+  constructor(ctx: Context) {
+    super(ctx, 'pages');
+  }
+
+  private pageId(id: string) {
+    if (!/^[a-z][a-z0-9-]*$/.test(id)) throw new Error('扩展页面标识无效：' + id);
+    return this.ctx.pluginId + '/' + id;
+  }
+
+  register({id, title, component, entry = true}: ExtensionPage) {
+    return this.ctx.get('ui')!.registerPage({
+      id: this.pageId(id),
+      title,
+      component,
+      location: entry ? 'extension' : 'hidden',
+    });
+  }
+
+  navigate(id: string, params?: unknown) {
+    this.ctx.get('ui')!.navigate(this.pageId(id), params);
+  }
+
+  back() {
+    return this.ctx.get('ui')!.back();
+  }
+}
+
 export function apply(ctx: Context) {
   ctx.use(UiService);
+  ctx.inject(['ui'], (scope) => {
+    scope.use(ExtensionPageService);
+  });
 }

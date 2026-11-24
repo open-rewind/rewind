@@ -40,7 +40,7 @@
 
 模块顶层用于声明，需要释放的资源在 `apply()`或子作用域内创建，并登记实际清理函数。异步清理须返回可以等待的 Promise；有顺序要求的清理放在同一函数中逐项等待。请求取消与结果失效是两个要求：可取消的工作应中断，不能取消的底层任务也不得将迟到结果交给已停止的插件。[音源作用域](../src/host/shared/source.ts)
 
-UI 服务提供根布局、页面和具名插槽注册。每个条目保存注册者上下文，渲染必须通过 `PluginView`将该上下文传给组件。布局不能用自己的上下文替代页面或插槽贡献者的上下文。[UI 接口](../packages/core/index.ts) · [PluginView](../packages/core/view.tsx)
+宿主通过 `ctx.pages` 开放独立扩展页面。页面 ID 在插件内唯一，宿主按插件 ID 加前缀。默认入口位于「音源 → 社区扩展」，详情页可以关闭列表入口。每个条目保存注册者上下文，由 `PluginView` 传给组件。[页面接口](../packages/core/index.ts) · [PluginView](../packages/core/view.tsx)
 
 根布局负责正常界面的背景与安全区域间距。宿主提供安全区域上下文，恢复页自行处理系统栏，避免外层固定背景覆盖插件主题。
 
@@ -48,7 +48,7 @@ UI 服务提供根布局、页面和具名插槽注册。每个条目保存注�
 
 页面按 `order`、`id`排序，`location`区分菜单入口、设置入口与隐藏详情。`ui.navigate(id, params)`创建带独立键和参数的页面实例，`ui.stack()`保留返回位置。原生返回操作通过 `syncStack()`同步现有栈前缀；过期事件不能恢复已经撤回的实例。撤回页面注册会清除其全部栈实例，并等待前后台组件全部卸载。根布局退出会清空导航会话，重新启用时从首页开始，其他插件的页面注册仍然保留。[页面栈回归](../src/runtime/navigation.test.tsx)
 
-倒带界面拥有 React Navigation 容器。插件注册的菜单入口加入抽屉，设置入口加入设置页。注册页面通过 `PluginView`挂载，并使用页面自己的上下文；原生导航栈按实例键同步撤回。自带页头的页面可用 `fullScreen` 接管整页。插槽贡献在声明存在时可见；声明者退出会等待贡献组件卸载，贡献者自己的页面和其它能力仍按自身依赖运行。[导航适配](../src/host/rewind/src/navigation/PluginPages.tsx)
+宿主持有 React Navigation 容器。底栏提供音乐库、搜索和音源。官方音源的专属功能从各自音源页进入，社区插件使用固定入口展示独立页面。原生导航栈按实例键同步撤回页面。[主界面](../src/host/rewind/src/screens/Home.tsx) · [导航适配](../src/host/rewind/src/navigation/PluginPages.tsx)
 
 应用布局、底部播放器和插件管理由宿主提供。启动或渲染失败时，恢复界面提供启停、安装与恢复预装插件的操作。[应用布局](../src/host/rewind/src/App.tsx) · [恢复入口](../src/runtime/Root.tsx)
 

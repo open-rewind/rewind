@@ -8,19 +8,16 @@ const toast = jest.fn();
 jest.unstable_mockModule('../shared/rewind-ui/storage/playlistFiles', () => ({
   default: {getPlaylist: async () => document, toPlaylist: save},
 }));
-jest.unstable_mockModule('../shared/rewind-ui/components/Text', () => ({default: undefined}));
-jest.unstable_mockModule('../shared/rewind-ui/components/Pager', () => ({default: undefined}));
-jest.unstable_mockModule('../shared/rewind-ui/components/index', () => ({}));
-jest.unstable_mockModule('../shared/rewind-ui/components/Scrolling', () => ({}));
-jest.unstable_mockModule('../shared/catalog-ui/playlists/PlaylistTabs', () => ({
-  default: undefined,
-}));
+jest.unstable_mockModule('../shared/rewind-ui/components', () => ({ListItem: undefined}));
 jest.unstable_mockModule('../playlists/rewind/CreatePlaylist', () => ({default: undefined}));
 jest.unstable_mockModule('../shared/rewind-ui/native/toast', () => ({toast}));
-jest.unstable_mockModule('../shared/rewind-ui/theme/constants', () => ({}));
 jest.unstable_mockModule('../shared/rewind-ui/locales/index', () => ({default: {}}));
 jest.unstable_mockModule('react-native', () => ({
-  Animated: {Value: class {}},
+  Alert: undefined,
+  FlatList: undefined,
+  Pressable: undefined,
+  Text: undefined,
+  View: undefined,
   StyleSheet: {create: <T>(value: T) => value},
 }));
 const {default: Playlists} = await import('./Playlists');

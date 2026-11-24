@@ -29,8 +29,7 @@ class FeaturePage extends React.PureComponent<ScreenProps<'FeaturePage'>> {
         onPress: () => this.props.navigation.navigate('Skin'),
       },
       {
-        title: locales.ORDER,
-        subtitle: locales.ORDER_SUB,
+        title: '歌单来源顺序',
         visible: getContext()
           .ui.pages()
           .some(({id}) => id === 'OrderPage'),

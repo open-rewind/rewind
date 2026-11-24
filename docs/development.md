@@ -49,11 +49,11 @@ export const manifest = {
   apiVersion: 1,
 } as const;
 export const name = 'hello';
-export const inject = ['ui'];
+export const inject = ['pages'];
 
 export function apply(ctx: Context) {
-  ctx.ui.registerPage({
-    id: 'example.hello',
+  ctx.pages.register({
+    id: 'hello',
     title: '示例',
     component: () => <Text>示例页面</Text>,
   });
@@ -67,7 +67,7 @@ node packages/plugin-sdk/development-key.mjs .cache/plugins/test.pem
 node packages/plugin-sdk/pack-plugin.mjs .cache/plugins/hello.tsx .cache/plugins/hello.orp .cache/plugins/test.pem
 ```
 
-把 `hello.orp` 放入设备，在「插件」页点「安装插件」选择该文件。默认应用布局会出现「示例」页面。停用示例插件后页面撤回，重新启用后恢复。升级时修改版本并使用原密钥重新打包和安装。
+把 `hello.orp` 放入设备，在「音源 → 插件管理」点「安装插件」选择该文件。进入「音源 → 社区扩展 → 示例」打开页面。停用插件会撤回入口和已打开的页面。升级时修改版本并使用原密钥重新打包和安装。
 
 [打包器](../packages/plugin-sdk/pack-plugin.mjs)处理 TS/TSX、纯 JS 依赖与图片导入，图片转换为 data URI。可外置的共享模块以其 `sharedModules` 列表为准。新增原生模块须提供 Android 实现并纳入应用构建，JS 插件包不能自行加载未编译的原生代码。
 

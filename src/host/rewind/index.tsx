@@ -19,7 +19,6 @@ export async function apply(ctx: Context) {
     provideRewindUi(ctx);
     ctx.ui.registerPage({id: homePageId, title: '首页', order: -100, component: HomePage});
     ctx.ui.declareSlot('rewind.home');
-    ctx.ui.declareSlot('rewind.drawer');
     ctx.ui.declareSlot('rewind.player');
     ctx.ui.declareSlot('rewind.track-menus');
     const removeRoot = ctx.ui.registerRoot(App);

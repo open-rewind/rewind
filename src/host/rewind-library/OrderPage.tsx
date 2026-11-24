@@ -2,10 +2,8 @@ import React from 'react';
 import {BackHandler, StyleSheet, View} from 'react-native';
 import type {NativeEventSubscription} from 'react-native';
 import {PageContainer, Icon} from '../shared/rewind-ui/components';
+import Text from '../shared/rewind-ui/components/Text';
 import {SpringScrollView} from '../shared/rewind-ui/components/Scrolling';
-import TabbedViewPager from '../shared/rewind-ui/native/TabbedViewPager';
-import ProviderSelector from './ProviderSelector';
-import pagesModule from './defaultOrder';
 import {storage} from '../shared/rewind-ui/storage';
 import keys from '../shared/rewind-ui/storage/keys';
 import icons from '../shared/rewind-ui/theme/icons';
@@ -16,9 +14,14 @@ import {errorMessage} from '../shared/rewind-ui/utils/types';
 import {Alert} from 'react-native';
 import type {Navigation} from '../shared/rewind-ui/navigation/types';
 
-type Page = (typeof pagesModule.pages)[number];
+const sources: Record<string, string> = {
+  custom: '回听歌单',
+  netEase: locales.NETEASE_MUSIC,
+  qqMusic: locales.QQ_MUSIC,
+};
+const defaultOrder = Object.keys(sources);
+
 interface State {
-  pages: Page[];
   apis: string[];
   changed: boolean;
 }
@@ -26,7 +29,7 @@ export default class OrderPage extends React.PureComponent<
   {navigation: Pick<Navigation, 'goBack'>},
   State
 > {
-  state: State = {pages: pagesModule.pages, apis: pagesModule.apis, changed: false};
+  state: State = {apis: defaultOrder, changed: false};
   backSubscription?: NativeEventSubscription;
 
   async componentDidMount() {
@@ -44,11 +47,7 @@ export default class OrderPage extends React.PureComponent<
           throw error;
         }
       };
-      const [pages, apis] = await Promise.all([
-        read(keys.pagesOrder, pagesModule.pages),
-        read(keys.apisOrder, pagesModule.apis),
-      ]);
-      this.setState({pages, apis});
+      this.setState({apis: await read(keys.apisOrder, defaultOrder)});
     } catch (error) {
       toast('读取排序失败：' + errorMessage(error));
     }
@@ -56,24 +55,16 @@ export default class OrderPage extends React.PureComponent<
   componentWillUnmount() {
     this.backSubscription?.remove();
   }
-  move = (field: 'pages' | 'apis', index: number, delta: -1 | 1) => {
-    this.setState((state) => {
-      const reorder = <T,>(items: T[]) => {
-        const next = [...items];
-        [next[index], next[index + delta]] = [next[index + delta], next[index]];
-        return next;
-      };
-      return field === 'pages'
-        ? {...state, pages: reorder(state.pages), changed: true}
-        : {...state, apis: reorder(state.apis), changed: true};
+  move = (index: number, delta: -1 | 1) => {
+    this.setState(({apis}) => {
+      const next = [...apis];
+      [next[index], next[index + delta]] = [next[index + delta], next[index]];
+      return {apis: next, changed: true};
     });
   };
   confirmChange = async () => {
     try {
-      await Promise.all([
-        storage.save({key: keys.pagesOrder, data: this.state.pages}),
-        storage.save({key: keys.apisOrder, data: this.state.apis}),
-      ]);
+      await storage.save({key: keys.apisOrder, data: this.state.apis});
       restart.restart();
     } catch (error) {
       toast('保存排序失败：' + errorMessage(error));
@@ -81,11 +72,8 @@ export default class OrderPage extends React.PureComponent<
   };
   removeStorage = async () => {
     try {
-      await Promise.all([
-        storage.remove({key: keys.pagesOrder}),
-        storage.remove({key: keys.apisOrder}),
-      ]);
-      this.setState({pages: pagesModule.pages, apis: pagesModule.apis, changed: false});
+      await storage.remove({key: keys.apisOrder});
+      this.setState({apis: defaultOrder, changed: false});
       toast(locales.CACHE_CLEARED);
     } catch (error) {
       toast('重置排序失败：' + errorMessage(error));
@@ -96,23 +84,17 @@ export default class OrderPage extends React.PureComponent<
       {text: locales.CANCEL, onPress: () => this.props.navigation.goBack(), style: 'cancel'},
       {text: locales.CONFIRM, onPress: this.confirmChange},
     ]);
-  renderList = (field: 'pages' | 'apis') => (
+  renderList = () => (
     <SpringScrollView contentStyle={styles.list}>
-      {this.state[field].map((item, index, items) => (
-        <View key={index} style={styles.row}>
-          <View style={styles.label}>
-            {typeof item === 'string' ? (
-              <ProviderSelector type="apis" data={item} />
-            ) : (
-              <ProviderSelector type="pages" data={item} />
-            )}
-          </View>
+      {this.state.apis.map((item, index, items) => (
+        <View key={item} style={styles.row}>
+          <Text style={styles.label}>{sources[item]}</Text>
           <Icon
             name={icons.ARROW_UP}
             size={20}
             disabled={index === 0}
             accessibilityLabel="上移"
-            onPress={() => this.move(field, index, -1)}
+            onPress={() => this.move(index, -1)}
             style={styles.button}
           />
           <Icon
@@ -120,7 +102,7 @@ export default class OrderPage extends React.PureComponent<
             size={20}
             disabled={index === items.length - 1}
             accessibilityLabel="下移"
-            onPress={() => this.move(field, index, 1)}
+            onPress={() => this.move(index, 1)}
             style={styles.button}
           />
         </View>
@@ -130,17 +112,14 @@ export default class OrderPage extends React.PureComponent<
   render() {
     return (
       <PageContainer
-        title={locales.ORDER}
+        title="歌单来源顺序"
         goBack={this.props.navigation.goBack}
         rightIcon={[
           {name: icons.CHECK, onPress: this.alertChange},
           {name: icons.WINDOW_CLOSE, onPress: this.removeStorage},
         ]}
       >
-        <TabbedViewPager tabNames={['Up', 'Down']}>
-          {this.renderList('pages')}
-          {this.renderList('apis')}
-        </TabbedViewPager>
+        {this.renderList()}
       </PageContainer>
     );
   }

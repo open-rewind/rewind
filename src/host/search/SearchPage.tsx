@@ -20,7 +20,11 @@ import {searchHistory} from '../shared/rewind-ui/storage/history';
 import {errorMessage} from '../shared/rewind-ui/utils/types';
 import type {ScreenProps} from '../shared/rewind-ui/navigation/types';
 
-export default function SearchPage({navigation, route}: ScreenProps<'SearchPage'>) {
+export default function SearchPage({
+  navigation,
+  route,
+  embedded = false,
+}: ScreenProps<'SearchPage'> & {embedded?: boolean}) {
   const ctx = getContext();
   useSyncExternalStore(
     (listener) => ctx.ui.subscribe(listener),
@@ -67,18 +71,21 @@ export default function SearchPage({navigation, route}: ScreenProps<'SearchPage'
       .catch((error) => toast('保存搜索历史失败：' + errorMessage(error)));
   };
   return (
-    <SafeAreaView edges={['top']} style={styles.container}>
+    <SafeAreaView edges={embedded ? [] : ['top']} style={styles.container}>
       <Background />
       <View style={styles.toolbar}>
-        <TouchableBorderless
-          accessibilityLabel="返回"
-          onPress={() => navigation.goBack()}
-          style={styles.button}
-        >
-          <Icon name={icons.ARROW_LEFT} />
-        </TouchableBorderless>
+        {!embedded && (
+          <TouchableBorderless
+            accessibilityLabel="返回"
+            onPress={() => navigation.goBack()}
+            style={styles.button}
+          >
+            <Icon name={icons.ARROW_LEFT} />
+          </TouchableBorderless>
+        )}
         <Input
-          autoFocus
+          autoFocus={!embedded}
+          accessibilityLabel="搜索音乐"
           value={text}
           style={styles.input}
           placeholder="搜索歌曲、歌手、专辑"

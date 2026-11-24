@@ -1,6 +1,7 @@
 // Copyright 2026 Sanjeever
 // SPDX-License-Identifier: GPL-3.0-only
-import {useEffect, useSyncExternalStore} from 'react';
+import {Component, useEffect, useSyncExternalStore, type ReactNode} from 'react';
+import {Text} from 'react-native';
 import {PluginView, type Context} from '@openrewind/core';
 import {navigationRef} from '../../../shared/rewind-ui/utils/universalNavigator';
 import Home from '../screens/Home';
@@ -11,7 +12,29 @@ import PageContainer from '../../../shared/rewind-ui/components/PageContainer';
 export const homePageId = 'rewind.home';
 
 export function HomePage() {
-  return <Home />;
+  return <Home tab="library" />;
+}
+
+class PageBoundary extends Component<
+  {title: string; goBack(): void; children: ReactNode},
+  {error?: string}
+> {
+  state: {error?: string} = {};
+
+  static getDerivedStateFromError(error: Error) {
+    return {error: error.message};
+  }
+
+  render() {
+    if (!this.state.error) return this.props.children;
+    return (
+      <PageContainer title={this.props.title} goBack={this.props.goBack}>
+        <Text accessibilityRole="alert" selectable style={{color: '#ef9393', padding: 20}}>
+          页面加载失败：{this.state.error}
+        </Text>
+      </PageContainer>
+    );
+  }
 }
 
 export function PluginPage({route, navigation}: ScreenProps<'PluginPage'>) {
@@ -23,12 +46,17 @@ export function PluginPage({route, navigation}: ScreenProps<'PluginPage'>) {
   const instance = ctx.ui.stack().find(({key}) => key === route.params.instance);
   if (!instance) return null;
   const page = <PluginView entry={instance.page} params={instance.params} />;
-  return instance.page.fullScreen ? (
+  const view = instance.page.fullScreen ? (
     page
   ) : (
     <PageContainer title={instance.page.title} goBack={() => navigation.goBack()}>
       {page}
     </PageContainer>
+  );
+  return (
+    <PageBoundary key={instance.key} title={instance.page.title} goBack={() => navigation.goBack()}>
+      {view}
+    </PageBoundary>
   );
 }
 

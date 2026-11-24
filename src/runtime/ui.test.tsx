@@ -65,10 +65,11 @@ test('PluginView 的真实 React 卸载提交完成后，页面 Cordis 作用域
     );
     return null;
   }
-  const page = ctx.extend({pluginId: 'page-owner'}).inject(['ui'], (owner) => {
-    owner.ui.registerPage({id: 'page', title: '页面', component: Page});
+  const page = ctx.extend({pluginId: 'page-owner'}).inject(['pages'], (owner) => {
+    owner.pages.register({id: 'page', title: '页面', component: Page});
   });
   await page;
+  expect(ctx.ui.pages('extension').map(({id}) => id)).toEqual(['page-owner/page']);
   let tree!: renderer.ReactTestRenderer;
   await act(async () => {
     tree = renderer.create(<PluginView entry={ctx.ui.pages()[0]} />);

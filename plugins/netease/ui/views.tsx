@@ -1,6 +1,7 @@
 // Copyright 2026 Sanjeever
 // SPDX-License-Identifier: GPL-3.0-only
 import type {Context} from '@openrewind/core';
+import {ScrollView} from 'react-native';
 import {
   registerRewindScreen,
   registerRewindViews,
@@ -9,9 +10,7 @@ import locales from '../../../src/host/shared/rewind-ui/locales';
 import {registerCatalogViews} from '../../../src/host/shared/catalog-ui/views';
 import {openCatalogAccount, readLegacy} from '../../../src/host/shared/catalog-ui/accounts';
 import {neteaseHome} from './home';
-import {registerShortcut} from '../../../src/host/shared/catalog-ui/shortcuts';
-import tabIcons from '../../../src/host/shared/rewind-ui/theme/tabIcons';
-import DrawerLinks from './DrawerLinks';
+import {SettingItem} from '../../../src/host/shared/rewind-ui/components';
 import {registerRadio} from './registerRadio';
 import keys from '../../../src/host/shared/rewind-ui/storage/keys';
 import type {
@@ -52,40 +51,60 @@ export async function registerNeteaseViews(ctx: Context) {
   });
   ctx.catalogAccounts.register(account);
   registerRewindViews(ctx, () => [
-    ctx.ui.registerSlot('rewind.drawer', {id: 'netease.links', component: DrawerLinks}),
-    registerShortcut(
-      ctx,
-      {id: 'recommend', title: locales.RECOMMEND, icon: tabIcons.DATE, order: 2},
-      () => ctx.ui.navigate('MusicRecommend'),
-    ),
-    registerShortcut(
-      ctx,
-      {id: 'radio', title: locales.RADIOS, icon: tabIcons.RADIO, order: 4},
-      () => ctx.ui.navigate('Radio'),
-    ),
     ctx.inject(['playback', 'queue'], (scope) => {
-      const radio = registerRadio(scope);
-      registerShortcut(
-        scope,
-        {id: 'privateFM', title: locales.PRIVATE_FM, icon: tabIcons.FM, order: 5},
-        radio.toggle,
-      );
+      registerRadio(scope);
     }).dispose,
-    registerShortcut(
-      ctx,
-      {id: 'hotPlaylist', title: locales.HOT_PLAYLISTS, icon: tabIcons.PLAY_LIST, order: 6},
-      () => ctx.ui.navigate('HotPlaylist'),
-    ),
-    registerShortcut(
-      ctx,
-      {id: 'charts', title: locales.CHARTS, icon: tabIcons.CHARTS, order: 7},
-      () => ctx.ui.navigate('Charts'),
-    ),
-    registerShortcut(
-      ctx,
-      {id: 'subNewSongs', title: locales.SUB_NEW_SONGS, icon: tabIcons.SUB_NEW_SONGS, order: 8},
-      () => ctx.ui.navigate('SubNewSongs'),
-    ),
+    ctx.ui.registerPage({
+      id: ctx.pluginId + '/source',
+      title: locales.NETEASE_MUSIC,
+      location: 'source',
+      order: 10,
+      image,
+      component: () => (
+        <ScrollView contentContainerStyle={{paddingHorizontal: 20, paddingBottom: 20}}>
+          <SettingItem
+            title={locales.MANAGE_ACCOUNTS}
+            showChevron
+            onPress={() => ctx.ui.navigate('NeteaseLogin')}
+          />
+          <SettingItem
+            title={locales.RECOMMEND}
+            showChevron
+            onPress={() => ctx.ui.navigate('MusicRecommend')}
+          />
+          <SettingItem
+            title={locales.PRIVATE_FM}
+            onPress={() => ctx.get('personalRadio')?.toggle()}
+          />
+          <SettingItem
+            title={locales.CLOUD_DRIVE}
+            showChevron
+            onPress={() => ctx.ui.navigate('Cloud')}
+          />
+          <SettingItem
+            title={locales.HOT_PLAYLISTS}
+            showChevron
+            onPress={() => ctx.ui.navigate('HotPlaylist')}
+          />
+          <SettingItem
+            title={locales.CHARTS}
+            showChevron
+            onPress={() => ctx.ui.navigate('Charts')}
+          />
+          <SettingItem
+            title={locales.RADIOS}
+            showChevron
+            onPress={() => ctx.ui.navigate('Radio')}
+          />
+          <SettingItem
+            title={locales.SUB_NEW_SONGS}
+            showChevron
+            onPress={() => ctx.ui.navigate('SubNewSongs')}
+          />
+          <SettingItem title={locales.INBOX} showChevron onPress={() => ctx.ui.navigate('Msg')} />
+        </ScrollView>
+      ),
+    }),
     ...registerCatalogViews(ctx, 'netEase', {
       details: true,
       async load(query, signal) {
