@@ -57,9 +57,10 @@ class CompletePluginRuntimeTest {
 
     private fun click(name: String) {
         text(name)
-        var node: AccessibilityNodeInfo? = named(name).firstOrNull()
-        while (node != null && !node.isClickable) node = node.parent
-        assertTrue("控件无法点击：$name", node?.isEnabled == true && node.performAction(AccessibilityNodeInfo.ACTION_CLICK))
+        val target = named(name).firstNotNullOfOrNull { match ->
+            generateSequence(match) { it.parent }.firstOrNull { it.isClickable && it.isEnabled }
+        }
+        assertTrue("控件无法点击：$name", target?.performAction(AccessibilityNodeInfo.ACTION_CLICK) == true)
     }
 
     private fun reveal(vararg names: String): String {
@@ -147,11 +148,14 @@ class CompletePluginRuntimeTest {
             assertEquals("首次安装应有一个插槽贡献", 1, named("测试唯一贡献").size)
             click("测试音源播放")
             text("测试播放完成")
+            click("暂停")
+            text("播放")
             home()
             click("搜索")
             text("社区试听音源")
             click("音乐库")
             click(reveal("Rewind SDK Playlist"))
+            text("返回")
             text("Rewind SDK Tone")
             control()
             click("测试打开页面")

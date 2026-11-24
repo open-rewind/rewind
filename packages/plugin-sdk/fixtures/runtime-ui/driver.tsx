@@ -11,7 +11,7 @@ export const manifest = {
   apiVersion: 1,
 } as const;
 export const name = manifest.id;
-export const inject = ['ui', 'pages', 'plugins', 'sources', 'playback'];
+export const inject = ['ui', 'pages', 'plugins', 'sources', 'playback', 'history'];
 const target = 'test.openrewind.runtime-fixture';
 const feature = target + '/feature';
 
@@ -70,9 +70,6 @@ export function apply(ctx: Context) {
               signal: new AbortController().signal,
             });
             await ctx.playback.playTrack(tracks[0]);
-            if (ctx.playback.snapshot().status !== 'playing')
-              throw new Error('Media3 未进入播放状态');
-            await ctx.playback.pause();
           }),
       },
       {
@@ -101,7 +98,11 @@ export function apply(ctx: Context) {
       },
       {
         label: '测试卸载控制插件',
-        run: () => void run('测试控制已卸载', () => ctx.plugins.uninstall(manifest.id)),
+        run: () =>
+          void run('测试控制已卸载', async () => {
+            await ctx.history.remove([{sourceId: target, trackId: 'tone'}]);
+            await ctx.plugins.uninstall(manifest.id);
+          }),
       },
     ];
     const labels = [

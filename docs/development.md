@@ -32,6 +32,8 @@ Wrapper 的换行规则见 [.gitattributes](../.gitattributes)。`gradlew` 在 G
 
 音源插件向 `ctx.sources` 注册 `MusicSource`，实现 `search` 与 `resolve` 即可参与搜索和播放。曲目引用使用音源 ID 和音源内曲目 ID，播放地址在 `resolve` 中获取。搜索可返回下一页游标。提供 `playlists` 时，宿主在音乐库呈现该音源的歌单。提供 `lyrics` 时，播放器可读取对应曲目歌词。请求使用传入的 `AbortSignal`，插件停用时宿主会取消仍在执行的音源调用。
 
+[独立音源验收示例](../packages/plugin-sdk/fixtures/runtime-ui/fixture.tsx)实现注册、歌单读取、媒体资源解析和 React Native 页面。构建任务在仓库外的临时目录打包该示例，用 Android 仪器测试核对宿主接入。
+
 ### 编写和打包
 
 在仓库根目录创建临时目录，将以下示例保存为 `.cache/plugins/hello.tsx`。
