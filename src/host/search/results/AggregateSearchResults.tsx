@@ -36,6 +36,7 @@ export default function AggregateSearchResults({
         const song = fromTrack(item);
         return (
           <SongRow
+            index={null}
             song={item.title}
             singer={item.artists.join(' / ')}
             album={item.album}
