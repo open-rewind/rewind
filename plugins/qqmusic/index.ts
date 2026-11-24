@@ -2,8 +2,8 @@
 // SPDX-License-Identifier: GPL-3.0-only
 import type {Context} from '@openrewind/core';
 import * as z from 'zod';
-import {scopeSource} from '../shared/source';
-import {createRequestScope} from '../shared/requests';
+import {scopeSource} from '../../src/host/shared/source';
+import {createRequestScope} from '../../src/host/shared/requests';
 import {createQQSession} from './catalog/session';
 import {createQQCatalog} from './catalog/api';
 

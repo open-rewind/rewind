@@ -2,8 +2,8 @@
 // SPDX-License-Identifier: GPL-3.0-only
 import type {Context} from '@openrewind/core';
 import * as z from 'zod';
-import {scopeSource} from '../shared/source';
-import {createRequestScope} from '../shared/requests';
+import {scopeSource} from '../../src/host/shared/source';
+import {createRequestScope} from '../../src/host/shared/requests';
 import {createNeteaseCatalog} from './catalog';
 
 export const manifest = {

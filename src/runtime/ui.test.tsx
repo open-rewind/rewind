@@ -10,11 +10,11 @@ import {
 } from 'react';
 import renderer, {act} from 'react-test-renderer';
 import {Context, PluginView, Service} from '@openrewind/core';
-import type {Playlist} from '../../plugins/playlists';
-import * as uiPlugin from '../../plugins/ui';
-import * as musicPlugin from '../../plugins/music-services';
-import * as queuePlugin from '../../plugins/queue';
-import * as playbackPlugin from '../../plugins/playback';
+import type {Playlist} from '../host/playlists';
+import * as uiPlugin from '../host/ui';
+import * as musicPlugin from '../host/music-services';
+import * as queuePlugin from '../host/queue';
+import * as playbackPlugin from '../host/playback';
 
 Object.assign(globalThis, {IS_REACT_ACT_ENVIRONMENT: true});
 const Host = ({children, ...props}: {children?: ReactNode}) =>
@@ -31,8 +31,7 @@ jest.unstable_mockModule('react-native', () => ({
   BackHandler: {addEventListener: () => ({remove() {}})},
   StyleSheet: {create: <T,>(value: T) => value},
 }));
-const shellPlugin = await import('../../plugins/app-shell');
-const playlistsPlugin = await import('../../plugins/playlists');
+const playlistsPlugin = await import('../host/playlists');
 
 function deferred<T>() {
   let resolve!: (value: T) => void;
@@ -49,7 +48,7 @@ function Root({ctx}: {ctx: Context}) {
     useCallback((listener) => ctx.ui.subscribe(listener), [ctx]),
     useCallback(() => ctx.ui.getRevision(), [ctx]),
   );
-  const entry = ctx.ui.root();
+  const entry = ctx.ui.stack().at(-1)?.page;
   return entry ? <PluginView entry={entry} /> : null;
 }
 
@@ -88,7 +87,7 @@ test('PluginView 的真实 React 卸载提交完成后，页面 Cordis 作用域
   await ctx.fiber.dispose();
 });
 
-test('官方布局向页面传递拥有者上下文，撤回页面和布局会完成实际组件卸载', async () => {
+test('页面渲染使用拥有者上下文，撤回页面会完成实际组件卸载', async () => {
   const ctx = new Context();
   await ctx.use(uiPlugin);
   await ctx.use((provider) => {
@@ -107,8 +106,6 @@ test('官方布局向页面传递拥有者上下文，撤回页面和布局会�
     });
   });
   await page;
-  const shell = ctx.extend({pluginId: 'shell'}).use(shellPlugin);
-  await shell;
   let tree!: renderer.ReactTestRenderer;
   await act(async () => {
     tree = renderer.create(<Root ctx={ctx} />);
@@ -120,11 +117,6 @@ test('官方布局向页面传递拥有者上下文，撤回页面和布局会�
   });
   await stopping;
   expect(tree.root.findAllByProps({testID: 'owner'})).toHaveLength(0);
-  expect(ctx.ui.root()).toBeDefined();
-  await act(async () => {
-    stopping = shell.dispose();
-  });
-  await stopping;
   expect(tree.toJSON()).toBeNull();
   await act(async () => {
     tree.unmount();

@@ -1,29 +1,32 @@
 import React from 'react';
 import {Keyboard, Modal, StyleSheet, View} from 'react-native';
 import {WebView, type WebViewMessageEvent} from 'react-native-webview';
-import AccountPage, {AccountAction} from '../../shared/catalog-ui/AccountPage';
-import {samePlaylistUser} from '../../shared/catalog-ui/accounts';
-import {QQMusic} from '../../shared/catalog-ui/services';
+import AccountPage, {AccountAction} from '../../../src/host/shared/catalog-ui/AccountPage';
+import {samePlaylistUser} from '../../../src/host/shared/catalog-ui/accounts';
+import {QQMusic} from '../../../src/host/shared/catalog-ui/services';
 import {
   acceptWebSession,
   getSession,
   getWebSession,
   logout,
   parseSession,
-} from '../../shared/catalog-ui/services/qqmusic/session';
-import users from '../../shared/catalog-ui/storage/users';
-import {Input, PageContainer} from '../../shared/rewind-ui/components';
-import {emitter} from '../../shared/rewind-ui/events';
-import names from '../../shared/rewind-ui/events/names';
-import {qqMessage, type QQMessage} from '../../shared/rewind-ui/features/account/loginMessages';
-import {isPlatformEnabled} from '../../shared/rewind-ui/features/account/platforms';
-import locales from '../../shared/rewind-ui/locales';
-import {toast} from '../../shared/rewind-ui/native/toast';
-import type {ScreenProps} from '../../shared/rewind-ui/navigation/types';
-import {getContext} from '../../shared/rewind-ui/runtime';
-import type {NeteaseAccount} from '../../shared/rewind-ui/storage/models';
-import icons from '../../shared/rewind-ui/theme/icons';
-import {errorMessage} from '../../shared/rewind-ui/utils/types';
+} from '../../../src/host/shared/catalog-ui/services/qqmusic/session';
+import users from '../../../src/host/shared/catalog-ui/storage/users';
+import {Input, PageContainer} from '../../../src/host/shared/rewind-ui/components';
+import {emitter} from '../../../src/host/shared/rewind-ui/events';
+import names from '../../../src/host/shared/rewind-ui/events/names';
+import {
+  qqMessage,
+  type QQMessage,
+} from '../../../src/host/shared/rewind-ui/features/account/loginMessages';
+import {isPlatformEnabled} from '../../../src/host/shared/rewind-ui/features/account/platforms';
+import locales from '../../../src/host/shared/rewind-ui/locales';
+import {toast} from '../../../src/host/shared/rewind-ui/native/toast';
+import type {ScreenProps} from '../../../src/host/shared/rewind-ui/navigation/types';
+import {getContext} from '../../../src/host/shared/rewind-ui/runtime';
+import type {NeteaseAccount} from '../../../src/host/shared/rewind-ui/storage/models';
+import icons from '../../../src/host/shared/rewind-ui/theme/icons';
+import {errorMessage} from '../../../src/host/shared/rewind-ui/utils/types';
 import {readQQPlaylists} from './home';
 
 const api = 'qqMusic';

@@ -4,7 +4,7 @@ import {expect, test} from '@jest/globals';
 import {createElement, useLayoutEffect} from 'react';
 import renderer, {act} from 'react-test-renderer';
 import {Context, PluginView, type PageInstance, type PluginViewProps} from '@openrewind/core';
-import * as uiPlugin from '../../plugins/ui';
+import * as uiPlugin from '../host/ui';
 
 Object.assign(globalThis, {IS_REACT_ACT_ENVIRONMENT: true});
 

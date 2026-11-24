@@ -4,7 +4,7 @@ import {QQMusicResponses, CatalogSchemas} from '@openrewind/music/catalog';
 const {audioResponse, detailResponse, cdnResponse} = QQMusicResponses;
 const {response} = CatalogSchemas;
 import type {QQSessionStore} from './session';
-import type {RequestScope} from '../../shared/requests';
+import type {RequestScope} from '../../../src/host/shared/requests';
 import type {CatalogTrackFields as TrackFields} from '@openrewind/music';
 const envelope = response({});
 

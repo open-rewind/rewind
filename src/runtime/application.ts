@@ -12,6 +12,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import {PluginRuntime} from './PluginRuntime';
 import type {PluginRecord} from '@openrewind/core';
 import {nativeModules} from './nativeModules';
+import {initializeHost} from './host';
 
 interface NativePackages {
   catalog(): Promise<string>;
@@ -54,5 +55,6 @@ export function createRuntime() {
       zod,
       '@react-native-async-storage/async-storage': AsyncStorage,
     },
+    initializeHost,
   );
 }

@@ -9,10 +9,10 @@ import type {
   SessionSnapshot,
   Track,
 } from '@openrewind/music';
-import * as musicServices from '../../plugins/music-services';
-import * as queue from '../../plugins/queue';
-import * as playback from '../../plugins/playback';
-import * as history from '../../plugins/history';
+import * as musicServices from '../host/music-services';
+import * as queue from '../host/queue';
+import * as playback from '../host/playback';
+import * as history from '../host/history';
 
 const track = (sourceId: string, trackId = 'one'): Track => ({
   ref: {sourceId, trackId},

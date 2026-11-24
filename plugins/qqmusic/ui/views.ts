@@ -4,10 +4,10 @@ import type {Context} from '@openrewind/core';
 import {
   registerRewindScreen,
   registerRewindViews,
-} from '../../shared/rewind-ui/navigation/contributions';
-import locales from '../../shared/rewind-ui/locales';
-import {registerCatalogViews} from '../../shared/catalog-ui/views';
-import {openCatalogAccount} from '../../shared/catalog-ui/accounts';
+} from '../../../src/host/shared/rewind-ui/navigation/contributions';
+import locales from '../../../src/host/shared/rewind-ui/locales';
+import {registerCatalogViews} from '../../../src/host/shared/catalog-ui/views';
+import {openCatalogAccount} from '../../../src/host/shared/catalog-ui/accounts';
 import {qqHome} from './home';
 import QQMusicLogin from './QQMusicLogin';
 import image from './qqmusic.png';

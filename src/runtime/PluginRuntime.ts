@@ -26,10 +26,12 @@ export class PluginRuntime implements PluginManager {
   private statuses: readonly PluginStatus[] = [];
   private transition: Promise<void> = Promise.resolve();
   private stopped = false;
+  private host?: Promise<void>;
 
   constructor(
     private readonly store: PackageStore,
     private readonly shared: Readonly<Record<string, unknown>>,
+    private readonly initializeHost?: (context: Context) => Promise<void>,
   ) {
     this.context.provide('plugins', this);
     this.context.on('internal/status', () => this.changed());
@@ -111,7 +113,10 @@ export class PluginRuntime implements PluginManager {
     this.changed();
   }
   start() {
-    return this.schedule(async () => this.reconcile(await this.store.list()));
+    return this.schedule(async () => {
+      await (this.host ??= this.initializeHost?.(this.context) ?? Promise.resolve());
+      await this.reconcile(await this.store.list());
+    });
   }
   catalog = () => this.store.catalog();
   installBundled = (id: string) =>

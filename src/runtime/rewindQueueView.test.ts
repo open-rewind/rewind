@@ -3,9 +3,9 @@
 import {expect, jest, test} from '@jest/globals';
 import {createContext} from 'react';
 import {Context} from '@openrewind/core';
-import * as queue from '../../plugins/queue';
-import {getPlayerQueue, toTrack} from '../../plugins/shared/catalog-ui/services/cordisTracks';
-import {bindContext} from '../../plugins/shared/rewind-ui/runtime';
+import * as queue from '../host/queue';
+import {getPlayerQueue, toTrack} from '../host/shared/catalog-ui/services/cordisTracks';
+import {bindContext} from '../host/shared/rewind-ui/runtime';
 
 const details = jest.fn();
 jest.unstable_mockModule('react-native', () => ({
@@ -21,54 +21,52 @@ jest.unstable_mockModule('react-native', () => ({
   Modal: 'Modal',
   TouchableOpacity: 'TouchableOpacity',
 }));
-jest.unstable_mockModule('../../plugins/shared/rewind-ui/modals/commands', () => ({
+jest.unstable_mockModule('../host/shared/rewind-ui/modals/commands', () => ({
   choosePlaylist: jest.fn(),
   savePicture: jest.fn(),
   showTrackDetails: details,
   subscribeModal: jest.fn(),
 }));
-jest.unstable_mockModule('../../plugins/shared/rewind-ui/features/tracks/SongRow', () => ({
+jest.unstable_mockModule('../host/shared/rewind-ui/features/tracks/SongRow', () => ({
   default: 'SongRow',
 }));
-jest.unstable_mockModule('../../plugins/shared/rewind-ui/components/FadingEdge', () => ({
+jest.unstable_mockModule('../host/shared/rewind-ui/components/FadingEdge', () => ({
   default: 'FadingEdge',
 }));
-jest.unstable_mockModule('../../plugins/shared/rewind-ui/components/Scrolling', () => ({
+jest.unstable_mockModule('../host/shared/rewind-ui/components/Scrolling', () => ({
   LargeList: 'LargeList',
 }));
-jest.unstable_mockModule('../../plugins/shared/rewind-ui/components', () => ({
+jest.unstable_mockModule('../host/shared/rewind-ui/components', () => ({
   Background: 'Background',
   HeaderBar: 'HeaderBar',
   Icon: 'Icon',
   Title: 'Title',
 }));
-jest.unstable_mockModule('../../plugins/shared/rewind-ui/components/Text', () => ({
+jest.unstable_mockModule('../host/shared/rewind-ui/components/Text', () => ({
   default: 'Text',
 }));
-jest.unstable_mockModule('../../plugins/shared/rewind-ui/theme/constants', () => ({
+jest.unstable_mockModule('../host/shared/rewind-ui/theme/constants', () => ({
   ITEM_HEIGHT: 50,
   STATUS_BAR_HEIGHT: 20,
 }));
-jest.unstable_mockModule('../../plugins/shared/rewind-ui/theme/motion', () => ({
+jest.unstable_mockModule('../host/shared/rewind-ui/theme/motion', () => ({
   motion: {},
   ReducedMotionContext: createContext(true),
 }));
-jest.unstable_mockModule('../../plugins/shared/rewind-ui/utils', () => ({
+jest.unstable_mockModule('../host/shared/rewind-ui/utils', () => ({
   filterHelper: {quickSearch: jest.fn()},
 }));
-jest.unstable_mockModule('../../plugins/shared/rewind-ui/storage', () => ({
+jest.unstable_mockModule('../host/shared/rewind-ui/storage', () => ({
   storage: {load: jest.fn()},
 }));
-jest.unstable_mockModule('../../plugins/shared/rewind-ui/native/dimensions', () => ({
+jest.unstable_mockModule('../host/shared/rewind-ui/native/dimensions', () => ({
   default: {get: () => 0},
 }));
-jest.unstable_mockModule('../../plugins/shared/rewind-ui/native/language', () => ({
+jest.unstable_mockModule('../host/shared/rewind-ui/native/language', () => ({
   default: {language: 'zh_CN'},
 }));
-const {default: NowPlayingModal} =
-  await import('../../plugins/rewind-player/modals/NowPlayingModal');
-const {default: HistorySelection} =
-  await import('../../plugins/rewind-library/history/HistorySelection');
+const {default: NowPlayingModal} = await import('../host/rewind-player/modals/NowPlayingModal');
+const {default: HistorySelection} = await import('../host/rewind-library/history/HistorySelection');
 
 test('队列过滤后仍按队列条目选中/删除重复歌曲，详情使用该行来源', async () => {
   const ctx = new Context();

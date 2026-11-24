@@ -3,28 +3,32 @@ const songs = jest.fn<() => Promise<unknown>>();
 const videos = jest.fn<() => Promise<unknown>>();
 const Content = () => null;
 const Spinner = () => null;
-jest.unstable_mockModule('../../shared/rewind-ui/components/Text', () => ({default: Content}));
-jest.unstable_mockModule('../../shared/catalog-ui/services/index', () => ({
+jest.unstable_mockModule('../../../src/host/shared/rewind-ui/components/Text', () => ({
+  default: Content,
+}));
+jest.unstable_mockModule('../../../src/host/shared/catalog-ui/services/index', () => ({
   Netease: {sub_new_songs: songs, sub_new_mv: videos},
 }));
-jest.unstable_mockModule('../../shared/rewind-ui/components/index', () => ({
+jest.unstable_mockModule('../../../src/host/shared/rewind-ui/components/index', () => ({
   PageContainer: Content,
   Spinkit: Spinner,
   Title: Content,
   ListItem: Content,
 }));
-jest.unstable_mockModule('../../shared/rewind-ui/components/Scrolling', () => ({
+jest.unstable_mockModule('../../../src/host/shared/rewind-ui/components/Scrolling', () => ({
   SpringScrollView: Content,
 }));
-jest.unstable_mockModule('../../shared/catalog-ui/artists/ArtistHeader', () => ({
+jest.unstable_mockModule('../../../src/host/shared/catalog-ui/artists/ArtistHeader', () => ({
   default: Content,
 }));
-jest.unstable_mockModule('../../shared/rewind-ui/player/videoActions', () => ({default: {}}));
-jest.unstable_mockModule('../../shared/rewind-ui/utils/index', () => ({
+jest.unstable_mockModule('../../../src/host/shared/rewind-ui/player/videoActions', () => ({
+  default: {},
+}));
+jest.unstable_mockModule('../../../src/host/shared/rewind-ui/utils/index', () => ({
   timeFormatter: {isSameDay: () => true, localeString: () => '', parseTime: () => ''},
 }));
-jest.unstable_mockModule('../../shared/rewind-ui/locales/index', () => ({default: {}}));
-jest.unstable_mockModule('../../shared/rewind-ui/theme/constants', () => ({
+jest.unstable_mockModule('../../../src/host/shared/rewind-ui/locales/index', () => ({default: {}}));
+jest.unstable_mockModule('../../../src/host/shared/rewind-ui/theme/constants', () => ({
   COLORS: {primary: '#fff'},
 }));
 jest.unstable_mockModule('react-native', () => ({

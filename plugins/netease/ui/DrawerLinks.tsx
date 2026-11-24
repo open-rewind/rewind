@@ -2,13 +2,13 @@
 // SPDX-License-Identifier: GPL-3.0-only
 import {useEffect, useState} from 'react';
 import type {PluginViewProps} from '@openrewind/core';
-import DrawerRow from '../../shared/catalog-ui/DrawerRow';
-import {emitter} from '../../shared/rewind-ui/events';
-import names from '../../shared/rewind-ui/events/names';
-import locales from '../../shared/rewind-ui/locales';
-import icons from '../../shared/rewind-ui/theme/icons';
-import {toast} from '../../shared/rewind-ui/native/toast';
-import {errorMessage} from '../../shared/rewind-ui/utils/types';
+import DrawerRow from '../../../src/host/shared/catalog-ui/DrawerRow';
+import {emitter} from '../../../src/host/shared/rewind-ui/events';
+import names from '../../../src/host/shared/rewind-ui/events/names';
+import locales from '../../../src/host/shared/rewind-ui/locales';
+import icons from '../../../src/host/shared/rewind-ui/theme/icons';
+import {toast} from '../../../src/host/shared/rewind-ui/native/toast';
+import {errorMessage} from '../../../src/host/shared/rewind-ui/utils/types';
 
 export default function DrawerLinks({ctx, params}: PluginViewProps) {
   const {onClose} = params as {onClose(): void};

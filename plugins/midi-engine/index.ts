@@ -1,7 +1,7 @@
 // Copyright 2026 Sanjeever
 // SPDX-License-Identifier: GPL-3.0-only
 import {z} from 'zod';
-import {Config as MediaConfig, apply} from '../media-engine';
+import {Config as MediaConfig, apply} from '../../src/host/media-engine';
 
 export const manifest = {
   id: 'org.openrewind.midi-engine',

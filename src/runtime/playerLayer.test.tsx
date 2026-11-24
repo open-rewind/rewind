@@ -4,19 +4,19 @@ import {expect, jest, test} from '@jest/globals';
 import {createElement, useCallback, useLayoutEffect, useSyncExternalStore} from 'react';
 import renderer, {act} from 'react-test-renderer';
 import {Context, PluginView} from '@openrewind/core';
-import * as ui from '../../plugins/ui';
-import * as music from '../../plugins/music-services';
-import * as queue from '../../plugins/queue';
-import * as playback from '../../plugins/playback';
-import * as history from '../../plugins/history';
-import type {PlayerProps} from '../../plugins/shared/rewind-ui/player/types';
+import * as ui from '../host/ui';
+import * as music from '../host/music-services';
+import * as queue from '../host/queue';
+import * as playback from '../host/playback';
+import * as history from '../host/history';
+import type {PlayerProps} from '../host/shared/rewind-ui/player/types';
 import type {SessionSnapshot} from '@openrewind/music';
 
 Object.assign(globalThis, {IS_REACT_ACT_ENVIRONMENT: true});
 const events: string[] = [];
 let openQueue: () => void;
 let controls: {play(): Promise<void>; pause(): Promise<void>};
-jest.unstable_mockModule('../../plugins/rewind-player/player/index', () => ({
+jest.unstable_mockModule('../host/rewind-player/player/index', () => ({
   default: (props: PlayerProps) => {
     openQueue = () => props.setDisplayNowPlaying(true);
     controls = {play: () => props.ctx.playback.play(), pause: () => props.ctx.playback.pause()};
@@ -29,7 +29,7 @@ jest.unstable_mockModule('../../plugins/rewind-player/player/index', () => ({
     return createElement('Player');
   },
 }));
-jest.unstable_mockModule('../../plugins/rewind-player/modals/NowPlayingModal', () => ({
+jest.unstable_mockModule('../host/rewind-player/modals/NowPlayingModal', () => ({
   default: ({show}: {show: boolean}) => {
     useLayoutEffect(() => {
       if (!show) return;
@@ -41,11 +41,11 @@ jest.unstable_mockModule('../../plugins/rewind-player/modals/NowPlayingModal', (
     return show ? createElement('QueueModal', {testID: 'queue-modal'}) : null;
   },
 }));
-jest.unstable_mockModule('../../plugins/rewind-player/modals/ChangePlaylistModal', () => ({
+jest.unstable_mockModule('../host/rewind-player/modals/ChangePlaylistModal', () => ({
   default: () => null,
 }));
-jest.unstable_mockModule('../../plugins/shared/rewind-ui/native/toast', () => ({toast: jest.fn()}));
-const {default: PlayerLayer} = await import('../../plugins/rewind-player/player/PlayerLayer');
+jest.unstable_mockModule('../host/shared/rewind-ui/native/toast', () => ({toast: jest.fn()}));
+const {default: PlayerLayer} = await import('../host/rewind-player/player/PlayerLayer');
 
 function Root({ctx, autoRestore = false}: {ctx: Context; autoRestore?: boolean}) {
   useSyncExternalStore(

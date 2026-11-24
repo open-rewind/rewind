@@ -1,10 +1,10 @@
-import {Netease} from '../../shared/catalog-ui/services';
-import providers from '../../shared/catalog-ui/services/providers';
-import locales from '../../shared/rewind-ui/locales';
-import {toast} from '../../shared/rewind-ui/native/toast';
-import {errorMessage} from '../../shared/rewind-ui/utils/types';
-import universalNavigator from '../../shared/rewind-ui/utils/universalNavigator';
-import type {QueueSnapshot, QueueSelection} from '../../shared/rewind-ui/player/types';
+import {Netease} from '../../../src/host/shared/catalog-ui/services';
+import providers from '../../../src/host/shared/catalog-ui/services/providers';
+import locales from '../../../src/host/shared/rewind-ui/locales';
+import {toast} from '../../../src/host/shared/rewind-ui/native/toast';
+import {errorMessage} from '../../../src/host/shared/rewind-ui/utils/types';
+import universalNavigator from '../../../src/host/shared/rewind-ui/utils/universalNavigator';
+import type {QueueSnapshot, QueueSelection} from '../../../src/host/shared/rewind-ui/player/types';
 
 type SavedQueue = Pick<QueueSnapshot, 'tracks' | 'playingIndex' | 'songItem' | 'api'>;
 interface Host {

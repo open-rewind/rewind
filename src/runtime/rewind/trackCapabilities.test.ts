@@ -2,19 +2,16 @@
 // SPDX-License-Identifier: GPL-3.0-only
 import {afterEach, expect, test} from '@jest/globals';
 import {Context} from '@openrewind/core';
-import * as music from '../../../plugins/music-services';
-import {bindContext} from '../../../plugins/shared/rewind-ui/runtime';
-import {getApi, getTrackKey} from '../../../plugins/shared/catalog-ui/services/trackFields';
-import {normalizeTrack} from '../../../plugins/shared/catalog-ui/services/trackInfo';
-import {
-  trackActions,
-  requireOnlineTrack,
-} from '../../../plugins/rewind-player/modals/trackCapabilities';
+import * as music from '../../host/music-services';
+import {bindContext} from '../../host/shared/rewind-ui/runtime';
+import {getApi, getTrackKey} from '../../host/shared/catalog-ui/services/trackFields';
+import {normalizeTrack} from '../../host/shared/catalog-ui/services/trackInfo';
+import {trackActions, requireOnlineTrack} from '../../host/rewind-player/modals/trackCapabilities';
 import {
   onlineCollection,
   addToLocalPlaylist,
-} from '../../../plugins/rewind-player/modals/collectionActions';
-import type {TrackFields} from '../../../plugins/shared/catalog-ui/services/track';
+} from '../../host/rewind-player/modals/collectionActions';
+import type {TrackFields} from '../../host/shared/catalog-ui/services/track';
 import type {NeteaseCatalog} from '@openrewind/music';
 
 const contexts: Context[] = [];

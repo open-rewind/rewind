@@ -4,17 +4,21 @@ import type {Context} from '@openrewind/core';
 import {
   registerRewindScreen,
   registerRewindViews,
-} from '../../shared/rewind-ui/navigation/contributions';
-import locales from '../../shared/rewind-ui/locales';
-import {registerCatalogViews} from '../../shared/catalog-ui/views';
-import {openCatalogAccount, readLegacy} from '../../shared/catalog-ui/accounts';
+} from '../../../src/host/shared/rewind-ui/navigation/contributions';
+import locales from '../../../src/host/shared/rewind-ui/locales';
+import {registerCatalogViews} from '../../../src/host/shared/catalog-ui/views';
+import {openCatalogAccount, readLegacy} from '../../../src/host/shared/catalog-ui/accounts';
 import {neteaseHome} from './home';
-import {registerShortcut} from '../../shared/catalog-ui/shortcuts';
-import tabIcons from '../../shared/rewind-ui/theme/tabIcons';
+import {registerShortcut} from '../../../src/host/shared/catalog-ui/shortcuts';
+import tabIcons from '../../../src/host/shared/rewind-ui/theme/tabIcons';
 import DrawerLinks from './DrawerLinks';
 import {registerRadio} from './registerRadio';
-import keys from '../../shared/rewind-ui/storage/keys';
-import type {NeteaseAccount, Playlist, PlaylistCache} from '../../shared/rewind-ui/storage/models';
+import keys from '../../../src/host/shared/rewind-ui/storage/keys';
+import type {
+  NeteaseAccount,
+  Playlist,
+  PlaylistCache,
+} from '../../../src/host/shared/rewind-ui/storage/models';
 import image from './netease.png';
 import Charts from './Charts';
 import Cloud from './Cloud';

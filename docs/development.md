@@ -73,7 +73,7 @@ node packages/plugin-sdk/pack-plugin.mjs .cache/plugins/hello.tsx .cache/plugins
 
 ### 默认组合与调试
 
-Android `preBuild` 根据 [composition.json](../plugins/composition.json)逐个构建签名插件包，同时生成内置目录与默认预装清单。`preinstall: false` 的插件随 APK 提供，需从「插件 → 内置插件」手动安装。完整插件代码不经过宿主的静态业务导入；修改插件源码后须重打对应 `.orp` 后安装，Metro 刷新不会替换设备已安装的插件包。
+Android `preBuild` 根据 [composition.json](../plugins/composition.json)构建三个官方音源和 MIDI 后端，同时生成内置目录与默认预装清单。三个音源随应用首次初始化，MIDI 后端从「插件 → 内置插件」安装。Metro 加载宿主代码。修改插件源码后，须重打对应 `.orp` 并安装。
 
 默认插件只在安装存储初始化时自动装入。再次安装 APK 会保留已安装插件记录；测试修改后的插件时，可安装同签名 `.orp`，也可在重建并安装 APK 后，从「内置插件」点「重新安装」。恢复默认组合会补齐缺少的默认插件并启用已有项，不替换已有代码或清除配置。
 
@@ -126,7 +126,7 @@ val resource = encoded?.let { org.json.JSONObject(it) }
 
 连接提示 `openrewind.sessionId`用于识别当前会话。伴生服务须区分当前控制器与旧控制器，旧连接迟到的断开事件不能停止新会话。会话结束时，服务负责停止对应 SDK 播放并释放其资源；插件取消准备或停止作用域时，须调用并等待 `release(id)`。
 
-系统上下首通过 `SessionCommand("io.github.openrewind.nextTrack", ...)`或 `SessionCommand("io.github.openrewind.previousTrack", ...)`发送给当前宿主控制器。播放桥转为 `rewind.playback`事件，包含 `type: "command"`及 `command: "nextTrack"`或 `"previousTrack"`。后端将其交给 `ctx.playback.next()`或 `previous()`，保持业务队列归 JS 管理。服务声明和控制器生命周期可参考[独立 MIDI 服务](../plugins/midi-engine/android/src/main/java/io/github/openrewind/midiengine/MidiService.kt)及其 [AndroidManifest](../plugins/midi-engine/android/src/main/AndroidManifest.xml)，JS 会话封装可参考 [Media3 后端](../plugins/media-engine/index.ts)。
+系统上下首通过 `SessionCommand("io.github.openrewind.nextTrack", ...)`或 `SessionCommand("io.github.openrewind.previousTrack", ...)`发送给当前宿主控制器。播放桥转为 `rewind.playback`事件，包含 `type: "command"`及 `command: "nextTrack"`或 `"previousTrack"`。后端将其交给 `ctx.playback.next()`或 `previous()`，保持业务队列归 JS 管理。服务声明和控制器生命周期可参考[独立 MIDI 服务](../plugins/midi-engine/android/src/main/java/io/github/openrewind/midiengine/MidiService.kt)及其 [AndroidManifest](../plugins/midi-engine/android/src/main/AndroidManifest.xml)，JS 会话封装可参考 [Media3 后端](../src/host/media-engine/index.ts)。
 
 现有 Media3 和 MIDI 后端仍接收 `payload.uri`，自定义 SDK 资源需要相应后端与伴生 `Player`实现。此协议供开发者适配原生播放能力；Apple Music 的 SDK 接入、账号授权与 DRM 播放尚未实现。
 

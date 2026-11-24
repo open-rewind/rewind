@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 import {afterEach, beforeEach, expect, jest, test} from '@jest/globals';
 import {Context} from '@openrewind/core';
-import * as music from '../../plugins/music-services';
+import * as music from '../host/music-services';
 
 interface MediaRow {
   id: string;
@@ -50,9 +50,9 @@ jest.unstable_mockModule('react-native', () => ({
 const local = await import('../../plugins/local');
 const netease = await import('../../plugins/netease');
 const qqmusic = await import('../../plugins/qqmusic');
-const uiRuntime = await import('../../plugins/shared/rewind-ui/runtime');
-const {default: neteaseFacade} = await import('../../plugins/shared/catalog-ui/services/netease');
-const {default: qqmusicFacade} = await import('../../plugins/shared/catalog-ui/services/qqmusic');
+const uiRuntime = await import('../host/shared/rewind-ui/runtime');
+const {default: neteaseFacade} = await import('../host/shared/catalog-ui/services/netease');
+const {default: qqmusicFacade} = await import('../host/shared/catalog-ui/services/qqmusic');
 const contexts: Context[] = [];
 const unbinders: (() => void)[] = [];
 

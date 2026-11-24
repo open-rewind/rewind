@@ -1,19 +1,19 @@
-import {playTracks, insertTracks} from '../../shared/rewind-ui/player/commands';
-import {showTrackDetails} from '../../shared/rewind-ui/modals/commands';
-import SongRow from '../../shared/rewind-ui/features/tracks/SongRow';
+import {playTracks, insertTracks} from '../../../src/host/shared/rewind-ui/player/commands';
+import {showTrackDetails} from '../../../src/host/shared/rewind-ui/modals/commands';
+import SongRow from '../../../src/host/shared/rewind-ui/features/tracks/SongRow';
 import * as React from 'react';
 import * as ReactNative from 'react-native';
-import * as reactNativeLargelist from '../../shared/rewind-ui/components/Scrolling';
-import * as components from '../../shared/rewind-ui/components/index';
-import * as constants from '../../shared/rewind-ui/theme/constants';
-import locales from '../../shared/rewind-ui/locales/index';
-import * as services from '../../shared/catalog-ui/services/index';
-import * as trackInfo from '../../shared/catalog-ui/services/trackInfo';
-import IntersectionHeader from '../../shared/catalog-ui/playlists/IntersectionHeader';
-import PlaylistComparison from '../../shared/catalog-ui/playlists/PlaylistComparison';
-import type {ScreenProps} from '../../shared/rewind-ui/navigation/types';
-import type {TrackFields} from '../../shared/catalog-ui/services/track';
-import type {Playlist} from '../../shared/rewind-ui/storage/models';
+import * as reactNativeLargelist from '../../../src/host/shared/rewind-ui/components/Scrolling';
+import * as components from '../../../src/host/shared/rewind-ui/components/index';
+import * as constants from '../../../src/host/shared/rewind-ui/theme/constants';
+import locales from '../../../src/host/shared/rewind-ui/locales/index';
+import * as services from '../../../src/host/shared/catalog-ui/services/index';
+import * as trackInfo from '../../../src/host/shared/catalog-ui/services/trackInfo';
+import IntersectionHeader from '../../../src/host/shared/catalog-ui/playlists/IntersectionHeader';
+import PlaylistComparison from '../../../src/host/shared/catalog-ui/playlists/PlaylistComparison';
+import type {ScreenProps} from '../../../src/host/shared/rewind-ui/navigation/types';
+import type {TrackFields} from '../../../src/host/shared/catalog-ui/services/track';
+import type {Playlist} from '../../../src/host/shared/rewind-ui/storage/models';
 const b = {
   intersection: 'intersection',
   difference: 'difference',

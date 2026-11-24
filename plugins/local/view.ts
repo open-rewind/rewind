@@ -4,11 +4,11 @@ import type {Context} from '@openrewind/core';
 import {
   registerRewindScreen,
   registerRewindViews,
-} from '../shared/rewind-ui/navigation/contributions';
+} from '../../src/host/shared/rewind-ui/navigation/contributions';
 import LocalMusic from './LocalMusic';
-import {registerShortcut} from '../shared/catalog-ui/shortcuts';
-import tabIcons from '../shared/rewind-ui/theme/tabIcons';
-import locales from '../shared/rewind-ui/locales';
+import {registerShortcut} from '../../src/host/shared/catalog-ui/shortcuts';
+import tabIcons from '../../src/host/shared/rewind-ui/theme/tabIcons';
+import locales from '../../src/host/shared/rewind-ui/locales';
 
 export function registerLocalViews(ctx: Context) {
   registerRewindViews(ctx, () => [

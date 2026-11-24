@@ -3,8 +3,12 @@
 import axios from 'axios';
 import type * as z from 'zod/mini';
 import {CatalogSchemas} from '@openrewind/music/catalog';
-import {cookies, platformCrypto, clearPlatformCookies} from '../../shared/platformNative';
-import type {RequestScope} from '../../shared/requests';
+import {
+  cookies,
+  platformCrypto,
+  clearPlatformCookies,
+} from '../../../src/host/shared/platformNative';
+import type {RequestScope} from '../../../src/host/shared/requests';
 
 const origin = 'https://music.163.com';
 const appOrigin = 'https://interface3.music.163.com';

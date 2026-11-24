@@ -1,12 +1,12 @@
 import * as React from 'react';
 import * as ReactNative from 'react-native';
-import * as components from '../../shared/rewind-ui/components/index';
-import Text from '../../shared/rewind-ui/components/Text';
-import locales from '../../shared/rewind-ui/locales/index';
-import icons from '../../shared/rewind-ui/theme/icons';
-import {Netease} from '../../shared/catalog-ui/services/index';
-import type {UserProfile} from '../../shared/rewind-ui/navigation/types';
-import {errorMessage} from '../../shared/rewind-ui/utils/types';
+import * as components from '../../../src/host/shared/rewind-ui/components/index';
+import Text from '../../../src/host/shared/rewind-ui/components/Text';
+import locales from '../../../src/host/shared/rewind-ui/locales/index';
+import icons from '../../../src/host/shared/rewind-ui/theme/icons';
+import {Netease} from '../../../src/host/shared/catalog-ui/services/index';
+import type {UserProfile} from '../../../src/host/shared/rewind-ui/navigation/types';
+import {errorMessage} from '../../../src/host/shared/rewind-ui/utils/types';
 
 interface State {
   data: UserProfile[];

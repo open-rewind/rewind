@@ -1,7 +1,7 @@
 import * as z from 'zod/mini';
 import {CatalogSchemas} from '@openrewind/music/catalog';
 const {response, id} = CatalogSchemas;
-import {platformCrypto as crypto} from '../../shared/platformNative';
+import {platformCrypto as crypto} from '../../../src/host/shared/platformNative';
 import parseLyric from './parseLyric';
 import type {QQHttp} from './http';
 import type {CatalogTrackId as TrackId} from '@openrewind/music';

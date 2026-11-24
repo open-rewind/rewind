@@ -5,7 +5,7 @@ import {Context} from 'cordis';
 import type {PluginRecord} from '@openrewind/core';
 import {PluginRuntime, type PackageStore} from './PluginRuntime';
 import {evaluatePlugin} from './evaluate';
-import * as uiPlugin from '../../plugins/ui';
+import * as uiPlugin from '../host/ui';
 
 function record(id: string, code: string): PluginRecord {
   return {

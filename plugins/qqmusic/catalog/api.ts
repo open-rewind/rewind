@@ -10,7 +10,7 @@ interface AccountRequest {
   cookies: string;
 }
 import {createQQHttp} from './http';
-import type {RequestScope} from '../../shared/requests';
+import type {RequestScope} from '../../../src/host/shared/requests';
 import type {QQSessionStore} from './session';
 import {createSearch} from './search';
 import {createLyrics} from './lyrics';

@@ -19,7 +19,7 @@ android {
         versionName '3.5.0-dev'
         testInstrumentationRunner 'androidx.test.runner.AndroidJUnitRunner'
     }
-    sourceSets.main.java.srcDirs = ['src/main/kotlin', '../../plugins/media-engine/android/src/main/java']
+    sourceSets.main.java.srcDirs = ['src/main/kotlin', '../../src/host/media-engine/android/src/main/java']
     testBuildType 'standalone'
     externalNativeBuild.cmake.path = file('src/main/jni/CMakeLists.txt')
     buildTypes {
@@ -46,15 +46,17 @@ def developmentKey = tasks.register('generateDevelopmentPluginKey', Exec) {
 def completePluginAssets = tasks.register('generateCompletePlugins', Exec) {
     if (pluginKey == localPluginKey) dependsOn(developmentKey)
     def sdk = rootProject.file('../packages/plugin-sdk')
-    def output = layout.buildDirectory.dir('generated/completePluginAssets').get().asFile
+    def output = layout.buildDirectory.dir('generated/completePluginAssetsV1').get().asFile
     def catalog = rootProject.file('../plugins/composition.json')
     inputs.files(catalog, pluginKey, rootProject.file('../pnpm-lock.yaml'))
     inputs.files(fileTree(rootProject.file('../plugins')) { include '**/*.ts', '**/*.tsx', '**/*.png' })
+    inputs.files(fileTree(rootProject.file('../src/host')) { include '**/*.ts', '**/*.tsx', '**/*.png' })
+    inputs.files(fileTree(rootProject.file('../packages/music')) { include '**/*.ts' })
     inputs.files(fileTree(sdk) { include '*.mjs' })
     outputs.dir(output)
     commandLine 'node', new File(sdk, 'build-plugins.mjs'), catalog, output, pluginKey
 }
-android.sourceSets.main.assets.srcDir(layout.buildDirectory.dir('generated/completePluginAssets').get().asFile)
+android.sourceSets.main.assets.srcDir(layout.buildDirectory.dir('generated/completePluginAssetsV1').get().asFile)
 tasks.named('preBuild').configure { dependsOn(completePluginAssets) }
 
 def runtimeFixtureAssets = tasks.register('generateRuntimeFixturePlugins', Exec) {

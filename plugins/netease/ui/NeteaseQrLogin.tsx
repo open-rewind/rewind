@@ -9,11 +9,11 @@ import {
   View,
 } from 'react-native';
 import qrcode from 'qrcode-generator';
-import Text from '../../shared/rewind-ui/components/Text';
-import locales from '../../shared/rewind-ui/locales/index';
-import {Netease} from '../../shared/catalog-ui/services';
-import type {UserProfile} from '../../shared/rewind-ui/navigation/types';
-import {errorMessage} from '../../shared/rewind-ui/utils/types';
+import Text from '../../../src/host/shared/rewind-ui/components/Text';
+import locales from '../../../src/host/shared/rewind-ui/locales/index';
+import {Netease} from '../../../src/host/shared/catalog-ui/services';
+import type {UserProfile} from '../../../src/host/shared/rewind-ui/navigation/types';
+import {errorMessage} from '../../../src/host/shared/rewind-ui/utils/types';
 
 interface Props {
   onClose(): void;

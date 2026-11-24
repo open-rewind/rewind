@@ -1,7 +1,7 @@
 // Copyright 2026 Sanjeever
 // SPDX-License-Identifier: GPL-3.0-only
 import type {NeteaseCatalog} from '@openrewind/music';
-import type {RequestScope} from '../../shared/requests';
+import type {RequestScope} from '../../../src/host/shared/requests';
 import {createNeteaseHttp} from './http';
 import {createAccount} from './account';
 import {createCatalog} from './catalog';

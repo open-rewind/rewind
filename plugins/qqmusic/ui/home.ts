@@ -2,11 +2,11 @@
 // SPDX-License-Identifier: GPL-3.0-only
 import type {Context} from '@openrewind/core';
 import type {QQMusicCatalog} from '@openrewind/music';
-import type {CatalogHome} from '../../shared/catalog-ui/accounts';
-import {preservePlaylistOrder} from '../../shared/catalog-ui/accounts';
-import type {TrackId} from '../../shared/catalog-ui/services/track';
-import type {Playlist} from '../../shared/rewind-ui/storage/models';
-import locales from '../../shared/rewind-ui/locales';
+import type {CatalogHome} from '../../../src/host/shared/catalog-ui/accounts';
+import {preservePlaylistOrder} from '../../../src/host/shared/catalog-ui/accounts';
+import type {TrackId} from '../../../src/host/shared/catalog-ui/services/track';
+import type {Playlist} from '../../../src/host/shared/rewind-ui/storage/models';
+import locales from '../../../src/host/shared/rewind-ui/locales';
 import image from './qqmusic.png';
 
 export async function readQQPlaylists(api: QQMusicCatalog, id: TrackId) {

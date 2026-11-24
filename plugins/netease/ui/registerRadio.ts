@@ -2,13 +2,17 @@
 // SPDX-License-Identifier: GPL-3.0-only
 import type {Context} from '@openrewind/core';
 import type {Track} from '@openrewind/music';
-import {createRequestScope} from '../../shared/requests';
-import {fromTrack, getPlayerQueue, toTrack} from '../../shared/catalog-ui/services/cordisTracks';
-import {readLegacy} from '../../shared/catalog-ui/accounts';
-import type {defaultSettings} from '../../shared/rewind-ui/settings/defaults';
-import {toast} from '../../shared/rewind-ui/native/toast';
-import {errorMessage} from '../../shared/rewind-ui/utils/types';
-import keys from '../../shared/rewind-ui/storage/keys';
+import {createRequestScope} from '../../../src/host/shared/requests';
+import {
+  fromTrack,
+  getPlayerQueue,
+  toTrack,
+} from '../../../src/host/shared/catalog-ui/services/cordisTracks';
+import {readLegacy} from '../../../src/host/shared/catalog-ui/accounts';
+import type {defaultSettings} from '../../../src/host/shared/rewind-ui/settings/defaults';
+import {toast} from '../../../src/host/shared/rewind-ui/native/toast';
+import {errorMessage} from '../../../src/host/shared/rewind-ui/utils/types';
+import keys from '../../../src/host/shared/rewind-ui/storage/keys';
 import PersonalRadio from './PersonalRadio';
 import {recordPlayed} from './playbackHistory';
 

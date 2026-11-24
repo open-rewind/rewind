@@ -1,15 +1,15 @@
 import React from 'react';
 import {StyleSheet} from 'react-native';
-import {PageContainer, ListItem, Spinkit} from '../../shared/rewind-ui/components';
-import {SpringScrollView} from '../../shared/rewind-ui/components/Scrolling';
-import icons from '../../shared/rewind-ui/theme/icons';
-import locales from '../../shared/rewind-ui/locales';
-import {Netease} from '../../shared/catalog-ui/services';
-import {toast} from '../../shared/rewind-ui/native/toast';
-import {errorMessage} from '../../shared/rewind-ui/utils/types';
-import type {Navigation} from '../../shared/rewind-ui/navigation/types';
+import {PageContainer, ListItem, Spinkit} from '../../../src/host/shared/rewind-ui/components';
+import {SpringScrollView} from '../../../src/host/shared/rewind-ui/components/Scrolling';
+import icons from '../../../src/host/shared/rewind-ui/theme/icons';
+import locales from '../../../src/host/shared/rewind-ui/locales';
+import {Netease} from '../../../src/host/shared/catalog-ui/services';
+import {toast} from '../../../src/host/shared/rewind-ui/native/toast';
+import {errorMessage} from '../../../src/host/shared/rewind-ui/utils/types';
+import type {Navigation} from '../../../src/host/shared/rewind-ui/navigation/types';
 import type * as z from 'zod/mini';
-import type {radio} from '../../shared/catalog-ui/services/schemas';
+import type {radio} from '../../../src/host/shared/catalog-ui/services/schemas';
 
 type RadioItem = z.output<typeof radio>;
 interface State {

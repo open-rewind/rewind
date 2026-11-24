@@ -2,16 +2,18 @@
 // SPDX-License-Identifier: GPL-3.0-only
 import {jest} from '@jest/globals';
 import type {NeteaseCatalog} from '@openrewind/music';
-import type {UserProfile} from '../../shared/rewind-ui/navigation/types';
+import type {UserProfile} from '../../../src/host/shared/rewind-ui/navigation/types';
 
 const accept = jest.fn<NeteaseCatalog['acceptWebSession']>();
-jest.unstable_mockModule('../../shared/catalog-ui/services', () => ({
+jest.unstable_mockModule('../../../src/host/shared/catalog-ui/services', () => ({
   Netease: {login_qr_check: async () => ({code: 803}), acceptWebSession: accept},
 }));
-jest.unstable_mockModule('../../shared/rewind-ui/components/Text', () => ({default: undefined}));
+jest.unstable_mockModule('../../../src/host/shared/rewind-ui/components/Text', () => ({
+  default: undefined,
+}));
 jest.unstable_mockModule(
-  '../../shared/rewind-ui/locales/index',
-  () => import('../../shared/rewind-ui/locales/zh_CN'),
+  '../../../src/host/shared/rewind-ui/locales/index',
+  () => import('../../../src/host/shared/rewind-ui/locales/zh_CN'),
 );
 jest.unstable_mockModule('react-native', () => ({
   ActivityIndicator: undefined,

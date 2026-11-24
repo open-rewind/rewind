@@ -1,10 +1,10 @@
 // Copyright 2026 Sanjeever
 // SPDX-License-Identifier: GPL-3.0-only
 import type {Context} from '@openrewind/core';
-import type {CatalogHome} from '../../shared/catalog-ui/accounts';
-import {preservePlaylistOrder} from '../../shared/catalog-ui/accounts';
-import locales from '../../shared/rewind-ui/locales';
-import timeFormatter from '../../shared/rewind-ui/utils/timeFormatter';
+import type {CatalogHome} from '../../../src/host/shared/catalog-ui/accounts';
+import {preservePlaylistOrder} from '../../../src/host/shared/catalog-ui/accounts';
+import locales from '../../../src/host/shared/rewind-ui/locales';
+import timeFormatter from '../../../src/host/shared/rewind-ui/utils/timeFormatter';
 import image from './netease.png';
 
 function catalog(ctx: Context, signal: AbortSignal) {

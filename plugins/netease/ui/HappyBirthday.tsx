@@ -1,8 +1,8 @@
-import Text from '../../shared/rewind-ui/components/Text';
+import Text from '../../../src/host/shared/rewind-ui/components/Text';
 import * as React from 'react';
 import * as ReactNative from 'react-native';
-import * as utils from '../../shared/rewind-ui/utils/index';
-import type {ScreenProps} from '../../shared/rewind-ui/navigation/types';
+import * as utils from '../../../src/host/shared/rewind-ui/utils/index';
+import type {ScreenProps} from '../../../src/host/shared/rewind-ui/navigation/types';
 class HappyBirthday extends React.PureComponent<
   ScreenProps<'HappyBirthday'>,
   {avatarUrl?: string | null; nickname?: string | null; living: number | null}

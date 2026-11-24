@@ -2,18 +2,18 @@
 // SPDX-License-Identifier: GPL-3.0-only
 import {afterEach, expect, jest, test} from '@jest/globals';
 import {Context} from '@openrewind/core';
-import keys from '../../plugins/shared/rewind-ui/storage/keys';
-import {apply as registerMusicServices} from '../../plugins/music-services';
-import {bindContext} from '../../plugins/shared/rewind-ui/runtime';
+import keys from '../host/shared/rewind-ui/storage/keys';
+import {apply as registerMusicServices} from '../host/music-services';
+import {bindContext} from '../host/shared/rewind-ui/runtime';
 
 // Jest 的 ESM 加载器保留 CJS default 层，仍使用库本身的存储实现。
 const ActualStorage = jest.requireActual<{default: typeof import('react-native-storage').default}>(
   'react-native-storage',
 ).default;
 jest.unstable_mockModule('react-native-storage', () => ({default: ActualStorage}));
-const storageModule = await import('../../plugins/shared/rewind-ui/storage');
-const {openCatalogAccount} = await import('../../plugins/shared/catalog-ui/accounts');
-const {default: users} = await import('../../plugins/shared/catalog-ui/storage/users');
+const storageModule = await import('../host/shared/rewind-ui/storage');
+const {openCatalogAccount} = await import('../host/shared/catalog-ui/accounts');
+const {default: users} = await import('../host/shared/catalog-ui/storage/users');
 
 const contexts: Context[] = [];
 const stops: (() => Promise<void>)[] = [];

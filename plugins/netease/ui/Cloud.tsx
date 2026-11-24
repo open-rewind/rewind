@@ -1,17 +1,17 @@
-import {insertTracks, playTracks} from '../../shared/rewind-ui/player/commands';
-import SongRow from '../../shared/rewind-ui/features/tracks/SongRow';
-import {toast} from '../../shared/rewind-ui/native/toast';
+import {insertTracks, playTracks} from '../../../src/host/shared/rewind-ui/player/commands';
+import SongRow from '../../../src/host/shared/rewind-ui/features/tracks/SongRow';
+import {toast} from '../../../src/host/shared/rewind-ui/native/toast';
 import * as React from 'react';
-import * as reactNativeSpringScrollview from '../../shared/rewind-ui/components/Scrolling';
-import * as components from '../../shared/rewind-ui/components/index';
-import providers from '../../shared/catalog-ui/services/providers';
-import locales from '../../shared/rewind-ui/locales/index';
-import * as services from '../../shared/catalog-ui/services/index';
-import '../../shared/rewind-ui/utils/types';
-import * as trackInfo from '../../shared/catalog-ui/services/trackInfo';
-import type {ScreenProps} from '../../shared/rewind-ui/navigation/types';
-import type {TrackFields} from '../../shared/catalog-ui/services/track';
-import {errorMessage} from '../../shared/rewind-ui/utils/types';
+import * as reactNativeSpringScrollview from '../../../src/host/shared/rewind-ui/components/Scrolling';
+import * as components from '../../../src/host/shared/rewind-ui/components/index';
+import providers from '../../../src/host/shared/catalog-ui/services/providers';
+import locales from '../../../src/host/shared/rewind-ui/locales/index';
+import * as services from '../../../src/host/shared/catalog-ui/services/index';
+import '../../../src/host/shared/rewind-ui/utils/types';
+import * as trackInfo from '../../../src/host/shared/catalog-ui/services/trackInfo';
+import type {ScreenProps} from '../../../src/host/shared/rewind-ui/navigation/types';
+import type {TrackFields} from '../../../src/host/shared/catalog-ui/services/track';
+import {errorMessage} from '../../../src/host/shared/rewind-ui/utils/types';
 class Cloud extends React.Component<ScreenProps<'Cloud'>, {data: TrackFields[]}> {
   _scrollView: reactNativeSpringScrollview.SpringScrollView | null = null;
   state: {data: TrackFields[]} = {

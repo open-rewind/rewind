@@ -8,8 +8,9 @@
     "types": ["react"]
   },
   "include": [
-    "src/**/*.ts",
-    "src/**/*.tsx",
+    "src/runtime",
+    "src/host",
+    "src/types",
     "plugins/**/*.ts",
     "plugins/**/*.tsx",
     "packages/core/**/*.ts",

@@ -2,8 +2,8 @@
 // SPDX-License-Identifier: GPL-3.0-only
 import type {Context} from '@openrewind/core';
 import type {QQSession} from '@openrewind/music';
-import {cookies, clearPlatformCookies} from '../../shared/platformNative';
-import type {RequestScope} from '../../shared/requests';
+import {cookies, clearPlatformCookies} from '../../../src/host/shared/platformNative';
+import type {RequestScope} from '../../../src/host/shared/requests';
 
 const origins = ['https://y.qq.com', 'https://u.y.qq.com'];
 export function parseSession(header: string): QQSession {

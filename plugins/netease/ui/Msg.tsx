@@ -1,15 +1,15 @@
-import {toast} from '../../shared/rewind-ui/native/toast';
+import {toast} from '../../../src/host/shared/rewind-ui/native/toast';
 import * as React from 'react';
-import * as reactNativeSpringScrollview from '../../shared/rewind-ui/components/Scrolling';
-import * as components from '../../shared/rewind-ui/components/index';
-import locales from '../../shared/rewind-ui/locales/index';
-import * as services from '../../shared/catalog-ui/services/index';
-import '../../shared/rewind-ui/utils/index';
-import type {ScreenProps} from '../../shared/rewind-ui/navigation/types';
-import type {responses} from '../../shared/catalog-ui/services/netease/responses';
+import * as reactNativeSpringScrollview from '../../../src/host/shared/rewind-ui/components/Scrolling';
+import * as components from '../../../src/host/shared/rewind-ui/components/index';
+import locales from '../../../src/host/shared/rewind-ui/locales/index';
+import * as services from '../../../src/host/shared/catalog-ui/services/index';
+import '../../../src/host/shared/rewind-ui/utils/index';
+import type {ScreenProps} from '../../../src/host/shared/rewind-ui/navigation/types';
+import type {responses} from '../../../src/host/shared/catalog-ui/services/netease/responses';
 import type * as z from 'zod/mini';
 import {messagePayload} from './messages/payload';
-import {errorMessage} from '../../shared/rewind-ui/utils/types';
+import {errorMessage} from '../../../src/host/shared/rewind-ui/utils/types';
 type Message = NonNullable<z.output<typeof responses.msg>['msgs']>[number];
 interface State {
   data: Message[];

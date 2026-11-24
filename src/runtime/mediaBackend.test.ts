@@ -23,8 +23,8 @@ jest.unstable_mockModule('react-native', () => ({
     },
   },
 }));
-const backendPlugin = await import('../../plugins/media-engine');
-const musicPlugin = await import('../../plugins/music-services');
+const backendPlugin = await import('../host/media-engine');
+const musicPlugin = await import('../host/music-services');
 const ready = JSON.stringify({status: 'ready', positionMs: 0, durationMs: 3000});
 const track: Track = {ref: {sourceId: 'test.source', trackId: 'one'}, title: 'One', artists: []};
 const resource = {kind: 'media.uri', payload: {uri: 'content://media/audio/1'}};

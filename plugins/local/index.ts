@@ -3,8 +3,8 @@
 import type {Context} from '@openrewind/core';
 import type {LocalMediaLibrary, Track} from '@openrewind/music';
 import {NativeModules, PermissionsAndroid, Platform} from 'react-native';
-import {scopeSource} from '../shared/source';
-import {createRequestScope} from '../shared/requests';
+import {scopeSource} from '../../src/host/shared/source';
+import {createRequestScope} from '../../src/host/shared/requests';
 
 export const manifest = {
   id: 'org.openrewind.local',

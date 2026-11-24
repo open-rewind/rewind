@@ -1,5 +1,5 @@
 import * as z from 'zod/mini';
-import {album, video, track} from '../../../shared/catalog-ui/services/schemas';
+import {album, video, track} from '../../../../src/host/shared/catalog-ui/services/schemas';
 export const messagePayload = z.looseObject({
   msg: z.string(),
   type: z.optional(z.number()),
