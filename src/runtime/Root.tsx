@@ -4,7 +4,7 @@ import {Component, useEffect, useState, useSyncExternalStore} from 'react';
 import type {ReactNode} from 'react';
 import {ActivityIndicator, Linking, Pressable, ScrollView, Text, View} from 'react-native';
 import {SafeAreaProvider, SafeAreaView} from 'react-native-safe-area-context';
-import {PluginView, type UserInterface} from '@openrewind/core';
+import App from '../host/rewind/src/App';
 import {createRuntime} from './application';
 import type {PluginRuntime} from './PluginRuntime';
 
@@ -95,26 +95,10 @@ class Boundary extends Component<{runtime: PluginRuntime; children: ReactNode}, 
   }
 }
 
-function Surface({runtime, ui}: {runtime: PluginRuntime; ui: UserInterface}) {
-  useSyncExternalStore(
-    (listener) => ui.subscribe(listener),
-    () => ui.getRevision(),
-  );
-  const root = ui.root();
-  return root ? (
-    <Boundary key={root.id} runtime={runtime}>
-      <PluginView entry={root} />
-    </Boundary>
-  ) : (
-    <Recovery runtime={runtime} />
-  );
-}
-
 export default function Root() {
   const [runtime] = useState(createRuntime);
   const [ready, setReady] = useState(false);
   const [error, setError] = useState<string>();
-  useSyncExternalStore(runtime.subscribe, runtime.snapshot);
   useEffect(() => {
     let active = true;
     const report = (reason: unknown) => {
@@ -137,7 +121,6 @@ export default function Root() {
       void runtime.dispose().catch(console.error);
     };
   }, [runtime]);
-  const ui = runtime.context.get('ui');
   return (
     <SafeAreaProvider>
       <View style={{flex: 1}}>
@@ -145,10 +128,10 @@ export default function Root() {
           <Recovery runtime={runtime} error={error} retry={() => setError(undefined)} />
         ) : !ready ? (
           <ActivityIndicator style={{flex: 1}} />
-        ) : ui ? (
-          <Surface runtime={runtime} ui={ui} />
         ) : (
-          <Recovery runtime={runtime} />
+          <Boundary runtime={runtime}>
+            <App ctx={runtime.context} />
+          </Boundary>
         )}
       </View>
     </SafeAreaProvider>

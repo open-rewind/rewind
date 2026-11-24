@@ -1,8 +1,9 @@
 // Copyright 2026 Sanjeever
 // SPDX-License-Identifier: GPL-3.0-only
 import {useState} from 'react';
-import {DeviceEventEmitter, Image, Pressable, Text, View} from 'react-native';
+import {DeviceEventEmitter, Image, NativeModules, Pressable, Text, View} from 'react-native';
 import type {Context} from '@openrewind/core';
+import type {Track} from '@openrewind/music';
 import pixel from './pixel.png';
 
 export const manifest = {
@@ -12,7 +13,14 @@ export const manifest = {
   apiVersion: 1,
 } as const;
 export const name = manifest.id;
-export const inject = ['ui'];
+export const inject = ['pages', 'sources', 'ui'];
+
+const track: Track = {
+  ref: {sourceId: manifest.id, trackId: 'tone'},
+  title: 'Rewind SDK Tone',
+  artists: ['SDK'],
+  durationMs: 8000,
+};
 
 function Counter() {
   const [count, setCount] = useState(0);
@@ -56,11 +64,39 @@ export function apply(ctx: Context) {
       DeviceEventEmitter.emit('test.openrewind.lifecycle', 'dispose');
     };
   });
-  ctx.ui.registerPage({
-    id: 'test.runtime-fixture',
+  ctx.pages.register({
+    id: 'feature',
     title: '测试页面',
-    order: -90,
     component: Counter,
+  });
+  ctx.sources.register({
+    id: manifest.id,
+    name: '社区试听音源',
+    playlists: {
+      async list({signal}) {
+        signal.throwIfAborted();
+        return [{id: 'sdk', title: 'Rewind SDK Playlist', trackCount: 1}];
+      },
+      async tracks(id, {signal}) {
+        signal.throwIfAborted();
+        if (id !== 'sdk') throw new Error('测试歌单不存在');
+        return [track];
+      },
+    },
+    async search(query, {signal}) {
+      signal.throwIfAborted();
+      return {tracks: track.title.toLowerCase().includes(query.toLowerCase()) ? [track] : []};
+    },
+    async resolve(id, {signal}) {
+      signal.throwIfAborted();
+      if (id !== track.ref.trackId) throw new Error('测试曲目不存在');
+      return {
+        kind: 'media.uri',
+        payload: {
+          uri: 'file://' + NativeModules.RewindStorage.externalCacheDir + '/rewind-sdk-tone.wav',
+        },
+      };
+    },
   });
   ctx.ui.registerSlot('test.runtime-slot', {
     id: 'test.runtime-contribution',

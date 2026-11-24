@@ -1,6 +1,7 @@
 // Copyright 2026 Sanjeever
 // SPDX-License-Identifier: GPL-3.0-only
 import type {Context} from '@openrewind/core';
+import {officialCatalog} from '../../../src/host/shared/catalog-ui/services/officialCatalog';
 import type {Track} from '@openrewind/music';
 import {createRequestScope} from '../../../src/host/shared/requests';
 import {
@@ -44,7 +45,7 @@ export function registerRadio(ctx: Context) {
     },
     (signal) =>
       requests.run((request) => {
-        const catalog = ctx.sources.get(ctx.pluginId)?.catalog;
+        const catalog = officialCatalog(ctx.sources.get(ctx.pluginId));
         if (catalog?.kind !== 'netease') throw new Error('网易云音源未启用');
         return catalog.api.withSignal(request).personal_fm();
       }, signal),

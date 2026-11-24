@@ -1,6 +1,7 @@
 // Copyright 2026 Sanjeever
 // SPDX-License-Identifier: GPL-3.0-only
 import type {Context} from '@openrewind/core';
+import {officialCatalog} from '../../../src/host/shared/catalog-ui/services/officialCatalog';
 import {
   registerRewindScreen,
   registerRewindViews,
@@ -22,7 +23,7 @@ export async function registerQQViews(ctx: Context) {
   registerRewindViews(ctx, () => [
     ...registerCatalogViews(ctx, 'qqMusic', {
       async load(query, signal) {
-        const catalog = ctx.sources.get(ctx.pluginId)?.catalog;
+        const catalog = officialCatalog(ctx.sources.get(ctx.pluginId));
         if (catalog?.kind !== 'qqmusic') throw new Error('QQ 音乐音源未启用');
         const response = await catalog.api.withSignal(signal).search_suggest(query);
         if (response?.code !== 0) throw new Error('搜索建议失败（' + response?.code + '）');

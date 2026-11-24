@@ -1,6 +1,6 @@
 import {jest} from '@jest/globals';
 import {Context} from '@openrewind/core';
-import type {MusicSource, NeteaseCatalog, QQMusicCatalog} from '@openrewind/music';
+import type {NeteaseCatalog, QQMusicCatalog, SourceCatalog} from '@openrewind/music/catalog';
 import * as music from '../../music-services';
 import * as crossSource from '../../cross-source';
 import parseLyric from '../../shared/rewind-ui/utils/parseLyric';
@@ -54,7 +54,7 @@ test('本地歌词不因时长相近或首项位置选择错误歌手或现场�
     getLyric: qqLyric,
     withSignal: () => qqmusic,
   } as unknown as QQMusicCatalog;
-  function add(id: string, catalog: MusicSource['catalog']) {
+  function add(id: string, catalog: SourceCatalog) {
     ctx.sources.register({
       id,
       name: id,

@@ -76,19 +76,13 @@ test('停用后迟到的读取拒绝交付，重新初始化不会复活旧存�
   expect(await current.instance.load({key: keys.settings})).toEqual({current: true});
 });
 
-test('迁移按音源写入账号数据，停用结清已开始的写入并拒绝队列中的旧写入', async () => {
-  const legacy = await openStorage();
-  await legacy.instance.save({
-    key: keys.userInfo,
-    data: {netEase: {userId: 1, nickname: '网易资料'}, qqMusic: {userId: 2, nickname: 'QQ 资料'}},
-  });
-  await legacy.instance.save({key: keys.likelist, data: {netEase: [10], qqMusic: ['mid']}});
+test('音源停用时结清已开始的账号写入并拒绝排队中的写入', async () => {
   const source = await openStorage();
-  source.ctx.provide('rewindUi', {storage: legacy.instance});
+  source.values.set('catalog-account', {profile: {userId: 1, nickname: '网易资料'}, likes: [10]});
   async function activate() {
     let account!: Awaited<ReturnType<typeof openCatalogAccount>>;
     const fiber = source.ctx.extend({pluginId: 'org.openrewind.netease'}).use({
-      inject: ['storage', 'rewindUi'],
+      inject: ['storage'],
       async apply(ctx: Context) {
         account = await openCatalogAccount(ctx, {
           key: 'netEase',
@@ -122,9 +116,6 @@ test('迁移按音源写入账号数据，停用结清已开始的写入并拒�
   const restarted = await activate();
   expect(restarted.account.snapshot().profile).toBeUndefined();
   expect(restarted.account.snapshot().likes).toEqual([10]);
-  expect(await legacy.instance.load({key: keys.userInfo})).toMatchObject({
-    qqMusic: {userId: 2, nickname: 'QQ 资料'},
-  });
 });
 
 test('切换歌单用户原子更新列表，退出授权仍保留选中的公开用户', async () => {

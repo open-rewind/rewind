@@ -1,6 +1,7 @@
 // Copyright 2026 Sanjeever
 // SPDX-License-Identifier: GPL-3.0-only
 import type {Context} from '@openrewind/core';
+import {officialCatalog} from '../../../src/host/shared/catalog-ui/services/officialCatalog';
 import type {QQMusicCatalog} from '@openrewind/music';
 import type {CatalogHome} from '../../../src/host/shared/catalog-ui/accounts';
 import {preservePlaylistOrder} from '../../../src/host/shared/catalog-ui/accounts';
@@ -71,7 +72,7 @@ export function qqHome(ctx: Context): CatalogHome {
     async refresh(state, sort, signal) {
       const id = state.profile?.userId;
       if (!id) return;
-      const source = ctx.sources.get(ctx.pluginId)?.catalog;
+      const source = officialCatalog(ctx.sources.get(ctx.pluginId));
       if (source?.kind !== 'qqmusic') throw new Error('QQ 音乐音源未启用');
       const api = source.api.withSignal(signal);
       const {playlists: items, own, liked} = await readQQPlaylists(api, id);

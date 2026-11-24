@@ -6,7 +6,6 @@ import type Storage from 'react-native-storage';
 import type {OnlineProvider} from './services/providers';
 import type {TrackId} from './services/track';
 import type {NeteaseAccount, Playlist, PlaylistCache} from '../rewind-ui/storage/models';
-import keys from '../rewind-ui/storage/keys';
 
 export interface CatalogAccountState {
   profile?: NeteaseAccount;
@@ -21,7 +20,6 @@ export interface CatalogAccountState {
 export interface CatalogAccountOptions {
   key: OnlineProvider;
   page: string;
-  migrateDetails?(legacy: Storage): Promise<Partial<CatalogAccountState>>;
   home?: CatalogHome;
 }
 
@@ -99,29 +97,8 @@ export async function openCatalogAccount(ctx: Context, options: CatalogAccountOp
   const check = () => {
     if (!active) throw new Error('音源账号存储已停止');
   };
-  let current = await storage.get<CatalogAccountState | null>(accountKey, null);
+  let state = await storage.get<CatalogAccountState>(accountKey, {});
   check();
-  if (current === null) {
-    const legacy = ctx.rewindUi.storage;
-    const [profiles, playlists, likes, details] = await Promise.all([
-      readLegacy<Record<string, NeteaseAccount>>(legacy, keys.userInfo),
-      readLegacy<Record<string, Playlist[]>>(legacy, keys.playlist),
-      readLegacy<Record<string, TrackId[]>>(legacy, keys.likelist),
-      options.migrateDetails?.(legacy),
-    ]);
-    check();
-    current = {
-      ...details,
-      profile: profiles?.[options.key],
-      playlists: playlists?.[options.key],
-      likes: likes?.[options.key],
-    };
-    const migrate = storage.set(accountKey, current);
-    pending = migrate.catch(() => {});
-    await migrate;
-    check();
-  }
-  let state = current;
   return {
     ...options,
     id: ctx.pluginId,

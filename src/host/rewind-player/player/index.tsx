@@ -16,6 +16,7 @@ import PlayerController from './PlayerController';
 import styles, {BOTTOM_BAR_HEIGHT, SOFT_MENU_HEIGHT} from './styles';
 import {isActiveQueue} from '../../shared/rewind-ui/player/types';
 import {getPlayerQueue} from '../../shared/catalog-ui/services/cordisTracks';
+import {officialCatalog} from '../../shared/catalog-ui/services/officialCatalog';
 
 export default class Player extends PlayerController {
   likeRequest: number | null = null;
@@ -110,7 +111,7 @@ export default class Player extends PlayerController {
     const source = current ? this.services.sources.get(current) : undefined;
     const statistics = this.services.get('playbackStatistics');
     const capabilities = {
-      social: !!source?.catalog,
+      social: !!officialCatalog(source),
       record: !!statistics && statistics.sourceId === current,
       radio: !!this.services.get('personalRadio'),
     };

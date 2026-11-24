@@ -21,6 +21,14 @@ export default {
     obj: ReturnType<typeof extractFullInfo>;
     songItem: TrackFields;
   }) {
+    const ref = songItem.sourceRef;
+    const source = ref && getContext().sources.get(ref.sourceId);
+    if (source?.lyrics && ref) {
+      const signal = getConsumerSignal();
+      const lyrics = await source.lyrics(ref.trackId, {signal});
+      signal.throwIfAborted();
+      return lyrics;
+    }
     if (api === 'netEase')
       return (
         (await readNeteaseLyrics(Netease, songItem)) ??

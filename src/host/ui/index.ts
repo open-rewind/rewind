@@ -6,7 +6,6 @@ import {
   type PageEntry,
   type PageInstance,
   type ViewEntry,
-  type PluginComponent,
   type ExtensionPage,
   type ExtensionPages,
 } from '@openrewind/core';
@@ -16,7 +15,6 @@ export const name = 'org.openrewind.ui';
 class UiService extends Service {
   private readonly state = {
     revision: 0,
-    root: undefined as ViewEntry | undefined,
     pages: new Map<string, PageEntry>(),
     slots: new Map<string, Map<string, ViewEntry>>(),
     declared: new Set<string>(),
@@ -46,20 +44,6 @@ class UiService extends Service {
     }
     this.changed();
     await release?.promise;
-  }
-  registerRoot(component: PluginComponent) {
-    const entry = {id: this.ctx.pluginId, component, ctx: this.ctx.fiber.ctx};
-    return this.ctx.effect(() => {
-      if (this.state.root) throw new Error('已有活动应用布局');
-      this.state.root = entry;
-      this.changed();
-      return async () => {
-        this.state.root = undefined;
-        this.state.history = [];
-        this.state.initial = [];
-        await this.removed(entry);
-      };
-    });
   }
   registerPage(page: Omit<PageEntry, 'ctx'>) {
     const entry = {...page, location: page.location ?? 'menu', ctx: this.ctx.fiber.ctx};
@@ -103,9 +87,6 @@ class UiService extends Service {
         await this.removed(entry);
       };
     });
-  }
-  root() {
-    return this.state.root;
   }
   pages(location?: PageEntry['location']) {
     return [...this.state.pages.values()]

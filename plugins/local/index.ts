@@ -3,7 +3,6 @@
 import type {Context} from '@openrewind/core';
 import type {LocalMediaLibrary, Track} from '@openrewind/music';
 import {NativeModules, PermissionsAndroid, Platform} from 'react-native';
-import {scopeSource} from '../../src/host/shared/source';
 import {createRequestScope} from '../../src/host/shared/requests';
 
 export const manifest = {
@@ -73,48 +72,46 @@ export function apply(ctx: Context) {
       }, signal);
     },
   } satisfies LocalMediaLibrary);
-  ctx.sources.register(
-    scopeSource(ctx, {
-      id: manifest.id,
-      name: manifest.name,
-      trackActions: ['deleteLocal'],
-      async search(query, {signal}) {
-        await permission(signal);
-        const {data} = await media.getPlayList();
-        signal.throwIfAborted();
-        const text = query.trim().toLocaleLowerCase();
-        const tracks: Track[] = data
-          .filter(
-            (item) =>
-              !text ||
-              [item.title, item.singer, item.album].some((value) =>
-                value.toLocaleLowerCase().includes(text),
-              ),
-          )
-          .map((item) => ({
-            ref: {sourceId: manifest.id, trackId: item.id},
-            title: item.title,
-            artists: item.singer ? [item.singer] : [],
-            album: item.album,
-            durationMs: item.duration,
-            ...(item.albumId
-              ? {artwork: 'content://media/external/audio/albumart/' + item.albumId}
-              : {}),
-            catalogTrack: {...item, api: 'local'},
-          }));
-        return {tracks};
-      },
-      async resolve(trackId, {signal}) {
-        if (!/^\d+$/.test(trackId)) throw new Error('本地曲目标识无效');
-        await permission(signal);
-        const audio = await media.getAudio(trackId);
-        return {
-          kind: midiTypes.has(audio.mimeType.toLowerCase()) ? 'media.midi' : 'media.uri',
-          payload: {uri: audio.uri},
-        };
-      },
-    }),
-  );
+  ctx.sources.register({
+    id: manifest.id,
+    name: manifest.name,
+    trackActions: ['deleteLocal'],
+    async search(query, {signal}) {
+      await permission(signal);
+      const {data} = await media.getPlayList();
+      signal.throwIfAborted();
+      const text = query.trim().toLocaleLowerCase();
+      const tracks: Track[] = data
+        .filter(
+          (item) =>
+            !text ||
+            [item.title, item.singer, item.album].some((value) =>
+              value.toLocaleLowerCase().includes(text),
+            ),
+        )
+        .map((item) => ({
+          ref: {sourceId: manifest.id, trackId: item.id},
+          title: item.title,
+          artists: item.singer ? [item.singer] : [],
+          album: item.album,
+          durationMs: item.duration,
+          ...(item.albumId
+            ? {artwork: 'content://media/external/audio/albumart/' + item.albumId}
+            : {}),
+          catalogTrack: {...item, api: 'local'},
+        }));
+      return {tracks};
+    },
+    async resolve(trackId, {signal}) {
+      if (!/^\d+$/.test(trackId)) throw new Error('本地曲目标识无效');
+      await permission(signal);
+      const audio = await media.getAudio(trackId);
+      return {
+        kind: midiTypes.has(audio.mimeType.toLowerCase()) ? 'media.midi' : 'media.uri',
+        payload: {uri: audio.uri},
+      };
+    },
+  });
   ctx.inject(['ui', 'rewindUi'], async (scope) => {
     const {registerLocalViews} = await import('./view');
     registerLocalViews(scope);

@@ -11,9 +11,10 @@ import MusicHistory from './MusicHistory';
 import Favs from './Favs';
 import OrderPage from './OrderPage';
 import locales from '../shared/rewind-ui/locales';
+import {SourcePlaylistPage} from './SourcePlaylistPage';
 
 export const name = 'org.openrewind.rewind-library';
-export const inject = ['ui', 'rewindUi', 'sources', 'catalogAccounts'];
+export const inject = ['ui', 'rewindUi', 'sources', 'catalogAccounts', 'queue', 'playback'];
 
 function LibraryHome({ctx}: PluginViewProps) {
   return (
@@ -39,6 +40,12 @@ export function apply(ctx: Context) {
     return [
       stopHome,
       history.dispose,
+      ctx.ui.registerPage({
+        id: 'source-playlist',
+        title: '歌单',
+        location: 'hidden',
+        component: SourcePlaylistPage,
+      }),
       registerRewindScreen(ctx, 'Favs', {title: '收藏'}, Favs),
       registerRewindScreen(ctx, 'OrderPage', {title: locales.ORDER}, ({navigation}) => (
         <OrderPage navigation={navigation} />

@@ -1,6 +1,7 @@
 // Copyright 2026 Sanjeever
 // SPDX-License-Identifier: GPL-3.0-only
 import type {Context} from '@openrewind/core';
+import {officialCatalog} from '../../../src/host/shared/catalog-ui/services/officialCatalog';
 import type {CatalogHome} from '../../../src/host/shared/catalog-ui/accounts';
 import {preservePlaylistOrder} from '../../../src/host/shared/catalog-ui/accounts';
 import locales from '../../../src/host/shared/rewind-ui/locales';
@@ -8,7 +9,7 @@ import timeFormatter from '../../../src/host/shared/rewind-ui/utils/timeFormatte
 import image from './netease.png';
 
 function catalog(ctx: Context, signal: AbortSignal) {
-  const api = ctx.sources.get(ctx.pluginId)?.catalog;
+  const api = officialCatalog(ctx.sources.get(ctx.pluginId));
   if (api?.kind !== 'netease') throw new Error('网易云音源未启用');
   return api.api.withSignal(signal);
 }

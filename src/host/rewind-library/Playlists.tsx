@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 import React from 'react';
 import {Alert, FlatList, Pressable, StyleSheet, Text, View} from 'react-native';
-import type {Dispose} from '@openrewind/music';
+import type {Dispose, MusicSource, SourcePlaylist} from '@openrewind/music';
 import {ListItem} from '../shared/rewind-ui/components';
 import icons from '../shared/rewind-ui/theme/icons';
 import locales from '../shared/rewind-ui/locales/index';
@@ -33,21 +33,38 @@ interface LibraryRow {
 
 export default class Playlists extends React.PureComponent<
   Props,
-  {custom: CustomPlaylist[]; showModal: boolean; refreshing: boolean}
+  {
+    custom: CustomPlaylist[];
+    showModal: boolean;
+    refreshing: boolean;
+    remote: ReadonlyMap<MusicSource, readonly SourcePlaylist[]>;
+  }
 > {
-  state = {custom: [] as CustomPlaylist[], showModal: false, refreshing: false};
+  state = {
+    custom: [] as CustomPlaylist[],
+    showModal: false,
+    refreshing: false,
+    remote: new Map<MusicSource, readonly SourcePlaylist[]>(),
+  };
   private active = false;
   private unsubscribe?: Dispose;
+  private unsubscribeSources?: Dispose;
+  private sourceRequest?: AbortController;
 
   componentDidMount() {
     this.active = true;
-    this.unsubscribe = getContext().get('playlists')?.subscribe(this.loadLocalPlaylist);
+    const ctx = getContext();
+    this.unsubscribe = ctx.get('playlists')?.subscribe(this.loadLocalPlaylist);
+    this.unsubscribeSources = ctx.sources.subscribe(this.loadSourcePlaylists);
     void this.loadLocalPlaylist();
+    void this.loadSourcePlaylists();
   }
 
   componentWillUnmount() {
     this.active = false;
+    this.sourceRequest?.abort();
     void this.unsubscribe?.();
+    void this.unsubscribeSources?.();
   }
 
   loadLocalPlaylist = async () => {
@@ -57,6 +74,30 @@ export default class Playlists extends React.PureComponent<
     } catch (error) {
       if (this.active) toast('读取歌单失败：' + errorMessage(error));
     }
+  };
+
+  loadSourcePlaylists = async () => {
+    this.sourceRequest?.abort();
+    const request = new AbortController();
+    this.sourceRequest = request;
+    const {signal} = request;
+    const sources = getContext()
+      .sources.list()
+      .filter(({playlists}) => playlists);
+    this.setState(({remote}) => ({
+      remote: new Map([...remote].filter(([source]) => sources.includes(source))),
+    }));
+    await Promise.all(
+      sources.map(async (source) => {
+        try {
+          const playlists = await source.playlists!.list({signal});
+          signal.throwIfAborted();
+          this.setState(({remote}) => ({remote: new Map(remote).set(source, playlists)}));
+        } catch (error) {
+          if (!signal.aborted) toast(source.name + '歌单加载失败：' + errorMessage(error));
+        }
+      }),
+    );
   };
 
   createPL = async ({title, img}: {title: string; img: string}) => {
@@ -87,6 +128,7 @@ export default class Playlists extends React.PureComponent<
     try {
       await Promise.all([
         this.loadLocalPlaylist(),
+        this.loadSourcePlaylists(),
         ...this.props.accounts.map(this.props.onRefresh),
       ]);
     } finally {
@@ -95,7 +137,7 @@ export default class Playlists extends React.PureComponent<
   };
 
   rows(): LibraryRow[] {
-    return this.props.apisOrder.flatMap((source): LibraryRow[] => {
+    const official = this.props.apisOrder.flatMap((source): LibraryRow[] => {
       if (source === 'custom')
         return this.state.custom.map((playlist, index) => ({
           id: 'rewind/' + (playlist.id ?? index),
@@ -128,6 +170,22 @@ export default class Playlists extends React.PureComponent<
         };
       });
     });
+    const community = [...this.state.remote].sort(([a], [b]) => a.id.localeCompare(b.id));
+    return [
+      ...official,
+      ...community.flatMap(([source, playlists]) =>
+        playlists.map((playlist) => ({
+          id: JSON.stringify([source.id, playlist.id]),
+          title: playlist.title,
+          image: playlist.artwork,
+          subtitle:
+            playlist.trackCount === undefined
+              ? source.name
+              : source.name + ' · ' + playlist.trackCount + ' 首',
+          open: () => getContext().ui.navigate('source-playlist', {sourceId: source.id, playlist}),
+        })),
+      ),
+    ];
   }
 
   render() {

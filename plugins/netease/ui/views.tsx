@@ -1,6 +1,7 @@
 // Copyright 2026 Sanjeever
 // SPDX-License-Identifier: GPL-3.0-only
 import type {Context} from '@openrewind/core';
+import {officialCatalog} from '../../../src/host/shared/catalog-ui/services/officialCatalog';
 import {ScrollView} from 'react-native';
 import {
   registerRewindScreen,
@@ -8,16 +9,10 @@ import {
 } from '../../../src/host/shared/rewind-ui/navigation/contributions';
 import locales from '../../../src/host/shared/rewind-ui/locales';
 import {registerCatalogViews} from '../../../src/host/shared/catalog-ui/views';
-import {openCatalogAccount, readLegacy} from '../../../src/host/shared/catalog-ui/accounts';
+import {openCatalogAccount} from '../../../src/host/shared/catalog-ui/accounts';
 import {neteaseHome} from './home';
 import {SettingItem} from '../../../src/host/shared/rewind-ui/components';
 import {registerRadio} from './registerRadio';
-import keys from '../../../src/host/shared/rewind-ui/storage/keys';
-import type {
-  NeteaseAccount,
-  Playlist,
-  PlaylistCache,
-} from '../../../src/host/shared/rewind-ui/storage/models';
 import image from './netease.png';
 import Charts from './Charts';
 import Cloud from './Cloud';
@@ -40,14 +35,6 @@ export async function registerNeteaseViews(ctx: Context) {
     key: 'netEase',
     page: 'NeteaseLogin',
     home: neteaseHome(ctx),
-    async migrateDetails(legacy) {
-      const [playlistCache, charts, otherUsers] = await Promise.all([
-        readLegacy<PlaylistCache[]>(legacy, keys.netEasePlaylistCache),
-        readLegacy<Playlist[]>(legacy, keys.charts),
-        readLegacy<NeteaseAccount[]>(legacy, keys.restUsers),
-      ]);
-      return {playlistCache, charts, otherUsers};
-    },
   });
   ctx.catalogAccounts.register(account);
   registerRewindViews(ctx, () => [
@@ -108,7 +95,7 @@ export async function registerNeteaseViews(ctx: Context) {
     ...registerCatalogViews(ctx, 'netEase', {
       details: true,
       async load(query, signal) {
-        const catalog = ctx.sources.get(ctx.pluginId)?.catalog;
+        const catalog = officialCatalog(ctx.sources.get(ctx.pluginId));
         if (catalog?.kind !== 'netease') throw new Error('网易云音源未启用');
         const response = await catalog.api.withSignal(signal).search_suggest(query);
         if (response.code !== 200) throw new Error('搜索建议失败（' + response.code + '）');

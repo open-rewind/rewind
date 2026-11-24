@@ -83,11 +83,9 @@ export interface PageInstance {
 }
 
 export interface UserInterface {
-  registerRoot(component: PluginComponent): () => Promise<void>;
   registerPage(page: Omit<PageEntry, 'ctx'>): () => Promise<void>;
   declareSlot(name: string): () => Promise<void>;
   registerSlot(slot: string, entry: Omit<ViewEntry, 'ctx'>): () => Promise<void>;
-  root(): ViewEntry | undefined;
   pages(location?: PageEntry['location']): readonly PageEntry[];
   stack(): readonly PageInstance[];
   /** 同步原生导航的返回操作；过期或不属于当前栈的实例返回 false。 */

@@ -11,8 +11,9 @@ export const manifest = {
   apiVersion: 1,
 } as const;
 export const name = manifest.id;
-export const inject = ['ui', 'plugins'];
+export const inject = ['ui', 'pages', 'plugins', 'sources', 'playback'];
 const target = 'test.openrewind.runtime-fixture';
+const feature = target + '/feature';
 
 export function apply(ctx: Context) {
   let state = {loads: 0, disposals: 0, responses: 0, operation: '测试等待操作', busy: false};
@@ -58,7 +59,22 @@ export function apply(ctx: Context) {
     );
     const entries = ctx.ui.entries('test.runtime-slot');
     const buttons: {label: string; run(): void}[] = [
-      {label: '测试打开页面', run: () => ctx.ui.navigate('test.runtime-fixture')},
+      {label: '测试打开页面', run: () => ctx.ui.navigate(feature)},
+      {
+        label: '测试音源播放',
+        run: () =>
+          void run('测试播放完成', async () => {
+            const source = ctx.sources.get(target);
+            if (!source) throw new Error('测试音源不可用');
+            const {tracks} = await source.search('Rewind SDK Tone', {
+              signal: new AbortController().signal,
+            });
+            await ctx.playback.playTrack(tracks[0]);
+            if (ctx.playback.snapshot().status !== 'playing')
+              throw new Error('Media3 未进入播放状态');
+            await ctx.playback.pause();
+          }),
+      },
       {
         label: '测试发送事件',
         run: () => void run('测试发送完成', () => DeviceEventEmitter.emit('test.openrewind.ping')),
@@ -84,16 +100,6 @@ export function apply(ctx: Context) {
           }),
       },
       {
-        label: '测试停用布局',
-        run: () =>
-          void run('测试布局已停用', () => ctx.plugins.setEnabled('org.openrewind.rewind', false)),
-      },
-      {
-        label: '测试停用界面服务',
-        run: () =>
-          void run('测试界面服务已停用', () => ctx.plugins.setEnabled('org.openrewind.ui', false)),
-      },
-      {
         label: '测试卸载控制插件',
         run: () => void run('测试控制已卸载', () => ctx.plugins.uninstall(manifest.id)),
       },
@@ -103,7 +109,7 @@ export function apply(ctx: Context) {
       `测试卸载次数 ${value.disposals}`,
       `测试事件响应 ${value.responses}`,
       `测试贡献数量 ${entries.length}`,
-      `测试页面数量 ${ctx.ui.pages().filter((page) => page.id === 'test.runtime-fixture').length}`,
+      `测试页面数量 ${ctx.ui.pages('extension').filter((page) => page.id === feature).length}`,
       value.operation,
     ];
     return (
@@ -134,11 +140,10 @@ export function apply(ctx: Context) {
     );
   }
   ctx.ui.declareSlot('test.runtime-slot');
-  ctx.ui.registerPage({
-    id: 'test.runtime-driver',
+  ctx.pages.register({
+    id: 'control',
     title: '测试控制',
-    order: -100,
     component: Driver,
   });
-  ctx.ui.navigate('test.runtime-driver');
+  ctx.pages.navigate('control');
 }

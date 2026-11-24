@@ -7,6 +7,7 @@ import {createRequestScope} from '../shared/requests';
 import {getSinger, getSong} from '../shared/catalog-ui/services/trackFields';
 import {findMatchingTrack} from './trackMatch';
 import {resolveDownload} from './download';
+import {officialCatalog} from '../shared/catalog-ui/services/officialCatalog';
 
 export const name = 'org.openrewind.cross-source';
 export const inject = ['sources'];
@@ -14,11 +15,11 @@ export const inject = ['sources'];
 export function apply(ctx: Context) {
   const scope = createRequestScope(ctx);
   const netease = (signal: AbortSignal) => {
-    const catalog = ctx.sources.get('org.openrewind.netease')?.catalog;
+    const catalog = officialCatalog(ctx.sources.get('org.openrewind.netease'));
     return catalog?.kind === 'netease' ? catalog.api.withSignal(signal) : undefined;
   };
   const qqmusic = (signal: AbortSignal) => {
-    const catalog = ctx.sources.get('org.openrewind.qqmusic')?.catalog;
+    const catalog = officialCatalog(ctx.sources.get('org.openrewind.qqmusic'));
     return catalog?.kind === 'qqmusic' ? catalog.api.withSignal(signal) : undefined;
   };
   const matching: CrossSourceMatching = {

@@ -1,12 +1,13 @@
 // Copyright 2026 Sanjeever
 // SPDX-License-Identifier: GPL-3.0-only
 import type {QQMusicCatalog} from '@openrewind/music';
+import {officialCatalog} from '../officialCatalog';
 import {getContext, getConsumerSignal} from '../../../rewind-ui/runtime';
 
 let binding: {source: QQMusicCatalog; signal: AbortSignal; api: QQMusicCatalog} | undefined;
 
 function current() {
-  const catalog = getContext().sources.get('org.openrewind.qqmusic')?.catalog;
+  const catalog = officialCatalog(getContext().sources.get('org.openrewind.qqmusic'));
   if (catalog?.kind !== 'qqmusic') throw new Error('QQ 音乐音源未启用');
   const signal = getConsumerSignal();
   if (binding?.source !== catalog.api || binding.signal !== signal)

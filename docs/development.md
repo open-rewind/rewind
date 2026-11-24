@@ -30,6 +30,8 @@ Wrapper 的换行规则见 [.gitattributes](../.gitattributes)。`gradlew` 在 G
 
 [公共 SDK](../packages/core/index.ts)定义 UI、插件管理与存储接口，[音乐接口](../packages/music/index.ts)定义曲目、音源、队列与播放后端。`@openrewind/core` 和 `@openrewind/music` 当前是仓库内 workspace 包；本地开发先在仓库根目录执行 `pnpm install --frozen-lockfile`。
 
+音源插件向 `ctx.sources` 注册 `MusicSource`，实现 `search` 与 `resolve` 即可参与搜索和播放。曲目引用使用音源 ID 和音源内曲目 ID，播放地址在 `resolve` 中获取。搜索可返回下一页游标。提供 `playlists` 时，宿主在音乐库呈现该音源的歌单。提供 `lyrics` 时，播放器可读取对应曲目歌词。请求使用传入的 `AbortSignal`，插件停用时宿主会取消仍在执行的音源调用。
+
 ### 编写和打包
 
 在仓库根目录创建临时目录，将以下示例保存为 `.cache/plugins/hello.tsx`。

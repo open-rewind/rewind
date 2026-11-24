@@ -6,6 +6,7 @@ import type {OnlineProvider, Provider} from '../../shared/catalog-ui/services/pr
 import type {TrackFields} from '../../shared/catalog-ui/services/track';
 import type {MusicSource, Registry, SourceTrackAction} from '@openrewind/music';
 import {sourceIds} from '../../shared/catalog-ui/services/cordisTracks';
+import {officialCatalog} from '../../shared/catalog-ui/services/officialCatalog';
 
 export function onlineProvider(
   track: TrackFields,
@@ -23,7 +24,7 @@ export function onlineProvider(
 }
 export function platformCatalog(api: OnlineProvider) {
   const sourceId = api === 'netEase' ? 'org.openrewind.netease' : 'org.openrewind.qqmusic';
-  const catalog = getContext().sources.get(sourceId)?.catalog;
+  const catalog = officialCatalog(getContext().sources.get(sourceId));
   const kind = api === 'netEase' ? 'netease' : 'qqmusic';
   if (catalog?.kind !== kind)
     throw new Error(api === 'netEase' ? '网易云音源未启用' : 'QQ 音乐音源未启用');

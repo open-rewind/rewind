@@ -1,12 +1,13 @@
 // Copyright 2026 Sanjeever
 // SPDX-License-Identifier: GPL-3.0-only
 import type {NeteaseCatalog} from '@openrewind/music';
+import {officialCatalog} from '../officialCatalog';
 import {getContext, getConsumerSignal} from '../../../rewind-ui/runtime';
 
 let binding: {source: NeteaseCatalog; signal: AbortSignal; api: NeteaseCatalog} | undefined;
 
 function current() {
-  const catalog = getContext().sources.get('org.openrewind.netease')?.catalog;
+  const catalog = officialCatalog(getContext().sources.get('org.openrewind.netease'));
   if (catalog?.kind !== 'netease') throw new Error('网易云音源未启用');
   const signal = getConsumerSignal();
   if (binding?.source !== catalog.api || binding.signal !== signal)

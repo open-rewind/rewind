@@ -1,7 +1,7 @@
 // Copyright 2026 Sanjeever
 // SPDX-License-Identifier: GPL-3.0-only
 export type Dispose = () => void | Promise<void>;
-import type {SourceCatalog, CatalogTrackFields} from './catalog';
+import type {CatalogTrackFields} from './catalog';
 export type * from './catalog';
 export interface TrackRef {
   readonly sourceId: string;
@@ -82,8 +82,8 @@ export interface AndroidPlaybackBridge {
 export interface MusicSource {
   readonly id: string;
   readonly name: string;
-  readonly catalog?: SourceCatalog;
   readonly trackActions?: readonly SourceTrackAction[];
+  readonly playlists?: SourcePlaylists;
   search(
     query: string,
     options: {signal: AbortSignal; cursor?: string},
@@ -92,6 +92,17 @@ export interface MusicSource {
     cursor?: string;
   }>;
   resolve(trackId: string, options: {signal: AbortSignal}): Promise<PlaybackResource>;
+  lyrics?(trackId: string, options: {signal: AbortSignal}): Promise<TrackLyrics>;
+}
+export interface SourcePlaylist {
+  readonly id: string;
+  readonly title: string;
+  readonly artwork?: string;
+  readonly trackCount?: number;
+}
+export interface SourcePlaylists {
+  list(options: {signal: AbortSignal}): Promise<readonly SourcePlaylist[]>;
+  tracks(playlistId: string, options: {signal: AbortSignal}): Promise<readonly Track[]>;
 }
 export type SourceTrackAction =
   | 'artist'
@@ -158,7 +169,7 @@ export interface PlaybackBackend {
   ): Promise<PlaybackSession>;
 }
 export interface Registry<T extends {readonly id: string}> {
-  register(value: T): Dispose;
+  register<U extends T>(value: U): Dispose;
   list(): readonly T[];
   get(id: string): T | undefined;
   subscribe(listener: () => void): Dispose;

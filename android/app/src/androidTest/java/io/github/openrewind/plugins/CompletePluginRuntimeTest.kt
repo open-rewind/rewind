@@ -14,6 +14,8 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.io.File
+import java.nio.ByteBuffer
+import java.nio.ByteOrder
 
 /** 通过真实 RN 页面操作插件管理，验收 standalone Hermes 中独立包的加载和回收。 */
 class CompletePluginRuntimeTest {
@@ -78,21 +80,18 @@ class CompletePluginRuntimeTest {
     }
 
     private fun home() {
-        // 插件页不再有常驻底栏，使用真实返回栈回到倒带主页。
         repeat(6) {
-            if (named("关闭菜单").isNotEmpty()) click("关闭菜单")
-            if (named("菜单").isNotEmpty()) return
+            if (named("音源").isNotEmpty() && named("音乐库").isNotEmpty()) return
             instrumentation.sendKeyDownUpSync(KeyEvent.KEYCODE_BACK)
             SystemClock.sleep(350)
         }
-        text("菜单")
+        text("音源")
     }
 
     private fun manager() {
         home()
-        click("菜单")
-        click(reveal("设置", "設定", "設置", "Setting"))
-        click(reveal("插件"))
+        click("音源")
+        click(reveal("插件管理"))
         text("安装插件")
         text("内置插件")
     }
@@ -112,25 +111,27 @@ class CompletePluginRuntimeTest {
     private fun control() {
         if (named("测试打开页面").isNotEmpty()) return
         home()
-        click("菜单")
+        click("音源")
         click(reveal("测试控制"))
         text("测试打开页面")
     }
 
-    private fun restoreInterface() {
-        text("插件恢复")
-        click("恢复默认组合")
-        await("倒带布局恢复") {
-            named("菜单").isNotEmpty() || named("测试打开页面").isNotEmpty()
-        }
-        manager()
-        control()
-        absent("插件恢复")
+    private fun writeAudio() {
+        val file = File(requireNotNull(context.externalCacheDir), "rewind-sdk-tone.wav")
+        val samples = 8_000 * 8
+        val bytes = ByteBuffer.allocate(44 + samples * 2).order(ByteOrder.LITTLE_ENDIAN)
+        bytes.put("RIFF".toByteArray()).putInt(36 + samples * 2)
+        bytes.put("WAVEfmt ".toByteArray()).putInt(16)
+        bytes.putShort(1).putShort(1).putInt(8_000).putInt(16_000).putShort(2).putShort(16)
+        bytes.put("data".toByteArray()).putInt(samples * 2)
+        file.writeBytes(bytes.array())
+        copied.add(file)
     }
 
     @Test(timeout = 180_000) fun installedReactPluginRendersHooksImageAndReleasesContributions() {
         var completed = false
         try {
+            writeAudio()
             install(driver)
             text("测试打开页面")
             manager()
@@ -144,6 +145,15 @@ class CompletePluginRuntimeTest {
             text("测试贡献数量 1")
             text("测试页面数量 1")
             assertEquals("首次安装应有一个插槽贡献", 1, named("测试唯一贡献").size)
+            click("测试音源播放")
+            text("测试播放完成")
+            home()
+            click("搜索")
+            text("社区试听音源")
+            click("音乐库")
+            click(reveal("Rewind SDK Playlist"))
+            text("Rewind SDK Tone")
+            control()
             click("测试打开页面")
             text("测试计数 0")
             text("测试图片已加载")
@@ -189,16 +199,10 @@ class CompletePluginRuntimeTest {
             click("测试发送事件")
             text("测试发送完成")
             text("测试事件响应 2")
-            for (button in listOf("测试停用布局", "测试停用界面服务")) {
-                click(button)
-                text("插件恢复")
-                absent("测试控制")
-                restoreInterface()
-                text("测试贡献数量 0")
-                text("测试页面数量 0")
-                absent("测试页面")
-                absent("测试唯一贡献")
-            }
+            home()
+            click("搜索")
+            absent("社区试听音源")
+            control()
             click("测试卸载控制插件")
             absent("测试控制")
             await("测试包安装记录已删除") {
@@ -208,7 +212,6 @@ class CompletePluginRuntimeTest {
         } finally {
             if (!completed) {
                 try {
-                    if (named("插件恢复").isNotEmpty()) restoreInterface()
                     if (File(context.filesDir, "plugins-v1/$driver.json").exists()) {
                         control()
                         click("测试重置记录")
