@@ -11,7 +11,7 @@ export const manifest = {
   id: 'org.openrewind.qqmusic',
   name: 'QQ 音乐',
   version: '1.0.0',
-  apiVersion: 3,
+  apiVersion: 1,
 } as const;
 export const name = manifest.id;
 export const inject = ['sources', 'storage'];

@@ -17,7 +17,7 @@ export const manifest = {
   id: 'org.openrewind.player',
   name: '播放界面',
   version: '1.0.0',
-  apiVersion: 3,
+  apiVersion: 1,
 } satisfies PluginManifest;
 export const name = 'player';
 export const inject = ['ui', 'playback'];

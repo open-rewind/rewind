@@ -48,7 +48,7 @@ export const manifest = {
   id: 'org.openrewind.music-services',
   name: '音乐服务',
   version: '1.0.0',
-  apiVersion: 3,
+  apiVersion: 1,
 } as const;
 export const name = manifest.id;
 export function apply(ctx: Context) {

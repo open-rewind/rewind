@@ -54,9 +54,9 @@ export function validateManifest(manifest) {
     manifest.name.length > 100 ||
     typeof manifest.version !== 'string' ||
     !/^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)$/.test(manifest.version) ||
-    manifest.apiVersion !== 3
+    manifest.apiVersion !== 1
   ) {
-    throw new Error('插件声明须包含有效的 id、name、version 和 apiVersion: 3');
+    throw new Error('插件声明须包含有效的 id、name、version 和 apiVersion: 1');
   }
   return manifest;
 }

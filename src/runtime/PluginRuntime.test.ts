@@ -9,7 +9,7 @@ import * as uiPlugin from '../../plugins/ui';
 
 function record(id: string, code: string): PluginRecord {
   return {
-    manifest: {id, name: id, version: '1.0.0', apiVersion: 3},
+    manifest: {id, name: id, version: '1.0.0', apiVersion: 1},
     enabled: true,
     code,
     config: {},

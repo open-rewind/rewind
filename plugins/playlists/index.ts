@@ -9,7 +9,7 @@ export const manifest = {
   id: 'org.openrewind.playlists',
   name: '本地歌单',
   version: '1.0.0',
-  apiVersion: 3,
+  apiVersion: 1,
 } satisfies PluginManifest;
 export const name = 'playlists';
 export const inject = ['ui', 'storage'];

@@ -10,7 +10,7 @@ import {signPlugin} from './sign.mjs';
 const [catalogFile, outputRoot, keyFile, ...extra] = process.argv.slice(2);
 if (!catalogFile || !outputRoot || !keyFile || extra.length)
   throw new Error('用法：node build-plugins.mjs catalog.json assets private.pem');
-const output = path.join(outputRoot, 'plugins-v3');
+const output = path.join(outputRoot, 'plugins-v1');
 const entries = JSON.parse(await readFile(catalogFile, 'utf8'));
 const key = await readFile(keyFile);
 const packages = [];

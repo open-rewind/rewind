@@ -26,7 +26,7 @@ Wrapper 的换行规则见 [.gitattributes](../.gitattributes)。`gradlew` 在 G
 
 ## 完整 Cordis 插件
 
-插件入口声明 `manifest`（`id`、`name`、`version`、`apiVersion: 3`），并导出 `apply(ctx, config)`。可同时导出 `inject` 和符合 Standard Schema 的 `Config`。插件在 Hermes 中执行，共享 React、React Native 和 Cordis 实例。完整插件属于受信任代码，可以访问应用的 JS 与原生能力。
+插件入口声明 `manifest`（`id`、`name`、`version`、`apiVersion: 1`），并导出 `apply(ctx, config)`。可同时导出 `inject` 和符合 Standard Schema 的 `Config`。插件在 Hermes 中执行，共享 React、React Native 和 Cordis 实例。完整插件属于受信任代码，可以访问应用的 JS 与原生能力。
 
 [公共 SDK](../packages/core/index.ts)定义 UI、插件管理与存储接口，[音乐接口](../packages/music/index.ts)定义曲目、音源、队列与播放后端。`@openrewind/core` 和 `@openrewind/music` 当前是仓库内 workspace 包；本地开发先在仓库根目录执行 `pnpm install --frozen-lockfile`。
 
@@ -46,7 +46,7 @@ export const manifest = {
   id: 'example.hello',
   name: '示例页面',
   version: '1.0.0',
-  apiVersion: 3,
+  apiVersion: 1,
 } as const;
 export const name = 'hello';
 export const inject = ['ui'];
@@ -77,7 +77,7 @@ Android `preBuild` 根据 [composition.json](../plugins/composition.json)逐个�
 
 默认插件只在安装存储初始化时自动装入。再次安装 APK 会保留已安装插件记录；测试修改后的插件时，可安装同签名 `.orp`，也可在重建并安装 APK 后，从「内置插件」点「重新安装」。恢复默认组合会补齐缺少的默认插件并启用已有项，不替换已有代码或清除配置。
 
-从拆分前的 v3 默认组合更新时，在「插件 → 内置插件」安装「倒带音乐库」「聚合搜索」「倒带播放器界面」「跨音源匹配」，再重新安装 APK 随附的音乐服务、本地歌单、本地音乐、网易云音乐、QQ 音乐和倒带界面。旧账号展示资料在对应音源首次启动时迁移，更新沿用原插件标识和签名。
+插件协议从 v1 开始。开发期旧协议的安装记录、配置和插件数据不迁入 v1。覆盖安装时，应用初始化 v1 的预装组合。
 
 插件配置在「插件 → 配置」中编辑为 JSON 对象。字段由插件自己的 `Config` 校验；例如[网易云音源](../plugins/netease/index.ts)的 `highQuality` 控制请求码率。服务的必需依赖用 `inject` 声明，可选能力用 `ctx.inject()` 挂载子作用域。注册和资源释放要求见[架构约束](architecture.md)。
 

@@ -202,14 +202,14 @@ class CompletePluginRuntimeTest {
             click("测试卸载控制插件")
             absent("测试控制")
             await("测试包安装记录已删除") {
-                listOf(driver, fixture).none { File(context.filesDir, "plugins-v3/$it.json").exists() }
+                listOf(driver, fixture).none { File(context.filesDir, "plugins-v1/$it.json").exists() }
             }
             completed = true
         } finally {
             if (!completed) {
                 try {
                     if (named("插件恢复").isNotEmpty()) restoreInterface()
-                    if (File(context.filesDir, "plugins-v3/$driver.json").exists()) {
+                    if (File(context.filesDir, "plugins-v1/$driver.json").exists()) {
                         control()
                         click("测试重置记录")
                         text("测试已重置")

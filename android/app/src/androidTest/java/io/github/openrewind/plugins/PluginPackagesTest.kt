@@ -20,7 +20,7 @@ class PluginPackagesTest {
     private fun encode(bytes: ByteArray) = Base64.encodeToString(bytes, Base64.NO_WRAP)
     private fun envelope(version: String = "1.0.0", key: KeyPair = keys, code: Any = "exports.apply = () => {};"): String {
         val manifest = JSONObject().put("id", "test.complete").put("name", "完整插件")
-            .put("version", version).put("apiVersion", 3)
+            .put("version", version).put("apiVersion", 1)
         val payload = JSONObject().put("manifest", manifest).put("code", code).toString().toByteArray()
         val signature = Signature.getInstance("SHA256withRSA").run { initSign(key.private); update(payload); sign() }
         return JSONObject().put("format", 1).put("publicKey", encode(key.public.encoded))

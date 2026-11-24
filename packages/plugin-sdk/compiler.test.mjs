@@ -23,7 +23,7 @@ test('TSX 插件允许运行时依赖，静态读取 as const 和 satisfies 声�
   const source = `
     import {Text} from 'react-native';
     export const manifest = {
-      id: 'example.hello', name: '示例', version: '1.0.0', apiVersion: 3,
+      id: 'example.hello', name: '示例', version: '1.0.0', apiVersion: 1,
     } as const satisfies Record<string, unknown>;
     export function apply() { return <Text>示例页面</Text>; }
   `;
@@ -33,7 +33,7 @@ test('TSX 插件允许运行时依赖，静态读取 as const 和 satisfies 声�
       id: 'example.hello',
       name: '示例',
       version: '1.0.0',
-      apiVersion: 3,
+      apiVersion: 1,
     },
   );
 });

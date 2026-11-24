@@ -18,7 +18,7 @@ export const manifest = {
   id: 'org.openrewind.library',
   name: '音乐库',
   version: '1.0.0',
-  apiVersion: 3,
+  apiVersion: 1,
 } satisfies PluginManifest;
 export const name = 'library';
 export const inject = ['ui', 'sources', 'playback', 'queue'];

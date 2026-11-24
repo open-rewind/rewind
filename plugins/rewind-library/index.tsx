@@ -18,7 +18,7 @@ export const manifest = {
   id: 'org.openrewind.rewind-library',
   name: '倒带音乐库',
   version: '1.0.0',
-  apiVersion: 3,
+  apiVersion: 1,
 } as const;
 export const inject = ['ui', 'rewindUi', 'sources', 'catalogAccounts'];
 

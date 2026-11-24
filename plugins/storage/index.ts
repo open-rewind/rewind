@@ -7,7 +7,7 @@ export const manifest = {
   id: 'org.openrewind.storage',
   name: '插件存储',
   version: '1.0.0',
-  apiVersion: 3,
+  apiVersion: 1,
 } as const;
 export const name = manifest.id;
 
@@ -17,7 +17,7 @@ class Storage extends Service {
   }
   private key(key: string) {
     if (!this.ctx.pluginId) throw new Error('存储调用缺少插件上下文');
-    return 'plugin-v3/' + encodeURIComponent(this.ctx.pluginId) + '/' + encodeURIComponent(key);
+    return 'plugin-v1/' + encodeURIComponent(this.ctx.pluginId) + '/' + encodeURIComponent(key);
   }
   async get<T>(key: string, fallback: T): Promise<T> {
     const value = await AsyncStorage.getItem(this.key(key));

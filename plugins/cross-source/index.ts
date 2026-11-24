@@ -12,7 +12,7 @@ export const manifest = {
   id: 'org.openrewind.cross-source',
   name: '跨音源匹配',
   version: '1.0.0',
-  apiVersion: 3,
+  apiVersion: 1,
 } as const;
 export const inject = ['sources'];
 

@@ -14,7 +14,7 @@ export const manifest = {
   id: 'org.openrewind.media-engine',
   name: 'Media3 播放后端',
   version: '1.0.0',
-  apiVersion: 3,
+  apiVersion: 1,
 } as const;
 export const name = 'media-engine';
 export const inject = ['backends'];

@@ -11,7 +11,7 @@ export const manifest = {
   id: 'org.openrewind.search',
   name: '聚合搜索',
   version: '1.0.0',
-  apiVersion: 3,
+  apiVersion: 1,
 } as const;
 export const inject = ['ui', 'rewindUi', 'sources'];
 

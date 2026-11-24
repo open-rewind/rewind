@@ -21,7 +21,7 @@ import java.util.concurrent.TimeUnit
 internal class PluginPackagesModule(private val context: ReactApplicationContext) : ReactContextBaseJavaModule(context) {
     override fun getName() = "RewindPluginPackages"
     private val worker = ThreadPoolExecutor(1, 1, 0, TimeUnit.SECONDS, ArrayBlockingQueue<Runnable>(16))
-    private val store = PluginPackagesStore(File(context.filesDir, "plugins-v3"), ::bundled)
+    private val store = PluginPackagesStore(File(context.filesDir, "plugins-v1"), ::bundled)
     private var picker: Promise? = null
     private val listener = object : BaseActivityEventListener() {
         override fun onActivityResult(activity: Activity, requestCode: Int, resultCode: Int, data: Intent?) {
@@ -45,7 +45,7 @@ internal class PluginPackagesModule(private val context: ReactApplicationContext
     }
 
     private fun catalogEntries(): JSONArray {
-        val entries = context.assets.open("plugins-v3/catalog.json").bufferedReader().use { JSONArray(it.readText()) }
+        val entries = context.assets.open("plugins-v1/catalog.json").bufferedReader().use { JSONArray(it.readText()) }
         val ids = mutableSetOf<String>()
         for (index in 0 until entries.length()) {
             val manifest = validatePluginManifest(entries.getJSONObject(index))
@@ -57,12 +57,12 @@ internal class PluginPackagesModule(private val context: ReactApplicationContext
     private fun bundled(): List<PluginPackage> {
         val entries = catalogEntries()
         val manifests = (0 until entries.length()).map(entries::getJSONObject).associateBy { it.getString("id") }
-        val defaults = context.assets.open("plugins-v3/defaults.json").bufferedReader().use { JSONArray(it.readText()) }
+        val defaults = context.assets.open("plugins-v1/defaults.json").bufferedReader().use { JSONArray(it.readText()) }
         val ids = (0 until defaults.length()).map(defaults::getString)
         require(ids.distinct().size == ids.size) { "默认插件标识重复" }
         return ids.map { id ->
             val manifest = requireNotNull(manifests[id]) { "默认插件不在目录中：$id" }
-            val candidate = context.assets.open("plugins-v3/$id.orp").bufferedReader().use { PluginPackage.signed(it.readText()) }
+            val candidate = context.assets.open("plugins-v1/$id.orp").bufferedReader().use { PluginPackage.signed(it.readText()) }
             require(manifest.keys().asSequence().all { candidate.manifest.get(it) == manifest.get(it) }) {
                 "默认插件包与目录不一致：$id"
             }
@@ -75,7 +75,7 @@ internal class PluginPackagesModule(private val context: ReactApplicationContext
     @ReactMethod fun installBundled(id: String, promise: Promise) = run(promise) {
         val catalog = catalogEntries()
         val manifest = (0 until catalog.length()).map(catalog::getJSONObject).single { it.getString("id") == id }
-        val candidate = context.assets.open("plugins-v3/$id.orp").bufferedReader().use { PluginPackage.signed(it.readText()) }
+        val candidate = context.assets.open("plugins-v1/$id.orp").bufferedReader().use { PluginPackage.signed(it.readText()) }
         require(manifest.keys().asSequence().all { candidate.manifest.get(it) == manifest.get(it) }) { "随附插件包与目录不一致" }
         store.install(candidate)
         null

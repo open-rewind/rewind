@@ -7,7 +7,7 @@ export const manifest = {
   id: 'org.openrewind.midi-engine',
   name: '独立 MIDI 播放后端',
   version: '1.0.0',
-  apiVersion: 3,
+  apiVersion: 1,
 } as const;
 export const name = 'midi-engine';
 export const inject = ['backends'];

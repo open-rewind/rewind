@@ -15,7 +15,7 @@ export const manifest = {
   id: 'org.openrewind.rewind-player',
   name: '倒带播放器界面',
   version: '1.0.0',
-  apiVersion: 3,
+  apiVersion: 1,
 } as const;
 export const inject = ['ui', 'rewindUi', 'sources'];
 

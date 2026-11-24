@@ -28,7 +28,7 @@ internal fun validatePluginManifest(manifest: JSONObject): JSONObject {
     require(version is String && version.matches(Regex("(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)"))) {
         "插件版本须为三个非负整数"
     }
-    require(manifest.get("apiVersion") == 3) { "插件接口版本不兼容" }
+    require(manifest.get("apiVersion") == 1) { "插件接口版本不兼容" }
     return manifest
 }
 

@@ -12,7 +12,7 @@ export const manifest = {
   id: 'org.openrewind.rewind',
   name: '倒带界面',
   version: '1.0.0',
-  apiVersion: 3,
+  apiVersion: 1,
 } as const;
 export const name = manifest.id;
 export const inject = ['ui', 'storage'];

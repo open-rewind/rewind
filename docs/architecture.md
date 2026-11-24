@@ -23,7 +23,7 @@
 
 插件可打入自己的纯 JS 依赖，共享模块以打包器和宿主模块表为准。根布局的 `MenuProvider` 和各插件的菜单组件通过宿主共享同一个 `react-native-popup-menu` 实例，以便读取同一个 React Context。Android 原生代码须纳入 APK 构建，或由已安装的独立 Android 服务提供。[宿主模块表](../src/runtime/nativeModules.ts) · [菜单打包回归](../packages/plugin-sdk/pack-plugin.test.mjs)
 
-项目尚未发布首个稳定版。当前使用 `apiVersion: 3`，允许接口和数据格式发生破坏性变更，不提供旧单文件音源、JSON 页面扩展和业务数据的兼容迁移。
+项目尚未发布首个稳定版。当前使用 `apiVersion: 1`，允许接口和数据格式发生破坏性变更，不提供旧单文件音源、JSON 页面扩展和业务数据的兼容迁移。
 
 ## 插件入口与服务依赖
 

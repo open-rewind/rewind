@@ -8,7 +8,7 @@ export const manifest = {
   id: 'org.openrewind.app-shell',
   name: '应用布局',
   version: '1.0.0',
-  apiVersion: 3,
+  apiVersion: 1,
 } satisfies PluginManifest;
 export const name = 'app-shell';
 export const inject = ['ui'];

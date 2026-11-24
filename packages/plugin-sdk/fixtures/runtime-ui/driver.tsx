@@ -8,7 +8,7 @@ export const manifest = {
   id: 'test.openrewind.runtime-driver',
   name: '独立界面回归控制',
   version: '1.0.0',
-  apiVersion: 3,
+  apiVersion: 1,
 } as const;
 export const name = manifest.id;
 export const inject = ['ui', 'plugins'];

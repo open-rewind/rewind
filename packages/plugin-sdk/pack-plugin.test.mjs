@@ -15,10 +15,10 @@ import ts from 'typescript';
 import {buildPlugin} from './pack-plugin.mjs';
 
 const declaration =
-  "export const manifest = {id:'test.ui',name:'测试界面',version:'1.0.0',apiVersion:3} as const;";
+  "export const manifest = {id:'test.ui',name:'测试界面',version:'1.0.0',apiVersion:1} as const;";
 
 async function fixture(t) {
-  const directory = await mkdtemp(path.join(tmpdir(), 'rewind-plugin-v3-'));
+  const directory = await mkdtemp(path.join(tmpdir(), 'rewind-plugin-v1-'));
   t.after(() => rm(directory, {recursive: true, force: true}));
   return directory;
 }
@@ -44,7 +44,7 @@ test('独立 TSX 包共享运行库，打入本地依赖和图片并导出可执
   `,
   );
   const {manifest, code} = await buildPlugin(entry);
-  assert.equal(manifest.apiVersion, 3);
+  assert.equal(manifest.apiVersion, 1);
   const React = {identity: 'host-react'};
   const View = {identity: 'host-view'};
   const shared = {
@@ -79,8 +79,8 @@ test('独立 TSX 包共享运行库，打入本地依赖和图片并导出可执
 test('打包拒绝旧接口清单和未公开的 RN 内部模块', async (t) => {
   const directory = await fixture(t);
   const entry = path.join(directory, 'plugin.ts');
-  await writeFile(entry, declaration.replace('apiVersion:3', 'apiVersion:2'));
-  await assert.rejects(buildPlugin(entry), /apiVersion: 3/);
+  await writeFile(entry, declaration.replace('apiVersion:1', 'apiVersion:2'));
+  await assert.rejects(buildPlugin(entry), /apiVersion: 1/);
   await writeFile(
     entry,
     declaration + "export {default as internal} from 'react-native/Libraries/Image/AssetRegistry';",
@@ -248,7 +248,7 @@ test('构建目录输出可验签完整包并按 preinstall 声明选择默认�
     ],
     {cwd: directory},
   );
-  const output = path.join(directory, 'assets', 'plugins-v3');
+  const output = path.join(directory, 'assets', 'plugins-v1');
   assert.deepEqual(JSON.parse(await readFile(path.join(output, 'defaults.json'), 'utf8')), [
     'test.ui',
   ]);

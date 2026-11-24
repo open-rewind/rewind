@@ -9,7 +9,7 @@ export interface PluginManifest {
   id: string;
   name: string;
   version: string;
-  apiVersion: 3;
+  apiVersion: 1;
 }
 
 export interface PluginRecord {

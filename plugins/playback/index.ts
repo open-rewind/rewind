@@ -382,7 +382,7 @@ export const manifest = {
   id: 'org.openrewind.playback',
   name: '播放控制',
   version: '1.0.0',
-  apiVersion: 3,
+  apiVersion: 1,
 } as const;
 export const name = manifest.id;
 export const inject = ['queue', 'sources', 'backends'];

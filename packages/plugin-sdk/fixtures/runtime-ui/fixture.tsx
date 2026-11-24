@@ -9,7 +9,7 @@ export const manifest = {
   id: 'test.openrewind.runtime-fixture',
   name: '独立界面回归插件',
   version: '1.0.0',
-  apiVersion: 3,
+  apiVersion: 1,
 } as const;
 export const name = manifest.id;
 export const inject = ['ui'];
