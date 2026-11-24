@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 import React, {useEffect, useState, useSyncExternalStore} from 'react';
 import {ActivityIndicator, Keyboard, Pressable, StatusBar, Text, View} from 'react-native';
-import {SafeAreaProvider} from 'react-native-safe-area-context';
+import {SafeAreaProvider, SafeAreaView} from 'react-native-safe-area-context';
 import {MenuProvider} from 'react-native-popup-menu';
 import {PluginView, type Context} from '@openrewind/core';
 import {mergeSettings} from '../../shared/rewind-ui/settings/merge';
@@ -118,6 +118,9 @@ export default function App({ctx}: {ctx: Context}) {
             />
           ))}
           {showTabs && <HomeTabBar current={tab} onChange={setTab} />}
+          {!showTabs && !keyboardVisible && !values.navbarPadding && (
+            <SafeAreaView edges={['bottom']} />
+          )}
           {ctx.ui.entries('rewind.track-menus').map((entry) => (
             <PluginView key={entry.id} entry={entry} params={{settings: values}} />
           ))}
