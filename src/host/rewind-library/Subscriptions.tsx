@@ -1,6 +1,7 @@
 import React from 'react';
 import {ActivityIndicator, FlatList, Pressable, StyleSheet, View} from 'react-native';
 import MediaRow from '../shared/rewind-ui/components/MediaRow';
+import Artwork from '../shared/rewind-ui/components/Artwork';
 import Text from '../shared/rewind-ui/components/Text';
 import {sourceIds} from '../shared/catalog-ui/services/cordisTracks';
 import {officialCatalog} from '../shared/catalog-ui/services/officialCatalog';
@@ -37,6 +38,7 @@ interface Props {
   sourceName: string;
   kind: SubscriptionKind;
   query: string;
+  columns?: number;
   onOpen(item: SearchEntity): void;
   onAccount(): void;
 }
@@ -195,7 +197,7 @@ export default class Subscriptions extends React.PureComponent<Props, State> {
 
   render() {
     const {items, error, loading, signedOut, hasMore} = this.state;
-    const {kind, query, sourceName, onOpen, onAccount} = this.props;
+    const {kind, query, sourceName, onOpen, onAccount, columns = 1} = this.props;
     const term = query.trim().toLocaleLowerCase();
     const visible = term
       ? items.filter(({title, detail}) =>
@@ -205,11 +207,15 @@ export default class Subscriptions extends React.PureComponent<Props, State> {
 
     return (
       <FlatList
+        key={columns}
         ref={this.list}
         data={visible}
+        numColumns={columns}
         keyExtractor={({key}) => key}
         keyboardShouldPersistTaps="handled"
-        contentContainerStyle={styles.list}
+        contentContainerStyle={[styles.list, columns > 1 && styles.grid]}
+        refreshing={loading && !items.length}
+        onRefresh={this.load}
         onEndReachedThreshold={0.3}
         onEndReached={() => {
           if (hasMore && !error && !term) void this.fetchPage();
@@ -227,7 +233,7 @@ export default class Subscriptions extends React.PureComponent<Props, State> {
         }
         ListFooterComponent={
           <View style={styles.footer}>
-            {loading ? (
+            {loading && !!items.length ? (
               <ActivityIndicator color={palette.accent} accessibilityRole="progressbar" />
             ) : signedOut ? (
               <>
@@ -249,15 +255,36 @@ export default class Subscriptions extends React.PureComponent<Props, State> {
             ) : null}
           </View>
         }
-        renderItem={({item}) => (
-          <MediaRow
-            title={item.title}
-            subtitle={item.detail ? `${sourceName} · ${item.detail}` : sourceName}
-            artwork={item.artwork}
-            round={kind === 'artist'}
-            onPress={() => onOpen(item.item)}
-          />
-        )}
+        renderItem={({item}) =>
+          columns > 1 ? (
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel={[item.title, item.detail, sourceName].filter(Boolean).join('，')}
+              onPress={() => onOpen(item.item)}
+              style={({pressed}) => [
+                styles.tile,
+                {width: `${100 / columns}%`},
+                pressed && styles.pressed,
+              ]}
+            >
+              <Artwork uri={item.artwork} style={styles.cover} iconSize={32} />
+              <Text numberOfLines={1} style={styles.title}>
+                {item.title}
+              </Text>
+              <Text numberOfLines={1} style={styles.detail}>
+                {item.detail || sourceName}
+              </Text>
+            </Pressable>
+          ) : (
+            <MediaRow
+              title={item.title}
+              subtitle={item.detail ? `${sourceName} · ${item.detail}` : sourceName}
+              artwork={item.artwork}
+              round={kind === 'artist'}
+              onPress={() => onOpen(item.item)}
+            />
+          )
+        }
       />
     );
   }
@@ -273,6 +300,12 @@ function ListAction({label, onPress}: {label: string; onPress(): void}) {
 
 const styles = StyleSheet.create({
   list: {paddingHorizontal: 20, paddingTop: 6, paddingBottom: 20},
+  grid: {paddingHorizontal: 14, paddingTop: 14},
+  tile: {paddingHorizontal: 6, paddingBottom: 16},
+  cover: {aspectRatio: 1, width: '100%', borderRadius: 10, marginBottom: 8},
+  title: {color: palette.text, fontSize: 15, fontWeight: '600'},
+  detail: {color: palette.secondaryText, fontSize: 12, marginTop: 3},
+  pressed: {opacity: 0.75},
   footer: {alignItems: 'center', paddingVertical: 14, gap: 4},
   message: {color: palette.secondaryText, textAlign: 'center', paddingVertical: 16},
   action: {

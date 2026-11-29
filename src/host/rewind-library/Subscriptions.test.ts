@@ -13,6 +13,7 @@ jest.unstable_mockModule('../shared/catalog-ui/services/cordisTracks', () => ({
   sourceIds: {netEase: 'org.openrewind.netease', qqMusic: 'org.openrewind.qqmusic'},
 }));
 jest.unstable_mockModule('../shared/rewind-ui/components/MediaRow', () => ({default: undefined}));
+jest.unstable_mockModule('../shared/rewind-ui/components/Artwork', () => ({default: undefined}));
 jest.unstable_mockModule('../shared/rewind-ui/components/Text', () => ({default: undefined}));
 jest.unstable_mockModule('../shared/rewind-ui/events', () => ({emitter: {}}));
 jest.unstable_mockModule(

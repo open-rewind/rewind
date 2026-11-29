@@ -5,7 +5,7 @@ import locales from '../shared/rewind-ui/locales';
 import {palette} from '../shared/rewind-ui/theme/constants';
 import Subscriptions, {type SubscriptionKind} from './Subscriptions';
 import type {OnlineProvider} from '../shared/catalog-ui/services/providers';
-import type {ScreenProps} from '../shared/rewind-ui/navigation/types';
+import type {Navigation, ScreenProps} from '../shared/rewind-ui/navigation/types';
 
 const sourceNames = {netEase: locales.NETEASE_MUSIC, qqMusic: locales.QQ_MUSIC};
 const kindNames = {artist: locales.ARTIST, album: locales.ALBUM};
@@ -31,25 +31,59 @@ export default function Favs({navigation}: ScreenProps<'Favs'>) {
         primary
       />
       <ChoiceRow<SubscriptionKind> options={kindNames} value={kind} onSelect={setKind} />
-      <Subscriptions
-        ref={list}
-        key={source + kind}
-        api={source}
-        sourceName={sourceNames[source]}
-        kind={kind}
-        query={query}
-        onOpen={(item) =>
-          navigation.navigate(kind === 'artist' ? 'ArtistPage' : 'AlbumPage', {item, api: source})
-        }
-        onAccount={() =>
-          navigation.navigate(source === 'netEase' ? 'NeteaseLogin' : 'QQMusicLogin')
-        }
-      />
+      <FavoriteList ref={list} source={source} kind={kind} query={query} navigation={navigation} />
     </PageContainer>
   );
 }
 
-function ChoiceRow<K extends string>({
+export function FavoriteAlbums({navigation, columns}: {navigation: Navigation; columns: number}) {
+  const [source, setSource] = useState<OnlineProvider>('netEase');
+  return (
+    <>
+      <ChoiceRow<OnlineProvider>
+        options={sourceNames}
+        value={source}
+        onSelect={setSource}
+        primary
+      />
+      <FavoriteList source={source} kind="album" navigation={navigation} columns={columns} />
+    </>
+  );
+}
+
+function FavoriteList({
+  source,
+  kind,
+  query = '',
+  columns,
+  navigation,
+  ref,
+}: {
+  source: OnlineProvider;
+  kind: SubscriptionKind;
+  query?: string;
+  columns?: number;
+  navigation: Navigation;
+  ref?: React.Ref<Subscriptions>;
+}) {
+  return (
+    <Subscriptions
+      ref={ref}
+      key={source + kind}
+      api={source}
+      sourceName={sourceNames[source]}
+      kind={kind}
+      query={query}
+      columns={columns}
+      onOpen={(item) =>
+        navigation.navigate(kind === 'artist' ? 'ArtistPage' : 'AlbumPage', {item, api: source})
+      }
+      onAccount={() => navigation.navigate(source === 'netEase' ? 'NeteaseLogin' : 'QQMusicLogin')}
+    />
+  );
+}
+
+export function ChoiceRow<K extends string>({
   options,
   value,
   onSelect,

@@ -12,8 +12,8 @@ import {palette} from '../../../shared/rewind-ui/theme/constants';
 import locales from '../../../shared/rewind-ui/locales';
 
 const tabs = [
-  {id: 'search', title: locales.SEARCH, icon: 'magnify'},
   {id: 'library', title: locales.MUSIC_LIBRARY, icon: 'playlist-music'},
+  {id: 'search', title: locales.SEARCH, icon: 'magnify'},
   {id: 'sources', title: locales.SOURCES, icon: 'music-circle-outline'},
 ] as const;
 export type HomeTab = (typeof tabs)[number]['id'];

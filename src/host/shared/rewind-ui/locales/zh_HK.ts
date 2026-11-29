@@ -2,6 +2,7 @@ import type {Locale} from './zh_CN';
 export default {
   GO_BACK: '返回',
   MUSIC_LIBRARY: '音樂庫',
+  FAVORITE_ALBUMS: '收藏專輯',
   SOURCES: '音源',
   COMMUNITY_EXTENSIONS: '社群擴充',
   NO_SOURCES: '暫無可用音源',

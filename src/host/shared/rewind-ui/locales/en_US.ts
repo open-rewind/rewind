@@ -2,6 +2,7 @@ import type {Locale} from './zh_CN';
 export default {
   GO_BACK: 'Back',
   MUSIC_LIBRARY: 'Library',
+  FAVORITE_ALBUMS: 'Saved albums',
   SOURCES: 'Sources',
   COMMUNITY_EXTENSIONS: 'Community extensions',
   NO_SOURCES: 'No sources available',
