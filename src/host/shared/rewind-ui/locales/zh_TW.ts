@@ -1,5 +1,12 @@
 import type {Locale} from './zh_CN';
 export default {
+  GO_BACK: '返回',
+  MUSIC_LIBRARY: '音樂庫',
+  SOURCES: '音源',
+  COMMUNITY_EXTENSIONS: '社群擴充',
+  NO_SOURCES: '暫無可用音源',
+  MANAGE_PLUGINS: '外掛管理',
+  SLEEP_TIMER: '睡眠計時',
   SWITCH_LOGIN_ACCOUNT: '切換登入帳號',
   CONFIRM_SWITCH_LOGIN_ACCOUNT: '登出目前帳號並切換？',
   HOME_PLAYLISTS: '首頁歌單',
@@ -159,7 +166,7 @@ export default {
   PLAY_STOPPED: '停止播放',
   PRIVATE_FM: '私人FM',
   PUBLISHED: '釋出了',
-  QQ_MUSIC: 'QQ音樂',
+  QQ_MUSIC: 'QQ 音樂',
   RADIOS: '電臺',
   RANDOM_ORDER: '隨機順序',
   RECENT_PLAY: '最近播放',

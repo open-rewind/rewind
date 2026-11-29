@@ -47,11 +47,10 @@ const g = {
     return dayjs(e).isSame(dayjs(t), 'day');
   },
   localeString: function (e?: ConfigType) {
-    let t = 'dddd, MMM D';
-    if (!dayjs(e).isSame(Date.now(), 'year')) {
-      t += ', YYYY';
-    }
-    return dayjs(e).locale(dateLocale).format(t);
+    const date = dayjs(e).locale(dateLocale);
+    const sameYear = date.isSame(Date.now(), 'year');
+    if (dateLocale === 'en') return date.format(sameYear ? 'dddd, MMM D' : 'dddd, MMM D, YYYY');
+    return date.format(sameYear ? 'M月D日 dddd' : 'YYYY年M月D日 dddd');
   },
 };
 export default g;

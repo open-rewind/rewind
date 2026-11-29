@@ -1,44 +1,29 @@
-import SongRow from '../../../shared/rewind-ui/features/tracks/SongRow';
 import * as React from 'react';
-import * as ReactNative from 'react-native';
-import * as reactNativeSpringScrollview from '../../../shared/rewind-ui/components/Scrolling';
-import * as components from '../../../shared/rewind-ui/components/index';
+import {
+  Alert,
+  BackHandler,
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  Text,
+  type NativeEventSubscription,
+} from 'react-native';
+import {Icon, PageContainer} from '../../../shared/rewind-ui/components';
 import icons from '../../../shared/rewind-ui/theme/icons';
+import {palette} from '../../../shared/rewind-ui/theme/constants';
 import locales from '../../../shared/rewind-ui/locales/index';
 import restartModule from '../../../shared/rewind-ui/native/restart';
-import languageModule from '../../../shared/rewind-ui/native/language';
+import languageModule, {languageNames} from '../../../shared/rewind-ui/native/language';
 import {toast} from '../../../shared/rewind-ui/native/toast';
 import {errorMessage} from '../../../shared/rewind-ui/utils/types';
 import type {ScreenProps} from '../../../shared/rewind-ui/navigation/types';
-const f = [
-  {
-    name: '中文/大陆',
-    code: 'zh_CN',
-  },
-  {
-    name: '中文/臺灣',
-    code: 'zh_TW',
-  },
-  {
-    name: '中文/香港',
-    code: 'zh_HK',
-  },
-  {
-    name: 'English',
-    code: 'en_US',
-  },
-];
-class LanguagePage extends React.PureComponent<
-  ScreenProps<'LanguagePage'>,
-  {language: string; changed: boolean}
-> {
-  backSubscription?: ReactNative.NativeEventSubscription;
-  state = {
-    language: languageModule.language,
-    changed: false,
-  };
+class LanguagePage extends React.PureComponent<ScreenProps<'LanguagePage'>, {language: string}> {
+  backSubscription?: NativeEventSubscription;
+  state = {language: languageModule.language};
   onBackPress = () => {
-    return this.state.changed === true && (this.alertChange(), true);
+    if (this.state.language === languageModule.language) return false;
+    this.alertChange();
+    return true;
   };
   confirmChange = async (language: string) => {
     try {
@@ -51,74 +36,65 @@ class LanguagePage extends React.PureComponent<
   goBack = () => {
     if (!this.onBackPress()) this.props.navigation.goBack();
   };
-  changeLanguage = (language: string) => {
-    this.setState({
-      language,
-      changed: !(language === languageModule.language),
-    });
-  };
   componentDidMount() {
-    this.backSubscription = ReactNative.BackHandler.addEventListener(
-      'hardwareBackPress',
-      this.onBackPress,
-    );
+    this.backSubscription = BackHandler.addEventListener('hardwareBackPress', this.onBackPress);
   }
   componentWillUnmount() {
     this.backSubscription?.remove();
   }
   alertChange() {
     const language = this.state.language;
-    if (languageModule.language !== language) {
-      ReactNative.Alert.alert(locales.CONFIRM_CHANGE_LANGUAGE, locales.NEED_RELOAD_APP, [
-        {
-          text: locales.CANCEL,
-          onPress: () => {
-            this.props.navigation.goBack();
-          },
-          style: 'cancel',
-        },
-        {
-          text: locales.CONFIRM,
-          onPress: () => {
-            return this.confirmChange(language);
-          },
-        },
-      ]);
-    }
+    Alert.alert(locales.CONFIRM_CHANGE_LANGUAGE, locales.NEED_RELOAD_APP, [
+      {text: locales.CANCEL, onPress: this.props.navigation.goBack, style: 'cancel'},
+      {text: locales.CONFIRM, onPress: () => this.confirmChange(language)},
+    ]);
   }
   render() {
-    const language = this.state.language;
+    const {language} = this.state;
     return (
-      <components.PageContainer
+      <PageContainer
         title={locales.LANGUAGE}
         goBack={this.goBack}
-        rightIcon={{
-          name: icons.CHECK,
-          onPress: () => {
-            return this.alertChange();
-          },
-        }}
+        rightIcon={
+          language !== languageModule.language
+            ? {
+                name: icons.CHECK,
+                accessibilityLabel: locales.CONFIRM,
+                onPress: () => this.alertChange(),
+              }
+            : undefined
+        }
       >
-        <reactNativeSpringScrollview.SpringScrollView
-          style={{
-            flex: 1,
-          }}
-        >
-          {f.map((n, t) => (
-            <SongRow
-              key={t}
-              song={n.name}
-              singer={n.code}
-              index={t}
-              isChecked={n.code === language}
-              onPress={() => {
-                return this.changeLanguage(n.code);
-              }}
-            />
+        <ScrollView contentContainerStyle={styles.content}>
+          {Object.entries(languageNames).map(([code, name]) => (
+            <Pressable
+              key={code}
+              accessibilityRole="radio"
+              accessibilityState={{checked: code === language}}
+              onPress={() => this.setState({language: code})}
+              style={({pressed}) => [styles.row, pressed && styles.pressed]}
+            >
+              <Text style={styles.label}>{name}</Text>
+              {code === language && <Icon name={icons.CHECK} size={20} color={palette.accent} />}
+            </Pressable>
           ))}
-        </reactNativeSpringScrollview.SpringScrollView>
-      </components.PageContainer>
+        </ScrollView>
+      </PageContainer>
     );
   }
 }
 export default LanguagePage;
+
+const styles = StyleSheet.create({
+  content: {paddingHorizontal: 20, paddingVertical: 8},
+  row: {
+    minHeight: 52,
+    flexDirection: 'row',
+    alignItems: 'center',
+    borderBottomColor: palette.border,
+    borderBottomWidth: StyleSheet.hairlineWidth,
+    gap: 12,
+  },
+  pressed: {opacity: 0.7},
+  label: {color: palette.text, fontSize: 16, flex: 1},
+});

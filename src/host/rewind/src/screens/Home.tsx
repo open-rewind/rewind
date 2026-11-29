@@ -9,11 +9,12 @@ import {getContext} from '../../../shared/rewind-ui/runtime';
 import {Icon} from '../../../shared/rewind-ui/components';
 import stopTimer from '../../../shared/rewind-ui/utils/stopTimer';
 import {palette} from '../../../shared/rewind-ui/theme/constants';
+import locales from '../../../shared/rewind-ui/locales';
 
 const tabs = [
-  {id: 'search', title: '搜索', icon: 'magnify'},
-  {id: 'library', title: '音乐库', icon: 'playlist-music'},
-  {id: 'sources', title: '音源', icon: 'music-circle-outline'},
+  {id: 'search', title: locales.SEARCH, icon: 'magnify'},
+  {id: 'library', title: locales.MUSIC_LIBRARY, icon: 'playlist-music'},
+  {id: 'sources', title: locales.SOURCES, icon: 'music-circle-outline'},
 ] as const;
 export type HomeTab = (typeof tabs)[number]['id'];
 
@@ -65,7 +66,6 @@ function SourceLinks() {
   );
   const withPage = new Set(sources.map(({ctx: owner}) => owner.pluginId));
   const withoutPage = providers.filter(({id}) => !withPage.has(id));
-  const names = new Map(providers.map(({id, name}) => [id, name]));
   const rows = (pages: readonly PageEntry[]) =>
     pages.map(({id, title}) => (
       <Pressable
@@ -82,17 +82,17 @@ function SourceLinks() {
     ));
   return (
     <ScrollView contentContainerStyle={styles.sources}>
-      {rows(sources.map((page) => ({...page, title: names.get(page.ctx.pluginId) ?? page.title})))}
+      {rows(sources)}
       {withoutPage.map(({id, name}) => (
         <View key={id} style={styles.sourceRow}>
           <Text style={styles.sourceTitle}>{name}</Text>
         </View>
       ))}
-      {providers.length === 0 && <Text style={styles.secondary}>暂无可用音源</Text>}
+      {providers.length === 0 && <Text style={styles.secondary}>{locales.NO_SOURCES}</Text>}
       {extensions.length > 0 && (
         <View style={styles.section}>
           <Text accessibilityRole="header" style={styles.secondary}>
-            社区扩展
+            {locales.COMMUNITY_EXTENSIONS}
           </Text>
           {rows(extensions)}
         </View>
@@ -103,24 +103,30 @@ function SourceLinks() {
           style={styles.sourceRow}
           onPress={() => ctx.ui.navigate('plugins')}
         >
-          <Text style={styles.sourceTitle}>插件管理</Text>
-          <Text style={styles.arrow}>›</Text>
+          <Text style={styles.sourceTitle}>{locales.MANAGE_PLUGINS}</Text>
+          <Text style={styles.arrow} importantForAccessibility="no">
+            ›
+          </Text>
         </Pressable>
         <Pressable
           accessibilityRole="button"
           style={styles.sourceRow}
           onPress={() => stopTimer.open()}
         >
-          <Text style={styles.sourceTitle}>睡眠定时</Text>
-          <Text style={styles.arrow}>›</Text>
+          <Text style={styles.sourceTitle}>{locales.SLEEP_TIMER}</Text>
+          <Text style={styles.arrow} importantForAccessibility="no">
+            ›
+          </Text>
         </Pressable>
         <Pressable
           accessibilityRole="button"
           style={styles.sourceRow}
           onPress={() => ctx.rewindUi.navigate('Settings')}
         >
-          <Text style={styles.sourceTitle}>设置</Text>
-          <Text style={styles.arrow}>›</Text>
+          <Text style={styles.sourceTitle}>{locales.SETTING}</Text>
+          <Text style={styles.arrow} importantForAccessibility="no">
+            ›
+          </Text>
         </Pressable>
       </View>
     </ScrollView>

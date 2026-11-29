@@ -3,7 +3,7 @@ import * as reactNativeSpringScrollview from '../../../shared/rewind-ui/componen
 import * as components from '../../../shared/rewind-ui/components/index';
 import locales from '../../../shared/rewind-ui/locales/index';
 import audioPlayer from '../../../shared/rewind-ui/native/audioPlayer';
-import languageModule from '../../../shared/rewind-ui/native/language';
+import languageModule, {languageNames} from '../../../shared/rewind-ui/native/language';
 import type {ScreenProps} from '../../../shared/rewind-ui/navigation/types';
 import {toast} from '../../../shared/rewind-ui/native/toast';
 import {errorMessage} from '../../../shared/rewind-ui/utils/types';
@@ -20,7 +20,7 @@ class FeaturePage extends React.PureComponent<ScreenProps<'FeaturePage'>> {
     const t = [
       {
         title: locales.LANGUAGE,
-        subtitle: languageModule.language,
+        subtitle: languageNames[languageModule.language],
         onPress: () => this.props.navigation.navigate('LanguagePage'),
       },
       {

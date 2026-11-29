@@ -236,7 +236,7 @@ class HeaderBar extends React.PureComponent<
             onPress: goBack,
             name: backIcon?.name || icons.ARROW_LEFT,
             color: iconColor,
-            accessibilityLabel: '返回',
+            accessibilityLabel: locales.GO_BACK,
           })}
           {this.titleOrTextInput()}
         </ReactNative.View>

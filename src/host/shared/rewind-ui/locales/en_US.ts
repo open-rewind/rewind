@@ -1,5 +1,12 @@
 import type {Locale} from './zh_CN';
 export default {
+  GO_BACK: 'Back',
+  MUSIC_LIBRARY: 'Library',
+  SOURCES: 'Sources',
+  COMMUNITY_EXTENSIONS: 'Community extensions',
+  NO_SOURCES: 'No sources available',
+  MANAGE_PLUGINS: 'Manage plugins',
+  SLEEP_TIMER: 'Sleep timer',
   SWITCH_LOGIN_ACCOUNT: 'Switch account',
   CONFIRM_SWITCH_LOGIN_ACCOUNT: 'Sign out and switch accounts?',
   HOME_PLAYLISTS: 'Home playlists',
