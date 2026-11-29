@@ -1,7 +1,6 @@
 import React from 'react';
 import {StyleSheet, TouchableNativeFeedback, View} from 'react-native';
 import debounce from 'lodash/debounce';
-import FadingEdge from '../../shared/rewind-ui/components/FadingEdge';
 import {SpringScrollView} from '../../shared/rewind-ui/components/Scrolling';
 import {Icon} from '../../shared/rewind-ui/components';
 import Text from '../../shared/rewind-ui/components/Text';
@@ -148,32 +147,44 @@ export default class SearchSuggestions extends React.PureComponent<SuggestionPro
     const isHistory = section === SECTION_KEYS.history;
     const header = (
       <View style={styles.header}>
-        <Text style={[styles.text, styles.sectionHeader]}>{SECTION_NAMES[section]}</Text>
-        {isHistory && <Icon name={icons.WINDOW_CLOSE} color="#eee" size={20} />}
+        <Text accessibilityRole="header" style={[styles.text, styles.sectionHeader]}>
+          {SECTION_NAMES[section]}
+        </Text>
+        {isHistory && (
+          <TouchableNativeFeedback
+            onPress={this.clearHistory}
+            accessibilityRole="button"
+            accessibilityLabel="清空搜索历史"
+          >
+            <View style={styles.clear}>
+              <Icon name={icons.WINDOW_CLOSE} color="#ddd" size={18} />
+            </View>
+          </TouchableNativeFeedback>
+        )}
       </View>
     );
     return (
       <React.Fragment key={section}>
-        {isHistory ? (
-          <TouchableNativeFeedback onPress={this.clearHistory} accessibilityLabel="清空搜索历史">
-            {header}
-          </TouchableNativeFeedback>
-        ) : (
-          header
-        )}
+        {header}
         {items.map((item, index) => {
           const {name, transName, subName} = this.formatSuggestion(item, section);
           return (
             <TouchableNativeFeedback
               key={index}
+              accessibilityRole="button"
               onPress={() => this.props.onSuggest(item, section)}
             >
               <View style={styles.row}>
-                <Text style={[styles.text, styles.name]}>
+                <Icon name={isHistory ? 'history' : icons.MAGNIFY} color="#b8c2b9" size={17} />
+                <Text style={[styles.text, styles.name]} numberOfLines={2}>
                   {name}
                   {transName ? '(' + transName + ')' : ''}
                 </Text>
-                {!!subName && <Text style={[styles.text, styles.fadeText]}>{subName}</Text>}
+                {!!subName && (
+                  <Text style={[styles.text, styles.fadeText]} numberOfLines={1}>
+                    {subName}
+                  </Text>
+                )}
               </View>
             </TouchableNativeFeedback>
           );
@@ -186,16 +197,14 @@ export default class SearchSuggestions extends React.PureComponent<SuggestionPro
     if (!this.props.focusing) return null;
     return (
       <View style={styles.container}>
-        <FadingEdge top={50}>
-          <SpringScrollView contentStyle={{paddingTop: 20}}>
-            {this.state.error && (
-              <Text selectable style={styles.text}>
-                {this.state.error.message}
-              </Text>
-            )}
-            {SECTIONS.map(this.renderSection)}
-          </SpringScrollView>
-        </FadingEdge>
+        <SpringScrollView keyboardShouldPersistTaps="handled" contentStyle={{paddingTop: 4}}>
+          {this.state.error && (
+            <Text selectable style={styles.text}>
+              {this.state.error.message}
+            </Text>
+          )}
+          {SECTIONS.map(this.renderSection)}
+        </SpringScrollView>
       </View>
     );
   }
@@ -208,10 +217,16 @@ const styles = StyleSheet.create({
     width: '100%',
     paddingHorizontal: 20,
   },
-  text: {fontSize: 14, padding: 5},
-  sectionHeader: {borderRadius: 5, fontSize: 16, fontWeight: 'bold'},
-  header: {flexDirection: 'row', alignItems: 'center'},
-  row: {marginLeft: 10, flexDirection: 'row'},
-  name: {fontSize: 16},
-  fadeText: {opacity: 0.6},
+  text: {fontSize: 14},
+  sectionHeader: {fontSize: 16, fontWeight: '700'},
+  header: {
+    minHeight: 46,
+    alignItems: 'center',
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+  },
+  clear: {width: 48, height: 48, alignItems: 'center', justifyContent: 'center'},
+  row: {minHeight: 48, flexDirection: 'row', alignItems: 'center', gap: 12, paddingRight: 8},
+  name: {fontSize: 16, flexShrink: 1, paddingVertical: 6},
+  fadeText: {opacity: 0.7, flexShrink: 1},
 });

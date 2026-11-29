@@ -23,7 +23,7 @@ export default function App({ctx}: {ctx: Context}) {
   const [ready, setReady] = useState(false);
   const [failure, setFailure] = useState<string>();
   const [attempt, setAttempt] = useState(0);
-  const [tab, setTab] = useState<HomeTab>('library');
+  const [tab, setTab] = useState<HomeTab>('search');
   const [isHome, setIsHome] = useState(true);
   const [keyboardVisible, setKeyboardVisible] = useState(false);
   useEffect(() => {

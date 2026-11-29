@@ -12,6 +12,28 @@ interface RequestGroup {
   request?: AbortController;
 }
 
+export function rankSearchMatches(query: string, groups: readonly SearchGroup[]) {
+  const normalized = (value: string) => value.normalize('NFKC').trim().toLowerCase();
+  const keyword = normalized(query).replace(/\s+/g, ' ');
+  const score = (track: Track) => {
+    const title = normalized(track.title);
+    const artists = track.artists.map(normalized);
+    if (
+      artists.some((artist) => keyword === `${title} ${artist}` || keyword === `${artist} ${title}`)
+    )
+      return 4;
+    if (title === keyword) return 3;
+    if (artists.includes(keyword)) return 2;
+    return title.startsWith(keyword) ? 1 : 0;
+  };
+  return groups
+    .flatMap(({tracks}) => tracks.map((track) => ({track, score: score(track)})))
+    .filter((result) => result.score > 0)
+    .sort((left, right) => right.score - left.score)
+    .slice(0, 5)
+    .map(({track}) => track);
+}
+
 /** 各音源独立分页；撤回音源、改词或关闭页面后丢弃晚到结果。 */
 export class AggregateSearch {
   private query = '';

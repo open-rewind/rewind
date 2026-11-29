@@ -1,6 +1,6 @@
 // Copyright 2026 Sanjeever
 // SPDX-License-Identifier: GPL-3.0-only
-import React, {useState, useSyncExternalStore} from 'react';
+import React, {useSyncExternalStore} from 'react';
 import {Keyboard, Pressable, ScrollView, StyleSheet, Text, View} from 'react-native';
 import {SafeAreaView} from 'react-native-safe-area-context';
 import {PluginView, type PageEntry} from '@openrewind/core';
@@ -8,10 +8,11 @@ import SearchPage from '../../../search/SearchPage';
 import {getContext} from '../../../shared/rewind-ui/runtime';
 import {Icon} from '../../../shared/rewind-ui/components';
 import stopTimer from '../../../shared/rewind-ui/utils/stopTimer';
+import {palette} from '../../../shared/rewind-ui/theme/constants';
 
 const tabs = [
-  {id: 'library', title: '音乐库', icon: 'playlist-music'},
   {id: 'search', title: '搜索', icon: 'magnify'},
+  {id: 'library', title: '音乐库', icon: 'playlist-music'},
   {id: 'sources', title: '音源', icon: 'music-circle-outline'},
 ] as const;
 export type HomeTab = (typeof tabs)[number]['id'];
@@ -36,7 +37,11 @@ export function HomeTabBar({current, onChange}: {current: HomeTab; onChange(tab:
               pressed && styles.pressed,
             ]}
           >
-            <Icon name={icon} size={21} color={current === id ? '#c8e5c8' : '#b6beb2'} />
+            <Icon
+              name={icon}
+              size={21}
+              color={current === id ? palette.accent : palette.secondaryText}
+            />
             <Text style={[styles.tabLabel, current === id && styles.activeLabel]}>{title}</Text>
           </Pressable>
         ))}
@@ -60,6 +65,7 @@ function SourceLinks() {
   );
   const withPage = new Set(sources.map(({ctx: owner}) => owner.pluginId));
   const withoutPage = providers.filter(({id}) => !withPage.has(id));
+  const names = new Map(providers.map(({id, name}) => [id, name]));
   const rows = (pages: readonly PageEntry[]) =>
     pages.map(({id, title}) => (
       <Pressable
@@ -76,7 +82,7 @@ function SourceLinks() {
     ));
   return (
     <ScrollView contentContainerStyle={styles.sources}>
-      {rows(sources)}
+      {rows(sources.map((page) => ({...page, title: names.get(page.ctx.pluginId) ?? page.title})))}
       {withoutPage.map(({id, name}) => (
         <View key={id} style={styles.sourceRow}>
           <Text style={styles.sourceTitle}>{name}</Text>
@@ -123,8 +129,6 @@ function SourceLinks() {
 
 export default function Home({tab}: {tab: HomeTab}) {
   const ctx = getContext();
-  const [visitedSearch, setVisitedSearch] = useState(false);
-  if (tab === 'search' && !visitedSearch) setVisitedSearch(true);
   useSyncExternalStore(
     (listener) => ctx.ui.subscribe(listener),
     () => ctx.ui.getRevision(),
@@ -141,24 +145,22 @@ export default function Home({tab}: {tab: HomeTab}) {
           <PluginView key={entry.id} entry={entry} />
         ))}
       </View>
-      {visitedSearch && (
-        <View style={tab === 'search' ? styles.area : styles.hidden}>
-          <SearchPage
-            embedded
-            navigation={{navigate: ctx.rewindUi.navigate, goBack: () => void ctx.ui.back()}}
-            route={{key: 'search', name: 'SearchPage', params: undefined}}
-          />
-        </View>
-      )}
+      <View style={tab === 'search' ? styles.area : styles.hidden}>
+        <SearchPage
+          embedded
+          navigation={{navigate: ctx.rewindUi.navigate, goBack: () => void ctx.ui.back()}}
+          route={{key: 'search', name: 'SearchPage', params: undefined}}
+        />
+      </View>
       {tab === 'sources' && <SourceLinks />}
     </SafeAreaView>
   );
 }
 
 const styles = StyleSheet.create({
-  surface: {flex: 1, backgroundColor: '#141615'},
+  surface: {flex: 1, backgroundColor: palette.background},
   heading: {paddingHorizontal: 20, paddingTop: 12, paddingBottom: 10},
-  title: {fontSize: 26, color: '#f4f3ee', fontWeight: '700'},
+  title: {fontSize: 30, color: palette.text, fontWeight: '700'},
   area: {flex: 1},
   hidden: {display: 'none'},
   sources: {paddingHorizontal: 20, paddingBottom: 16},
@@ -169,16 +171,16 @@ const styles = StyleSheet.create({
     gap: 8,
     alignItems: 'center',
     borderBottomWidth: StyleSheet.hairlineWidth,
-    borderBottomColor: '#363c36',
+    borderBottomColor: palette.border,
   },
-  sourceTitle: {flex: 1, fontSize: 16, color: '#f4f3ee'},
-  arrow: {fontSize: 22, color: '#b6beb2', marginRight: 4},
+  sourceTitle: {flex: 1, fontSize: 16, color: palette.text},
+  arrow: {fontSize: 22, color: palette.secondaryText, marginRight: 4},
   section: {marginTop: 20},
-  secondary: {color: '#b6beb2', paddingVertical: 8},
+  secondary: {color: palette.secondaryText, paddingVertical: 8},
   tabArea: {
-    backgroundColor: '#20251f',
+    backgroundColor: palette.surface,
     borderTopWidth: StyleSheet.hairlineWidth,
-    borderTopColor: '#3b443a',
+    borderTopColor: palette.border,
   },
   tabs: {flexDirection: 'row', padding: 4, gap: 4},
   tab: {
@@ -190,8 +192,8 @@ const styles = StyleSheet.create({
     padding: 4,
     gap: 3,
   },
-  tabLabel: {color: '#b6beb2', fontSize: 12},
-  activeLabel: {color: '#c8e5c8', fontWeight: '700'},
-  selected: {backgroundColor: '#364a37'},
+  tabLabel: {color: palette.secondaryText, fontSize: 12},
+  activeLabel: {color: palette.accent, fontWeight: '700'},
+  selected: {backgroundColor: palette.elevated},
   pressed: {opacity: 0.75},
 });

@@ -48,7 +48,7 @@
 
 宿主为每次页面导航创建独立实例键并保留参数。原生返回操作通过 `syncStack()` 同步当前栈的前缀，过期事件无法恢复已撤回的实例。撤回页面注册会清除其全部栈实例，并等待前后台组件卸载。[页面栈回归](../src/runtime/navigation.test.tsx)
 
-宿主持有 React Navigation 容器。底栏提供音乐库、搜索和音源。官方音源的专属功能从各自音源页进入，社区插件使用固定入口展示独立页面。原生导航栈按实例键同步撤回页面。[主界面](../src/host/rewind/src/screens/Home.tsx) · [导航适配](../src/host/rewind/src/navigation/PluginPages.tsx)
+宿主持有 React Navigation 容器。启动后进入搜索，底栏可切换音乐库和音源。官方音源的专属功能从各自音源页进入，社区插件使用固定入口展示独立页面。原生导航栈按实例键同步撤回页面。[主界面](../src/host/rewind/src/screens/Home.tsx) · [导航适配](../src/host/rewind/src/navigation/PluginPages.tsx)
 
 应用布局、底部播放器和插件管理由宿主提供。启动或渲染失败时，恢复界面提供启停、安装与恢复预装插件的操作。[应用布局](../src/host/rewind/src/App.tsx) · [恢复入口](../src/runtime/Root.tsx)
 
@@ -96,7 +96,7 @@
 
 宿主匹配服务提供在线歌词匹配、平台歌单的本地曲目标记，以及缺少下载地址时的备用来源查询。[匹配服务](../src/host/cross-source/index.ts)
 
-默认搜索选择「全部」，一次查询所有已启用音源的歌曲，按来源分组展示。各来源独立维护加载、错误与分页游标，单个来源失败不抹除其它结果；同名歌曲保持各自来源身份。切换来源、提交新关键词或页面退出后，旧请求不能覆盖当前结果。分页沿用来源返回的游标，不能根据已显示条数猜测页码。选择网易云或 QQ 音乐时，还可使用各自的歌手、专辑、歌单和 MV 搜索。列表播放与加入队列调用同一队列和播放服务。[搜索入口](../src/host/search/SearchPage.tsx) · [聚合请求](../src/host/search/results/AggregateSearch.ts) · [音源回归](../src/runtime/sources.test.ts)
+默认搜索选择「全部」，一次查询所有已启用音源的歌曲。跨来源的匹配结果优先展示，其余按来源分组。同名歌曲保持各自来源身份。各来源独立维护加载、错误与分页游标，单个来源失败不抹除其它结果。切换来源、提交新关键词或页面退出后，旧请求不能覆盖当前结果。分页沿用来源返回的游标，不能根据已显示条数猜测页码。选择网易云或 QQ 音乐时，还可使用各自的歌手、专辑、歌单和 MV 搜索。列表播放与加入队列调用同一队列和播放服务。[搜索入口](../src/host/search/SearchPage.tsx) · [聚合请求](../src/host/search/results/AggregateSearch.ts) · [音源回归](../src/runtime/sources.test.ts)
 
 ## 安装与数据保护
 

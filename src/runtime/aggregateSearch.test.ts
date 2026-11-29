@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 import {expect, jest, test} from '@jest/globals';
 import type {MusicSource, Track} from '@openrewind/music';
-import {AggregateSearch} from '../host/search/results/AggregateSearch';
+import {AggregateSearch, rankSearchMatches} from '../host/search/results/AggregateSearch';
 
 const tick = () => new Promise((resolve) => setTimeout(resolve, 0));
 const track = (sourceId: string, trackId = '1'): Track => ({
@@ -20,6 +20,19 @@ function deferred<T>() {
   });
   return {promise, resolve};
 }
+
+test('聚合搜索优先展示精确标题与歌手，并保留各来源的同名曲目', () => {
+  const a = {...track('a'), title: 'YOUNG', artists: ['蔡徐坤']};
+  const b = {...track('b'), title: 'Young', artists: ['另一位歌手']};
+  const prefix = {...track('b', '2'), title: 'Young And Beautiful'};
+  const groups = [
+    {source: source('b', async () => ({tracks: [prefix, b]})), tracks: [prefix, b], loading: false},
+    {source: source('a', async () => ({tracks: [a]})), tracks: [a], loading: false},
+  ];
+  expect(rankSearchMatches('ＹＯＵＮＧ', groups)).toEqual([b, a, prefix]);
+  expect(rankSearchMatches('蔡徐坤 YOUNG', groups)).toEqual([a]);
+  expect(rankSearchMatches('蔡徐坤', groups)).toEqual([a]);
+});
 
 test('一个音源失败不阻挡其他音源，按音源独立游标分页和重试', async () => {
   const search = new AggregateSearch();

@@ -1,18 +1,12 @@
-import React, {useMemo, useState, useSyncExternalStore} from 'react';
-import {Keyboard, ScrollView, StyleSheet, View} from 'react-native';
+import React, {useMemo, useRef, useState, useSyncExternalStore} from 'react';
+import {Keyboard, Pressable, ScrollView, StyleSheet, Text, TextInput, View} from 'react-native';
 import {SafeAreaView} from 'react-native-safe-area-context';
 import {TabBar, TabView} from 'react-native-tab-view';
 import {PluginView} from '@openrewind/core';
-import {
-  Background,
-  Icon,
-  Input,
-  TextButton,
-  TouchableBorderless,
-} from '../shared/rewind-ui/components';
+import {Icon} from '../shared/rewind-ui/components';
 import {toast} from '../shared/rewind-ui/native/toast';
 import {getContext} from '../shared/rewind-ui/runtime';
-import {COLORS} from '../shared/rewind-ui/theme/constants';
+import {palette} from '../shared/rewind-ui/theme/constants';
 import icons from '../shared/rewind-ui/theme/icons';
 import AggregateSearchResults from './results/AggregateSearchResults';
 import SearchSuggestions from './results/SearchSuggestions';
@@ -55,14 +49,23 @@ export default function SearchPage({
     ...panels.map(({id, title}) => ({key: id, title})),
   ];
   const [text, setText] = useState(route.params?.text ?? '');
+  const latestText = useRef(text);
+  const input = useRef<React.ComponentRef<typeof TextInput>>(null);
   const [query, setQuery] = useState('');
   const [focusing, setFocusing] = useState(true);
   const [index, setIndex] = useState(0);
   const [historyVersion, setHistoryVersion] = useState(0);
-  const submit = (value = text) => {
-    const trimmed = value.trim();
-    if (!trimmed) return;
+  const updateText = (value: string) => {
+    latestText.current = value;
     setText(value);
+  };
+  const submit = (value = latestText.current) => {
+    const trimmed = value.trim();
+    if (!trimmed) {
+      input.current?.focus();
+      return;
+    }
+    updateText(trimmed);
     setQuery(trimmed);
     setFocusing(false);
     Keyboard.dismiss();
@@ -70,54 +73,85 @@ export default function SearchPage({
       .then(() => setHistoryVersion((version) => version + 1))
       .catch((error) => toast('保存搜索历史失败：' + errorMessage(error)));
   };
+  const clear = () => {
+    updateText('');
+    setQuery('');
+    setFocusing(true);
+    input.current?.focus();
+  };
+  const results = () => <AggregateSearchResults key={query} query={query} sources={sources} />;
   return (
     <SafeAreaView edges={embedded ? [] : ['top']} style={styles.container}>
-      <Background />
       <View style={styles.toolbar}>
         {!embedded && (
-          <TouchableBorderless
+          <Pressable
+            accessibilityRole="button"
             accessibilityLabel="返回"
             onPress={() => navigation.goBack()}
             style={styles.button}
           >
-            <Icon name={icons.ARROW_LEFT} />
-          </TouchableBorderless>
+            <Icon name={icons.ARROW_LEFT} color={palette.text} />
+          </Pressable>
         )}
-        <Input
-          autoFocus={!embedded}
-          accessibilityLabel="搜索音乐"
-          value={text}
-          style={styles.input}
-          placeholder="搜索歌曲、歌手、专辑"
-          returnKeyType="search"
-          onChangeText={setText}
-          onSubmitEditing={() => submit()}
-          onFocus={() => setFocusing(true)}
-        />
-        <TouchableBorderless
-          accessibilityLabel="搜索"
-          onPress={() => submit()}
-          style={styles.button}
-        >
-          <Icon name={icons.MAGNIFY} size={22} />
-        </TouchableBorderless>
+        <View style={styles.field}>
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="提交搜索"
+            onPress={() => submit()}
+            style={styles.button}
+          >
+            <Icon name={icons.MAGNIFY} size={22} color={palette.secondaryText} />
+          </Pressable>
+          <TextInput
+            ref={input}
+            autoFocus={!embedded}
+            autoCorrect={false}
+            accessibilityLabel="搜索音乐"
+            value={text}
+            style={styles.input}
+            placeholder="歌曲、歌手、专辑"
+            placeholderTextColor={palette.secondaryText}
+            selectionColor={palette.accent}
+            returnKeyType="search"
+            underlineColorAndroid="transparent"
+            onChangeText={updateText}
+            onSubmitEditing={({nativeEvent}) => submit(nativeEvent.text)}
+            onFocus={() => setFocusing(true)}
+          />
+          {!!text && (
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel="清空关键词"
+              onPress={clear}
+              style={styles.button}
+            >
+              <Icon name={icons.WINDOW_CLOSE} size={20} color={palette.secondaryText} />
+            </Pressable>
+          )}
+        </View>
       </View>
       <View>
         <ScrollView
           horizontal
+          keyboardShouldPersistTaps="handled"
           showsHorizontalScrollIndicator={false}
           contentContainerStyle={styles.sources}
         >
           {[{id: 'all', name: '全部'}, ...available].map((source) => (
-            <TextButton
+            <Pressable
               key={source.id}
-              text={source.name}
+              accessibilityRole="tab"
+              accessibilityState={{selected: selected === source.id}}
               onPress={() => {
                 setSelection(source.id);
                 setIndex(0);
               }}
-              style={[styles.source, selected === source.id && styles.selected]}
-            />
+              style={styles.source}
+            >
+              <Text style={[styles.sourceLabel, selected === source.id && styles.selected]}>
+                {source.name}
+              </Text>
+            </Pressable>
           ))}
         </ScrollView>
       </View>
@@ -152,8 +186,7 @@ export default function SearchPage({
               <TabBar {...props} style={styles.tabBar} indicatorStyle={styles.indicator} />
             )}
             renderScene={({route: scene}) => {
-              if (scene.key === 'songs')
-                return <AggregateSearchResults query={query} sources={sources} />;
+              if (scene.key === 'songs') return results();
               const entry = panels.find(({id}) => id === scene.key);
               return entry ? (
                 <PluginView entry={entry} params={{query, activeIndex: index}} />
@@ -161,25 +194,40 @@ export default function SearchPage({
             }}
           />
         ) : (
-          <AggregateSearchResults query={query} sources={sources} />
+          results()
         ))
       )}
     </SafeAreaView>
   );
 }
 const styles = StyleSheet.create({
-  container: {flex: 1},
-  toolbar: {flexDirection: 'row', alignItems: 'center', paddingHorizontal: 8},
-  button: {width: 44, height: 48, alignItems: 'center', justifyContent: 'center'},
-  input: {flex: 1, fontSize: 16},
-  sources: {paddingHorizontal: 12, gap: 4},
-  source: {
-    paddingHorizontal: 12,
-    paddingVertical: 8,
-    borderBottomWidth: 2,
-    borderColor: 'transparent',
+  container: {flex: 1, backgroundColor: palette.background},
+  toolbar: {flexDirection: 'row', alignItems: 'center', paddingHorizontal: 20, paddingTop: 4},
+  field: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: palette.surface,
+    borderRadius: 14,
   },
-  selected: {borderColor: COLORS.secondary},
+  button: {width: 48, height: 48, alignItems: 'center', justifyContent: 'center'},
+  input: {flex: 1, minHeight: 48, paddingVertical: 8, color: palette.text, fontSize: 16},
+  sources: {paddingHorizontal: 20, gap: 6, paddingVertical: 4},
+  source: {
+    minHeight: 48,
+    justifyContent: 'center',
+  },
+  sourceLabel: {
+    fontSize: 13,
+    fontWeight: '600',
+    color: palette.secondaryText,
+    borderRadius: 20,
+    overflow: 'hidden',
+    backgroundColor: palette.surface,
+    paddingHorizontal: 12,
+    paddingVertical: 6,
+  },
+  selected: {color: palette.onAccent, backgroundColor: palette.accent},
   tabBar: {backgroundColor: 'transparent', elevation: 0},
-  indicator: {backgroundColor: COLORS.secondary},
+  indicator: {backgroundColor: palette.accent},
 });
