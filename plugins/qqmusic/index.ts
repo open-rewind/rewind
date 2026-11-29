@@ -61,7 +61,7 @@ export function apply(ctx: Context, config: Config) {
         trackId,
         config.highQuality,
       );
-      return {kind: 'media.uri', payload: {uri: uri.replace(/^http:/, 'https:')}};
+      return {kind: 'media.uri', payload: {uri}};
     },
   });
   ctx.inject(['ui', 'rewindUi', 'catalogAccounts'], async (owner) => {

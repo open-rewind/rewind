@@ -429,7 +429,10 @@ test('QQ 播放在插件账号作用域内携带音乐授权，退出清除平�
     qq({track_info: {mid: 'track-mid', type: 0, file: {media_mid: 'media-mid'}}}),
   );
   fetch.mockResolvedValueOnce(
-    qq({sip: ['https://audio.example/'], midurlinfo: [{result: 0, purl: 'authorized.mp3'}]}),
+    qq({
+      sip: ['http://192.0.2.7/', 'http://audio.example/', 'https://audio.example/'],
+      midurlinfo: [{result: 0, purl: 'authorized.mp3'}],
+    }),
   );
   expect(await source.resolve('track-mid', {signal: signal()})).toEqual({
     kind: 'media.uri',
@@ -456,6 +459,22 @@ test('QQ 播放在插件账号作用域内携带音乐授权，退出清除平�
     'https://y.qq.com',
     'https://u.y.qq.com',
   ]);
+});
+
+test('QQ 调度仅返回 HTTP 时沿用平台地址的协议与授权参数', async () => {
+  const fetch = jest.spyOn(globalThis, 'fetch');
+  const ctx = await runtime();
+  await ctx.use(qqmusic, {highQuality: false}).await();
+  const source = ctx.sources.get(qqmusic.manifest.id)!;
+  fetch.mockResolvedValueOnce(
+    qq({track_info: {mid: 'track-mid', type: 0, file: {media_mid: 'media-mid'}}}),
+  );
+  fetch.mockResolvedValueOnce(qq({midurlinfo: [{result: 0, purl: 'authorized.mp3?vkey=test'}]}));
+  fetch.mockResolvedValueOnce(qq({sip: ['http://192.0.2.7/', 'http://cdn.example/']}));
+  expect(await source.resolve('track-mid', {signal: signal()})).toEqual({
+    kind: 'media.uri',
+    payload: {uri: 'http://cdn.example/authorized.mp3?vkey=test'},
+  });
 });
 
 test('QQ 切换账号取消旧账号目录请求，新账号仍可发起独立请求', async () => {

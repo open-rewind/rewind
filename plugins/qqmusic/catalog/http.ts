@@ -8,6 +8,12 @@ import type {RequestScope} from '../../../src/host/shared/requests';
 import type {CatalogTrackFields as TrackFields} from '@openrewind/music';
 const envelope = response({});
 
+function selectCdn(hosts: readonly string[] = []) {
+  const addresses = hosts.filter((value) => /^https?:\/\/[^/]/.test(value));
+  const named = addresses.filter((value) => /^[\w.-]*[a-z][\w.-]*$/i.test(new URL(value).hostname));
+  return named.find((value) => value.startsWith('https:')) ?? named[0] ?? addresses[0];
+}
+
 export function createQQHttp(
   scope: RequestScope,
   sessions: QQSessionStore,
@@ -156,7 +162,7 @@ export function createQQHttp(
           throw new Error('QQ 音乐 CDN 调度失败：业务码 ' + cdn.req_0?.code);
         hosts = cdn.req_0.data?.sip;
       }
-      const host = hosts?.find((value) => /^https?:\/\//.test(value));
+      const host = selectCdn(hosts);
       if (!host) throw new Error('QQ 音乐音源响应缺少 CDN 地址');
       return new URL(item.purl, host).href;
     }, external);
