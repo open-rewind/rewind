@@ -13,6 +13,8 @@ interface Props<T> extends Omit<FlatListProps<T>, 'data' | 'renderItem' | 'keyEx
 
 export default class LyricList<T> extends React.Component<Props<T>, {revision: number}> {
   list: FlatList<T> | null = null;
+  private target?: {index: number; animated: boolean};
+  private estimatedThrough = -1;
   state = {revision: 0};
   listener = {
     onPush: () => this.update(),
@@ -31,20 +33,40 @@ export default class LyricList<T> extends React.Component<Props<T>, {revision: n
     if (previous.dataSource !== this.props.dataSource) {
       previous.dataSource._removeListener(this.listener);
       this.props.dataSource._addListener(this.listener);
+      this.target = undefined;
     }
   }
   componentWillUnmount() {
     this.props.dataSource._removeListener(this.listener);
   }
-  scrollToIndex = ({
+  scrollToIndex = ({index, animated = true}: {index: number; animated?: boolean}) => {
+    this.target = {index, animated};
+    this.estimatedThrough = -1;
+    this.scrollToTarget();
+  };
+  private scrollToTarget = () => {
+    if (!this.list || !this.target) return;
+    const target = this.target;
+    this.target = undefined;
+    this.list.scrollToIndex({...target, viewPosition: 0.5});
+  };
+  private onUnmeasuredIndex: NonNullable<FlatListProps<T>['onScrollToIndexFailed']> = ({
     index,
-    animated = true,
-  }: {
-    index: number;
-    animated?: boolean;
-    velocity?: number;
-  }) => this.list!.scrollToIndex({index, animated, viewPosition: 0.5});
+    averageItemLength,
+    highestMeasuredFrameIndex,
+  }) => {
+    this.target = {index, animated: false};
+    if (averageItemLength > 0 && highestMeasuredFrameIndex !== this.estimatedThrough) {
+      this.estimatedThrough = highestMeasuredFrameIndex;
+      this.list?.scrollToOffset({offset: index * averageItemLength, animated: false});
+    }
+  };
+  private onContentSizeChange = (width: number, height: number) => {
+    this.scrollToTarget();
+    this.props.onContentSizeChange?.(width, height);
+  };
   onViewableItemsChanged = ({viewableItems}: ViewabilityEvent<T>) => {
+    this.scrollToTarget();
     const firstIndex = viewableItems[0]?.index;
     const lastIndex = viewableItems[viewableItems.length - 1]?.index;
     if (firstIndex != null && lastIndex != null)
@@ -75,9 +97,8 @@ export default class LyricList<T> extends React.Component<Props<T>, {revision: n
         keyExtractor={(item, index) => dataSource.getKey(item, index)}
         showsVerticalScrollIndicator={showVerticalScrollBar}
         onViewableItemsChanged={this.onViewableItemsChanged}
-        onScrollToIndexFailed={({index, averageItemLength}) =>
-          this.list!.scrollToOffset({offset: index * averageItemLength, animated: false})
-        }
+        onContentSizeChange={this.onContentSizeChange}
+        onScrollToIndexFailed={this.onUnmeasuredIndex}
       />
     );
   }

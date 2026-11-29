@@ -192,7 +192,8 @@ export default class PlayerController extends React.PureComponent<PlayerProps, P
     const playbackError = failed
       ? playback.error === 'Source error'
         ? '音频加载失败'
-        : playback.error || '播放失败'
+        : playback.error?.replace(/Network Error|Network request failed/g, '网络连接失败') ||
+          '播放失败'
       : undefined;
     const indices = new Map(queue.entries.map(({entryId}, index) => [entryId, index]));
     this.setState((state) => ({

@@ -3,7 +3,6 @@ import * as React from 'react';
 import * as ReactNative from 'react-native';
 import LyricDataSource from './LyricDataSource';
 import VirtualLyricList from './VirtualLyricList';
-import * as constants from '../../shared/rewind-ui/theme/constants';
 import type {LyricRow} from '../../shared/rewind-ui/utils/parseLyric';
 import type {PlayState} from '../../shared/rewind-ui/player/types';
 export interface LyricLineProps {
@@ -22,44 +21,21 @@ export interface LyricLineProps {
   showTool: boolean;
   lrcText?: string | null;
 }
-const lyric_1 = 'Nothing is true';
-const trans = '万物皆虚';
 class LyricLine extends React.PureComponent<LyricLineProps, {index: number | null}> {
   _list: VirtualLyricList<LyricRow> | null = null;
+  private dataSource?: LyricDataSource<LyricRow>;
   timer?: ReturnType<typeof setTimeout>;
-  visibleIndex?: number;
   dragged = false;
   state: {index: number | null} = {
     index: null,
   };
-  scroll = (e: LyricRow[], t: number) => {
-    const n = this.props.getIndex(e, t);
-    if (n !== this.state.index) {
-      if (this._list && n && this.dragged === false) {
-        const velocity = this.getVelocity(n);
-        this._list.scrollToIndex({
-          animated: true,
-          index: n,
-          velocity,
-        });
-      }
-      this.setState({
-        index: n,
-      });
-    }
-  };
-  scrollToCurrentLine = () => {
-    const props = this.props;
-    const {currentTime, lyric, getIndex} = props;
-    if (lyric && !(lyric.length < 2)) {
-      const i = getIndex(lyric, currentTime);
-      if (this._list && i) {
-        this._list.scrollToIndex({
-          animated: false,
-          index: i,
-        });
-      }
-    }
+  private locate = (force: boolean) => {
+    const {currentTime, lyric, getIndex, playState} = this.props;
+    const index = lyric?.length ? getIndex(lyric, currentTime) : null;
+    const changed = index !== this.state.index;
+    if (changed) this.setState({index});
+    if ((force || changed) && index !== null && !this.dragged)
+      this._list?.scrollToIndex({index, animated: !force && playState === 'playing'});
   };
   getTrans = (e: LyricRow) => {
     if (this.props.showTrans === false) {
@@ -77,20 +53,6 @@ class LyricLine extends React.PureComponent<LyricLineProps, {index: number | nul
     this.timer = setTimeout(() => {
       this.dragged = false;
     }, 2000);
-  };
-  onVisibleItemsChange = (e: {firstIndex: number; lastIndex: number}) => {
-    this.visibleIndex = ((e.firstIndex + e.lastIndex + 1) / 2) | 0;
-  };
-  getVelocity = (e: number) => {
-    if (!this.visibleIndex) {
-      return 1000;
-    }
-    const t = this.visibleIndex < e - 4;
-    const n = this.visibleIndex > e + 4;
-    if (t || n) {
-      return 100;
-    }
-    return 1000;
   };
   emptyComp = function () {
     return <ReactNative.View style={h.space} />;
@@ -120,40 +82,35 @@ class LyricLine extends React.PureComponent<LyricLineProps, {index: number | nul
       .replace(/\[.+\]/gi, '');
   };
   componentDidMount() {
-    this.scrollToCurrentLine();
+    this.locate(true);
   }
-  componentDidUpdate(e: LyricLineProps) {
-    const props = this.props;
-    const {currentTime, lyric} = props;
-    if (currentTime !== e.currentTime) {
-      if (!(!lyric || lyric.length < 2)) {
-        if (currentTime !== e.currentTime && lyric.length > 0) {
-          this.scroll(lyric, currentTime);
-        }
-      }
-    }
+  componentDidUpdate(previous: LyricLineProps) {
+    const lyricsChanged = previous.lyric !== this.props.lyric;
+    if (lyricsChanged) this.dragged = false;
+    if (lyricsChanged || previous.currentTime !== this.props.currentTime)
+      this.locate(lyricsChanged);
+  }
+  componentWillUnmount() {
+    if (this.timer) clearTimeout(this.timer);
   }
   render() {
     const lyric = this.props.lyric;
-    const dataSource =
-      lyric &&
-      new LyricDataSource(lyric, function (_e, t) {
-        return String(t);
-      });
+    if (lyric && this.dataSource?.data !== lyric)
+      this.dataSource = new LyricDataSource(lyric, (_, index) => String(index));
     return (
       <ReactNative.View style={[h.container, this.props.viewStyle]}>
         <ReactNative.View
           style={[ReactNative.StyleSheet.absoluteFill, h.overlay]}
           onTouchStart={this.props.onTap}
         />
-        {lyric && lyric.length > 0 && dataSource ? (
+        {lyric?.length && this.dataSource ? (
           <VirtualLyricList
             style={{
               flex: 1,
               width: '80%',
               height: '100%',
             }}
-            dataSource={dataSource}
+            dataSource={this.dataSource}
             renderItem={this._renderItem}
             ref={(t) => {
               this._list = t;
@@ -163,9 +120,8 @@ class LyricLine extends React.PureComponent<LyricLineProps, {index: number | nul
             isScrollOverMode={false}
             ListHeaderComponent={this.emptyComp}
             ListFooterComponent={this.emptyComp}
-            onTouchStart={this.scrollDragBegin}
+            onScrollBeginDrag={this.scrollDragBegin}
             onScrollEndDrag={this.scrollEndDrag}
-            onVisibleItemsChange={this.onVisibleItemsChange}
           />
         ) : (
           <ReactNative.View
@@ -174,12 +130,7 @@ class LyricLine extends React.PureComponent<LyricLineProps, {index: number | nul
               return this.props.onTap();
             }}
           >
-            {React.createElement(LyricLineScreen, {
-              fontSize: 16,
-              lyric: lyric_1,
-              trans,
-              highlight: true,
-            })}
+            <Text style={h.text}>暂无歌词</Text>
           </ReactNative.View>
         )}
       </ReactNative.View>
@@ -198,13 +149,18 @@ class LyricLineScreen extends React.PureComponent<LineProps> {
   render() {
     const {lyric = '', trans = '', highlight, onPress, style, fontSize} = this.props;
     return (
-      <ReactNative.TouchableOpacity onLongPress={onPress} activeOpacity={0.6}>
+      <ReactNative.TouchableOpacity
+        onLongPress={onPress}
+        activeOpacity={0.6}
+        accessibilityState={{selected: highlight}}
+      >
         <ReactNative.View style={[h.textCon, style]}>
           <Text
             style={[
               h.text,
               {
                 opacity: highlight ? 1 : 0.6,
+                fontWeight: highlight ? '600' : '400',
                 fontSize,
               },
               trans && {
@@ -234,7 +190,7 @@ class LyricLineScreen extends React.PureComponent<LineProps> {
 const h = ReactNative.StyleSheet.create({
   container: {
     height: '100%',
-    width: constants.DEVICE_WIDTH,
+    width: '100%',
     alignItems: 'center',
   },
   textCon: {
@@ -252,13 +208,12 @@ const h = ReactNative.StyleSheet.create({
   empty: {
     flex: 1,
     justifyContent: 'center',
-    width: constants.DEVICE_WIDTH,
+    width: '100%',
   },
   space: {
     height: 180,
   },
   overlay: {
-    top: constants.STATUS_BAR_HEIGHT + 50,
     backgroundColor: 'transparent',
   },
 });
