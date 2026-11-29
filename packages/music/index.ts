@@ -44,6 +44,7 @@ export interface Queue {
   restore(queue: QueueRestore): void;
   select(entryId: string): void;
   remove(entryId: string): void;
+  moveUpcoming(entryId: string, direction: 'earlier' | 'later'): void;
   next(): boolean;
   previous(): boolean;
 }

@@ -129,6 +129,31 @@ test('重复歌曲拥有独立队列项，删除和切换不按曲目标识混�
   await ctx.fiber.dispose();
 });
 
+test.each(['list', 'random'] as const)('重排 %s 队列保留当前项和重复曲目的身份', async (mode) => {
+  const {ctx} = await setup();
+  ctx.queue.restore({
+    tracks: [track('a'), track('a'), track('b'), track('c')],
+    index: 2,
+    mode,
+    order: [0, 1, 2, 3],
+  });
+  const {entries, currentId} = ctx.queue.snapshot();
+  const [first, second, current, next] = entries.map(({entryId}) => entryId);
+  ctx.queue.moveUpcoming(current, 'earlier');
+  ctx.queue.moveUpcoming(next, 'earlier');
+  ctx.queue.moveUpcoming(second, 'later');
+  expect(ctx.queue.snapshot().order).toEqual([first, second, current, next]);
+  ctx.queue.moveUpcoming(first, 'earlier');
+  expect(ctx.queue.snapshot().order).toEqual([next, second, current, first]);
+  expect(ctx.queue.snapshot().currentId).toBe(currentId);
+  expect(ctx.queue.snapshot().entries.map(({entryId}) => entryId)).toEqual(
+    mode === 'list' ? [next, second, current, first] : [first, second, current, next],
+  );
+  expect(ctx.queue.next()).toBe(true);
+  expect(ctx.queue.snapshot().currentId).toBe(first);
+  await ctx.fiber.dispose();
+});
+
 test('随机顺序中的下一首插入保留重复歌曲，恢复顺序不改变当前歌曲', async () => {
   const {ctx} = await setup();
   ctx.queue.restore({

@@ -164,6 +164,23 @@ class PlaybackQueue extends Service implements Queue {
     });
   }
 
+  moveUpcoming(entryId: string, direction: 'earlier' | 'later') {
+    const snapshot = this.snapshot();
+    const {currentId, entries, mode, order} = snapshot;
+    const from = order.indexOf(entryId);
+    if (from < 0 || !currentId || entryId === currentId) return;
+    const target = (from + (direction === 'earlier' ? -1 : 1) + order.length) % order.length;
+    if (order[target] === currentId) return;
+    const reordered = [...order];
+    [reordered[from], reordered[target]] = [reordered[target], reordered[from]];
+    if (mode === 'random') {
+      this.commit({...snapshot, order: reordered});
+    } else {
+      const byId = new Map(entries.map((entry) => [entry.entryId, entry]));
+      this.commit({...snapshot, entries: reordered.map((id) => byId.get(id)!), order: reordered});
+    }
+  }
+
   private step(direction: number) {
     const {order, currentId} = this.snapshot();
     const index = order.indexOf(currentId ?? '');

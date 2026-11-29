@@ -3,7 +3,11 @@ import {
   showTrackDetails,
   subscribeModal,
 } from '../../shared/rewind-ui/modals/commands';
-import {playTracks, removeFromPlaybackQueue} from '../../shared/rewind-ui/player/commands';
+import {
+  moveUpcoming,
+  playTracks,
+  removeFromPlaybackQueue,
+} from '../../shared/rewind-ui/player/commands';
 import SongRow from '../../shared/rewind-ui/features/tracks/SongRow';
 import Artwork from '../../shared/rewind-ui/components/Artwork';
 import * as React from 'react';
@@ -174,40 +178,14 @@ class NowPlayingModal extends React.PureComponent<
               style={{minWidth: 48, minHeight: 48}}
               onPress={this.changePlaylist}
             />
-            <components.Icon
-              name={icons.DELETE_OUTLINE}
-              accessibilityLabel="管理队列"
-              accessibilityRole="button"
-              style={{minWidth: 48, minHeight: 48}}
-              onPress={() => {
-                return this.onMode(x.deleting);
-              }}
-              containerStyle={{
-                marginRight: 3,
-              }}
-            />
+            <QueueButton label="编辑队列" onPress={() => this.onMode(x.deleting)} />
           </React.Fragment>
         );
       case x.deleting:
         return (
           <React.Fragment>
-            <components.Icon
-              name={icons.ARROW_LEFT}
-              accessibilityLabel="退出队列管理"
-              style={{minWidth: 48, minHeight: 48}}
-              onPress={() => {
-                return this.onMode(x.normal);
-              }}
-            />
-            <components.Icon
-              name={icons.NOTIFICATION_CLEAR_ALL}
-              accessibilityLabel="清空队列"
-              style={{minWidth: 48, minHeight: 48}}
-              onPress={this.onClear}
-              containerStyle={{
-                marginRight: 3,
-              }}
-            />
+            <QueueButton label="完成" onPress={() => this.onMode(x.normal)} />
+            <QueueButton label="清空队列" onPress={this.onClear} />
           </React.Fragment>
         );
       case x.filtering:
@@ -245,10 +223,35 @@ class NowPlayingModal extends React.PureComponent<
       (id) => tracksById.get(id) ?? [],
     );
   };
-  renderItem = (item: TrackFields, index: number) => {
+  renderItem = (item: TrackFields, index: number, count: number) => {
     const o = b.extractFullInfo(item);
     const i = this.getSongRowExtra(item, index);
     const api = getApi(item);
+    if (i.deleteBtn) {
+      const title = o.song ?? '';
+      const id = entryId(item);
+      return (
+        <ReactNative.View style={E.editRow}>
+          <Artwork uri={o.img} style={E.editCover} />
+          <Text numberOfLines={1} style={E.editTitle}>
+            {title}
+          </Text>
+          <QueueButton
+            icon="arrow-up"
+            label={'上移 ' + title}
+            disabled={index === 0}
+            onPress={() => void moveUpcoming(id, 'earlier')}
+          />
+          <QueueButton
+            icon="arrow-down"
+            label={'下移 ' + title}
+            disabled={index === count - 1}
+            onPress={() => void moveUpcoming(id, 'later')}
+          />
+          <QueueButton icon="close" label={'移出队列 ' + title} onPress={i.deleteBtn} />
+        </ReactNative.View>
+      );
+    }
     return (
       <SongRow
         song={o.song}
@@ -429,7 +432,9 @@ class NowPlayingModal extends React.PureComponent<
                 key={currentId}
                 data={[{items: visibleTracks}]}
                 heightForIndexPath={() => ITEM_HEIGHT}
-                renderIndexPath={({row}) => this.renderItem(visibleTracks[row], row)}
+                renderIndexPath={({row}) =>
+                  this.renderItem(visibleTracks[row], row, visibleTracks.length)
+                }
                 keyboardShouldPersistTaps="handled"
                 renderEmpty={() => (
                   <Text style={E.empty}>{searching ? '无匹配歌曲' : '没有其他曲目'}</Text>
@@ -442,6 +447,36 @@ class NowPlayingModal extends React.PureComponent<
     );
   }
 }
+
+function QueueButton({
+  label,
+  onPress,
+  icon,
+  disabled,
+}: {
+  label: string;
+  onPress(): void;
+  icon?: string;
+  disabled?: boolean;
+}) {
+  return (
+    <ReactNative.Pressable
+      accessibilityRole="button"
+      accessibilityLabel={label}
+      accessibilityState={{disabled}}
+      disabled={disabled}
+      onPress={onPress}
+      style={({pressed}) => [E.queueButton, (pressed || disabled) && E.dimmed]}
+    >
+      {icon ? (
+        <components.Icon name={icon} size={21} color={palette.secondaryText} />
+      ) : (
+        <Text style={E.buttonLabel}>{label}</Text>
+      )}
+    </ReactNative.Pressable>
+  );
+}
+
 const E = ReactNative.StyleSheet.create({
   container: {
     backgroundColor: palette.surface,
@@ -471,6 +506,18 @@ const E = ReactNative.StyleSheet.create({
   currentCover: {width: 52, height: 52, borderRadius: 8},
   currentLabel: {fontSize: 11, color: palette.accent, fontWeight: '600'},
   currentTitle: {fontSize: 16, color: palette.text, fontWeight: '600'},
+  editRow: {flex: 1, paddingLeft: 16, paddingRight: 8, flexDirection: 'row', alignItems: 'center'},
+  editCover: {width: 40, height: 40, borderRadius: 6},
+  editTitle: {flex: 1, paddingLeft: 10, color: palette.text, fontSize: 15},
+  queueButton: {
+    minWidth: 48,
+    minHeight: 48,
+    paddingHorizontal: 8,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  buttonLabel: {fontSize: 14, fontWeight: '600', color: palette.accent},
+  dimmed: {opacity: 0.4},
   nextLabel: {
     paddingHorizontal: 20,
     paddingVertical: 8,

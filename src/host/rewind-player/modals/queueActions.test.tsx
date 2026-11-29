@@ -105,6 +105,7 @@ jest.unstable_mockModule('../../shared/rewind-ui/player/commands', () => ({
   clearQueue() {},
   insertTracks() {},
   removeFromPlaybackQueue() {},
+  moveUpcoming() {},
 }));
 const {default: NowPlaying} = await import('./NowPlayingModal');
 const {default: filterHelper} = await import('../../shared/rewind-ui/utils/filterHelper');
