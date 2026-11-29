@@ -14,7 +14,7 @@ import AudioPlayer from '../../shared/rewind-ui/native/audioPlayer';
 import wakeLock from '../../shared/rewind-ui/native/wakeLock';
 import gestures from './gestures';
 import lyricPreferences from './lyricPreferences';
-import type {PlayerState, PlayState} from '../../shared/rewind-ui/player/types';
+import type {PlayerState} from '../../shared/rewind-ui/player/types';
 
 type PresentationState = Pick<
   PlayerState,
@@ -26,7 +26,6 @@ type PresentationState = Pick<
   | 'showTool'
   | 'currentTime'
   | 'duration'
-  | 'playState'
   | 'lyricFontSize'
   | 'showTrans'
 >;
@@ -50,12 +49,17 @@ export default class PlayerPresentation {
       onStartShouldSetPanResponder: () => true,
       onMoveShouldSetPanResponder: () => false,
       onPanResponderGrant: (_, gesture) => {
+        this.slidingStart();
         this.y0 = gesture.moveY;
-        this.fallBackPlayType = this.host.getState().playState;
+        this.edgeStartTime = this.host.getState().currentTime;
       },
       onPanResponderMove: this.sliderMove,
       onPanResponderRelease: this.sliderRelease,
       onPanResponderTerminationRequest: () => false,
+      onPanResponderTerminate: () => {
+        this.clearSliding();
+        this.host.refreshTime();
+      },
     });
     this.volumePanResponder = PanResponder.create({
       onStartShouldSetPanResponder: () => true,
@@ -73,16 +77,14 @@ export default class PlayerPresentation {
   }
   dispose() {
     this.reset();
-    if (this.slidingTimer) timer.clearTimeout(this.slidingTimer);
-    this.slidingTimer = null;
+    this.clearSliding();
   }
   sliderPanResponder?: PanResponderInstance;
   volumePanResponder?: PanResponderInstance;
   y0: number | null = null;
-  fallBackPlayType: PlayState | null = null;
   slidingTimer: number | null = null;
   sliding = false;
-  sliderValue0 = 0;
+  edgeStartTime = 0;
   lyricProgress = new Animated.Value(0);
   animateLyric(toValue: number) {
     this.lyricProgress.stopAnimation();
@@ -116,6 +118,7 @@ export default class PlayerPresentation {
     wakeLock.activate();
   };
   close = () => {
+    this.clearSliding();
     this.lyricProgress.stopAnimation();
     this.lyricProgress.setValue(0);
     this.host.update({
@@ -152,8 +155,15 @@ export default class PlayerPresentation {
       () => lyricPreferences.save(keys.showTrans, this.host.getState().showTrans),
     );
   };
-  slidingStart = (seconds: number) => {
-    if (!this.host.getState().showTool) this.sliderValue0 = seconds;
+  private clearSliding() {
+    if (this.slidingTimer !== null) timer.clearTimeout(this.slidingTimer);
+    this.slidingTimer = null;
+    this.sliding = false;
+    this.y0 = null;
+  }
+  slidingStart = () => {
+    this.clearSliding();
+    this.sliding = true;
   };
   slide = (currentTime: number) => {
     this.sliding = true;
@@ -162,11 +172,10 @@ export default class PlayerPresentation {
     });
   };
   slidingEnd = (seconds: number) => {
-    if (!this.host.getState().showTool && Math.abs(seconds - this.sliderValue0) < 5)
-      this.host.togglePlay();
-    else this.host.seek(seconds);
+    this.host.seek(seconds);
     this.slidingTimer = timer.setTimeout(() => {
       this.sliding = false;
+      this.slidingTimer = null;
     }, 500);
   };
   sliderMove = (_: GestureResponderEvent, gesture: PanResponderGestureState) => {
@@ -183,16 +192,17 @@ export default class PlayerPresentation {
     );
   };
   sliderRelease = (_: GestureResponderEvent, gesture: PanResponderGestureState) => {
-    if (
-      !gestures.isOverEdge({
-        gestureState: gesture,
-        DEVICE_WIDTH,
-      })
-    )
-      this.slidingEnd(this.host.getState().currentTime);
-    else this.host.refreshTime();
+    const time = this.host.getState().currentTime;
+    if (gestures.isOverEdge({gestureState: gesture, DEVICE_WIDTH})) {
+      this.sliding = false;
+      this.host.refreshTime();
+    } else if (Math.abs(time - this.edgeStartTime) < 5) {
+      this.sliding = false;
+      this.host.togglePlay();
+      this.host.refreshTime();
+    } else {
+      this.slidingEnd(time);
+    }
     this.y0 = null;
-    this.sliding = false;
-    this.fallBackPlayType = null;
   };
 }

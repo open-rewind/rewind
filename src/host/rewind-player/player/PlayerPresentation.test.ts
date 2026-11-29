@@ -72,7 +72,6 @@ function createPresentation(reducedMotion = false) {
     showTool: true,
     currentTime: 10,
     duration: 100,
-    playState: 'paused',
     lyricFontSize: 15,
     showTrans: true,
   };
@@ -156,19 +155,22 @@ test('返回优先关闭歌词，显示偏好在状态提交后保存', () => {
   expect(tasks.size).toBe(0);
 });
 
-test('隐藏工具时短滑动切换播放，大幅滑动定位进度，销毁清除交互计时', () => {
+test('精简模式短距离拖动进度条保持播放状态，新一轮拖动取消旧计时', () => {
   const {presentation, togglePlay, seek} = createPresentation();
   presentation.toggleTools();
-  presentation.slidingStart(30);
+  presentation.slidingStart();
   presentation.slide(32);
   presentation.slidingEnd(32);
-  expect(togglePlay).toHaveBeenCalledTimes(1);
-  expect(seek).not.toHaveBeenCalled();
-  presentation.dispose();
-  presentation.slidingStart(30);
+  expect(togglePlay).not.toHaveBeenCalled();
+  expect(seek).toHaveBeenCalledWith(32);
+  expect(tasks.size).toBe(1);
+  presentation.slidingStart();
+  expect(tasks.size).toBe(0);
   presentation.slide(40);
   presentation.slidingEnd(40);
   expect(seek).toHaveBeenCalledWith(40);
+  presentation.close();
+  expect(presentation.sliding).toBe(false);
   presentation.dispose();
   expect(tasks.size).toBe(0);
 });
