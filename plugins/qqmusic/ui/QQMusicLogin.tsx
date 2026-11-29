@@ -26,6 +26,7 @@ import type {ScreenProps} from '../../../src/host/shared/rewind-ui/navigation/ty
 import {getContext} from '../../../src/host/shared/rewind-ui/runtime';
 import type {NeteaseAccount} from '../../../src/host/shared/rewind-ui/storage/models';
 import icons from '../../../src/host/shared/rewind-ui/theme/icons';
+import {palette} from '../../../src/host/shared/rewind-ui/theme/constants';
 import {errorMessage} from '../../../src/host/shared/rewind-ui/utils/types';
 import {readQQPlaylists} from './home';
 
@@ -264,13 +265,13 @@ function QQLoginWebView({onMessage}: {onMessage(message: QQMessage): void}) {
 
 const styles = StyleSheet.create({
   web: {flex: 1},
-  form: {padding: 16, flexDirection: 'row', alignItems: 'stretch', gap: 8},
+  form: {padding: 20, flexDirection: 'row', alignItems: 'stretch', gap: 10},
   input: {
     flex: 1,
     minHeight: 48,
     paddingHorizontal: 12,
-    borderRadius: 8,
-    backgroundColor: 'rgba(255,255,255,0.1)',
+    borderRadius: 12,
+    backgroundColor: palette.surface,
     fontSize: 16,
   },
 });

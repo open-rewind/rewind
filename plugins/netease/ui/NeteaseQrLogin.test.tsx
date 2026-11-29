@@ -22,7 +22,9 @@ jest.unstable_mockModule('react-native', () => ({
   Pressable: ({children}: {children: React.ReactNode}) =>
     React.createElement('Pressable', {}, children),
   ActivityIndicator: () => React.createElement('ActivityIndicator'),
+  Dimensions: {get: () => ({width: 360, height: 800})},
   Image: () => React.createElement('Image'),
+  StatusBar: {currentHeight: 24},
   StyleSheet: {create: (styles: unknown) => styles},
 }));
 const {default: NeteaseQrLogin} = await import('./NeteaseQrLogin');

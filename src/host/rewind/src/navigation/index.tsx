@@ -16,6 +16,7 @@ import MusicNotificationPage from '../screens/MusicNotificationPage';
 
 import type {AppRoutes} from '../../../shared/rewind-ui/navigation/types';
 import {ReducedMotionContext} from '../../../shared/rewind-ui/theme/motion';
+import {palette} from '../../../shared/rewind-ui/theme/constants';
 import {PluginPage, synchronizePluginStack, usePluginNavigation} from './PluginPages';
 const Stack = createNativeStackNavigator<AppRoutes>();
 
@@ -50,7 +51,7 @@ export default function Navigation({
           headerShown: false,
           statusBarStyle: 'light',
           statusBarHidden,
-          contentStyle: {backgroundColor: '#000'},
+          contentStyle: {backgroundColor: palette.background},
           animation: animationEnabled && !reducedMotion ? 'slide_from_right' : 'none',
         }}
       >

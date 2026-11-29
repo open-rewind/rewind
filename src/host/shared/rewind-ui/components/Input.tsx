@@ -12,12 +12,13 @@ class Input extends React.PureComponent<ReactNative.TextInputProps> {
         underlineColorAndroid={'transparent'}
         style={[
           {
-            color: constants.COLORS.primary,
+            color: constants.palette.text,
           },
           style,
         ]}
-        placeholderTextColor={constants.COLORS.primaryAlpha70}
-        selectionColor={constants.COLORS.primaryAlpha70}
+        placeholderTextColor={constants.palette.secondaryText}
+        selectionColor={constants.palette.elevated}
+        cursorColor={constants.palette.accent}
         {...rest}
       />
     );

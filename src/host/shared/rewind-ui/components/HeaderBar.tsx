@@ -108,7 +108,7 @@ class HeaderBar extends React.PureComponent<
     if (rightIcon) {
       if (typeof rightIcon === 'function') {
         return (
-          <ReactNative.View style={[b.rightIcon, {top: this.context!.top}]}>
+          <ReactNative.View style={[b.rightIcon, {top: this.context?.top ?? 0}]}>
             {rightIcon()}
           </ReactNative.View>
         );
@@ -119,7 +119,7 @@ class HeaderBar extends React.PureComponent<
             style={[
               {
                 right: 10,
-                top: this.context!.top,
+                top: this.context?.top ?? 0,
                 position: 'absolute',
                 justifyContent: 'center',
                 alignItems: 'center',
@@ -135,6 +135,7 @@ class HeaderBar extends React.PureComponent<
                 },
                 size: e.size,
                 name: e.name,
+                color: e.color,
                 accessibilityLabel: e.accessibilityLabel,
               }),
             )}
@@ -142,13 +143,14 @@ class HeaderBar extends React.PureComponent<
         );
       }
       return (
-        <ReactNative.View style={[b.rightIcon, {top: this.context!.top}]}>
+        <ReactNative.View style={[b.rightIcon, {top: this.context?.top ?? 0}]}>
           {React.createElement(h, {
             onPress: function () {
               return rightIcon.onPress!();
             },
             size: rightIcon.size,
             name: rightIcon.name,
+            color: rightIcon.color,
             accessibilityLabel: rightIcon.accessibilityLabel,
           })}
         </ReactNative.View>
@@ -168,7 +170,7 @@ class HeaderBar extends React.PureComponent<
   };
   textInputBtn = () => {
     return (
-      <ReactNative.View style={[b.rightIcon, {top: this.context!.top}]}>
+      <ReactNative.View style={[b.rightIcon, {top: this.context?.top ?? 0}]}>
         {React.createElement(h, {
           onPress: this.switchTextInput,
           name: icons.MAGNIFY,
@@ -195,9 +197,11 @@ class HeaderBar extends React.PureComponent<
       iconColor,
       disabledTextInputBtn,
     } = props;
+    const top = this.context?.top ?? 0;
+    const trailingWidth = Array.isArray(rightIcon) ? rightIcon.length * 48 : 48;
     return (
       <ReactNative.Animated.View
-        style={[b.container, {height: 40 + this.context!.top}, b.borderline, headerStyle]}
+        style={[b.container, {height: 40 + top}, b.borderline, headerStyle]}
       >
         {blur && (
           <ReactNative.Animated.View
@@ -221,10 +225,10 @@ class HeaderBar extends React.PureComponent<
         <ReactNative.View
           style={[
             b.tool,
-            {top: this.context!.top},
+            {top},
             toolStyle,
             (textInput || rightIcon) && {
-              paddingRight: 70,
+              paddingRight: trailingWidth + 16,
             },
           ]}
         >
@@ -242,7 +246,7 @@ class HeaderBar extends React.PureComponent<
     );
   }
 }
-const h = function ({onPress, name, size, accessibilityLabel}: HeaderIcon) {
+const h = function ({onPress, name, size, accessibilityLabel, color}: HeaderIcon) {
   return (
     <components.TouchableBorderless
       style={b.padding}
@@ -250,7 +254,12 @@ const h = function ({onPress, name, size, accessibilityLabel}: HeaderIcon) {
       accessibilityRole={onPress ? 'button' : undefined}
       accessibilityLabel={accessibilityLabel}
     >
-      <components.Icon style={b.iconStyle} name={name} size={size} />
+      <components.Icon
+        style={b.iconStyle}
+        name={name}
+        size={size}
+        color={color ?? constants.palette.text}
+      />
     </components.TouchableBorderless>
   );
 };
@@ -259,7 +268,7 @@ const b = ReactNative.StyleSheet.create({
     width: '100%',
   },
   borderline: {
-    borderBottomColor: constants.COLORS.primaryAlpha10,
+    borderBottomColor: constants.palette.border,
     borderBottomWidth: ReactNative.StyleSheet.hairlineWidth,
   },
   padding: {
@@ -279,7 +288,8 @@ const b = ReactNative.StyleSheet.create({
     paddingHorizontal: 5,
   },
   text: {
-    fontSize: 16,
+    fontSize: 17,
+    color: constants.palette.text,
   },
   rightIcon: {
     position: 'absolute',

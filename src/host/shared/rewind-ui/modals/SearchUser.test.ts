@@ -7,9 +7,12 @@ const search = jest.fn<NeteaseCatalog['search']>();
 jest.unstable_mockModule('../../catalog-ui/services/index', () => ({Netease: {search}}));
 jest.unstable_mockModule('../components/index', () => ({}));
 jest.unstable_mockModule('../components/Text', () => ({default: undefined}));
+jest.unstable_mockModule('../../catalog-ui/AccountPage', () => ({AccountAction: undefined}));
 jest.unstable_mockModule('../locales/index', () => import('../locales/zh_CN'));
 jest.unstable_mockModule('react-native', () => ({
+  Dimensions: {get: () => ({width: 360, height: 800})},
   Keyboard: {dismiss() {}},
+  StatusBar: {currentHeight: 24},
   StyleSheet: {create: (styles: unknown) => styles},
 }));
 const {default: SearchUser} = await import('../../../../../plugins/netease/ui/SearchUser');

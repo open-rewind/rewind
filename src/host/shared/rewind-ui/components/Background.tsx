@@ -104,7 +104,7 @@ const p = ReactNative.StyleSheet.create({
     right: 0,
     width: '100%',
     height: constants.DEVICE_HEIGHT,
-    backgroundColor: '#000',
+    backgroundColor: constants.palette.background,
   },
   msk: {
     position: 'absolute',

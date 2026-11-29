@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 import type {Context} from '@openrewind/core';
 import {officialCatalog} from '../../../src/host/shared/catalog-ui/services/officialCatalog';
-import {ScrollView} from 'react-native';
+import {ScrollView, StyleSheet} from 'react-native';
 import {
   registerRewindScreen,
   registerRewindViews,
@@ -12,6 +12,7 @@ import {registerCatalogViews} from '../../../src/host/shared/catalog-ui/views';
 import {openCatalogAccount} from '../../../src/host/shared/catalog-ui/accounts';
 import {neteaseHome} from './home';
 import {SettingItem} from '../../../src/host/shared/rewind-ui/components';
+import {palette} from '../../../src/host/shared/rewind-ui/theme/constants';
 import {registerRadio} from './registerRadio';
 import image from './netease.png';
 import Charts from './Charts';
@@ -48,47 +49,30 @@ export async function registerNeteaseViews(ctx: Context) {
       order: 10,
       image,
       component: () => (
-        <ScrollView contentContainerStyle={{paddingHorizontal: 20, paddingBottom: 20}}>
-          <SettingItem
-            title={locales.MANAGE_ACCOUNTS}
-            showChevron
-            onPress={() => ctx.ui.navigate('NeteaseLogin')}
-          />
-          <SettingItem
-            title={locales.RECOMMEND}
-            showChevron
-            onPress={() => ctx.ui.navigate('MusicRecommend')}
-          />
-          <SettingItem
-            title={locales.PRIVATE_FM}
-            onPress={() => ctx.get('personalRadio')?.toggle()}
-          />
-          <SettingItem
-            title={locales.CLOUD_DRIVE}
-            showChevron
-            onPress={() => ctx.ui.navigate('Cloud')}
-          />
-          <SettingItem
-            title={locales.HOT_PLAYLISTS}
-            showChevron
-            onPress={() => ctx.ui.navigate('HotPlaylist')}
-          />
-          <SettingItem
-            title={locales.CHARTS}
-            showChevron
-            onPress={() => ctx.ui.navigate('Charts')}
-          />
-          <SettingItem
-            title={locales.RADIOS}
-            showChevron
-            onPress={() => ctx.ui.navigate('Radio')}
-          />
-          <SettingItem
-            title={locales.SUB_NEW_SONGS}
-            showChevron
-            onPress={() => ctx.ui.navigate('SubNewSongs')}
-          />
-          <SettingItem title={locales.INBOX} showChevron onPress={() => ctx.ui.navigate('Msg')} />
+        <ScrollView contentContainerStyle={styles.source}>
+          {[
+            {title: locales.MANAGE_ACCOUNTS, screen: 'NeteaseLogin'},
+            {title: locales.RECOMMEND, screen: 'MusicRecommend'},
+            {title: locales.PRIVATE_FM},
+            {title: locales.CLOUD_DRIVE, screen: 'Cloud'},
+            {title: locales.HOT_PLAYLISTS, screen: 'HotPlaylist'},
+            {title: locales.CHARTS, screen: 'Charts'},
+            {title: locales.RADIOS, screen: 'Radio'},
+            {title: locales.SUB_NEW_SONGS, screen: 'SubNewSongs'},
+            {title: locales.INBOX, screen: 'Msg'},
+          ].map(({title, screen}) => (
+            <SettingItem
+              key={title}
+              title={title}
+              showChevron={Boolean(screen)}
+              containerStyle={styles.row}
+              textConStyle={styles.label}
+              onPress={() => {
+                if (screen) ctx.ui.navigate(screen);
+                else ctx.get('personalRadio')?.toggle();
+              }}
+            />
+          ))}
         </ScrollView>
       ),
     }),
@@ -133,3 +117,9 @@ export async function registerNeteaseViews(ctx: Context) {
     )),
   ]);
 }
+
+const styles = StyleSheet.create({
+  source: {paddingHorizontal: 20, paddingTop: 8, paddingBottom: 20},
+  row: {height: 52, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: palette.border},
+  label: {paddingLeft: 0},
+});

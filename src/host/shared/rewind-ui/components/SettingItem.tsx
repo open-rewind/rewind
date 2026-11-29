@@ -3,6 +3,7 @@ import * as React from 'react';
 import * as ReactNative from 'react-native';
 import * as components from './index';
 import icons from '../theme/icons';
+import {palette} from '../theme/constants';
 interface Props {
   title?: React.ReactNode;
   subtitle?: React.ReactNode;
@@ -48,7 +49,12 @@ class SettingItem extends React.PureComponent<Props> {
       showChevron,
     } = props;
     return (
-      <ReactNative.TouchableNativeFeedback onPress={this.handleOnPress} onLongPress={onLongPress}>
+      <ReactNative.TouchableNativeFeedback
+        accessibilityRole={switchButton ? 'switch' : props.onPress ? 'button' : undefined}
+        accessibilityState={switchButton ? {checked: switched} : undefined}
+        onPress={this.handleOnPress}
+        onLongPress={onLongPress}
+      >
         <ReactNative.View style={[c.container, containerStyle]}>
           {coverImg && (
             <ReactNative.Image
@@ -76,10 +82,19 @@ class SettingItem extends React.PureComponent<Props> {
               </Text>
             ) : null}
           </ReactNative.View>
-          {switchButton && <components.Switch value={switched} onValueChange={onSwitch} />}
+          {switchButton && (
+            <components.Switch
+              value={switched}
+              onValueChange={onSwitch}
+              accessible={false}
+              importantForAccessibility="no"
+            />
+          )}
           {showChevron && (
             <components.Icon
               name={icons.CHEVRON_RIGHT}
+              color={palette.secondaryText}
+              size={20}
               style={{
                 marginRight: 10,
               }}
@@ -97,10 +112,11 @@ const c = ReactNative.StyleSheet.create({
     alignItems: 'center',
   },
   text: {
-    fontSize: 14,
+    color: palette.text,
+    fontSize: 16,
   },
   subtitle: {
-    opacity: 0.5,
+    color: palette.secondaryText,
     fontSize: 12,
   },
   coverImg: {

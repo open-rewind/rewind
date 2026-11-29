@@ -6,7 +6,7 @@ import type {HeaderBarProps} from './HeaderBar';
 type Props = React.PropsWithChildren<
   HeaderBarProps & {style?: ReactNative.StyleProp<ReactNative.ViewStyle>}
 >;
-const FComponent = function ({style, children, blur, headerBlur, ...rest}: Props) {
+const FComponent = function ({style, children, blur, headerBlur, bold = true, ...rest}: Props) {
   return (
     <ReactNative.View
       style={[
@@ -17,7 +17,7 @@ const FComponent = function ({style, children, blur, headerBlur, ...rest}: Props
       ]}
     >
       <Background blur={blur} />
-      <HeaderBar headerBlur={headerBlur} {...rest} />
+      <HeaderBar bold={bold} headerBlur={headerBlur} {...rest} />
       {children}
     </ReactNative.View>
   );

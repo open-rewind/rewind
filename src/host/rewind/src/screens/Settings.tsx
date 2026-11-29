@@ -114,23 +114,16 @@ class Settings extends React.Component<
         );
       }
       return (
-        <ReactNative.TouchableNativeFeedback
+        <components.SettingItem
           key={key}
-          onPress={() => {
+          title={o.title}
+          subtitle={'subtitle' in o ? o.subtitle || null : null}
+          switchButton={true}
+          switched={t.startsWith('hide') || t === 'disabledRouterTransition' ? !i.on : i.on}
+          onSwitch={() => {
             return this.switchOptions(t);
           }}
-        >
-          <components.SettingItem
-            key={key}
-            title={o.title}
-            subtitle={'subtitle' in o ? o.subtitle || null : null}
-            switchButton={true}
-            switched={t.startsWith('hide') || t === 'disabledRouterTransition' ? !i.on : i.on}
-            onSwitch={() => {
-              return this.switchOptions(t);
-            }}
-          />
-        </ReactNative.TouchableNativeFeedback>
+        />
       );
     });
   };

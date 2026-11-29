@@ -5,10 +5,10 @@ const UComponent = function (e: ReactNative.SwitchProps) {
   return (
     <ReactNative.Switch
       trackColor={{
-        true: constants.COLORS.primaryAlpha50,
-        false: constants.COLORS.primaryAlpha20,
+        true: constants.palette.accent,
+        false: constants.palette.border,
       }}
-      thumbColor={constants.COLORS.secondary}
+      thumbColor={e.value ? constants.palette.onAccent : constants.palette.secondaryText}
       {...e}
     />
   );

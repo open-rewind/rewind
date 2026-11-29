@@ -49,6 +49,8 @@ jest.unstable_mockModule('../../../src/host/shared/rewind-ui/locales', () => ({
   default: {PLAYLIST_FETCH_FAILED: '歌单获取失败', FETCHING_PLAYLIST: '正在获取歌单…'},
 }));
 jest.unstable_mockModule('react-native', () => ({
+  Dimensions: {get: () => ({width: 360, height: 800})},
+  StatusBar: {currentHeight: 24},
   StyleSheet: {create: (styles: unknown) => styles},
   Keyboard: undefined,
   Modal: undefined,

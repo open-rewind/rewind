@@ -17,10 +17,12 @@ jest.unstable_mockModule(
 );
 jest.unstable_mockModule('react-native', () => ({
   ActivityIndicator: undefined,
+  Dimensions: {get: () => ({width: 360, height: 800})},
   Image: undefined,
   Modal: undefined,
   Pressable: undefined,
   ScrollView: undefined,
+  StatusBar: {currentHeight: 24},
   StyleSheet: {create: (styles: unknown) => styles},
   View: undefined,
 }));

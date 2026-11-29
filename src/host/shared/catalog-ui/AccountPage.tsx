@@ -13,6 +13,7 @@ import Text from '../rewind-ui/components/Text';
 import locales from '../rewind-ui/locales';
 import type {NeteaseAccount} from '../rewind-ui/storage/models';
 import icons from '../rewind-ui/theme/icons';
+import {palette} from '../rewind-ui/theme/constants';
 import {playlistUsers, samePlaylistUser, type CatalogAccountState} from './accounts';
 
 interface Props {
@@ -155,7 +156,7 @@ export default function AccountPage({
             />
             {activity && (
               <View style={styles.progress}>
-                <ActivityIndicator color="#fff" />
+                <ActivityIndicator color={palette.accent} />
                 <Text accessibilityLiveRegion="polite" style={styles.detail}>
                   {activity}
                 </Text>
@@ -229,18 +230,20 @@ export function AccountAction({
   onPress,
   disabled,
   primary,
+  busy,
 }: {
   label: string;
   accessibilityLabel?: string;
   onPress(): void;
   disabled?: boolean;
   primary?: boolean;
+  busy?: boolean;
 }) {
   return (
     <Pressable
       accessibilityRole="button"
       accessibilityLabel={accessibilityLabel}
-      accessibilityState={{disabled}}
+      accessibilityState={{disabled, busy}}
       disabled={disabled}
       onPress={onPress}
       style={({pressed}) => [
@@ -255,10 +258,10 @@ export function AccountAction({
 }
 
 const styles = StyleSheet.create({
-  content: {padding: 16, gap: 24},
+  content: {padding: 20, gap: 24},
   section: {gap: 8},
-  heading: {fontSize: 14, fontWeight: '600', marginLeft: 4},
-  card: {padding: 12, gap: 12, borderRadius: 12, backgroundColor: 'rgba(255,255,255,0.08)'},
+  heading: {fontSize: 14, fontWeight: '600', marginLeft: 4, color: palette.secondaryText},
+  card: {padding: 16, gap: 12, borderRadius: 16, backgroundColor: palette.surface},
   profile: {flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 40},
   avatar: {
     width: 40,
@@ -266,12 +269,17 @@ const styles = StyleSheet.create({
     borderRadius: 20,
     alignItems: 'center',
     justifyContent: 'center',
-    backgroundColor: 'rgba(255,255,255,0.1)',
+    backgroundColor: palette.elevated,
   },
   identity: {flex: 1, gap: 4},
-  name: {fontSize: 16, fontWeight: '600'},
-  detail: {fontSize: 14, color: '#c9c9c9'},
-  saved: {borderTopWidth: StyleSheet.hairlineWidth, borderColor: '#555', paddingTop: 12, gap: 8},
+  name: {fontSize: 16, fontWeight: '600', color: palette.text},
+  detail: {fontSize: 14, color: palette.secondaryText},
+  saved: {
+    borderTopWidth: StyleSheet.hairlineWidth,
+    borderColor: palette.border,
+    paddingTop: 12,
+    gap: 8,
+  },
   actions: {flexDirection: 'row', flexWrap: 'wrap', gap: 8},
   progress: {flexDirection: 'row', alignItems: 'center', gap: 8},
   button: {
@@ -280,10 +288,10 @@ const styles = StyleSheet.create({
     paddingHorizontal: 12,
     paddingVertical: 6,
     justifyContent: 'center',
-    backgroundColor: 'rgba(255,255,255,0.08)',
+    backgroundColor: palette.elevated,
   },
-  buttonLabel: {fontSize: 15, fontWeight: '500', textAlign: 'center'},
-  primary: {backgroundColor: '#fff'},
-  primaryLabel: {color: '#141414', fontWeight: '600'},
+  buttonLabel: {fontSize: 15, fontWeight: '500', textAlign: 'center', color: palette.text},
+  primary: {backgroundColor: palette.accent},
+  primaryLabel: {color: palette.onAccent, fontWeight: '600'},
   dimmed: {opacity: 0.55},
 });

@@ -2,6 +2,7 @@ import Text from '../../rewind-ui/components/Text';
 import * as React from 'react';
 import * as ReactNative from 'react-native';
 import * as components from '../../rewind-ui/components/index';
+import {palette} from '../../rewind-ui/theme/constants';
 import type {FormattedComment, CommentItem, CommentReply} from './formatItem';
 class CommentCard extends React.PureComponent<
   FormattedComment & {onUserInfo(item?: CommentItem | CommentReply): void; item?: CommentItem}
@@ -86,14 +87,13 @@ const c = ReactNative.StyleSheet.create({
     marginLeft: 10,
   },
   replied: {
-    borderColor: '#eee',
-    borderWidth: ReactNative.StyleSheet.hairlineWidth,
-    borderRadius: 5,
+    backgroundColor: palette.surface,
+    borderRadius: 12,
     padding: 10,
     marginTop: 10,
   },
   subtitle: {
-    opacity: 0.9,
+    color: palette.text,
     fontSize: 14,
     lineHeight: 20,
   },
@@ -116,9 +116,10 @@ const c = ReactNative.StyleSheet.create({
   timestamp: {
     marginBottom: 5,
     fontSize: 12,
-    opacity: 0.8,
+    color: palette.secondaryText,
   },
   nickname: {
+    color: palette.text,
     fontWeight: 'bold',
     fontSize: 15,
   },

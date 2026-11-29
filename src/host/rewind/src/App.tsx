@@ -78,7 +78,7 @@ export default function App({ctx}: {ctx: Context}) {
       <View
         style={{
           flex: 1,
-          backgroundColor: '#000',
+          backgroundColor: palette.background,
           alignItems: 'center',
           justifyContent: 'center',
           gap: 20,
@@ -99,7 +99,7 @@ export default function App({ctx}: {ctx: Context}) {
   return (
     <MotionProvider>
       <MenuProvider backHandler>
-        <SafeAreaProvider style={{flex: 1, backgroundColor: '#000'}}>
+        <SafeAreaProvider style={{flex: 1, backgroundColor: palette.background}}>
           <StatusBar hidden={values.hideStatusBar} barStyle="light-content" />
           <Navigation
             ctx={ctx}

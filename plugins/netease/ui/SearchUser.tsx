@@ -1,9 +1,11 @@
 import * as React from 'react';
 import * as ReactNative from 'react-native';
 import * as components from '../../../src/host/shared/rewind-ui/components/index';
+import {AccountAction} from '../../../src/host/shared/catalog-ui/AccountPage';
 import Text from '../../../src/host/shared/rewind-ui/components/Text';
 import locales from '../../../src/host/shared/rewind-ui/locales/index';
 import icons from '../../../src/host/shared/rewind-ui/theme/icons';
+import {palette} from '../../../src/host/shared/rewind-ui/theme/constants';
 import {Netease} from '../../../src/host/shared/catalog-ui/services/index';
 import type {UserProfile} from '../../../src/host/shared/rewind-ui/navigation/types';
 import {errorMessage} from '../../../src/host/shared/rewind-ui/utils/types';
@@ -79,19 +81,18 @@ class SearchUser extends React.PureComponent<
               returnKeyType="search"
               style={styles.input}
             />
-            <ReactNative.Pressable
-              accessibilityRole="button"
-              accessibilityLabel={locales.SEARCH}
-              accessibilityState={{disabled, busy: loading}}
+            <AccountAction
+              label={locales.SEARCH}
+              primary
+              busy={loading}
               disabled={disabled}
               onPress={this.searchUser}
-              style={({pressed}) => [styles.search, (disabled || pressed) && styles.dimmed]}
-            >
-              <Text>{locales.SEARCH}</Text>
-            </ReactNative.Pressable>
+            />
           </ReactNative.View>
           <ReactNative.ScrollView keyboardShouldPersistTaps="handled">
-            {loading && <ReactNative.ActivityIndicator color="#fff" style={styles.message} />}
+            {loading && (
+              <ReactNative.ActivityIndicator color={palette.accent} style={styles.message} />
+            )}
             {message && (
               <Text accessibilityLiveRegion="polite" style={styles.message}>
                 {message}
@@ -119,7 +120,8 @@ const styles = ReactNative.StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'stretch',
     gap: 10,
-    paddingHorizontal: 16,
+    paddingHorizontal: 20,
+    paddingTop: 16,
     paddingBottom: 12,
   },
   input: {
@@ -127,18 +129,8 @@ const styles = ReactNative.StyleSheet.create({
     minHeight: 48,
     paddingHorizontal: 14,
     borderRadius: 12,
-    backgroundColor: 'rgba(255,255,255,0.12)',
+    backgroundColor: palette.surface,
     fontSize: 16,
   },
-  search: {
-    minWidth: 64,
-    minHeight: 48,
-    paddingHorizontal: 12,
-    justifyContent: 'center',
-    alignItems: 'center',
-    borderRadius: 12,
-    backgroundColor: 'rgba(255,255,255,0.2)',
-  },
-  dimmed: {opacity: 0.6},
   message: {margin: 20, textAlign: 'center'},
 });

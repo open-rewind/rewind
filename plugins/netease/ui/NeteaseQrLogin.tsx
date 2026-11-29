@@ -13,6 +13,7 @@ import Text from '../../../src/host/shared/rewind-ui/components/Text';
 import locales from '../../../src/host/shared/rewind-ui/locales/index';
 import {Netease} from '../../../src/host/shared/catalog-ui/services';
 import type {UserProfile} from '../../../src/host/shared/rewind-ui/navigation/types';
+import {palette} from '../../../src/host/shared/rewind-ui/theme/constants';
 import {errorMessage} from '../../../src/host/shared/rewind-ui/utils/types';
 
 interface Props {
@@ -129,11 +130,11 @@ const styles = StyleSheet.create({
     gap: 12,
     alignItems: 'center',
     borderRadius: 20,
-    backgroundColor: '#202020',
+    backgroundColor: palette.surface,
   },
-  title: {fontSize: 20, fontWeight: '600'},
+  title: {fontSize: 20, fontWeight: '600', color: palette.text},
   image: {width: '100%', maxWidth: 264, aspectRatio: 1},
-  status: {textAlign: 'center', fontSize: 15},
+  status: {textAlign: 'center', fontSize: 15, color: palette.secondaryText},
   action: {minHeight: 48, alignSelf: 'stretch', alignItems: 'center', justifyContent: 'center'},
   retry: {
     minHeight: 48,
@@ -141,7 +142,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     borderRadius: 12,
-    backgroundColor: '#fff',
+    backgroundColor: palette.accent,
   },
-  retryText: {fontWeight: '600', color: '#141414'},
+  retryText: {fontWeight: '600', color: palette.onAccent},
 });
