@@ -37,7 +37,6 @@ jest.unstable_mockModule('react-native', () => ({
       },
     }),
   },
-  LayoutAnimation: {create() {}, configureNext() {}, Types: {}, Properties: {}},
   PanResponder: {create: () => ({panHandlers: {}})},
 }));
 jest.unstable_mockModule('../../shared/rewind-ui/theme/constants', () => ({

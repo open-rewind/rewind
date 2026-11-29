@@ -1,12 +1,14 @@
 // Copyright 2026 Sanjeever
 // SPDX-License-Identifier: GPL-3.0-only
-import React, {useMemo, useState} from 'react';
+import React, {useContext, useLayoutEffect, useMemo, useState} from 'react';
 import {
   Animated,
+  Easing,
   PanResponder,
   Pressable,
   StyleSheet,
   View,
+  useAnimatedValue,
   type PanResponderInstance,
 } from 'react-native';
 import LinearGradient from 'react-native-linear-gradient';
@@ -16,6 +18,7 @@ import Artwork from '../../shared/rewind-ui/components/Artwork';
 import Text from '../../shared/rewind-ui/components/Text';
 import {savePicture} from '../../shared/rewind-ui/modals/commands';
 import {palette} from '../../shared/rewind-ui/theme/constants';
+import {motion, ReducedMotionContext} from '../../shared/rewind-ui/theme/motion';
 import parseArtist from '../../shared/rewind-ui/utils/parseArtist';
 import timeFormatter from '../../shared/rewind-ui/utils/timeFormatter';
 import type {PlayerProps, PlayerState, QueueSnapshot} from '../../shared/rewind-ui/player/types';
@@ -114,13 +117,43 @@ export default function PlayerView({
     lrcText,
     playbackError,
   } = playback;
+  const reduceMotion = useContext(ReducedMotionContext);
+  const modeProgress = useAnimatedValue(showTool ? 1 : 0);
+  const [fullHeight, setFullHeight] = useState(0);
+  const [compactHeight, setCompactHeight] = useState(0);
+  const controlsMeasured = fullHeight > 0 && compactHeight > 0;
+  const controlHeight = useMemo(
+    () =>
+      modeProgress.interpolate({
+        inputRange: [0, 1],
+        outputRange: [compactHeight, fullHeight],
+      }),
+    [modeProgress, compactHeight, fullHeight],
+  );
+  const compactOpacity = useMemo(() => Animated.subtract(1, modeProgress), [modeProgress]);
+  useLayoutEffect(() => {
+    const toValue = showTool ? 1 : 0;
+    if (reduceMotion) {
+      modeProgress.setValue(toValue);
+      return;
+    }
+    const transition = Animated.timing(modeProgress, {
+      toValue,
+      duration: motion.panel,
+      easing: Easing.out(Easing.cubic),
+      useNativeDriver: false,
+      isInteraction: false,
+    });
+    transition.start();
+    return () => transition.stop();
+  }, [modeProgress, reduceMotion, showTool]);
   const {song, singer} = queue.songItemInfo;
   const leftResponder = settings.reverseGestureHands ? gesture.volume : gesture.slider;
   const rightResponder = settings.reverseGestureHands ? gesture.slider : gesture.volume;
   const compactSlider =
     showSlider && (!settings.isRound || !settings.hideRoundSlider || gesture.sliding);
   const compactLyricIndex =
-    !showTool && !showLyric && !settings.hideFloatLyric && lyric
+    !showLyric && !settings.hideFloatLyric && lyric
       ? actions.getLyricIndex(lyric, currentTime)
       : null;
   const compactLyric = compactLyricIndex === null ? undefined : lyric?.[compactLyricIndex];
@@ -269,19 +302,38 @@ export default function PlayerView({
             {playbackError}
           </Text>
         )}
-        {showTool ? (
-          <PlaybackControls
-            {...seekProps}
-            playMode={playMode}
-            playState={playState}
-            onChangePlayStatus={actions.changePlayMode}
-            changeSong={actions.changeSong}
-            togglePlay={actions.togglePlay}
-            onNowPlaying={actions.showQueue}
-            loadState={loadState}
-          />
-        ) : (
-          <>
+        <Animated.View style={[styles.controlsFrame, controlsMeasured && {height: controlHeight}]}>
+          <Animated.View
+            pointerEvents={showTool ? 'auto' : 'none'}
+            importantForAccessibility={showTool ? 'auto' : 'no-hide-descendants'}
+            onLayout={({nativeEvent: {layout}}) => setFullHeight(layout.height)}
+            style={[
+              styles.controlsLayer,
+              !controlsMeasured && showTool && styles.controlsInFlow,
+              {opacity: modeProgress},
+            ]}
+          >
+            <PlaybackControls
+              {...seekProps}
+              playMode={playMode}
+              playState={playState}
+              onChangePlayStatus={actions.changePlayMode}
+              changeSong={actions.changeSong}
+              togglePlay={actions.togglePlay}
+              onNowPlaying={actions.showQueue}
+              loadState={loadState}
+            />
+          </Animated.View>
+          <Animated.View
+            pointerEvents={showTool ? 'none' : 'auto'}
+            importantForAccessibility={showTool ? 'no-hide-descendants' : 'auto'}
+            onLayout={({nativeEvent: {layout}}) => setCompactHeight(layout.height)}
+            style={[
+              styles.controlsLayer,
+              !controlsMeasured && !showTool && styles.controlsInFlow,
+              {opacity: compactOpacity},
+            ]}
+          >
             {!!compactLyric && (
               <Text numberOfLines={2} style={styles.artist}>
                 {showTrans ? compactLyric.trans?.txt || compactLyric.txt : compactLyric.txt}
@@ -307,8 +359,8 @@ export default function PlayerView({
                 size={22}
               />
             </View>
-          </>
-        )}
+          </Animated.View>
+        </Animated.View>
         <View style={styles.secondaryActions}>
           <Pressable
             accessibilityRole="button"
@@ -364,6 +416,9 @@ const styles = StyleSheet.create({
   title: {color: palette.text, fontSize: 26, fontWeight: '700'},
   artist: {color: palette.secondaryText, fontSize: 15},
   error: {color: '#ffb5a9', fontSize: 13, marginBottom: 2},
+  controlsFrame: {overflow: 'hidden'},
+  controlsLayer: {position: 'absolute', top: 0, left: 0, right: 0},
+  controlsInFlow: {position: 'relative'},
   compactControls: {flexDirection: 'row', justifyContent: 'center', gap: 20},
   secondaryActions: {flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 12},
   secondaryButton: {

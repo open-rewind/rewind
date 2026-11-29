@@ -1,4 +1,4 @@
-import {Animated, LayoutAnimation, PanResponder} from 'react-native';
+import {Animated, PanResponder} from 'react-native';
 import type {
   GestureResponderEvent,
   PanResponderGestureState,
@@ -83,11 +83,6 @@ export default class PlayerPresentation {
   slidingTimer: number | null = null;
   sliding = false;
   sliderValue0 = 0;
-  ANIMATION_CONFIG = LayoutAnimation.create(
-    motion.panel,
-    LayoutAnimation.Types.easeOut,
-    LayoutAnimation.Properties.opacity,
-  );
   lyricProgress = new Animated.Value(0);
   animateLyric(toValue: number) {
     this.lyricProgress.stopAnimation();
@@ -136,7 +131,6 @@ export default class PlayerPresentation {
     this.host.update({showLyric}, () => this.animateLyric(showLyric ? 1 : 0));
   };
   toggleTools = () => {
-    if (!this.host.reduceMotion()) LayoutAnimation.configureNext(this.ANIMATION_CONFIG);
     this.host.update(
       (state) => ({
         showTool: !state.showTool,
