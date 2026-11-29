@@ -28,7 +28,7 @@ export function apply(ctx: Context, config: Config) {
       if (!query.trim()) return {tracks: []};
       const offset = cursor === undefined ? 0 : Number(cursor);
       if (!Number.isSafeInteger(offset) || offset < 0) throw new Error('网易云搜索游标无效');
-      const data = await createNeteaseCatalog(scope, signal).search({
+      const data = await createNeteaseCatalog(scope, signal).cloud_search({
         keywords: query,
         offset,
         limit: 30,

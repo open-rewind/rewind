@@ -170,7 +170,7 @@ test('本地媒体操作随音源撤回，已持有的服务也无法再次删�
   expect(deleteAudio.mock.calls).toEqual([['42']]);
 });
 
-test('网易源没有 UI 依赖，空查询不联网，分页与平台错误保持原义', async () => {
+test('网易云搜索携带专辑封面，空查询不联网并保留分页和平台错误', async () => {
   const ctx = await runtime();
   await ctx.use(netease, {highQuality: false}).await();
   const source = ctx.sources.get(netease.manifest.id)!;
@@ -182,20 +182,32 @@ test('网易源没有 UI 依赖，空查询不联网，分页与平台错误保�
       result: {
         songCount: 31,
         songs: [
-          {id: 123, name: '歌曲', artists: [{name: '歌手'}], album: {name: ''}, duration: 200000},
+          {
+            id: 123,
+            name: '歌曲',
+            ar: [{name: '歌手'}],
+            al: {name: '专辑', picUrl: 'https://cover.example/album.jpg'},
+            dt: 200000,
+          },
         ],
       },
     },
   });
   const page = await source.search('关键词', {signal: signal(), cursor: '29'});
   expect(page.cursor).toBe('30');
-  expect(page.tracks[0].ref).toEqual({sourceId: netease.manifest.id, trackId: '123'});
+  expect(page.tracks[0]).toMatchObject({
+    ref: {sourceId: netease.manifest.id, trackId: '123'},
+    artists: ['歌手'],
+    album: '专辑',
+    artwork: 'https://cover.example/album.jpg',
+    durationMs: 200000,
+  });
   expect(JSON.parse(weapi.mock.calls[0][0])).toMatchObject({
     s: '关键词',
     offset: 29,
     csrf_token: '',
   });
-  expect(httpPost.mock.calls[0][0]).toBe('/weapi/search/get');
+  expect(httpPost.mock.calls[0][0]).toBe('/weapi/cloudsearch/pc');
   httpPost.mockResolvedValueOnce({data: {code: 301, message: '请登录'}});
   await expect(source.search('关键词', {signal: signal()})).rejects.toThrow('301 · 请登录');
   httpPost.mockRejectedValueOnce(new Error('HTTP 503'));
