@@ -50,7 +50,7 @@
 
 宿主持有 React Navigation 容器。启动后进入搜索，底栏可切换音乐库和音源。官方音源的专属功能从各自音源页进入，社区插件使用固定入口展示独立页面。原生导航栈按实例键同步撤回页面。[主界面](../src/host/rewind/src/screens/Home.tsx) · [导航适配](../src/host/rewind/src/navigation/PluginPages.tsx)
 
-应用布局、底部播放器和插件管理由宿主提供。启动或渲染失败时，恢复界面提供启停、安装与恢复预装插件的操作。[应用布局](../src/host/rewind/src/App.tsx) · [恢复入口](../src/runtime/Root.tsx)
+应用布局、底部播放器和插件管理由宿主提供。Android 重建界面时，新运行时等旧运行时释放界面服务与存储绑定后启动。启动或渲染失败时，恢复界面提供启停、安装与恢复预装插件的操作。[应用布局](../src/host/rewind/src/App.tsx) · [恢复入口](../src/runtime/Root.tsx)
 
 全屏播放器由原生模态窗口承载，在窗口内处理系统安全区和返回动作。队列和歌词设置可以覆盖播放器，返回先关闭当前弹层。收起播放器后回到原浏览页面。[播放器](../src/host/rewind-player/player/index.tsx)
 

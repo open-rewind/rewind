@@ -8,6 +8,9 @@ import App from '../host/rewind/src/App';
 import {createRuntime} from './application';
 import type {PluginRuntime} from './PluginRuntime';
 
+// 界面服务使用进程内绑定。重建 Activity 时，新界面须等旧运行时释放这些绑定。
+let runtimeReleased = Promise.resolve();
+
 function Recovery({
   runtime,
   error,
@@ -96,37 +99,55 @@ class Boundary extends Component<{runtime: PluginRuntime; children: ReactNode}, 
 }
 
 export default function Root() {
-  const [runtime] = useState(createRuntime);
+  const [runtime, setRuntime] = useState<PluginRuntime>();
   const [ready, setReady] = useState(false);
   const [error, setError] = useState<string>();
   useEffect(() => {
+    const current = createRuntime();
+    const previousRelease = runtimeReleased;
+    let release!: () => void;
+    runtimeReleased = new Promise<void>((resolve) => {
+      release = resolve;
+    });
     let active = true;
+    setRuntime(current);
+    setReady(false);
+    setError(undefined);
     const report = (reason: unknown) => {
       if (active) setError(String(reason));
     };
+    const started = previousRelease.then(async () => {
+      if (!active) return;
+      await current.start();
+      if (active) setReady(true);
+    });
     const install = (url: string | null | undefined) => {
-      if (url && /^(content|file):/.test(url)) void runtime.installUri(url).catch(report);
+      if (url && /^(content|file):/.test(url))
+        void started
+          .then(() => {
+            if (active) return current.installUri(url);
+          })
+          .catch(report);
     };
     const link = Linking.addEventListener('url', ({url}) => install(url));
-    void runtime
-      .start()
+    void started
       .then(async () => {
-        if (active) setReady(true);
-        install(await Linking.getInitialURL());
+        if (active) install(await Linking.getInitialURL());
       })
       .catch(report);
     return () => {
       active = false;
       link.remove();
-      void runtime.dispose().catch(console.error);
+      const dispose = () => current.dispose();
+      void started.then(dispose, dispose).catch(console.error).finally(release);
     };
-  }, [runtime]);
+  }, []);
   return (
     <SafeAreaProvider>
       <View style={{flex: 1}}>
-        {error ? (
+        {error && runtime ? (
           <Recovery runtime={runtime} error={error} retry={() => setError(undefined)} />
-        ) : !ready ? (
+        ) : !ready || !runtime ? (
           <ActivityIndicator style={{flex: 1}} />
         ) : (
           <Boundary runtime={runtime}>
