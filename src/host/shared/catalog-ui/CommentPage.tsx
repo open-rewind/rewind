@@ -233,7 +233,7 @@ class CommentPage extends React.PureComponent<
             }}
           />
         )}
-        {this.renderTextInput()}
+        {api === providers.netEase && this.renderTextInput()}
         {hotComments.length > 0 && (
           <components.Title style={E.section}>
             {'热门评论 '}
