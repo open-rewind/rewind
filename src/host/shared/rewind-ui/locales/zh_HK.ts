@@ -74,6 +74,8 @@ export default {
   COLLECT_FAILED: '收藏失敗',
   COLLECT_SUCCESS: '收藏成功',
   COMMENT: '評論',
+  COMMENT_KEYWORDS: '評論熱門詞',
+  NO_COMMENT_KEYWORDS: '暫無熱門詞',
   COMMENT_LOCAL_CAN_NOT: '本地音樂無法查看評論',
   COMMENT_SUCCESS: '評論成功！',
   COMPARE_WITH: '選擇要比較的歌單',

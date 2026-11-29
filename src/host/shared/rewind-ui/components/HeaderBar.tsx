@@ -135,6 +135,7 @@ class HeaderBar extends React.PureComponent<
                 },
                 size: e.size,
                 name: e.name,
+                accessibilityLabel: e.accessibilityLabel,
               }),
             )}
           </ReactNative.View>
@@ -148,6 +149,7 @@ class HeaderBar extends React.PureComponent<
             },
             size: rightIcon.size,
             name: rightIcon.name,
+            accessibilityLabel: rightIcon.accessibilityLabel,
           })}
         </ReactNative.View>
       );

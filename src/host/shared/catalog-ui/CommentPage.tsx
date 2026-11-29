@@ -21,10 +21,8 @@ import commentSegmentation from './comments/commentSegmentation';
 import CommentCard from './comments/CommentCard';
 import * as formatItem from './comments/formatItem';
 import CommentAnalysis from './comments/CommentAnalysis';
-const w = (e: number) => e;
 type SongInfo = ReturnType<typeof trackInfo.extractFullInfo>;
 interface State {
-  title: string | number;
   data: CommentItem[];
   loaded: boolean;
   api: Provider;
@@ -96,7 +94,6 @@ class CommentPage extends React.PureComponent<
         loaded: true,
         total: commenttotal,
         hotComments,
-        title: w(commenttotal),
         id: e,
       });
     } catch (error) {
@@ -132,7 +129,6 @@ class CommentPage extends React.PureComponent<
         loaded: true,
         total,
         hotComments: isRadio ? [] : hotComments?.length ? hotComments : comments.slice(0, 15),
-        title: w(total),
         id,
         isRadio,
       });
@@ -418,7 +414,6 @@ class CommentPage extends React.PureComponent<
     }
   };
   state: State = {
-    title: '',
     data: [],
     loaded: false,
     api: providers.netEase,
@@ -440,20 +435,26 @@ class CommentPage extends React.PureComponent<
   }
   render() {
     const state = this.state;
-    const {loaded, data, showWordscloud, wordscloud, hotComments, song, title, loadWordsCloudDone} =
+    const {loaded, data, showWordscloud, wordscloud, hotComments, song, total, loadWordsCloudDone} =
       state;
     return (
       <components.PageContainer
-        title={title}
+        title={loaded ? `${locales.COMMENT} · ${total}` : locales.COMMENT}
+        bold
         goBack={this.props.navigation.goBack}
         onTop={this.onTop}
         backIcon={{
           name: icons.WINDOW_CLOSE,
         }}
-        rightIcon={{
-          name: icons.FIRE,
-          onPress: this.onWordsCloud,
-        }}
+        rightIcon={
+          loaded
+            ? {
+                name: icons.FIRE,
+                onPress: this.onWordsCloud,
+                accessibilityLabel: locales.COMMENT_KEYWORDS,
+              }
+            : undefined
+        }
       >
         {loaded === false ? (
           <components.Spinkit />
@@ -474,34 +475,15 @@ class CommentPage extends React.PureComponent<
             )}
           </reactNativeSpringScrollview.SpringScrollView>
         )}
-        <ReactNative.Modal
-          visible={showWordscloud}
-          onRequestClose={() => {
-            return this.setState({
-              showWordscloud: false,
-            });
-          }}
-          animationType={'fade'}
-        >
-          <ReactNative.View
-            style={{
-              flex: 1,
-              backgroundColor: '#100f14',
-            }}
-          >
-            <CommentAnalysis
-              hotComments={hotComments}
-              wordscloud={wordscloud}
-              song={song}
-              onClose={() => {
-                return this.setState({
-                  showWordscloud: false,
-                });
-              }}
-              loadWordsCloudDone={loadWordsCloudDone}
-            />
-          </ReactNative.View>
-        </ReactNative.Modal>
+        {showWordscloud && (
+          <CommentAnalysis
+            hotComments={hotComments}
+            wordscloud={wordscloud}
+            song={song}
+            onClose={() => this.setState({showWordscloud: false})}
+            loadWordsCloudDone={loadWordsCloudDone}
+          />
+        )}
       </components.PageContainer>
     );
   }

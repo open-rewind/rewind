@@ -74,6 +74,8 @@ export default {
   COLLECT_FAILED: 'Fail to add',
   COLLECT_SUCCESS: 'Added to mix',
   COMMENT: 'Comment',
+  COMMENT_KEYWORDS: 'Comment keywords',
+  NO_COMMENT_KEYWORDS: 'No keywords yet',
   COMMENT_LOCAL_CAN_NOT: 'Local music cannot check comments',
   COMMENT_SUCCESS: 'Comment successfully',
   COMPARE_WITH: 'Compare with',

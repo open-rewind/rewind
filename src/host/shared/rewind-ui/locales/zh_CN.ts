@@ -73,6 +73,8 @@ const zhCN = {
   COLLECT_FAILED: '收藏失败',
   COLLECT_SUCCESS: '收藏成功',
   COMMENT: '评论',
+  COMMENT_KEYWORDS: '评论热词',
+  NO_COMMENT_KEYWORDS: '暂无热词',
   COMMENT_LOCAL_CAN_NOT: '本地音乐无法查看评论',
   COMMENT_SUCCESS: '评论成功！',
   COMPARE_WITH: '选择要比较的歌单',

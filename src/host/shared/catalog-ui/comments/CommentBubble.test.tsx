@@ -2,6 +2,8 @@ import {jest} from '@jest/globals';
 import React from 'react';
 import renderer, {act} from 'react-test-renderer';
 jest.unstable_mockModule('react-native', () => ({
+  Dimensions: {get: () => ({width: 360, height: 800})},
+  StatusBar: {currentHeight: 24},
   StyleSheet: {create: <T,>(value: T) => value},
   View: ({children}: {children: React.ReactNode}) => React.createElement('View', {}, children),
   Image: () => React.createElement('Image'),
@@ -9,8 +11,8 @@ jest.unstable_mockModule('react-native', () => ({
 jest.unstable_mockModule('../../rewind-ui/components/Text', () => ({
   default: ({children}: {children: React.ReactNode}) => React.createElement('Text', {}, children),
 }));
-jest.unstable_mockModule('../../rewind-ui/components/index', () => ({
-  Selectable: ({children}: {children: React.ReactNode}) =>
+jest.unstable_mockModule('../../rewind-ui/components/Selectable', () => ({
+  default: ({children}: {children: React.ReactNode}) =>
     React.createElement('Selectable', {}, children),
 }));
 jest.unstable_mockModule('./formatItem', () => ({

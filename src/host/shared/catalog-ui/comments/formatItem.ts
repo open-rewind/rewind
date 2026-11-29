@@ -32,7 +32,7 @@ export const getFormattedItem = function (
     const a: FormattedComment = {content: e.content ?? '评论内容不可用'};
     a.userName = e.user.nickname;
     a.userAvatar = `${e.user.avatarUrl}?param=100y100`;
-    a.time = utils.timeFormatter.localeString(e.time);
+    if (e.time !== undefined) a.time = utils.timeFormatter.localeString(e.time);
     a.beReplieds = 'beReplied' in e ? e.beReplied : undefined;
     return a;
   }
