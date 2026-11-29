@@ -15,6 +15,7 @@ interface Props {
   onLongPress?(): void;
   onMorePress?(): void;
   moreLabel?: string;
+  expanded?: boolean;
 }
 
 export default function MediaRow({
@@ -26,12 +27,14 @@ export default function MediaRow({
   onLongPress,
   onMorePress,
   moreLabel,
+  expanded,
 }: Props) {
   return (
     <View style={styles.row}>
       <Pressable
         accessibilityRole="button"
         accessibilityLabel={subtitle ? `${title}，${subtitle}` : title}
+        accessibilityState={expanded === undefined ? undefined : {expanded}}
         onPress={onPress}
         onLongPress={onLongPress}
         style={({pressed}) => [styles.media, pressed && styles.pressed]}
@@ -47,6 +50,15 @@ export default function MediaRow({
             </Text>
           )}
         </View>
+        {expanded !== undefined && (
+          <View style={styles.more} importantForAccessibility="no-hide-descendants">
+            <Icon
+              name={expanded ? 'chevron-up' : 'chevron-down'}
+              size={22}
+              color={palette.secondaryText}
+            />
+          </View>
+        )}
       </Pressable>
       {onMorePress && (
         <Pressable

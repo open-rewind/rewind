@@ -3,6 +3,7 @@
 import {expect, jest, test} from '@jest/globals';
 import type {MusicSource, Track} from '@openrewind/music';
 import {AggregateSearch, rankSearchMatches} from '../host/search/results/AggregateSearch';
+import {groupRecordings} from '../host/search/results/recordings';
 
 const tick = () => new Promise((resolve) => setTimeout(resolve, 0));
 const track = (sourceId: string, trackId = '1'): Track => ({
@@ -32,6 +33,27 @@ test('聚合搜索优先展示精确标题与歌手，并保留各来源的同�
   expect(rankSearchMatches('ＹＯＵＮＧ', groups)).toEqual([b, a, prefix]);
   expect(rankSearchMatches('蔡徐坤 YOUNG', groups)).toEqual([a]);
   expect(rankSearchMatches('蔡徐坤', groups)).toEqual([a]);
+});
+
+test('同一录音展开后保留各平台标识，同名异版与不明确的匹配保持独立', () => {
+  const a = {
+    ...track('a'),
+    title: '奥数题',
+    artists: ['3Bangz'],
+    album: '奥数题',
+    durationMs: 139200,
+  };
+  const b = {...a, ref: {sourceId: 'b', trackId: 'qq-mid'}, durationMs: 140000};
+  const live = {...b, ref: {sourceId: 'b', trackId: 'live'}, album: '现场专辑'};
+  const cover = {...b, ref: {sourceId: 'b', trackId: 'cover'}, artists: ['翻唱者']};
+  const unknown = {...b, ref: {sourceId: 'c', trackId: 'unknown'}, durationMs: undefined};
+  const options = groupRecordings([a, b, live, cover, unknown]);
+  expect([...options]).toEqual([
+    [a, [a, b]],
+    [b, [a, b]],
+  ]);
+  expect(groupRecordings([a, {...b, durationMs: 150000}]).size).toBe(0);
+  expect(groupRecordings([a, b, {...a, ref: {sourceId: 'a', trackId: 'another'}}]).size).toBe(0);
 });
 
 test('一个音源失败不阻挡其他音源，按音源独立游标分页和重试', async () => {

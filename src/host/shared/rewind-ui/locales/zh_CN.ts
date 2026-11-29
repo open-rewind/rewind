@@ -2,6 +2,7 @@ const zhCN = {
   GO_BACK: '返回',
   MUSIC_LIBRARY: '音乐库',
   FAVORITE_ALBUMS: '收藏专辑',
+  SEARCH_SOURCE_COUNT: (count: number) => `${count} 个音源`,
   SOURCES: '音源',
   COMMUNITY_EXTENSIONS: '社区扩展',
   NO_SOURCES: '暂无可用音源',

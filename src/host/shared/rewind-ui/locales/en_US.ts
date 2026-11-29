@@ -3,6 +3,7 @@ export default {
   GO_BACK: 'Back',
   MUSIC_LIBRARY: 'Library',
   FAVORITE_ALBUMS: 'Saved albums',
+  SEARCH_SOURCE_COUNT: (count: number) => `${count} sources`,
   SOURCES: 'Sources',
   COMMUNITY_EXTENSIONS: 'Community extensions',
   NO_SOURCES: 'No sources available',
