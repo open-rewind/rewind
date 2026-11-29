@@ -197,7 +197,7 @@ const zhCN = {
   SETTINGS: {
     NAVBAR_PADDING: '根据系统导航栏增加底部边距',
     HIDE_STATUS_BAR: '显示状态栏',
-    IS_ROUND: '播放界面圆形专封',
+    IS_ROUND: '精简模式使用圆形封面',
     HIDE_BOTTOM_TIP: '显示队列位置',
     HIDE_PLAYING_TIME: '精简模式显示播放时间',
     AUTO_ERROR_NEXT: '超时自动切换下一首',

@@ -107,7 +107,7 @@ class LyricLine extends React.PureComponent<LyricLineProps, {index: number | nul
           <VirtualLyricList
             style={{
               flex: 1,
-              width: '80%',
+              width: '100%',
               height: '100%',
             }}
             dataSource={this.dataSource}
@@ -155,34 +155,22 @@ class LyricLineScreen extends React.PureComponent<LineProps> {
         activeOpacity={0.6}
         accessibilityState={{selected: highlight}}
       >
-        <ReactNative.View style={[h.textCon, style]}>
+        <ReactNative.View style={[h.textCon, highlight && h.active, style]}>
           <Text
             style={[
               h.text,
               {
-                opacity: highlight ? 1 : 0.6,
-                fontWeight: highlight ? '600' : '400',
+                opacity: highlight ? 1 : 0.65,
+                fontWeight: highlight ? '700' : '500',
                 fontSize,
-              },
-              trans && {
-                fontSize: fontSize - 2,
               },
             ]}
           >
-            {trans && (
-              <Text
-                style={[
-                  h.text,
-                  {
-                    opacity: 1,
-                    fontSize,
-                  },
-                ]}
-              >{`${trans}
-`}</Text>
-            )}
             {lyric}
           </Text>
+          {!!trans && (
+            <Text style={[h.translation, {fontSize: Math.max(1, fontSize - 3)}]}>{trans}</Text>
+          )}
         </ReactNative.View>
       </ReactNative.TouchableOpacity>
     );
@@ -193,19 +181,20 @@ const h = ReactNative.StyleSheet.create({
     height: '100%',
     width: '100%',
     alignItems: 'center',
+    paddingHorizontal: 20,
   },
   textCon: {
     width: '100%',
     justifyContent: 'center',
-    alignContent: 'center',
-    padding: 10,
-    paddingVertical: 20,
+    minHeight: 48,
+    gap: 4,
+    paddingHorizontal: 8,
+    paddingVertical: 12,
+    borderRadius: 8,
   },
-  text: {
-    fontSize: 15,
-    opacity: 0.6,
-    textAlign: 'center',
-  },
+  active: {backgroundColor: 'rgba(255,255,255,0.07)'},
+  text: {textAlign: 'left'},
+  translation: {opacity: 0.65},
   empty: {
     flex: 1,
     justifyContent: 'center',

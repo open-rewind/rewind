@@ -93,7 +93,7 @@ export default class PlayerController extends React.PureComponent<PlayerProps, P
     showCoverElevation: true,
     randomArray: [],
     isFM: false,
-    lyricFontSize: 15,
+    lyricFontSize: 19,
     retriedTimes: 0,
     currentMiniLyric: '',
     lastPlayedTracksLoaded: false,

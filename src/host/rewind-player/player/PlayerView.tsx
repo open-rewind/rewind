@@ -149,6 +149,7 @@ export default function PlayerView({
     return () => transition.stop();
   }, [modeProgress, reduceMotion, showTool]);
   const {song, singer} = queue.songItemInfo;
+  const coverRadius = !showTool && settings.isRound ? artworkSize / 2 : 12;
   const leftResponder = settings.reverseGestureHands ? gesture.volume : gesture.slider;
   const rightResponder = settings.reverseGestureHands ? gesture.slider : gesture.volume;
   const compactSlider =
@@ -176,7 +177,8 @@ export default function PlayerView({
       />
       <LinearGradient
         pointerEvents="none"
-        colors={['rgba(16,20,17,0.57)', 'rgba(12,15,13,0.78)', '#101410']}
+        colors={['rgba(16,20,17,0.38)', 'rgba(15,19,17,0.76)', '#101410']}
+        locations={[0, 0.64, 1]}
         style={StyleSheet.absoluteFill}
       />
       <View style={styles.header}>
@@ -218,9 +220,9 @@ export default function PlayerView({
       </View>
 
       <View
-        style={styles.stage}
+        style={[styles.stage, !showLyric && styles.coverStage]}
         onLayout={({nativeEvent: {layout}}) =>
-          setArtworkSize(Math.max(0, Math.min(layout.width - 48, layout.height - 20, 480)))
+          setArtworkSize(Math.max(0, Math.min(layout.width - 56, layout.height - 24, 440)))
         }
       >
         {showLyric ? (
@@ -252,7 +254,7 @@ export default function PlayerView({
                 }
                 style={[
                   styles.artworkFrame,
-                  {borderRadius: settings.isRound ? artworkSize / 2 : 12},
+                  {borderRadius: coverRadius},
                   showCoverElevation && styles.artworkShadow,
                 ]}
               >
@@ -262,7 +264,7 @@ export default function PlayerView({
                   style={{
                     width: artworkSize,
                     height: artworkSize,
-                    borderRadius: settings.isRound ? artworkSize / 2 : 12,
+                    borderRadius: coverRadius,
                   }}
                 />
               </Pressable>
@@ -396,7 +398,7 @@ export default function PlayerView({
 const styles = StyleSheet.create({
   container: {flex: 1, backgroundColor: palette.background, overflow: 'hidden'},
   background: {height: '100%'},
-  backgroundImage: {opacity: 0.52},
+  backgroundImage: {opacity: 0.44},
   header: {minHeight: 52, flexDirection: 'row', alignItems: 'center', paddingHorizontal: 12},
   source: {
     flex: 1,
@@ -406,15 +408,16 @@ const styles = StyleSheet.create({
     fontWeight: '600',
   },
   stage: {flex: 1, minHeight: 0, alignItems: 'center', justifyContent: 'center'},
+  coverStage: {justifyContent: 'flex-end', paddingBottom: 16},
   artworkFrame: {backgroundColor: palette.elevated},
   artworkShadow: {elevation: 8, shadowColor: '#000'},
   edge: {width: '15%', position: 'absolute', top: 0, bottom: 0},
   left: {left: 0},
   right: {right: 0},
-  footer: {paddingHorizontal: 24, paddingBottom: 8},
-  track: {minHeight: 54, flexDirection: 'row', alignItems: 'center', marginTop: 8, marginBottom: 6},
+  footer: {paddingHorizontal: 28, paddingBottom: 10},
+  track: {minHeight: 54, flexDirection: 'row', alignItems: 'center', marginTop: 4, marginBottom: 6},
   trackText: {flex: 1, gap: 3},
-  title: {color: palette.text, fontSize: 26, fontWeight: '700'},
+  title: {color: palette.text, fontSize: 28, fontWeight: '700'},
   artist: {color: palette.secondaryText, fontSize: 15},
   error: {color: '#ffb5a9', fontSize: 13, marginBottom: 2},
   controlsFrame: {overflow: 'hidden'},

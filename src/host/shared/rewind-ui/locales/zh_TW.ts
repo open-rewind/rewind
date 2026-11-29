@@ -198,7 +198,7 @@ export default {
   SETTINGS: {
     NAVBAR_PADDING: '根據系統導航欄增加底部邊距',
     HIDE_STATUS_BAR: '顯示狀態列',
-    IS_ROUND: '播放介面圓形專封',
+    IS_ROUND: '精簡模式使用圓形封面',
     HIDE_BOTTOM_TIP: '顯示佇列位置',
     HIDE_PLAYING_TIME: '精簡模式顯示播放時間',
     AUTO_ERROR_NEXT: '超時自動切換下一首',

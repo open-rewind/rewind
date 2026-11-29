@@ -199,7 +199,7 @@ export default class Player extends PlayerController {
 const styles = StyleSheet.create({
   miniPlayer: {
     height: 60,
-    borderRadius: 12,
+    borderRadius: 10,
     marginHorizontal: 8,
     marginTop: 4,
     overflow: 'hidden',

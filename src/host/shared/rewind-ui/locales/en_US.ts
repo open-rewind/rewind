@@ -198,7 +198,7 @@ export default {
   SETTINGS: {
     NAVBAR_PADDING: 'Bottom padding respects to navigation bar',
     HIDE_STATUS_BAR: 'Show status bar',
-    IS_ROUND: 'Round cover image in player page',
+    IS_ROUND: 'Round cover in compact mode',
     HIDE_BOTTOM_TIP: 'Show queue position',
     HIDE_PLAYING_TIME: 'Show playing time in compact mode',
     AUTO_ERROR_NEXT: 'Auto change to next song when failed',

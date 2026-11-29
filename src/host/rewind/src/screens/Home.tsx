@@ -12,7 +12,7 @@ import {palette} from '../../../shared/rewind-ui/theme/constants';
 import locales from '../../../shared/rewind-ui/locales';
 
 const tabs = [
-  {id: 'library', title: locales.MUSIC_LIBRARY, icon: 'playlist-music'},
+  {id: 'library', title: locales.MUSIC_LIBRARY, icon: 'music-box-multiple-outline'},
   {id: 'search', title: locales.SEARCH, icon: 'magnify'},
   {id: 'sources', title: locales.SOURCES, icon: 'music-circle-outline'},
 ] as const;
@@ -200,6 +200,6 @@ const styles = StyleSheet.create({
   },
   tabLabel: {color: palette.secondaryText, fontSize: 12},
   activeLabel: {color: palette.accent, fontWeight: '700'},
-  selected: {backgroundColor: palette.elevated},
+  selected: {backgroundColor: palette.background},
   pressed: {opacity: 0.75},
 });
