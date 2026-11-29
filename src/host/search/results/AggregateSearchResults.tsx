@@ -1,10 +1,10 @@
 import React, {useEffect, useMemo, useSyncExternalStore} from 'react';
-import {ActivityIndicator, Pressable, SectionList, StyleSheet, View} from 'react-native';
+import {ActivityIndicator, SectionList, StyleSheet, View} from 'react-native';
 import type {MusicSource, Track} from '@openrewind/music';
 import {AggregateSearch, rankSearchMatches, type SearchGroup} from './AggregateSearch';
-import {Icon, TextButton} from '../../shared/rewind-ui/components';
+import {TextButton} from '../../shared/rewind-ui/components';
 import Text from '../../shared/rewind-ui/components/Text';
-import Artwork from '../../shared/rewind-ui/components/Artwork';
+import MediaRow from '../../shared/rewind-ui/components/MediaRow';
 import {fromTrack} from '../../shared/catalog-ui/services/cordisTracks';
 import {playTracks} from '../../shared/rewind-ui/player/commands';
 import {showTrackActions, showTrackDetails} from '../../shared/rewind-ui/modals/commands';
@@ -74,37 +74,17 @@ export default function AggregateSearchResults({
           .filter(Boolean)
           .join(' · ');
         return (
-          <View style={styles.row}>
-            <Pressable
-              accessibilityRole="button"
-              accessibilityLabel={[item.title, subtitle].filter(Boolean).join('，')}
-              onPress={() =>
-                playTracks({song, tracks: [song], index: 0, api: song.api, type: 'insert'})
-              }
-              onLongPress={() => showTrackActions({item: song})}
-              style={({pressed}) => [styles.track, pressed && styles.pressed]}
-            >
-              <Artwork uri={item.artwork} style={styles.cover} />
-              <View style={styles.meta}>
-                <Text style={styles.name} numberOfLines={1}>
-                  {item.title}
-                </Text>
-                {!!subtitle && (
-                  <Text style={styles.subtitle} numberOfLines={1}>
-                    {subtitle}
-                  </Text>
-                )}
-              </View>
-            </Pressable>
-            <Pressable
-              accessibilityRole="button"
-              accessibilityLabel={`${item.title}的更多操作`}
-              style={styles.more}
-              onPress={() => showTrackDetails({song, api: song.api})}
-            >
-              <Icon name="dots-vertical" size={20} color={palette.secondaryText} />
-            </Pressable>
-          </View>
+          <MediaRow
+            title={item.title}
+            subtitle={subtitle}
+            artwork={item.artwork}
+            onPress={() =>
+              playTracks({song, tracks: [song], index: 0, api: song.api, type: 'insert'})
+            }
+            onLongPress={() => showTrackActions({item: song})}
+            onMorePress={() => showTrackDetails({song, api: song.api})}
+            moreLabel={`${item.title}的更多操作`}
+          />
         );
       }}
       renderSectionFooter={({section: {group}}) => {
@@ -135,21 +115,7 @@ export default function AggregateSearchResults({
 const styles = StyleSheet.create({
   list: {paddingHorizontal: 20, paddingBottom: 20},
   title: {color: palette.text, fontSize: 16, fontWeight: '700', paddingTop: 14, paddingBottom: 8},
-  row: {flexDirection: 'row', alignItems: 'center'},
-  track: {
-    flex: 1,
-    flexDirection: 'row',
-    alignItems: 'center',
-    minHeight: 62,
-    gap: 12,
-    borderRadius: 8,
-  },
-  cover: {width: 46, height: 46, borderRadius: 7},
-  meta: {flex: 1, gap: 3, paddingVertical: 6},
-  name: {fontSize: 16, fontWeight: '600', color: palette.text},
   subtitle: {fontSize: 13, color: palette.secondaryText},
-  pressed: {backgroundColor: palette.surface},
-  more: {width: 48, height: 48, alignItems: 'center', justifyContent: 'center'},
   status: {alignItems: 'flex-start', paddingVertical: 10, gap: 4},
   empty: {textAlign: 'center', color: palette.secondaryText, paddingVertical: 28},
 });

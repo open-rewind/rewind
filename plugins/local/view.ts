@@ -1,6 +1,7 @@
 // Copyright 2026 Sanjeever
 // SPDX-License-Identifier: GPL-3.0-only
 import type {Context} from '@openrewind/core';
+import locales from '../../src/host/shared/rewind-ui/locales';
 import {
   registerRewindScreen,
   registerRewindViews,
@@ -12,7 +13,7 @@ export function registerLocalViews(ctx: Context) {
     registerRewindScreen(
       ctx,
       'LocalMusic',
-      {title: '本地音乐', location: 'source', order: 0},
+      {title: locales.LOCAL_MUSIC, location: 'source', order: 0},
       LocalMusic,
     ),
   ]);
