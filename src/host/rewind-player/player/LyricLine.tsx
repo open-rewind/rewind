@@ -150,7 +150,8 @@ class LyricLineScreen extends React.PureComponent<LineProps> {
     const {lyric = '', trans = '', highlight, onPress, style, fontSize} = this.props;
     return (
       <ReactNative.TouchableOpacity
-        onLongPress={onPress}
+        onPress={onPress}
+        accessibilityRole={onPress ? 'button' : undefined}
         activeOpacity={0.6}
         accessibilityState={{selected: highlight}}
       >

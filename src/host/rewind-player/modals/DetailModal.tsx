@@ -66,6 +66,7 @@ class DetailModal extends React.PureComponent<
   {isRound: boolean; cloneThroughLinking: boolean},
   State
 > {
+  private inserting = false;
   sub?: Subscription;
   state: State = {
     song: null,
@@ -342,15 +343,20 @@ class DetailModal extends React.PureComponent<
     });
     this.onClose();
   };
-  insertToQueue = () => {
-    const state = this.state;
-    const {songItem, api} = state;
-    if (songItem && api) {
-      try {
-        insertTracks({tracks: [songItem], api});
-      } catch (error) {
-        toast(errorMessage(error));
-      }
+  insertToQueue = async () => {
+    const {songItem, api} = this.state;
+    if (!songItem || !api || this.inserting) return;
+    this.inserting = true;
+    try {
+      await insertTracks({
+        tracks: [songItem],
+        api,
+        onInserted: () => {
+          if (this.state.songItem === songItem) this.onClose();
+        },
+      });
+    } finally {
+      this.inserting = false;
     }
   };
   onDownload = () => {

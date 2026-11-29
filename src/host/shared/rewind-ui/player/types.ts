@@ -41,6 +41,8 @@ export interface PlayerState {
   currentTime: number;
   duration: number;
   expanded: boolean;
+  commentPageKey?: string;
+  queueFeedback?: string;
   playMode: PlayMode;
   showLyric: boolean;
   loadState: 'loading' | 'ready' | 'failed';

@@ -4,7 +4,6 @@ import {
   choosePlaylist,
 } from '../../shared/rewind-ui/modals/commands';
 import stopTimer from '../../shared/rewind-ui/utils/stopTimer';
-import universalNavigator from '../../shared/rewind-ui/utils/universalNavigator';
 import {toast} from '../../shared/rewind-ui/native/toast';
 import {getLyricIndex} from './lyricPosition';
 import React from 'react';
@@ -20,6 +19,7 @@ import {getPlayerQueue} from '../../shared/catalog-ui/services/cordisTracks';
 import {officialCatalog} from '../../shared/catalog-ui/services/officialCatalog';
 
 export default class Player extends PlayerController {
+  private stopWatchingComment?: () => void;
   private readonly modalMenu = React.createRef<
     React.ComponentRef<typeof MenuProvider> &
       Pick<MenuContext['menuActions'], 'isMenuOpen' | 'closeMenu'>
@@ -75,15 +75,28 @@ export default class Player extends PlayerController {
   };
   onComment = () => {
     const params = {api: this.activeQueue.api, song: this.activeQueue.songItem};
-    if (
-      !this.services.ui
-        .pages()
-        .some(({route}) => route?.name === 'CommentPage' && route.accepts(params))
-    )
-      return toast('当前音源未提供评论');
-    universalNavigator.navigate('CommentPage', params);
-    this.presentation.close();
+    const ui = this.services.ui;
+    const page = ui
+      .pages()
+      .find(({route}) => route?.name === 'CommentPage' && route.accepts(params));
+    if (!page) return toast('当前音源未提供评论');
+    ui.navigate(page.id, params);
+    const instance = ui.stack().at(-1);
+    if (!instance) return;
+    this.setState({commentPageKey: instance.key});
+    this.stopWatchingComment?.();
+    this.stopWatchingComment = ui.subscribe(() => {
+      if (ui.stack().some(({key}) => key === instance.key)) return;
+      this.stopWatchingComment?.();
+      this.stopWatchingComment = undefined;
+      this.setState({commentPageKey: undefined});
+    });
   };
+
+  componentWillUnmount() {
+    this.stopWatchingComment?.();
+    super.componentWillUnmount();
+  }
   actions = {
     changeSong: this.changeSong,
     open: this.presentation.open,
@@ -109,7 +122,8 @@ export default class Player extends PlayerController {
   };
 
   render() {
-    const {expanded, hidePlayer} = this.state;
+    const {expanded, hidePlayer, commentPageKey} = this.state;
+    const fullscreen = expanded && !commentPageKey;
     if (hidePlayer || !isActiveQueue(getPlayerQueue(this.services))) return null;
     const {
       settings,
@@ -148,7 +162,7 @@ export default class Player extends PlayerController {
           </View>
         )}
         <Modal
-          visible={expanded}
+          visible={fullscreen}
           onRequestClose={this.onRequestClose}
           animationType={this.context ? 'none' : 'slide'}
           statusBarTranslucent

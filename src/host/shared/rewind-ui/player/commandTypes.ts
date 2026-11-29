@@ -5,4 +5,5 @@ export interface PlaybackEvents {
   PlayerClose: undefined;
   CloseTimerEvent: number;
   HidePlayer: {hide: boolean};
+  QueueInserted: string;
 }

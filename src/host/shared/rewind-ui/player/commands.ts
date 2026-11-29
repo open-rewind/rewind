@@ -65,16 +65,22 @@ export function playTracks({song, tracks, index, api = 'netEase', ...options}: P
 export function insertTracks({
   tracks,
   api = 'netEase',
+  onInserted,
 }: {
   tracks: readonly TrackFields[];
   api?: Provider;
+  onInserted?(): void;
 }) {
   return run(async (ctx) => {
+    if (!tracks.length) return;
     const queue = ctx.get('queue');
     const playback = ctx.get('playback');
     if (!queue || !playback) throw new Error('播放服务未启用');
     const empty = queue.snapshot().entries.length === 0;
-    queue.insertNext(tracks.map((track) => toTrack(track, api)));
+    const additions = tracks.map((track) => toTrack(track, api));
+    queue.insertNext(additions);
+    onInserted?.();
+    commands.emit('QueueInserted', additions[0].title);
     if (empty) await playback.play();
   });
 }

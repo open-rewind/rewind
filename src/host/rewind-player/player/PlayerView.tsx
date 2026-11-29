@@ -68,7 +68,8 @@ export function MiniPlayerView({
       playbackError={playback.playbackError}
       unknown={playback.isFM}
       currentMiniLyric={
-        !settings.hideMiniLyric && playback.playState === 'playing' && playback.currentMiniLyric
+        playback.queueFeedback ||
+        (!settings.hideMiniLyric && playback.playState === 'playing' && playback.currentMiniLyric)
       }
     />
   );

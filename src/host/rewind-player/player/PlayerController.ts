@@ -1,5 +1,5 @@
 import React from 'react';
-import {AppState} from 'react-native';
+import {AccessibilityInfo, AppState} from 'react-native';
 import type {AppStateStatus} from 'react-native';
 import type {Dispose} from '@openrewind/music';
 import {fromTrack, getPlayerQueue} from '../../shared/catalog-ui/services/cordisTracks';
@@ -28,6 +28,7 @@ export default class PlayerController extends React.PureComponent<PlayerProps, P
   private selectedId?: string | null;
   private readonly disposers: Dispose[] = [];
   private readonly failedEntries = new Set<string>();
+  private queueFeedbackTimer?: ReturnType<typeof setTimeout>;
   mounted = false;
   playbackRequest = 0;
   closeTimer: number | null = null;
@@ -59,7 +60,7 @@ export default class PlayerController extends React.PureComponent<PlayerProps, P
         done,
       ),
     togglePlay: () => this.togglePlay(),
-    seek: (seconds) => this.seekTo(seconds, false),
+    seek: (seconds) => this.seekTo(seconds),
     refreshTime: () => this.synchronize(),
   });
   get activeQueue() {
@@ -128,6 +129,7 @@ export default class PlayerController extends React.PureComponent<PlayerProps, P
         if (command.type !== 'clearPlayingList') this.failedEntries.clear();
       }),
       subscribePlaybackEvent('CloseTimerEvent', this.setCloseTimer),
+      subscribePlaybackEvent('QueueInserted', this.showQueueFeedback),
     ];
     this.presentation.initialize();
     this.synchronize();
@@ -164,6 +166,7 @@ export default class PlayerController extends React.PureComponent<PlayerProps, P
     for (const dispose of this.disposers) void dispose();
     for (const subscription of this.subscriptions) subscription.remove();
     if (this.closeTimer) timer.clearTimeout(this.closeTimer);
+    clearTimeout(this.queueFeedbackTimer);
     this.presentation.dispose();
   }
   synchronize = () => {
@@ -240,11 +243,14 @@ export default class PlayerController extends React.PureComponent<PlayerProps, P
   };
   playSound = () => this.run(() => this.services.playback.play());
   pauseSound = () => this.run(() => this.services.playback.pause());
-  seekTo = (seconds: number, play = true) =>
-    this.run(async () => {
-      await this.services.playback.seek(seconds * 1000);
-      if (play) await this.services.playback.play();
-    });
+  private showQueueFeedback = (title: string) => {
+    const queueFeedback = `下一首 · ${title}`;
+    this.setState({queueFeedback});
+    AccessibilityInfo.announceForAccessibility(queueFeedback);
+    clearTimeout(this.queueFeedbackTimer);
+    this.queueFeedbackTimer = setTimeout(() => this.setState({queueFeedback: undefined}), 3000);
+  };
+  seekTo = (seconds: number) => this.run(() => this.services.playback.seek(seconds * 1000));
   togglePlay = () => (this.state.playState === 'playing' ? this.pauseSound() : this.playSound());
   changeSong = (direction: 'pre' | 'next') => {
     const queue = this.services.queue.snapshot();
