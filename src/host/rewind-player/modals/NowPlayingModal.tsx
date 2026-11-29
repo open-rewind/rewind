@@ -414,7 +414,7 @@ class NowPlayingModal extends React.PureComponent<
             <ReactNative.View style={E.current}>
               <Artwork uri={current.img} style={E.currentCover} />
               <ReactNative.View style={{flex: 1, gap: 4}}>
-                <Text style={E.currentLabel}>正在播放</Text>
+                <Text style={E.currentLabel}>当前曲目</Text>
                 <Text numberOfLines={1} style={E.currentTitle}>
                   {current.song}
                 </Text>

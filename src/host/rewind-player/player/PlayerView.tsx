@@ -408,7 +408,7 @@ const styles = StyleSheet.create({
     fontWeight: '600',
   },
   stage: {flex: 1, minHeight: 0, alignItems: 'center', justifyContent: 'center'},
-  coverStage: {justifyContent: 'flex-end', paddingBottom: 16},
+  coverStage: {paddingTop: 24},
   artworkFrame: {backgroundColor: palette.elevated},
   artworkShadow: {elevation: 8, shadowColor: '#000'},
   edge: {width: '15%', position: 'absolute', top: 0, bottom: 0},

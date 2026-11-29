@@ -70,9 +70,8 @@ class LyricLine extends React.PureComponent<LyricLineProps, {index: number | nul
     });
   };
   seekTo = (seconds: number) => {
-    const t = seconds - 0.5;
-    this.props.seekTo(t);
     this.dragged = false;
+    this.props.seekTo(seconds);
   };
   renderTxt = function (e: string) {
     return e

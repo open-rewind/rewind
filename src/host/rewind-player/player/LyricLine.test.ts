@@ -14,7 +14,7 @@ jest.unstable_mockModule('../../shared/rewind-ui/theme/constants', () => ({
 jest.unstable_mockModule('../../shared/rewind-ui/locales/index', () => ({default: {}}));
 const {default: LyricLine} = await import('./LyricLine');
 const {default: VirtualLyricList} = await import('./VirtualLyricList');
-test('歌词说明行不发送无效跳转，带时间行保留半秒提前量', () => {
+test('歌词说明行不发送无效跳转，带时间行定位到当前行起点', () => {
   const seekTo = jest.fn();
   const view = new LyricLine({
     lyric: [],
@@ -34,7 +34,7 @@ test('歌词说明行不发送无效跳转，带时间行保留半秒提前量',
   expect(credit.props.onPress).toBeUndefined();
   const line = view._renderItem({item: {txt: '歌词', total: 12}, index: 1});
   line.props.onPress?.();
-  expect(seekTo).toHaveBeenCalledWith(11.5);
+  expect(seekTo).toHaveBeenCalledWith(12);
 });
 
 test('暂停时首次打开歌词，以播放位置高亮并定位当前行', () => {
