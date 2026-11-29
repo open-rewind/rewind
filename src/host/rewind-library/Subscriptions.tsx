@@ -1,148 +1,286 @@
 import React from 'react';
-import {LargeList} from '../shared/rewind-ui/components/Scrolling';
-import {ListItem, Spinkit} from '../shared/rewind-ui/components';
-import {Netease} from '../shared/catalog-ui/services';
+import {ActivityIndicator, FlatList, Pressable, StyleSheet, View} from 'react-native';
+import MediaRow from '../shared/rewind-ui/components/MediaRow';
+import Text from '../shared/rewind-ui/components/Text';
+import {sourceIds} from '../shared/catalog-ui/services/cordisTracks';
+import {officialCatalog} from '../shared/catalog-ui/services/officialCatalog';
+import {getContext} from '../shared/rewind-ui/runtime';
 import {emitter} from '../shared/rewind-ui/events';
 import names from '../shared/rewind-ui/events/names';
-import {ITEM_HEIGHT} from '../shared/rewind-ui/theme/constants';
-import {toast} from '../shared/rewind-ui/native/toast';
+import {palette} from '../shared/rewind-ui/theme/constants';
 import {errorMessage} from '../shared/rewind-ui/utils/types';
 import locales from '../shared/rewind-ui/locales';
 import type {Subscription} from '../shared/rewind-ui/events/Emitter';
-import type {Navigation} from '../shared/rewind-ui/navigation/types';
-import type {Provider} from '../shared/catalog-ui/services/providers';
+import type {OnlineProvider} from '../shared/catalog-ui/services/providers';
 import type {SearchEntity} from '../shared/catalog-ui/services/searchEntities';
 import type {Artist} from '../shared/catalog-ui/services/track';
 
-export interface SubscriptionItem extends SearchEntity {
+export type SubscriptionKind = 'artist' | 'album';
+interface SubscriptionItem extends SearchEntity {
   artists?: Artist[];
-  albumname?: string;
-  albumSize?: number;
   singername?: string;
+  singermid?: string;
+  singer_mid?: string;
   songnum?: number;
 }
-type Props = {index: number; searchText: string; navigation: Navigation} & (
-  | {type: 'artist'; onArtist(item: SubscriptionItem, api: Provider): void}
-  | {type: 'album'; onAlbum(item: SubscriptionItem, api: Provider): void}
-);
-interface State {
-  data: SubscriptionItem[];
-  initData: SubscriptionItem[];
-  loaded: boolean;
+
+interface Favorite {
+  key: string;
+  title: string;
+  detail?: string;
+  artwork?: string;
+  item: SearchEntity;
 }
+
+interface Props {
+  api: OnlineProvider;
+  sourceName: string;
+  kind: SubscriptionKind;
+  query: string;
+  onOpen(item: SearchEntity): void;
+  onAccount(): void;
+}
+
+interface State {
+  items: Favorite[];
+  loading: boolean;
+  hasMore: boolean;
+  signedOut: boolean;
+  error?: string;
+}
+
+const PAGE_SIZE = 30;
+const initialState = {items: [], loading: true, hasMore: false, signedOut: false, error: undefined};
+
+function favorite(item: SubscriptionItem, kind: SubscriptionKind, api: OnlineProvider): Favorite {
+  const artist = kind === 'artist';
+  const count = artist ? (item.albumSize ?? item.albumNum) : (item.size ?? item.songnum);
+  const singer = artist ? undefined : (item.artists?.[0]?.name ?? item.singername);
+  const detail = [
+    singer,
+    count == null ? undefined : `${count} ${artist ? locales.ALBUM_COUNT : locales.SONG_COUNT}`,
+  ]
+    .filter(Boolean)
+    .join(' · ');
+  if (api === 'netEase') {
+    if (item.id == null || !item.name) throw new Error('网易云音乐收藏缺少名称或标识');
+    const image = artist ? item.img1v1Url : item.picUrl;
+    return {
+      key: String(item.id),
+      title: item.name,
+      detail,
+      artwork: image ? `${image}?param=200y200` : undefined,
+      item,
+    };
+  }
+  const mid = artist
+    ? item.singerMID || item.mid || item.singermid || item.singer_mid
+    : item.albumMID || item.mid || item.albummid;
+  const title = artist
+    ? item.singerName || item.name || item.singername
+    : item.albumName || item.name || item.albumname;
+  if (!mid || !title) throw new Error('QQ 音乐收藏缺少名称或标识');
+  const cover = artist ? 'T001R150x150M000' : 'T002R150x150M000';
+  return {
+    key: mid,
+    title,
+    detail,
+    artwork:
+      (artist ? (item.singerPic ?? item.pic) : (item.albumPic ?? item.pic)) ||
+      `https://y.gtimg.cn/music/photo_new/${cover}${mid}.jpg`,
+    item: {...item, mid, name: title},
+  };
+}
+
 export default class Subscriptions extends React.PureComponent<Props, State> {
-  state: State = {data: [], initData: [], loaded: false};
-  list: LargeList<SubscriptionItem> | null = null;
-  subscription!: Subscription;
-  requestId = 0;
+  state: State = initialState;
+  list = React.createRef<FlatList<Favorite>>();
+  loginChanged?: Subscription;
+  request?: AbortController;
   offset = 0;
   pending = false;
+
   componentDidMount() {
-    this.subscription = emitter.addListener(names.UserLogined, this.loadData);
-    this.loadData();
+    this.loginChanged = emitter.addListener(names.UserLogined, this.load);
+    this.load();
   }
-  componentDidUpdate(previous: Props) {
-    if (previous.searchText !== this.props.searchText) this.searchSong(this.props.searchText);
-  }
+
   componentWillUnmount() {
-    this.requestId++;
-    this.subscription.remove();
+    this.request?.abort();
+    this.loginChanged?.remove();
   }
-  onTop = () => this.list?.scrollToBegin();
-  searchSong = (query: string) =>
-    this.setState({
-      data: query ? this.filterList(query, this.state.initData) : this.state.initData,
-    });
-  filterList(query: string, items: SubscriptionItem[]) {
-    const pattern = new RegExp(query.replace(/\?/g, '\\?').replace(/\s/, ''), 'gi');
-    return items.filter((item) => item.name!.match(pattern));
-  }
-  loadData = () => {
-    const request = ++this.requestId;
+
+  onTop = () => this.list.current?.scrollToOffset({offset: 0});
+
+  load = () => {
+    this.request?.abort();
+    const request = (this.request = new AbortController());
     this.offset = 0;
     this.pending = false;
-    this.setState({data: [], initData: [], loaded: false});
-    return this.fetchPage(request);
+    this.setState(initialState, () => void this.fetchPage(request));
   };
-  fetchPage = async (request = this.requestId) => {
-    if (this.pending) return;
+
+  fetchPage = async (request = this.request) => {
+    if (!request || request.signal.aborted || this.pending) return;
     this.pending = true;
+    this.setState({loading: true, error: undefined});
+    const {api, kind, sourceName} = this.props;
+    const {signal} = request;
     try {
-      const result = await (this.props.type === 'artist'
-        ? Netease.sublist_artist({offset: this.offset})
-        : Netease.sublist_album({offset: this.offset}));
-      if (request !== this.requestId) return;
-      if (result.code === 301) {
-        toast(locales.NETEASE_NOT_LOGIN);
-        this.props.navigation.navigate('NeteaseLogin');
-        return;
+      const catalog = officialCatalog(getContext().sources.get(sourceIds[api]));
+      const page = {offset: this.offset, limit: PAGE_SIZE};
+      let items: SubscriptionItem[];
+      let hasMore: boolean;
+      if (api === 'netEase' && catalog?.kind === 'netease') {
+        const client = catalog.api.withSignal(signal);
+        const result = await (kind === 'artist'
+          ? client.sublist_artist(page)
+          : client.sublist_album(page));
+        signal.throwIfAborted();
+        if (result.code === 301) {
+          this.setState({signedOut: true});
+          return;
+        }
+        if (result.code !== 200 || !result.data) throw new Error(result.message || locales.ERROR);
+        items = result.data;
+        hasMore = result.hasMore ?? items.length === PAGE_SIZE;
+      } else if (api === 'qqMusic' && catalog?.kind === 'qqmusic') {
+        const client = catalog.api.withSignal(signal);
+        const session = await client.getSession();
+        signal.throwIfAborted();
+        if (!session.musicKey || !session.musicId) {
+          this.setState({signedOut: true});
+          return;
+        }
+        if (kind === 'artist') {
+          const result = await client.user_subed_artist(page);
+          items = result.items;
+          hasMore = result.hasMore;
+        } else {
+          const result = await client.user_subed_album({
+            ...page,
+            userId: session.musicId,
+            cookies: session.cookies,
+          });
+          if (!result) throw new Error(locales.ERROR);
+          items = result;
+          hasMore = items.length === PAGE_SIZE;
+        }
+      } else {
+        throw new Error(`${sourceName} · ${locales.FAVORITE_SOURCE_DISABLED}`);
       }
-      if (result.code !== 200 || !result.data) throw new Error(result.message || locales.ERROR);
-      const items: SubscriptionItem[] = result.data;
+      signal.throwIfAborted();
+      const seen = new Set(this.state.items.map(({key}) => key));
+      const additional = items
+        .map((item) => favorite(item, kind, api))
+        .filter(({key}) => {
+          if (seen.has(key)) return false;
+          seen.add(key);
+          return true;
+        });
       this.offset += items.length;
-      this.setState((state) => {
-        const initData = [...state.initData, ...items];
-        return {
-          initData,
-          data: this.props.searchText ? this.filterList(this.props.searchText, initData) : initData,
-          loaded: true,
-        };
-      });
-      this.list?.endLoading(!items.length);
-    } catch (error) {
-      if (request === this.requestId) {
-        toast(errorMessage(error));
-        this.list?.endLoading();
-      }
+      this.setState(({items}) => ({
+        items: [...items, ...additional],
+        hasMore: hasMore && additional.length > 0,
+      }));
+    } catch (reason) {
+      if (!signal.aborted) this.setState({error: errorMessage(reason)});
     } finally {
-      if (request === this.requestId) {
+      if (!signal.aborted) {
         this.pending = false;
-        this.setState({loaded: true});
+        this.setState({loading: false});
       }
     }
   };
-  renderItem = ({row}: {row: number}) => {
-    const item = this.state.data[row];
-    const isArtist = this.props.type === 'artist';
-    const subtitle = isArtist
-      ? item.albumSize
-        ? `${item.albumSize} ${locales.ALBUM_COUNT}`
-        : null
-      : item.artists
-        ? `${item.artists[0].name}  |  ${item.size} ${locales.SONG_COUNT}`
-        : `${item.singername}  |  ${item.songnum}`;
-    const image = isArtist
-      ? item.img1v1Url
-        ? `${item.img1v1Url}?param=200y200`
-        : `http://y.gtimg.cn/music/photo_new/T001R150x150M000${item.mid}.jpg`
-      : item.picUrl
-        ? `${item.picUrl}?param=200y200`
-        : item.pic;
-    return (
-      <ListItem
-        title={isArtist ? item.name : item.name || item.albumname}
-        subtitle={subtitle}
-        img={image}
-        onPress={() => {
-          const props = this.props;
-          if (props.type === 'artist') props.onArtist(item, 'netEase');
-          else props.onAlbum(item, 'netEase');
-        }}
-      />
-    );
-  };
+
   render() {
-    if (!this.state.loaded) return <Spinkit />;
+    const {items, error, loading, signedOut, hasMore} = this.state;
+    const {kind, query, sourceName, onOpen, onAccount} = this.props;
+    const term = query.trim().toLocaleLowerCase();
+    const visible = term
+      ? items.filter(({title, detail}) =>
+          [title, detail].some((text) => text?.toLocaleLowerCase().includes(term)),
+        )
+      : items;
+
     return (
-      <LargeList
-        ref={(list) => {
-          this.list = list;
+      <FlatList
+        ref={this.list}
+        data={visible}
+        keyExtractor={({key}) => key}
+        keyboardShouldPersistTaps="handled"
+        contentContainerStyle={styles.list}
+        onEndReachedThreshold={0.3}
+        onEndReached={() => {
+          if (hasMore && !error && !term) void this.fetchPage();
         }}
-        data={[{items: this.state.data}]}
-        heightForIndexPath={() => ITEM_HEIGHT}
-        renderIndexPath={this.renderItem}
-        onLoading={() => this.fetchPage()}
+        ListEmptyComponent={
+          !loading && !error && !signedOut ? (
+            <Text style={styles.message}>
+              {term
+                ? locales.NO_FAVORITE_RESULTS
+                : kind === 'artist'
+                  ? locales.NO_FAVORITE_ARTISTS
+                  : locales.NO_FAVORITE_ALBUMS}
+            </Text>
+          ) : undefined
+        }
+        ListFooterComponent={
+          <View style={styles.footer}>
+            {loading ? (
+              <ActivityIndicator color={palette.accent} accessibilityRole="progressbar" />
+            ) : signedOut ? (
+              <>
+                <Text style={styles.message}>{locales.SIGNED_OUT}</Text>
+                <ListAction label={locales.MANAGE_ACCOUNTS} onPress={onAccount} />
+              </>
+            ) : error ? (
+              <>
+                <Text selectable accessibilityRole="alert" style={styles.message}>
+                  {error}
+                </Text>
+                <ListAction label={locales.RETRY_ACCOUNT} onPress={() => void this.fetchPage()} />
+              </>
+            ) : hasMore && term ? (
+              <ListAction
+                label={locales.LOAD_MORE_FAVORITES}
+                onPress={() => void this.fetchPage()}
+              />
+            ) : null}
+          </View>
+        }
+        renderItem={({item}) => (
+          <MediaRow
+            title={item.title}
+            subtitle={item.detail ? `${sourceName} · ${item.detail}` : sourceName}
+            artwork={item.artwork}
+            round={kind === 'artist'}
+            onPress={() => onOpen(item.item)}
+          />
+        )}
       />
     );
   }
 }
+
+function ListAction({label, onPress}: {label: string; onPress(): void}) {
+  return (
+    <Pressable accessibilityRole="button" onPress={onPress} style={styles.action}>
+      <Text style={styles.actionText}>{label}</Text>
+    </Pressable>
+  );
+}
+
+const styles = StyleSheet.create({
+  list: {paddingHorizontal: 20, paddingTop: 6, paddingBottom: 20},
+  footer: {alignItems: 'center', paddingVertical: 14, gap: 4},
+  message: {color: palette.secondaryText, textAlign: 'center', paddingVertical: 16},
+  action: {
+    minHeight: 44,
+    justifyContent: 'center',
+    paddingHorizontal: 16,
+    backgroundColor: palette.surface,
+    borderRadius: 12,
+  },
+  actionText: {color: palette.accent, fontWeight: '600'},
+});

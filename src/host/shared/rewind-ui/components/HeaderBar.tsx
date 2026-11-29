@@ -62,6 +62,7 @@ class HeaderBar extends React.PureComponent<
         >
           <Input
             autoFocus={true}
+            accessibilityLabel={locales.SEARCH}
             style={b.textInput}
             placeholder={locales.SEARCH}
             onChangeText={function (e) {
@@ -174,6 +175,7 @@ class HeaderBar extends React.PureComponent<
         {React.createElement(h, {
           onPress: this.switchTextInput,
           name: icons.MAGNIFY,
+          accessibilityLabel: locales.SEARCH,
         })}
       </ReactNative.View>
     );
