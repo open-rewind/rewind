@@ -36,7 +36,7 @@ export interface QueueRestore {
 export interface Queue {
   snapshot(): QueueSnapshot;
   subscribe(listener: () => void): Dispose;
-  replace(tracks: readonly Track[], startIndex?: number): void;
+  replace(tracks: readonly Track[], startIndex?: number, mode?: PlayMode): void;
   append(tracks: readonly Track[]): void;
   insertNext(tracks: readonly Track[]): void;
   clear(): void;

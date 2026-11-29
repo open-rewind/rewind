@@ -4,6 +4,7 @@ export interface AppEvents {
   DeleteFromLocal: {trackId: string};
   DeleteFromPlaylist: {api: Provider; trackid: TrackId} | undefined;
   UserLogined: undefined;
+  AlbumCollectionChanged: OnlineProvider;
   PlaylistUserChanged: OnlineProvider;
   SettingsChanged: undefined;
   BottomPaddingChange: number;

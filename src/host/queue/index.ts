@@ -52,7 +52,7 @@ class PlaybackQueue extends Service implements Queue {
     return tracks.map((track) => ({entryId: String(++this.state.sequence), track}));
   }
 
-  replace(tracks: readonly Track[], startIndex = 0) {
+  replace(tracks: readonly Track[], startIndex = 0, mode = this.snapshot().mode) {
     if (
       !Number.isInteger(startIndex) ||
       startIndex < 0 ||
@@ -60,7 +60,6 @@ class PlaybackQueue extends Service implements Queue {
     )
       throw new Error('播放起始位置无效');
     const entries = this.entries(tracks);
-    const mode = this.snapshot().mode;
     const ids = entries.map(({entryId}) => entryId);
     this.commit({
       entries,

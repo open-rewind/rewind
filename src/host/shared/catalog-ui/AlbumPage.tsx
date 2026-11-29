@@ -3,9 +3,8 @@ import {showTrackDetails} from '../rewind-ui/modals/commands';
 import SongRow from '../rewind-ui/features/tracks/SongRow';
 import type {ScreenProps, Navigation} from '../rewind-ui/navigation/types';
 import type {TrackFields, TrackId, Artist} from './services/track';
-import type {SearchEntity} from './services/searchEntities';
 import type {OnlineProvider} from './services/providers';
-import type {SpringScrollView} from '../rewind-ui/components/Scrolling';
+import Artwork from '../rewind-ui/components/Artwork';
 import {errorMessage} from '../rewind-ui/utils/types';
 import {toast} from '../rewind-ui/native/toast';
 import Clipboard from '@react-native-clipboard/clipboard';
@@ -15,112 +14,115 @@ import * as ReactNative from 'react-native';
 import * as components from '../rewind-ui/components/index';
 import OverflowMenu from '../rewind-ui/features/tracks/OverflowMenu';
 import providers, {isOnlineProvider} from './services/providers';
-import * as constants from '../rewind-ui/theme/constants';
-import icons from '../rewind-ui/theme/icons';
+import {palette} from '../rewind-ui/theme/constants';
 import locales from '../rewind-ui/locales/index';
 import * as services from './services/index';
 import * as utils from '../rewind-ui/utils/index';
 import queue from '../rewind-ui/player/videoActions';
 import * as sharedUrlsModule from './services/sharedUrls';
 import Description from './album/Description';
-const constants_DEVICE_WIDTH = constants.DEVICE_WIDTH;
+import {emitter} from '../rewind-ui/events';
+import names from '../rewind-ui/events/names';
 interface State {
   albumImg: string;
   api: OnlineProvider;
   id: TrackId | null;
   data: TrackFields[];
   loaded: boolean;
+  error?: string;
   followed: boolean | null;
   title?: string;
+  artist?: string;
   publishTime?: string | null;
   company?: string | null;
   description?: string | null;
   showModal: boolean;
-  showElevation: boolean;
   duration?: number;
 }
 class AlbumPage extends React.PureComponent<
   Pick<ScreenProps<'AlbumPage'>, 'route'> & {navigation: Navigation},
   State
 > {
-  _list: SpringScrollView | null = null;
-  _nativeOffset = {
-    x: new ReactNative.Animated.Value(0),
-    y: new ReactNative.Animated.Value(0),
-  };
-  getDurationSum = (e: TrackFields[]) => {
-    const api = this.state.api;
+  private readonly list = React.createRef<ReactNative.FlatList<TrackFields>>();
+  private readonly requests = new AbortController();
+  private mounted = false;
+  private savingFavorite = false;
+
+  getDurationSum = (e: TrackFields[], api = this.state.api) => {
     if (api == providers.netEase) {
-      return e.reduce((acc, item) => acc + item.duration!, 0) / 1000;
+      return e.reduce((acc, item) => acc + (item.duration ?? item.dt ?? 0), 0) / 1000;
     }
     if (api === providers.qqMusic) {
-      return e.reduce((acc, item) => acc + item.interval!, 0);
+      return e.reduce((acc, item) => acc + (item.interval ?? 0), 0);
     }
   };
   netEaseAlbum = async (id: TrackId) => {
-    const response = await services.Netease.album(id);
-    if (!utils.usable(response)) {
-      return;
-    }
-    if (response.code !== 200) {
-      toast(`${locales.ERROR} -> ${response.code}`);
-      return;
-    }
+    const response = await services.Netease.withSignal(this.requests.signal).album(id);
+    if (!this.mounted) return;
+    if (response?.code !== 200) throw new Error(response?.message || locales.ERROR);
     const album = response.album;
     if (!album) throw new Error('专辑响应缺少专辑信息');
-    const songs = response.songs || album.songs;
-    if (songs) {
-      this.setState({
-        data: songs,
-        loaded: true,
-        id,
-        publishTime: utils.timeFormatter.localeString(album.publishTime),
-        company: album.company,
-        description: album.description,
-        duration: this.getDurationSum(songs),
-      });
-      await this.netEaseIsLikedAlbum();
-    }
+    const songs = response.songs ?? album.songs;
+    if (!songs) throw new Error('专辑响应缺少曲目列表');
+    this.setState({
+      data: songs,
+      loaded: true,
+      id,
+      title: album.name ?? this.state.title,
+      artist:
+        album.artists
+          ?.map(({name}) => name)
+          .filter(Boolean)
+          .join(' / ') || album.artist?.name,
+      albumImg: album.picUrl ? `${album.picUrl}?param=500y500` : this.state.albumImg,
+      publishTime: album.publishTime ? utils.timeFormatter.localeString(album.publishTime) : null,
+      company: album.company,
+      description: album.description,
+      duration: this.getDurationSum(songs, 'netEase'),
+    });
+    void this.netEaseIsLikedAlbum(id).catch((error) => {
+      if (this.mounted) toast(errorMessage(error));
+    });
   };
   qqMusicAlbum = async (id: TrackId) => {
-    const response = await services.QQMusic.album_song(id);
+    const response = await services.QQMusic.withSignal(this.requests.signal).album_song(id);
+    if (!this.mounted) return;
     if (!response) throw new Error('专辑响应缺少专辑信息');
-    const {aDate, company, desc, list} = response;
-    if (list) {
-      this.setState({
-        data: list,
-        loaded: true,
-        id,
-        publishTime: aDate,
-        company,
-        description: desc,
-        duration: this.getDurationSum(list),
-      });
-    }
+    const {aDate, company, desc, list, name, singername} = response;
+    if (!list) throw new Error('专辑响应缺少曲目列表');
+    this.setState({
+      data: list,
+      loaded: true,
+      id,
+      title: name || this.state.title,
+      artist: singername,
+      publishTime: aDate,
+      company,
+      description: desc,
+      duration: this.getDurationSum(list, 'qqMusic'),
+    });
   };
-  getAlbum = (e: SearchEntity, t: OnlineProvider) => {
-    if (e) {
-      switch (t) {
-        case providers.netEase: {
-          const n = `${e.picUrl}?param=500y500`;
-          this.setState({
-            title: e.name,
-            albumImg: n,
-          });
-          this.netEaseAlbum(e.id!).catch((error) => toast(errorMessage(error)));
-          break;
-        }
-        case providers.qqMusic: {
-          const i = e.albumMID || e.mid || e.albummid;
-          const title = e.albumName || e.name || e.albumname;
-          const l = `http://y.gtimg.cn/music/photo_new/T002R500x500M000${i}.jpg`;
-          this.setState({
-            title,
-            albumImg: l,
-          });
-          this.qqMusicAlbum(i!).catch((error) => toast(errorMessage(error)));
-        }
+  getAlbum = async () => {
+    const {item, api} = this.props.route.params;
+    if (!isOnlineProvider(api)) return;
+    this.setState({api, error: undefined, loaded: false});
+    try {
+      if (api === 'netEase') {
+        if (item.id == null) throw new Error('专辑缺少标识');
+        this.setState({
+          title: item.name,
+          albumImg: item.picUrl ? `${item.picUrl}?param=500y500` : '',
+        });
+        await this.netEaseAlbum(item.id);
+      } else {
+        const mid = item.albumMID || item.mid || item.albummid;
+        if (!mid) throw new Error('专辑缺少标识');
+        const albumImg = `https://y.gtimg.cn/music/photo_new/T002R500x500M000${mid}.jpg`;
+        this.setState({title: item.albumName || item.name || item.albumname, albumImg});
+        await this.qqMusicAlbum(mid);
       }
+    } catch (error) {
+      if (this.mounted) this.setState({error: errorMessage(error)});
     }
   };
   goBack = () => {
@@ -134,13 +136,12 @@ class AlbumPage extends React.PureComponent<
   onPlayAll = () => {
     const state = this.state;
     const {api, data} = state;
-    const item = data[0];
-    playTracks({song: item, tracks: data, index: 0, api});
+    if (data.length) return playTracks({song: data[0], tracks: data, index: 0, api, mode: 'list'});
   };
   addToPlaylist = () => {
     const state = this.state;
     const {api, data} = state;
-    insertTracks({tracks: data, api});
+    if (data.length) return insertTracks({tracks: data, api});
   };
   onWebview = () => {
     const url = this.getSharedLink();
@@ -168,17 +169,23 @@ class AlbumPage extends React.PureComponent<
     const {api, id} = state;
     return sharedUrlsModule.sharedUrls[api].album + id;
   };
-  onLikeAlbumImpl = () => {
-    const state = this.state;
-    const {api, followed, id} = state;
-    switch (api) {
-      case providers.netEase:
-        this.setState({
-          followed: !followed,
-        });
-        this.netEaseLikeAlbum(id!, !followed);
+  onLikeAlbumImpl = async () => {
+    const {api, followed, id} = this.state;
+    if (api !== 'netEase' || id == null || followed === null || this.savingFavorite) return;
+    this.savingFavorite = true;
+    try {
+      const response = await services.Netease.sublist_album_add({
+        id,
+        op: followed ? 'unsub' : 'sub',
+      });
+      if (response?.code !== 200) throw new Error(response?.message || locales.ERROR);
+      if (this.mounted) this.setState({followed: !followed});
+      emitter.emit(names.AlbumCollectionChanged, api);
+    } catch (error) {
+      if (this.mounted) toast(errorMessage(error));
+    } finally {
+      this.savingFavorite = false;
     }
-    toast(!followed == true ? '已收藏。' : '取消收藏。');
   };
   onLikeAlbum = () => {
     if (this.state.followed) {
@@ -201,30 +208,18 @@ class AlbumPage extends React.PureComponent<
       this.onLikeAlbumImpl();
     }
   };
-  netEaseIsLikedAlbum = async () => {
-    const response = await services.Netease.sublist_album({
+  netEaseIsLikedAlbum = async (id: TrackId) => {
+    const response = await services.Netease.withSignal(this.requests.signal).sublist_album({
       limit: 1000,
     });
-    if (response?.code === 200 && Array.isArray(response.data)) {
+    if (this.mounted && response?.code === 200 && Array.isArray(response.data)) {
       this.setState({
-        followed: response.data.some((album) => album.id === this.state.id),
+        followed: response.data.some((album) => String(album.id) === String(id)),
       });
     }
   };
-  netEaseLikeAlbum = async (id: TrackId, like: boolean) => {
-    const response = await services.Netease.sublist_album_add({
-      id,
-      op: like === true ? 'sub' : 'unsub',
-    });
-    if (utils.usable(response) && response.code !== 200) {
-      toast(`${locales.ERROR} -> ${response.code}`);
-    }
-  };
   onTop = () => {
-    this._list?.scrollTo({
-      x: 0,
-      y: 0,
-    });
+    this.list.current?.scrollToOffset({offset: 0});
   };
   formatListItem = (e: TrackFields) => {
     const t: {
@@ -237,12 +232,12 @@ class AlbumPage extends React.PureComponent<
     const api = this.state.api;
     if (api === providers.netEase) {
       t.song = e.name;
-      t.singer = e.artists;
-      t.duration = utils.timeFormatter.parseTime(e.duration! / 1000);
+      t.singer = e.artists ?? e.ar;
+      t.duration = utils.timeFormatter.parseTime((e.duration ?? e.dt ?? 0) / 1000);
       t.alias = e.transNames?.[0];
       t.showMV = !!(e.mvid || e.mv);
     } else if (api === providers.qqMusic) {
-      t.song = e.songname;
+      t.song = e.songname ?? e.name;
       t.singer = e.singer;
       t.duration = utils.timeFormatter.parseTime(e.interval);
       const o = (typeof e.mv === 'object' ? e.mv?.vid : undefined) || e.vid;
@@ -271,7 +266,7 @@ class AlbumPage extends React.PureComponent<
         album={s.duration}
         singer={s.singer}
         onPress={function () {
-          return playTracks({song: item, tracks: data, index, api});
+          return playTracks({song: item, tracks: data, index, api, mode: 'list'});
         }}
         addToQueue={function () {
           return insertTracks({tracks: [item], api});
@@ -300,85 +295,112 @@ class AlbumPage extends React.PureComponent<
     company: null,
     description: null,
     showModal: false,
-    showElevation: true,
     duration: 0,
   };
   componentDidMount() {
-    const params = this.props.route.params;
-    if (params) {
-      const {item, api} = params;
-      if (isOnlineProvider(api)) {
-        this.setState({
-          api,
-        });
-        this.getAlbum(item, api);
-      }
-    }
+    this.mounted = true;
+    void this.getAlbum();
   }
   componentWillUnmount() {
-    this.setState({
-      showElevation: false,
-    });
+    this.mounted = false;
+    this.requests.abort();
   }
-  render() {
-    const state = this.state;
-    const {
-      followed,
-      data,
-      albumImg,
+  renderHeader = () => {
+    const {api, data, albumImg, publishTime, title, artist, loaded, error, duration} = this.state;
+    const subtitle = [
+      api === 'netEase' ? locales.NETEASE_MUSIC : locales.QQ_MUSIC,
       publishTime,
-      company,
-      title,
-      loaded,
-      showModal,
-      description,
-      duration,
-    } = state;
+      loaded && `${data.length} ${locales.SONG_COUNT}`,
+      !!duration && utils.timeFormatter.parseTime(duration),
+    ]
+      .filter(Boolean)
+      .join(' · ');
     return (
-      <ReactNative.View style={E.container}>
-        <components.Background />
-        {loaded === false && (
-          <components.Spinkit
-            style={{
-              paddingTop: constants_DEVICE_WIDTH,
-              position: 'absolute',
-              top: 0,
-              bottom: 0,
-              left: 0,
-              right: 0,
-            }}
-          />
+      <ReactNative.View style={E.overview}>
+        <Artwork uri={albumImg} style={E.artwork} iconSize={54} />
+        <Text accessibilityRole="header" style={E.title}>
+          {title}
+        </Text>
+        {!!artist && <Text style={E.artist}>{artist}</Text>}
+        <Text style={E.subtitle}>{subtitle}</Text>
+        {data.length > 0 && (
+          <ReactNative.View style={E.actions}>
+            <ReactNative.Pressable
+              accessibilityRole="button"
+              onPress={this.onPlayAll}
+              style={({pressed}) => [E.play, pressed && E.pressed]}
+            >
+              <components.Icon name="play" size={22} color={palette.onAccent} />
+              <Text style={E.playText}>{locales.PLAY_ALBUM}</Text>
+            </ReactNative.Pressable>
+            <ReactNative.Pressable
+              accessibilityRole="button"
+              accessibilityLabel={locales.ADD_TO_QUEUE}
+              onPress={this.addToPlaylist}
+              style={({pressed}) => [E.secondary, pressed && E.pressed]}
+            >
+              <components.Icon name="playlist-plus" size={22} color={palette.text} />
+            </ReactNative.Pressable>
+            <ReactNative.Pressable
+              accessibilityRole="button"
+              accessibilityLabel={locales.ALBUM_INFO}
+              onPress={this.onDesc}
+              style={({pressed}) => [E.secondary, pressed && E.pressed]}
+            >
+              <components.Icon name="information-outline" size={22} color={palette.text} />
+            </ReactNative.Pressable>
+          </ReactNative.View>
         )}
-        <components.ParallaxScrollView
-          onNativeContentOffsetExtract={this._nativeOffset}
-          onRef={(t) => {
-            return (this._list = t);
-          }}
-        >
-          <components.ParallaxForeground
-            img={albumImg}
-            title={title}
-            subtitle={[
-              `${data.length} ${locales.SONG_COUNT} ｜ ${utils.timeFormatter.parseTime(duration)}`,
-              `${publishTime}`,
-            ]}
-            animOffsetY={this._nativeOffset.y}
-            onInfo={this.onDesc}
-          />
-          {data.map((item, index) =>
-            React.cloneElement(
-              this._renderItem({
-                item,
-                index,
-              }),
-              {
-                key: item.id || index,
-              },
-            ),
-          )}
-          <components.EmptyFooter />
-        </components.ParallaxScrollView>
-        {!!showModal && (
+        {error ? (
+          <ReactNative.View style={E.status}>
+            <Text accessibilityRole="alert" selectable style={E.subtitle}>
+              {error}
+            </Text>
+            <components.TextButton text={locales.RETRY_ACCOUNT} onPress={this.getAlbum} />
+          </ReactNative.View>
+        ) : !loaded ? (
+          <ReactNative.ActivityIndicator accessibilityRole="progressbar" color={palette.accent} />
+        ) : data.length === 0 ? (
+          <Text style={E.subtitle}>{locales.ALBUM_EMPTY}</Text>
+        ) : null}
+      </ReactNative.View>
+    );
+  };
+
+  render() {
+    const {followed, data, albumImg, publishTime, company, loaded, showModal, description} =
+      this.state;
+    return (
+      <components.PageContainer
+        title={locales.ALBUM}
+        goBack={this.goBack}
+        onTop={this.onTop}
+        rightIcon={
+          loaded
+            ? () => (
+                <OverflowMenu
+                  followed={!!followed}
+                  onLike={followed === null ? undefined : this.onLikeAlbum}
+                  onWebview={this.onWebview}
+                  onCopy={this.onCopy}
+                  onOpenUrl={this.onOpenUrl}
+                  onShare={this.onShare}
+                />
+              )
+            : undefined
+        }
+      >
+        <ReactNative.FlatList
+          ref={this.list}
+          data={data}
+          keyExtractor={(item, index) =>
+            `${item.id ?? item.mid ?? item.songmid ?? 'track'}:${index}`
+          }
+          renderItem={this._renderItem}
+          ListHeaderComponent={this.renderHeader()}
+          contentContainerStyle={E.list}
+        />
+        {showModal && (
           <Description
             showModal={showModal}
             albumImg={albumImg}
@@ -392,87 +414,51 @@ class AlbumPage extends React.PureComponent<
             description={description}
           />
         )}
-        <ReactNative.View style={E.hoverArea}>
-          <ReactNative.View style={E.hoverCon}>
-            <ReactNative.TouchableOpacity onPress={this.onPlayAll}>
-              {React.createElement(
-                Text,
-                {
-                  style: {
-                    color: '#000',
-                    padding: 10,
-                    fontWeight: 'bold',
-                  },
-                },
-                '播放全部',
-              )}
-            </ReactNative.TouchableOpacity>
-            <ReactNative.View
-              style={{
-                width: 1,
-                height: 18,
-                backgroundColor: '#000',
-              }}
-            />
-            <ReactNative.TouchableOpacity
-              style={{
-                padding: 5,
-              }}
-              onPress={this.addToPlaylist}
-            >
-              <components.Icon name={icons.PLUS} color={'#000'} />
-            </ReactNative.TouchableOpacity>
-          </ReactNative.View>
-        </ReactNative.View>
-        <components.HeaderBar
-          headerStyle={[E.header, utils.animInterpolate.forHeader(this._nativeOffset.y)]}
-          title={title}
-          goBack={this.goBack}
-          onTop={this.onTop}
-          rightIcon={() => {
-            return (
-              <OverflowMenu
-                followed={!!followed}
-                onLike={this.onLikeAlbum}
-                onWebview={this.onWebview}
-                onCopy={this.onCopy}
-                onOpenUrl={this.onOpenUrl}
-                onShare={this.onShare}
-              />
-            );
-          }}
-          backIcon={{
-            name: icons.WINDOW_CLOSE,
-          }}
-          bold={true}
-          blur={true}
-        />
-      </ReactNative.View>
+      </components.PageContainer>
     );
   }
 }
 const E = ReactNative.StyleSheet.create({
-  container: {
+  list: {paddingBottom: 16},
+  overview: {
+    alignItems: 'center',
+    paddingHorizontal: 20,
+    paddingTop: 16,
+    paddingBottom: 20,
+    gap: 10,
+  },
+  artwork: {width: '80%', maxWidth: 300, aspectRatio: 1, borderRadius: 12},
+  title: {textAlign: 'center', fontSize: 28, fontWeight: '700', color: palette.text, marginTop: 4},
+  artist: {textAlign: 'center', fontSize: 16, color: palette.text},
+  subtitle: {textAlign: 'center', fontSize: 14, color: palette.secondaryText},
+  actions: {flexDirection: 'row', gap: 10, marginTop: 6, width: '100%', maxWidth: 360},
+  play: {
     flex: 1,
-  },
-  header: {
-    position: 'absolute',
-    top: 0,
-    zIndex: 10,
-    paddingRight: 20,
-  },
-  hoverArea: {
-    position: 'absolute',
-    bottom: 36,
-    alignSelf: 'center',
-  },
-  hoverCon: {
+    minHeight: 48,
+    borderRadius: 10,
+    paddingHorizontal: 8,
     alignItems: 'center',
     justifyContent: 'center',
     flexDirection: 'row',
-    backgroundColor: '#fff',
-    borderRadius: 100,
-    elevation: 2,
+    gap: 6,
+    backgroundColor: palette.accent,
   },
+  playText: {
+    flexShrink: 1,
+    textAlign: 'center',
+    color: palette.onAccent,
+    fontSize: 16,
+    fontWeight: '700',
+  },
+  secondary: {
+    width: 48,
+    minHeight: 48,
+    borderRadius: 10,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: palette.surface,
+  },
+  pressed: {opacity: 0.72},
+  status: {alignItems: 'center', gap: 8},
 });
 export default AlbumPage;

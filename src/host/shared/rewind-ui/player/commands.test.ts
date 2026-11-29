@@ -35,3 +35,31 @@ test('界面未挂载播放器时，播放、插入和清空仍写入服务队�
     await ctx.fiber.dispose();
   }
 });
+
+test('播放整张专辑按目录顺序一次替换随机队列', async () => {
+  const ctx = new Context();
+  await ctx.use(queue).await();
+  ctx.provide('playback', {play: jest.fn(async () => {})});
+  const unbind = bindContext(ctx);
+  ctx.queue.setMode('random');
+  const changed = jest.fn();
+  const dispose = ctx.queue.subscribe(changed);
+  try {
+    const tracks = [
+      {id: 21, name: '第一首'},
+      {id: 7, name: '第二首'},
+      {id: 19, name: '第三首'},
+    ];
+    await playTracks({song: tracks[0], tracks, index: 0, api: 'netEase', mode: 'list'});
+    const {entries, order, mode, currentId} = ctx.queue.snapshot();
+    expect(mode).toBe('list');
+    expect(entries.map(({track}) => track.ref.trackId)).toEqual(['21', '7', '19']);
+    expect(order).toEqual(entries.map(({entryId}) => entryId));
+    expect(currentId).toBe(entries[0].entryId);
+    expect(changed).toHaveBeenCalledTimes(1);
+  } finally {
+    await dispose();
+    unbind();
+    await ctx.fiber.dispose();
+  }
+});

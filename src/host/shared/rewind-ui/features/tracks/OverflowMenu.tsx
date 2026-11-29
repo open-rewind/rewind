@@ -16,7 +16,7 @@ const DComponent = function ({
   onCopy(): void;
   onShare(): void;
   followed: boolean;
-  onLike(): void;
+  onLike?(): void;
 }) {
   return (
     <reactNativePopupMenu.Menu
@@ -57,15 +57,15 @@ const DComponent = function ({
           OptionTouchableComponent: ReactNative.TouchableOpacity,
         }}
       >
-        <reactNativePopupMenu.MenuOption onSelect={onLike}>
-          <components.Icon
-            name={followed ? icons.HEART : icons.HEART_OUTLINE}
-            style={{
-              margin: 2,
-            }}
-            size={25}
-          />
-        </reactNativePopupMenu.MenuOption>
+        {onLike && (
+          <reactNativePopupMenu.MenuOption onSelect={onLike}>
+            <components.Icon
+              name={followed ? icons.HEART : icons.HEART_OUTLINE}
+              style={{margin: 2}}
+              size={25}
+            />
+          </reactNativePopupMenu.MenuOption>
+        )}
         <reactNativePopupMenu.MenuOption onSelect={onCopy}>
           <components.Icon
             name={icons.CONTENT_COPY}

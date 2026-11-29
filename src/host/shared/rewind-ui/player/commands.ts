@@ -3,7 +3,7 @@ import type {Context} from '@openrewind/core';
 import {getContext} from '../runtime';
 import {toTrack, type RewindTrack} from '../../catalog-ui/services/cordisTracks';
 import type {PlaybackEvents} from './commandTypes';
-import type {QueueSelection} from './types';
+import type {PlayMode, QueueSelection} from './types';
 import type {Provider} from '../../catalog-ui/services/providers';
 import type {TrackFields} from '../../catalog-ui/services/track';
 
@@ -27,6 +27,7 @@ export function subscribePlaybackEvent<K extends keyof PlaybackEvents>(
 export type PlayTracks = Omit<QueueSelection, 'data' | 'api'> & {
   tracks: readonly TrackFields[];
   api?: Provider;
+  mode?: PlayMode;
 };
 
 async function run(task: (ctx: Context) => void | Promise<void>) {
@@ -39,7 +40,7 @@ async function run(task: (ctx: Context) => void | Promise<void>) {
   }
 }
 
-export function playTracks({song, tracks, index, api = 'netEase', ...options}: PlayTracks) {
+export function playTracks({song, tracks, index, api = 'netEase', mode, ...options}: PlayTracks) {
   commands.emit('Player', {song, data: tracks, index, api, ...options});
   return run(async (ctx) => {
     const queue = ctx.get('queue');
@@ -56,6 +57,7 @@ export function playTracks({song, tracks, index, api = 'netEase', ...options}: P
       queue.replace(
         tracks.map((track) => toTrack(track, api)),
         index,
+        mode,
       );
     if (options.restore) await playback.prepare(ctx.get('history')?.checkpoint()?.positionMs ?? 0);
     else await playback.play();

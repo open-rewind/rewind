@@ -97,19 +97,24 @@ function favorite(item: SubscriptionItem, kind: SubscriptionKind, api: OnlinePro
 export default class Subscriptions extends React.PureComponent<Props, State> {
   state: State = initialState;
   list = React.createRef<FlatList<Favorite>>();
-  loginChanged?: Subscription;
+  subscriptions: Subscription[] = [];
   request?: AbortController;
   offset = 0;
   pending = false;
 
   componentDidMount() {
-    this.loginChanged = emitter.addListener(names.UserLogined, this.load);
+    this.subscriptions = [
+      emitter.addListener(names.UserLogined, this.load),
+      emitter.addListener(names.AlbumCollectionChanged, (api) => {
+        if (api === this.props.api && this.props.kind === 'album') this.load();
+      }),
+    ];
     this.load();
   }
 
   componentWillUnmount() {
     this.request?.abort();
-    this.loginChanged?.remove();
+    for (const subscription of this.subscriptions) subscription.remove();
   }
 
   onTop = () => this.list.current?.scrollToOffset({offset: 0});
