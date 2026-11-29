@@ -250,7 +250,7 @@ const styles = StyleSheet.create({
     fontSize: 13,
     fontWeight: '600',
     paddingVertical: 6,
-    paddingHorizontal: 12,
+    paddingHorizontal: 10,
   },
   selected: {color: palette.onAccent, backgroundColor: palette.accent},
   list: {paddingHorizontal: 20, paddingBottom: 20},
