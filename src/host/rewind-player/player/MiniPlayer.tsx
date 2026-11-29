@@ -1,7 +1,6 @@
 import * as React from 'react';
 import * as ReactNative from 'react-native';
-import FadingEdge from '../../shared/rewind-ui/components/FadingEdge';
-import * as constants from '../../shared/rewind-ui/theme/constants';
+import {palette} from '../../shared/rewind-ui/theme/constants';
 import MiniPlayerContent from './MiniPlayerContent';
 import PlayButton from './PlayButton';
 import ControlIcon from './ControlIcon';
@@ -19,9 +18,9 @@ interface Props {
   togglePlay(): void;
   loadState: PlayerState['loadState'];
   hideTopBorder: boolean;
-  isRound: boolean;
   unknown: boolean;
   currentMiniLyric?: string | false;
+  playbackError?: string;
   onNowPlaying(): void;
   randomArray: readonly number[];
   currentTime: number;
@@ -71,9 +70,9 @@ class MiniPlayer extends React.PureComponent<Props> {
       togglePlay,
       loadState,
       hideTopBorder,
-      isRound,
       unknown,
       currentMiniLyric,
+      playbackError,
       onNowPlaying,
       randomArray,
     } = props;
@@ -92,34 +91,27 @@ class MiniPlayer extends React.PureComponent<Props> {
                 elevation: 5,
               }
             : {
-                borderTopColor: constants.COLORS.primaryAlpha10,
+                borderTopColor: palette.border,
                 borderTopWidth: ReactNative.StyleSheet.hairlineWidth,
               },
         ]}
       >
-        <FadingEdge>
-          <MiniPlayerContent
-            coverStyle={{
-              alignItems: 'center',
-              justifyContent: 'center',
-            }}
-            index={playingIndex}
-            data={tracks}
-            next={function () {
-              return changeSong('next');
-            }}
-            prev={function () {
-              return changeSong('pre');
-            }}
-            playerOpen={playerOpen}
-            playMode={playMode}
-            isRound={isRound}
-            unknown={unknown}
-            togglePlay={togglePlay}
-            currentMiniLyric={currentMiniLyric}
-            randomArray={randomArray}
-          />
-        </FadingEdge>
+        <MiniPlayerContent
+          index={playingIndex}
+          data={tracks}
+          next={function () {
+            return changeSong('next');
+          }}
+          prev={function () {
+            return changeSong('pre');
+          }}
+          playerOpen={playerOpen}
+          playMode={playMode}
+          unknown={unknown}
+          currentMiniLyric={currentMiniLyric}
+          playbackError={playbackError}
+          randomArray={randomArray}
+        />
         <ReactNative.View
           style={{
             width: 48,
@@ -157,7 +149,7 @@ class MiniPlayer extends React.PureComponent<Props> {
           <ReactNative.Animated.View
             style={{
               height: 2,
-              backgroundColor: 'rgba(255,255,255,0.65)',
+              backgroundColor: palette.accent,
               transformOrigin: 'left',
               transform: [{scaleX: this.progress}],
             }}

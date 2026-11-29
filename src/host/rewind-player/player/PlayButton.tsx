@@ -30,6 +30,7 @@ class PlayButton extends React.PureComponent<
       color,
       onPress,
       onLongPress,
+      style,
       size = 55,
       spinSize = 50,
     } = this.props;
@@ -40,12 +41,15 @@ class PlayButton extends React.PureComponent<
           accessibilityLabel="重试播放"
           onPress={onPress}
           onLongPress={onLongPress}
-          style={{
-            minWidth: Math.max(48, size + 12),
-            minHeight: 48,
-            alignItems: 'center',
-            justifyContent: 'center',
-          }}
+          style={[
+            {
+              minWidth: Math.max(48, size + 12),
+              minHeight: 48,
+              alignItems: 'center',
+              justifyContent: 'center',
+            },
+            style,
+          ]}
         >
           <Text style={{color: color ?? '#fff'}}>重试</Text>
         </TouchableScale>
@@ -60,21 +64,23 @@ class PlayButton extends React.PureComponent<
           onPress={onPress}
           onLongPress={onLongPress}
           disabled={disabled}
-          style={
-            !size && {
-              padding: 0,
-            }
-          }
+          style={style}
         />
       );
     }
     return (
       <ReactNative.View
-        style={{
-          alignItems: 'center',
-          justifyContent: 'center',
-          width: size + 12,
-        }}
+        accessible
+        accessibilityLabel="正在准备播放"
+        accessibilityState={{busy: true}}
+        style={[
+          {
+            alignItems: 'center',
+            justifyContent: 'center',
+            width: size + 12,
+          },
+          style,
+        ]}
       >
         <components.Spinkit size={spinSize} />
       </ReactNative.View>

@@ -8,13 +8,13 @@ import universalNavigator from '../../shared/rewind-ui/utils/universalNavigator'
 import {toast} from '../../shared/rewind-ui/native/toast';
 import {getLyricIndex} from './lyricPosition';
 import React from 'react';
-import {Modal, View} from 'react-native';
+import {Modal, StyleSheet, View} from 'react-native';
 import {SafeAreaProvider, SafeAreaView} from 'react-native-safe-area-context';
 import {MenuProvider, type MenuContext} from 'react-native-popup-menu';
 import {Background} from '../../shared/rewind-ui/components';
+import {palette} from '../../shared/rewind-ui/theme/constants';
 import PlayerView, {MiniPlayerView} from './PlayerView';
 import PlayerController from './PlayerController';
-import styles, {BOTTOM_BAR_HEIGHT, SOFT_MENU_HEIGHT} from './styles';
 import {isActiveQueue} from '../../shared/rewind-ui/player/types';
 import {getPlayerQueue} from '../../shared/catalog-ui/services/cordisTracks';
 import {officialCatalog} from '../../shared/catalog-ui/services/officialCatalog';
@@ -115,6 +115,7 @@ export default class Player extends PlayerController {
     const {
       settings,
       bottomPaddingValue = 0,
+      showMiniPlayer = true,
       tracks,
       songItemInfo,
       playingIndex,
@@ -130,18 +131,14 @@ export default class Player extends PlayerController {
       record: !!statistics && statistics.sourceId === current,
       radio: !!this.services.get('personalRadio'),
     };
-    const bottomPadding = bottomPaddingValue + (settings.navbarPadding ? SOFT_MENU_HEIGHT : 0);
     return (
       <>
-        <View
-          pointerEvents={expanded ? 'none' : 'auto'}
-          importantForAccessibility={expanded ? 'no-hide-descendants' : 'auto'}
-          style={[
-            styles.container,
-            {overflow: 'hidden', height: BOTTOM_BAR_HEIGHT + bottomPadding},
-          ]}
-        >
-          <View style={{height: '100%', width: '100%', paddingBottom: bottomPadding}}>
+        {showMiniPlayer && (
+          <View
+            pointerEvents={expanded ? 'none' : 'auto'}
+            importantForAccessibility={expanded ? 'no-hide-descendants' : 'auto'}
+            style={[styles.miniPlayer, {marginBottom: 4 + bottomPaddingValue}]}
+          >
             <Background blur={settings.bottomBlur} bgStyle={{top: null, bottom: 0}} />
             <MiniPlayerView
               playback={this.state}
@@ -150,7 +147,7 @@ export default class Player extends PlayerController {
               actions={this.actions}
             />
           </View>
-        </View>
+        )}
         <Modal
           visible={expanded}
           onRequestClose={this.onRequestClose}
@@ -162,19 +159,18 @@ export default class Player extends PlayerController {
             <SafeAreaView style={styles.fullscreen}>
               <MenuProvider ref={this.modalMenu} skipInstanceCheck>
                 <PlayerView
+                  sourceName={source?.name}
                   capabilities={capabilities}
                   playback={this.state}
                   queue={queue}
                   settings={settings}
                   actions={this.actions}
-                  animatedOpacity={this.presentation.animatedOpacity}
                   lyricProgress={this.presentation.lyricProgress}
                   lyric={lyric}
                   hasTrans={hasTrans}
                   gesture={{
                     slider: this.presentation.sliderPanResponder,
                     volume: this.presentation.volumePanResponder,
-                    y0: this.presentation.y0,
                     sliding: this.presentation.sliding,
                   }}
                 />
@@ -186,3 +182,15 @@ export default class Player extends PlayerController {
     );
   }
 }
+
+const styles = StyleSheet.create({
+  miniPlayer: {
+    height: 60,
+    borderRadius: 12,
+    marginHorizontal: 8,
+    marginTop: 4,
+    overflow: 'hidden',
+    backgroundColor: palette.surface,
+  },
+  fullscreen: {flex: 1, backgroundColor: '#101410'},
+});

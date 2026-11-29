@@ -88,7 +88,6 @@ export default class PlayerPresentation {
     LayoutAnimation.Types.easeOut,
     LayoutAnimation.Properties.opacity,
   );
-  animatedOpacity = new Animated.Value(1);
   lyricProgress = new Animated.Value(0);
   animateLyric(toValue: number) {
     this.lyricProgress.stopAnimation();

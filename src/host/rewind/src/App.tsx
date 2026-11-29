@@ -16,6 +16,7 @@ import {errorMessage} from '../../shared/rewind-ui/utils/types';
 import Navigation from './navigation';
 import {MotionProvider} from '../../shared/rewind-ui/theme/motion';
 import {HomeTabBar, type HomeTab} from './screens/Home';
+import {palette} from '../../shared/rewind-ui/theme/constants';
 
 export default function App({ctx}: {ctx: Context}) {
   const [settings, setSettings] = useState(defaultSettings);
@@ -107,20 +108,23 @@ export default function App({ctx}: {ctx: Context}) {
             animationEnabled={!values.disabledRouterTransition}
             statusBarHidden={values.hideStatusBar}
           />
-          {ctx.ui.entries('rewind.player').map((entry) => (
-            <PluginView
-              key={entry.id}
-              entry={entry}
-              params={{
-                settings: showTabs ? {...values, navbarPadding: false} : values,
-                bottomPaddingValue: bottomPadding,
-              }}
-            />
-          ))}
-          {showTabs && <HomeTabBar current={tab} onChange={setTab} />}
-          {!showTabs && !keyboardVisible && !values.navbarPadding && (
-            <SafeAreaView edges={['bottom']} />
-          )}
+          <SafeAreaView
+            edges={keyboardVisible ? [] : ['bottom', 'left', 'right']}
+            style={{backgroundColor: palette.background}}
+          >
+            {ctx.ui.entries('rewind.player').map((entry) => (
+              <PluginView
+                key={entry.id}
+                entry={entry}
+                params={{
+                  settings: values,
+                  bottomPaddingValue: bottomPadding,
+                  showMiniPlayer: !keyboardVisible,
+                }}
+              />
+            ))}
+            {showTabs && <HomeTabBar current={tab} onChange={setTab} />}
+          </SafeAreaView>
           {ctx.ui.entries('rewind.track-menus').map((entry) => (
             <PluginView key={entry.id} entry={entry} params={{settings: values}} />
           ))}

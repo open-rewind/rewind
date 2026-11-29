@@ -29,6 +29,7 @@ export interface PlayerProps extends QueueSnapshot {
   ctx: Context;
   settings: Settings;
   bottomPaddingValue?: number;
+  showMiniPlayer?: boolean;
   lyric: LyricRow[] | null;
   hasTrans: boolean;
   setLyric(lyric: LyricRow[] | null, hasTrans: boolean): void;
@@ -43,6 +44,7 @@ export interface PlayerState {
   playMode: PlayMode;
   showLyric: boolean;
   loadState: 'loading' | 'ready' | 'failed';
+  playbackError?: string;
   showTool: boolean;
   isLike: boolean;
   likePending?: boolean;

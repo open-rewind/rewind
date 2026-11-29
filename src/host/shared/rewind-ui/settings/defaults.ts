@@ -39,7 +39,7 @@ export const defaultSettings = {
   },
   isRound: {
     title: IS_ROUND,
-    on: true,
+    on: false,
   },
   hideRoundSlider: {
     title: HIDE_ROUND_SLIDER,
@@ -55,7 +55,7 @@ export const defaultSettings = {
   },
   autoErrorNext: {
     title: AUTO_ERROR_NEXT,
-    on: true,
+    on: false,
   },
   hideFloatLyric: {
     title: HIDE_FLOAT_LYRIC,
@@ -93,7 +93,7 @@ export const defaultSettings = {
   },
   hideMiniLyric: {
     title: HIDE_MINI_LYRIC,
-    on: false,
+    on: true,
   },
   autoLoadLastPlayedTracks: {
     title: AUTO_LOAD_LAST_PLAYED_TRACKS,

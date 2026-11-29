@@ -1,6 +1,5 @@
 import * as React from 'react';
 import * as ReactNative from 'react-native';
-import styles from './styles';
 import LyricLine from './LyricLine';
 import {Menu, MenuTrigger, MenuOptions, MenuOption} from 'react-native-popup-menu';
 import Text from '../../shared/rewind-ui/components/Text';
@@ -33,18 +32,7 @@ class LyricsView extends React.PureComponent<Props> {
       playState,
     } = props;
     return (
-      <ReactNative.Animated.View
-        style={[
-          styles.lyric,
-          showTool === false && styles.toolHide,
-          {
-            opacity: animatedOpacity,
-          },
-          {
-            paddingTop: 70,
-          },
-        ]}
-      >
+      <ReactNative.Animated.View style={{flex: 1, width: '100%', opacity: animatedOpacity}}>
         <ReactNative.View style={{width: '100%', alignItems: 'flex-end', paddingHorizontal: 24}}>
           <Menu>
             <MenuTrigger

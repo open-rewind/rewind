@@ -26,7 +26,6 @@ export default class PlayerController extends React.PureComponent<PlayerProps, P
   static contextType = ReducedMotionContext;
   context = false;
   private selectedId?: string | null;
-  private lastError?: string;
   private readonly disposers: Dispose[] = [];
   private readonly failedEntries = new Set<string>();
   mounted = false;
@@ -189,16 +188,18 @@ export default class PlayerController extends React.PureComponent<PlayerProps, P
       }
     }
     const position = playback.positionMs / 1000;
+    const failed = playback.status === 'error' || playback.status === 'unavailable';
+    const playbackError = failed
+      ? playback.error === 'Source error'
+        ? '音频加载失败'
+        : playback.error || '播放失败'
+      : undefined;
     const indices = new Map(queue.entries.map(({entryId}, index) => [entryId, index]));
     this.setState((state) => ({
       ...state,
       playState: playback.status === 'playing' ? 'playing' : 'paused',
-      loadState:
-        playback.status === 'error' || playback.status === 'unavailable'
-          ? 'failed'
-          : playback.status === 'loading'
-            ? 'loading'
-            : 'ready',
+      loadState: failed ? 'failed' : playback.status === 'loading' ? 'loading' : 'ready',
+      playbackError,
       currentTime: this.presentation.sliding ? this.state.currentTime : position,
       duration: (playback.durationMs ?? entry?.track.durationMs ?? 0) / 1000,
       playMode: queue.mode,
@@ -221,11 +222,9 @@ export default class PlayerController extends React.PureComponent<PlayerProps, P
           }
         : {}),
     }));
-    if (playback.error && playback.error !== this.lastError) toast(playback.error);
-    this.lastError = playback.error;
     if (playback.status === 'playing') this.failedEntries.clear();
     if (
-      (playback.status === 'error' || playback.status === 'unavailable') &&
+      failed &&
       this.props.settings.autoErrorNext &&
       entry &&
       !this.failedEntries.has(entry.entryId)

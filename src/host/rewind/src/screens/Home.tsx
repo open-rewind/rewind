@@ -19,7 +19,7 @@ export type HomeTab = (typeof tabs)[number]['id'];
 
 export function HomeTabBar({current, onChange}: {current: HomeTab; onChange(tab: HomeTab): void}) {
   return (
-    <SafeAreaView edges={['bottom', 'left', 'right']} style={styles.tabArea}>
+    <View style={styles.tabArea}>
       <View style={styles.tabs}>
         {tabs.map(({id, title, icon}) => (
           <Pressable
@@ -46,7 +46,7 @@ export function HomeTabBar({current, onChange}: {current: HomeTab; onChange(tab:
           </Pressable>
         ))}
       </View>
-    </SafeAreaView>
+    </View>
   );
 }
 

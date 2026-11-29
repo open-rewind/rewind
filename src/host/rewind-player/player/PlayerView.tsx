@@ -1,43 +1,34 @@
-import React from 'react';
-import {Animated, View} from 'react-native';
+// Copyright 2026 Sanjeever
+// SPDX-License-Identifier: GPL-3.0-only
+import React, {useState} from 'react';
+import {Animated, Pressable, StyleSheet, View, type PanResponderInstance} from 'react-native';
 import LinearGradient from 'react-native-linear-gradient';
-import * as Animatable from 'react-native-animatable';
-import {Background, TouchableBorderless} from '../../shared/rewind-ui/components';
-import PlayButton from './PlayButton';
+import {Menu, MenuOption, MenuOptions, MenuTrigger} from 'react-native-popup-menu';
+import {Background, Icon} from '../../shared/rewind-ui/components';
+import Artwork from '../../shared/rewind-ui/components/Artwork';
 import Text from '../../shared/rewind-ui/components/Text';
-import {DEVICE_WIDTH} from '../../shared/rewind-ui/theme/constants';
-import buttons from './buttons';
-import styles from './styles';
+import {savePicture} from '../../shared/rewind-ui/modals/commands';
+import {palette} from '../../shared/rewind-ui/theme/constants';
 import parseArtist from '../../shared/rewind-ui/utils/parseArtist';
 import timeFormatter from '../../shared/rewind-ui/utils/timeFormatter';
-import PlaybackTime from './PlaybackTime';
-import Cover from './Cover';
-import TrackTitle from './TrackTitle';
+import type {PlayerProps, PlayerState, QueueSnapshot} from '../../shared/rewind-ui/player/types';
+import buttons from './buttons';
 import ControlIcon from './ControlIcon';
-import Toolbar from './Toolbar';
 import LyricsView from './LyricsView';
 import MiniPlayer from './MiniPlayer';
 import PlaybackControls from './PlaybackControls';
-import QueuePosition from './QueuePosition';
+import PlayButton from './PlayButton';
 import SeekBar from './SeekBar';
-import LyricTime from './LyricTime';
-import ExtraPlaybackControls from './ExtraPlaybackControls';
-import type {PlayerState, QueueSnapshot, PlayerProps} from '../../shared/rewind-ui/player/types';
-import type {PanResponderInstance} from 'react-native';
 import type Player from './index';
+
 export interface PlayerViewProps {
+  sourceName?: string;
   capabilities: {social: boolean; record: boolean; radio: boolean};
   playback: PlayerState;
   queue: Pick<QueueSnapshot, 'tracks' | 'songItemInfo'> & {playingIndex: number};
   settings: PlayerProps['settings'];
   actions: Player['actions'];
-  gesture: {
-    slider?: PanResponderInstance;
-    volume?: PanResponderInstance;
-    y0: number | null;
-    sliding: boolean;
-  };
-  animatedOpacity: Animated.Value;
+  gesture: {slider?: PanResponderInstance; volume?: PanResponderInstance; sliding: boolean};
   lyricProgress: Animated.Value;
   lyric: PlayerProps['lyric'];
   hasTrans: boolean;
@@ -64,7 +55,7 @@ export function MiniPlayerView({
       duration={playback.duration}
       onNowPlaying={actions.showQueue}
       hideTopBorder={settings.hideMiniPlayerTopBorder}
-      isRound={settings.isRound}
+      playbackError={playback.playbackError}
       unknown={playback.isFM}
       currentMiniLyric={
         !settings.hideMiniLyric && playback.playState === 'playing' && playback.currentMiniLyric
@@ -74,291 +65,301 @@ export function MiniPlayerView({
 }
 
 export default function PlayerView({
+  sourceName,
   capabilities,
   playback,
   queue,
   settings,
   actions,
   gesture,
-  animatedOpacity,
   lyricProgress,
   lyric,
   hasTrans,
 }: PlayerViewProps) {
+  const [artworkSize, setArtworkSize] = useState(0);
   const {
     url,
+    showLyric,
+    showTool,
+    showSlider,
+    showTrans,
+    showCoverElevation,
     playState,
     loadState,
-    showSlider,
     currentTime,
     duration,
     playMode,
-    showLyric,
-    color,
-    showTool,
-    isFM,
     isLike,
-    lrcText,
-    showTrans,
+    likePending,
     lyricFontSize,
-    showCoverElevation,
-    randomArray,
+    lrcText,
+    playbackError,
   } = playback;
-  const loaded = loadState === 'ready';
-  const {
-    isRound,
-    hideBottomTip,
-    hidePlayingTime,
-    hideFloatLyric,
-    reverseGestureHands,
-    hideRoundSlider,
-  } = settings;
-  const leftResponder = reverseGestureHands ? gesture.volume : gesture.slider;
-  const rightResponder = reverseGestureHands ? gesture.slider : gesture.volume;
-  const sliderVisible =
-    showSlider && !((gesture.y0 == null || !gesture.sliding) && hideRoundSlider && isRound);
-
+  const {song, singer} = queue.songItemInfo;
+  const leftResponder = settings.reverseGestureHands ? gesture.volume : gesture.slider;
+  const rightResponder = settings.reverseGestureHands ? gesture.slider : gesture.volume;
+  const compactSlider =
+    showSlider && (!settings.isRound || !settings.hideRoundSlider || gesture.sliding);
+  const compactLyricIndex =
+    !showTool && !showLyric && !settings.hideFloatLyric && lyric
+      ? actions.getLyricIndex(lyric, currentTime)
+      : null;
+  const compactLyric = compactLyricIndex === null ? undefined : lyric?.[compactLyricIndex];
+  const seekProps = {
+    duration,
+    currentTime,
+    slidingStart: actions.slidingStart,
+    onSliderValueChange: actions.slide,
+    slidingEnd: actions.slidingEnd,
+  };
   return (
-    <>
-      <Background
-        blur
-        coverUrl={url}
-        bgStyle={{top: null, bottom: 0}}
-        imageStyle={[
-          isRound && {borderBottomLeftRadius: 0, borderBottomRightRadius: 0},
-          showLyric && {opacity: 0.35, borderBottomLeftRadius: 0, borderBottomRightRadius: 0},
-        ]}
-      />
+    <View style={styles.container}>
+      <Background blur coverUrl={url} imageStyle={styles.backgroundImage} />
       <LinearGradient
         pointerEvents="none"
-        colors={['rgba(0,0,0,0.4)', 'rgba(0,0,0,0.55)', 'rgba(0,0,0,0.85)']}
-        locations={[0, 0.45, 1]}
-        style={{position: 'absolute', top: 0, bottom: 0, left: 0, right: 0}}
+        colors={['rgba(16,20,17,0.57)', 'rgba(12,15,13,0.78)', '#101410']}
+        style={StyleSheet.absoluteFill}
       />
-      <View
-        pointerEvents={showLyric ? 'auto' : 'none'}
-        accessibilityElementsHidden={!showLyric}
-        importantForAccessibility={showLyric ? 'auto' : 'no-hide-descendants'}
-        style={{position: 'absolute', top: 0, bottom: 0, left: 0, right: 0}}
-      >
-        <LyricsView
-          showTool={showTool}
-          animatedOpacity={lyricProgress}
-          lyric={lyric}
-          hasTrans={hasTrans}
-          playState={playState}
-          currentTime={currentTime}
-          onTap={actions.toggleLyric}
-          playSound={actions.play}
-          seekTo={actions.seek}
-          lrcText={lrcText}
-          showTrans={showTrans}
-          changeShowTrans={actions.toggleTranslation}
-          changeFontSize={actions.changeFontSize}
-          lyricFontSize={lyricFontSize}
-          getLyricIndex={actions.getLyricIndex}
-        />
-      </View>
-      <Animated.View
-        pointerEvents={showLyric ? 'none' : 'auto'}
-        accessibilityElementsHidden={showLyric}
-        importantForAccessibility={showLyric ? 'no-hide-descendants' : 'auto'}
-        style={[
-          styles.lyric,
-          !showTool && styles.toolHide,
-          {opacity: lyricProgress.interpolate({inputRange: [0, 1], outputRange: [1, 0]})},
-        ]}
-      >
-        <Cover
-          reverseGestureHands={reverseGestureHands}
-          onPlay={showTool ? null : actions.togglePlay}
-          onTap={actions.toggleLyric}
-          url={url}
-          song={queue.songItemInfo.song}
-          data={queue.tracks}
-          index={queue.playingIndex}
-          randomArray={randomArray}
-          onNext={() => actions.changeSong('next')}
-          onPrev={() => actions.changeSong('pre')}
-          unknown={isFM}
-          playMode={playMode}
-          playState={playState}
-          playerClose={actions.close}
-          showToolBtn={actions.toggleTools}
-          onDetail={actions.detail}
-          onNowPlaying={actions.showQueue}
-          isRound={isRound}
-          showTool={showTool}
-          showElevation={showCoverElevation}
-        />
-      </Animated.View>
-      {showLyric && (
-        <TrackTitle
-          viewStyle={[
-            styles.songTitleCon,
-            !showTool && {alignItems: 'center', alignSelf: 'center'},
-          ]}
-          title={queue.songItemInfo.song}
-          subtitle={parseArtist(queue.songItemInfo.singer)}
-          numberOfLines={1}
-          titleStyle={[styles.text, playState === 'paused' && {opacity: 0.7}]}
-          authorStyle={{fontSize: 13}}
-          onPress={actions.togglePlay}
-        />
-      )}
-      {showTool && (
-        <PlaybackControls
-          duration={duration}
-          currentTime={currentTime}
-          slidingStart={actions.slidingStart}
-          onSliderValueChange={actions.slide}
-          slidingEnd={actions.slidingEnd}
-          animatedOpacity={animatedOpacity}
-          playMode={playMode}
-          playState={playState}
-          onChangePlayStatus={actions.changePlayMode}
-          showLyric={showLyric}
-          changeSong={actions.changeSong}
-          togglePlay={actions.togglePlay}
-          onNowPlaying={actions.showQueue}
-          color="#fff"
-          loadState={loadState}
-        />
-      )}
-      {!showTool && !hidePlayingTime && showLyric && (
-        <LyricTime
-          color={color}
-          duration={duration}
-          currentTime={currentTime}
-          showLyric={showLyric}
-        />
-      )}
-      {!showLyric && !showTool && !hideFloatLyric && lyric && (
-        <Toolbar
-          currentTime={currentTime}
-          getLyricIndex={actions.getLyricIndex}
-          lyric={lyric}
-          showTrans={showTrans}
-          animatedOpacity={animatedOpacity}
-          width={DEVICE_WIDTH}
-          isRound={isRound}
-        />
-      )}
-      {!isRound &&
-        !showTool &&
-        !hidePlayingTime &&
-        !showLyric &&
-        (gesture.sliding || (playState === 'paused' && loaded)) && (
-          <PlaybackTime
-            width={DEVICE_WIDTH}
-            animatedOpacity={animatedOpacity}
-            color={color}
-            duration={duration}
-            currentTime={currentTime}
-          />
-        )}
-      {showTool && !showLyric && (
-        <ExtraPlaybackControls
-          capabilities={capabilities}
-          animatedOpacity={animatedOpacity}
-          onLike={actions.like}
-          onComment={actions.comment}
-          onDetail={actions.detail}
-          onFmMode={actions.toggleFM}
-          onTimer={actions.timer}
-          showLyric={showLyric}
-          playState={playState}
-          color={color}
-          isFM={isFM}
-          isLike={isLike}
-          likePending={playback.likePending}
-          onCheck={actions.recordPlay}
-        />
-      )}
-      <View style={[styles.topBtn, {left: 10, right: null}]}>
+      <View style={styles.header}>
         <ControlIcon
           accessibilityLabel="收起播放器"
-          name={buttons.CLOSE.name}
-          onPress={() => actions.close()}
-          color="#fff"
-          size={23}
+          name="chevron-down"
+          onPress={actions.close}
+          color={palette.text}
         />
+        <Text numberOfLines={1} style={styles.source}>
+          {sourceName ?? '正在播放'}
+        </Text>
+        <Menu>
+          <MenuTrigger
+            accessibilityLabel="更多播放操作"
+            accessibilityRole="button"
+            customStyles={menuTriggerStyles}
+          >
+            <Icon name="dots-horizontal" color={palette.text} size={24} />
+          </MenuTrigger>
+          <MenuOptions customStyles={menuOptionsStyles}>
+            <MenuOption onSelect={actions.detail} text="歌曲详情和操作" />
+            <MenuOption
+              onSelect={actions.toggleTools}
+              text={showTool ? '精简模式' : '显示完整控件'}
+            />
+            <MenuOption onSelect={actions.timer} text="睡眠定时" />
+            {capabilities.radio && (
+              <MenuOption
+                onSelect={actions.toggleFM}
+                text={playback.isFM ? '退出私人 FM' : '私人 FM'}
+              />
+            )}
+            {capabilities.record && (
+              <MenuOption onSelect={actions.recordPlay} text="记录播放次数" />
+            )}
+          </MenuOptions>
+        </Menu>
       </View>
-      <TouchableBorderless
-        accessibilityLabel={showLyric ? '显示封面' : '显示歌词'}
-        onPress={actions.toggleLyric}
-        style={[styles.topBtn, {right: 68, width: 52}]}
+
+      <View
+        style={styles.stage}
+        onLayout={({nativeEvent: {layout}}) =>
+          setArtworkSize(Math.max(0, Math.min(layout.width - 48, layout.height - 20, 480)))
+        }
       >
-        <Text>{showLyric ? '封面' : '歌词'}</Text>
-      </TouchableBorderless>
-      <TouchableBorderless
-        accessibilityLabel={showTool ? '隐藏播放控件' : '显示播放控件'}
-        onPress={actions.toggleTools}
-        style={[styles.topBtn, {right: 10, left: null}]}
-      >
-        <Text>{showTool ? '精简' : '控件'}</Text>
-      </TouchableBorderless>
-      {!showTool && !loaded && (!showLyric || loadState === 'failed') && (
-        <View style={styles.blankLyric}>
-          <PlayButton
+        {showLyric ? (
+          <LyricsView
+            showTool={showTool}
+            animatedOpacity={lyricProgress}
+            lyric={lyric}
+            hasTrans={hasTrans}
             playState={playState}
-            loadState={loadState}
-            spinSize={55}
-            onPress={actions.togglePlay}
+            currentTime={currentTime}
+            onTap={actions.toggleLyric}
+            playSound={actions.play}
+            seekTo={actions.seek}
+            lrcText={lrcText}
+            showTrans={showTrans}
+            changeShowTrans={actions.toggleTranslation}
+            changeFontSize={actions.changeFontSize}
+            lyricFontSize={lyricFontSize}
+            getLyricIndex={actions.getLyricIndex}
           />
+        ) : (
+          <>
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel="显示歌词"
+              onPress={actions.toggleLyric}
+              onLongPress={url ? () => savePicture({img: url, song: song ?? undefined}) : undefined}
+              style={[
+                styles.artworkFrame,
+                {borderRadius: settings.isRound ? artworkSize / 2 : 12},
+                showCoverElevation && styles.artworkShadow,
+              ]}
+            >
+              <Artwork
+                uri={url}
+                iconSize={Math.min(64, artworkSize / 4)}
+                style={{
+                  width: artworkSize,
+                  height: artworkSize,
+                  borderRadius: settings.isRound ? artworkSize / 2 : 12,
+                }}
+              />
+            </Pressable>
+            {!showTool && leftResponder && (
+              <View style={[styles.edge, styles.left]} {...leftResponder.panHandlers} />
+            )}
+            {!showTool && rightResponder && (
+              <View style={[styles.edge, styles.right]} {...rightResponder.panHandlers} />
+            )}
+          </>
+        )}
+      </View>
+
+      <View style={styles.footer}>
+        <View style={styles.track}>
+          <View style={styles.trackText}>
+            <Text accessibilityRole="header" numberOfLines={2} style={styles.title}>
+              {song}
+            </Text>
+            <Text numberOfLines={1} style={styles.artist}>
+              {parseArtist(singer)}
+            </Text>
+          </View>
+          {capabilities.social && (
+            <ControlIcon
+              accessibilityLabel={isLike ? '取消喜欢' : '喜欢'}
+              name={isLike ? buttons.HEART.name : buttons.HEART_OFF.name}
+              onPress={actions.like}
+              busy={likePending}
+              color={isLike ? palette.accent : palette.text}
+              size={24}
+            />
+          )}
         </View>
-      )}
-      {!hideBottomTip && !showLyric && (
-        <QueuePosition
-          animatedOpacity={animatedOpacity}
-          currentIndex={queue.playingIndex + 1}
-          tracksLength={queue.tracks.length}
-        />
-      )}
-      {!showTool && sliderVisible && (
-        <SeekBar
-          showLyric={showLyric}
-          isRound={isRound}
-          duration={duration}
-          currentTime={currentTime}
-          loaded={loaded}
-          slidingStart={actions.slidingStart}
-          onSliderValueChange={actions.slide}
-          slidingEnd={actions.slidingEnd}
-          width={DEVICE_WIDTH}
-        />
-      )}
-      {leftResponder && (
-        <View
-          pointerEvents={showLyric || showTool ? 'none' : 'auto'}
-          style={styles.vertical}
-          {...leftResponder.panHandlers}
-        />
-      )}
-      {rightResponder && (
-        <View
-          pointerEvents={showLyric || showTool ? 'none' : 'auto'}
-          style={[styles.vertical, {left: null, right: 0}]}
-          {...rightResponder.panHandlers}
-        />
-      )}
-      {!!gesture.y0 && gesture.sliding && (
-        <Animatable.View
-          pointerEvents="none"
-          animation="fadeIn"
-          style={{
-            alignItems: 'center',
-            justifyContent: 'center',
-            position: 'absolute',
-            bottom: 100,
-            alignSelf: 'center',
-          }}
-        >
-          <Text style={[styles.text, {fontSize: 16}]}>
-            {timeFormatter.parseTime(currentTime)} / {timeFormatter.parseTime(duration)}
+        {!!playbackError && (
+          <Text accessibilityLiveRegion="polite" numberOfLines={2} style={styles.error}>
+            {playbackError}
           </Text>
-        </Animatable.View>
-      )}
-    </>
+        )}
+        {showTool ? (
+          <PlaybackControls
+            {...seekProps}
+            playMode={playMode}
+            playState={playState}
+            onChangePlayStatus={actions.changePlayMode}
+            changeSong={actions.changeSong}
+            togglePlay={actions.togglePlay}
+            onNowPlaying={actions.showQueue}
+            loadState={loadState}
+          />
+        ) : (
+          <>
+            {!!compactLyric && (
+              <Text numberOfLines={2} style={styles.artist}>
+                {showTrans ? compactLyric.trans?.txt || compactLyric.txt : compactLyric.txt}
+              </Text>
+            )}
+            {compactSlider && <SeekBar {...seekProps} loaded={loadState === 'ready'} />}
+            {(!settings.hidePlayingTime || gesture.sliding) && (
+              <Text style={styles.artist}>
+                {timeFormatter.parseTime(currentTime)} / {timeFormatter.parseTime(duration)}
+              </Text>
+            )}
+            <View style={styles.compactControls}>
+              <PlayButton
+                playState={playState}
+                loadState={loadState}
+                onPress={actions.togglePlay}
+                size={28}
+              />
+              <ControlIcon
+                name={buttons.LIST.name}
+                accessibilityLabel="播放队列"
+                onPress={actions.showQueue}
+                size={22}
+              />
+            </View>
+          </>
+        )}
+        <View style={styles.secondaryActions}>
+          <Pressable
+            accessibilityRole="button"
+            accessibilityState={{selected: showLyric}}
+            onPress={actions.toggleLyric}
+            style={[styles.secondaryButton, showLyric && styles.selected]}
+          >
+            <Icon
+              name={showLyric ? 'image-outline' : 'format-quote-close-outline'}
+              color={palette.accent}
+              size={18}
+            />
+            <Text style={styles.actionText}>{showLyric ? '封面' : '歌词'}</Text>
+          </Pressable>
+          {capabilities.social && (
+            <Pressable
+              accessibilityRole="button"
+              onPress={actions.comment}
+              style={styles.secondaryButton}
+            >
+              <Icon name="comment-outline" color={palette.accent} size={18} />
+              <Text style={styles.actionText}>评论</Text>
+            </Pressable>
+          )}
+          {!settings.hideBottomTip && (
+            <Text style={styles.position}>
+              {queue.playingIndex + 1} / {queue.tracks.length}
+            </Text>
+          )}
+        </View>
+      </View>
+    </View>
   );
 }
+
+const styles = StyleSheet.create({
+  container: {flex: 1, backgroundColor: palette.background},
+  backgroundImage: {opacity: 0.52},
+  header: {minHeight: 52, flexDirection: 'row', alignItems: 'center', paddingHorizontal: 12},
+  source: {
+    flex: 1,
+    textAlign: 'center',
+    color: palette.secondaryText,
+    fontSize: 14,
+    fontWeight: '600',
+  },
+  stage: {flex: 1, minHeight: 0, alignItems: 'center', justifyContent: 'center'},
+  artworkFrame: {backgroundColor: palette.elevated},
+  artworkShadow: {elevation: 8, shadowColor: '#000'},
+  edge: {width: '15%', position: 'absolute', top: 0, bottom: 0},
+  left: {left: 0},
+  right: {right: 0},
+  footer: {paddingHorizontal: 24, paddingBottom: 8},
+  track: {minHeight: 54, flexDirection: 'row', alignItems: 'center', marginTop: 8, marginBottom: 6},
+  trackText: {flex: 1, gap: 3},
+  title: {color: palette.text, fontSize: 26, fontWeight: '700'},
+  artist: {color: palette.secondaryText, fontSize: 15},
+  error: {color: '#ffb5a9', fontSize: 13, marginBottom: 2},
+  compactControls: {flexDirection: 'row', justifyContent: 'center', gap: 20},
+  secondaryActions: {flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 12},
+  secondaryButton: {
+    minHeight: 48,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    paddingHorizontal: 12,
+    borderRadius: 10,
+  },
+  selected: {backgroundColor: palette.elevated},
+  actionText: {fontSize: 13, color: palette.text},
+  position: {fontSize: 12, color: palette.secondaryText},
+  menuTrigger: {minWidth: 48, minHeight: 48, alignItems: 'center', justifyContent: 'center'},
+  menu: {backgroundColor: palette.elevated, borderRadius: 12},
+  menuOption: {minHeight: 48, justifyContent: 'center', paddingHorizontal: 16},
+  menuText: {color: palette.text, fontSize: 15},
+});
+const menuTriggerStyles = {triggerWrapper: styles.menuTrigger};
+const menuOptionsStyles = {
+  optionsContainer: styles.menu,
+  optionWrapper: styles.menuOption,
+  optionText: styles.menuText,
+};

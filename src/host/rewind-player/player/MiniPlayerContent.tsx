@@ -1,211 +1,111 @@
-import Pager from '../../shared/rewind-ui/components/Pager';
-import * as React from 'react';
-import * as ReactNative from 'react-native';
-import TouchableScale from '../../shared/rewind-ui/components/TouchableScale';
-import * as components from '../../shared/rewind-ui/components/index';
-import icons from '../../shared/rewind-ui/theme/icons';
-import * as utils from '../../shared/rewind-ui/utils/index';
-import * as types from '../../shared/rewind-ui/utils/types';
-import * as trackInfo from '../../shared/catalog-ui/services/trackInfo';
-import * as playOrder from './playOrder';
-import TrackTitle from './TrackTitle';
-import type {TrackFields} from '../../shared/catalog-ui/services/track';
-import type {PlayMode} from '../../shared/rewind-ui/player/types';
+// Copyright 2026 Sanjeever
+// SPDX-License-Identifier: GPL-3.0-only
+import React from 'react';
+import {StyleSheet, View} from 'react-native';
 import type {
   PagerViewOnPageSelectedEvent,
   PageScrollStateChangedNativeEventData,
 } from 'react-native-pager-view';
+import type {TrackFields} from '../../shared/catalog-ui/services/track';
+import {extractFullInfo} from '../../shared/catalog-ui/services/trackInfo';
+import Artwork from '../../shared/rewind-ui/components/Artwork';
+import Pager from '../../shared/rewind-ui/components/Pager';
+import type {PlayMode} from '../../shared/rewind-ui/player/types';
+import {palette} from '../../shared/rewind-ui/theme/constants';
+import parseArtist from '../../shared/rewind-ui/utils/parseArtist';
+import {getNextPlayIndexByPagerPos} from './playOrder';
+import TrackTitle from './TrackTitle';
+
 interface Props {
   playerOpen(): void;
-  togglePlay(): void;
   prev(): void;
   next(): void;
   index: number;
   data: readonly TrackFields[];
   unknown: boolean;
   playMode: PlayMode;
-  isRound: boolean;
   currentMiniLyric?: string | false;
+  playbackError?: string;
   randomArray: readonly number[];
-  coverStyle?: ReactNative.StyleProp<ReactNative.ViewStyle>;
 }
-const m = 50;
-const height = 60;
-class MiniPlayerContent extends React.PureComponent<Props> {
-  pager: React.ComponentRef<typeof Pager> | null = null;
-  scrollState: PageScrollStateChangedNativeEventData['pageScrollState'] = 'idle';
-  triggerImage = false;
-  onTouchEnd = () => {
-    if (this.scrollState === 'idle' && this.triggerImage === false) {
-      this.props.playerOpen();
-    }
+export default class MiniPlayerContent extends React.PureComponent<Props> {
+  private pager: React.ComponentRef<typeof Pager> | null = null;
+  private scrollState: PageScrollStateChangedNativeEventData['pageScrollState'] = 'idle';
+
+  private onTouchEnd = () => {
+    if (this.scrollState === 'idle') this.props.playerOpen();
   };
-  onImage = () => {
-    this.triggerImage = true;
-    this.props.togglePlay();
-    types.debounce(() => {
-      this.triggerImage = false;
-    }, 99)();
+  private onPageScrollStateChanged = (
+    state: PageScrollStateChangedNativeEventData['pageScrollState'],
+  ) => {
+    this.scrollState = state;
   };
-  renderCovers = () => {
-    return [0, 1, 2].map((e) => this.renderItem(e));
+  private onPageSelected = ({nativeEvent: {position}}: PagerViewOnPageSelectedEvent) => {
+    if (position === 1) return;
+    if (position === 0) this.props.prev();
+    else this.props.next();
+    this.pager?.setPageWithoutAnimation(1);
   };
-  onPageScrollStateChanged = (e: PageScrollStateChangedNativeEventData['pageScrollState']) => {
-    this.scrollState = e;
-  };
-  onPageSelected = (e: PagerViewOnPageSelectedEvent) => {
-    const position = e.nativeEvent.position;
-    if (position !== 1) {
-      const r = this.props;
-      const {prev, next} = r;
-      if (position === 0) {
-        prev();
-      } else {
-        next();
-      }
-      this.pager!.setPageWithoutAnimation(1);
-    }
-  };
-  renderItem = (e: number) => {
-    const props = this.props;
-    const {index, data, unknown, playMode, isRound, currentMiniLyric, randomArray} = props;
-    const v = playOrder.getNextPlayIndexByPagerPos({
-      pos: e,
+  private renderTrack = (position: number) => {
+    const {index, data, unknown, playMode, randomArray, currentMiniLyric, playbackError} =
+      this.props;
+    const trackIndex = getNextPlayIndexByPagerPos({
+      pos: position,
       playMode,
       playingIndex: index,
       len: data.length,
       randomArray,
     });
-    const P: Partial<ReturnType<typeof trackInfo.extractFullInfo>> =
-      unknown && e === 2
-        ? {
-            song: '？？？',
-          }
-        : trackInfo.extractFullInfo(data[v]);
+    const track = unknown && position === 2 ? null : extractFullInfo(data[trackIndex]);
+    const secondary =
+      (position === 1 && (playbackError || currentMiniLyric)) || parseArtist(track?.singer);
     return (
-      <ReactNative.View
-        key={e}
-        style={{
-          height,
-          flexDirection: 'row',
-          alignItems: 'center',
-          paddingLeft: 10,
-        }}
-      >
-        <ReactNative.View
-          style={[
-            this.props.coverStyle,
-            {
-              height: m,
-              width: m,
-            },
-          ]}
-        >
-          {unknown && e === 2 ? (
-            <ReactNative.View
-              style={{
-                width: '95%',
-                height: '95%',
-                alignItems: 'center',
-                justifyContent: 'center',
-              }}
-            >
-              <components.Icon name={icons.CROSSHAIRS_QUESTION} color={'#fff'} />
-            </ReactNative.View>
-          ) : (
-            <TouchableScale
-              activeScale={0.95}
-              onPress={this.onImage}
-              style={{
-                height: '100%',
-                width: '100%',
-                alignItems: 'center',
-                justifyContent: 'center',
-              }}
-            >
-              {P.img ? (
-                <ReactNative.Image
-                  style={[
-                    {
-                      width: '90%',
-                      height: '90%',
-                      borderRadius: 5,
-                    },
-                    isRound && {
-                      width: '95%',
-                      height: '95%',
-                      borderRadius: 25,
-                    },
-                  ]}
-                  source={{
-                    uri: P.img,
-                  }}
-                />
-              ) : (
-                <ReactNative.View
-                  style={{
-                    width: '90%',
-                    height: '90%',
-                    borderRadius: isRound ? 25 : 5,
-                    backgroundColor: '#252d26',
-                    justifyContent: 'center',
-                    alignItems: 'center',
-                  }}
-                >
-                  <components.Icon name="music-note" size={21} color="#a8b8a6" />
-                </ReactNative.View>
-              )}
-            </TouchableScale>
-          )}
-        </ReactNative.View>
+      <View key={position} style={styles.track}>
+        <Artwork uri={track?.img} style={styles.cover} />
         <TrackTitle
-          viewStyle={{
-            marginLeft: 7,
-            flex: 1,
-          }}
-          titleStyle={{
-            fontSize: 14,
-            fontWeight: 'bold',
-          }}
-          authorStyle={{
-            fontSize: 12,
-          }}
-          title={P.song}
-          subtitle={e === 1 && currentMiniLyric ? currentMiniLyric : utils.parseArtist(P.singer)}
+          viewStyle={styles.details}
+          titleStyle={styles.title}
+          authorStyle={position === 1 && playbackError ? styles.error : styles.subtitle}
+          title={track ? track.song : '下一首 FM'}
+          subtitle={secondary}
           numberOfLines={1}
-          alias={P.alias}
+          alias={track?.alias}
         />
-      </ReactNative.View>
+      </View>
     );
   };
   render() {
-    const track = this.props.data[this.props.index];
-    const title = track ? trackInfo.extractFullInfo(track).song : undefined;
+    const title = extractFullInfo(this.props.data[this.props.index]).song;
+    const name = ['展开播放器', title, this.props.playbackError].filter(Boolean).join('，');
     return (
       <Pager
         accessible
         accessibilityRole="button"
-        accessibilityLabel={title ? `展开播放器，${title}` : '展开播放器'}
+        accessibilityLabel={name}
         accessibilityActions={[{name: 'activate'}]}
         onAccessibilityAction={({nativeEvent}) => {
           if (nativeEvent.actionName === 'activate') this.props.playerOpen();
         }}
-        ref={(t) => {
-          this.pager = t;
+        ref={(pager) => {
+          this.pager = pager;
         }}
         onPageSelected={this.onPageSelected}
         initialPage={1}
-        style={{
-          flex: 1,
-          width: '100%',
-          height,
-        }}
+        style={styles.pager}
         onPageScrollStateChanged={this.onPageScrollStateChanged}
         onTouchEnd={this.onTouchEnd}
       >
-        {this.renderCovers()}
+        {[0, 1, 2].map(this.renderTrack)}
       </Pager>
     );
   }
 }
-export default MiniPlayerContent;
+const styles = StyleSheet.create({
+  pager: {flex: 1, height: '100%'},
+  track: {height: '100%', flexDirection: 'row', alignItems: 'center', paddingLeft: 10, gap: 12},
+  cover: {width: 42, height: 42, borderRadius: 7},
+  details: {flex: 1},
+  title: {fontSize: 15, fontWeight: '700', color: palette.text},
+  subtitle: {fontSize: 12, color: palette.secondaryText},
+  error: {fontSize: 12, color: '#ffb5a9'},
+});

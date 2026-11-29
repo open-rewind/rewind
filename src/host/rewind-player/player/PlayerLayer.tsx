@@ -13,10 +13,11 @@ import {errorMessage} from '../../shared/rewind-ui/utils/types';
 const parameters = z.object({
   settings: z.custom<Settings>((value) => !!value && typeof value === 'object'),
   bottomPaddingValue: z.number(),
+  showMiniPlayer: z.boolean().default(true),
 });
 
 export default function PlayerLayer({ctx, params}: {ctx: Context; params?: unknown}) {
-  const {settings, bottomPaddingValue} = parameters.parse(params);
+  const {settings, bottomPaddingValue, showMiniPlayer} = parameters.parse(params);
   const queue = useSyncExternalStore(
     useCallback(
       (listener) => {
@@ -65,6 +66,7 @@ export default function PlayerLayer({ctx, params}: {ctx: Context; params?: unkno
         {...lyrics}
         settings={settings}
         bottomPaddingValue={bottomPaddingValue}
+        showMiniPlayer={showMiniPlayer}
         setLyric={(lyric, hasTrans) => setLyrics({lyric, hasTrans})}
         setDisplayNowPlaying={setDisplayNowPlaying}
       />
