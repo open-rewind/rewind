@@ -91,9 +91,7 @@ export default function AggregateSearchResults({
         const song = fromTrack(track);
         const subtitle = [
           track.artists.join(' / '),
-          options
-            ? locales.SEARCH_SOURCE_COUNT(options.length)
-            : sourceNames.get(track.ref.sourceId),
+          !options && sourceNames.get(track.ref.sourceId),
         ]
           .filter(Boolean)
           .join(' · ');
@@ -103,7 +101,11 @@ export default function AggregateSearchResults({
               title={track.title}
               subtitle={subtitle}
               artwork={track.artwork}
-              expanded={options ? open : undefined}
+              disclosure={
+                options
+                  ? {label: locales.SEARCH_SOURCE_COUNT(options.length), expanded: open}
+                  : undefined
+              }
               onPress={options ? () => setExpandedKey(open ? undefined : key) : () => play(track)}
               onLongPress={options ? undefined : () => showTrackActions({item: song})}
               onMorePress={options ? undefined : () => showTrackDetails({song, api: song.api})}
@@ -160,11 +162,11 @@ function SourceOption({track, label}: {track: Track; label: string}) {
     <View style={styles.option}>
       <Pressable
         accessibilityRole="button"
-        accessibilityLabel={`${label} · ${track.title}`}
+        accessibilityLabel={`${locales.PLAY} · ${label} · ${track.title}`}
         onPress={() => play(track)}
         style={({pressed}) => [styles.optionPlay, pressed && styles.pressed]}
       >
-        <Icon name="play" size={18} color={palette.accent} />
+        <Icon name="play" size={16} color={palette.accent} />
         <Text style={styles.optionText}>{label}</Text>
       </Pressable>
       <Pressable
@@ -173,7 +175,7 @@ function SourceOption({track, label}: {track: Track; label: string}) {
         onPress={() => showTrackDetails({song, api: song.api})}
         style={({pressed}) => [styles.more, pressed && styles.pressed]}
       >
-        <Icon name="dots-vertical" size={20} color={palette.secondaryText} />
+        <Icon name="dots-vertical" size={18} color={palette.secondaryText} />
       </Pressable>
     </View>
   );
@@ -185,17 +187,35 @@ const styles = StyleSheet.create({
   subtitle: {fontSize: 13, color: palette.secondaryText},
   status: {alignItems: 'flex-start', paddingVertical: 10, gap: 4},
   empty: {textAlign: 'center', color: palette.secondaryText, paddingVertical: 28},
-  options: {marginLeft: 58, marginVertical: 4, borderRadius: 8, backgroundColor: palette.surface},
-  option: {flexDirection: 'row', alignItems: 'center'},
-  optionPlay: {
-    flex: 1,
-    minHeight: 48,
-    paddingHorizontal: 12,
+  options: {
+    marginLeft: 58,
+    marginTop: 2,
+    marginBottom: 10,
+    flexDirection: 'row',
+    flexWrap: 'wrap',
     gap: 8,
+  },
+  option: {
+    maxWidth: '100%',
+    flexDirection: 'row',
+    borderRadius: 10,
+    borderWidth: StyleSheet.hairlineWidth,
+    borderColor: palette.border,
+    backgroundColor: palette.surface,
+    overflow: 'hidden',
+  },
+  optionPlay: {
+    flexShrink: 1,
+    minWidth: 48,
+    minHeight: 48,
+    paddingLeft: 9,
+    paddingRight: 3,
+    paddingVertical: 6,
+    gap: 5,
     alignItems: 'center',
     flexDirection: 'row',
   },
-  optionText: {flex: 1, color: palette.text, fontSize: 14},
-  more: {width: 48, height: 48, alignItems: 'center', justifyContent: 'center'},
+  optionText: {flexShrink: 1, color: palette.text, fontSize: 13, fontWeight: '600'},
+  more: {width: 48, minHeight: 48, alignItems: 'center', justifyContent: 'center'},
   pressed: {backgroundColor: palette.elevated},
 });

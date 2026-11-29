@@ -15,7 +15,7 @@ interface Props {
   onLongPress?(): void;
   onMorePress?(): void;
   moreLabel?: string;
-  expanded?: boolean;
+  disclosure?: {label: string; expanded: boolean};
 }
 
 export default function MediaRow({
@@ -27,14 +27,14 @@ export default function MediaRow({
   onLongPress,
   onMorePress,
   moreLabel,
-  expanded,
+  disclosure,
 }: Props) {
   return (
     <View style={styles.row}>
       <Pressable
         accessibilityRole="button"
-        accessibilityLabel={subtitle ? `${title}，${subtitle}` : title}
-        accessibilityState={expanded === undefined ? undefined : {expanded}}
+        accessibilityLabel={[title, subtitle, disclosure?.label].filter(Boolean).join('，')}
+        accessibilityState={disclosure && {expanded: disclosure.expanded}}
         onPress={onPress}
         onLongPress={onLongPress}
         style={({pressed}) => [styles.media, pressed && styles.pressed]}
@@ -50,13 +50,16 @@ export default function MediaRow({
             </Text>
           )}
         </View>
-        {expanded !== undefined && (
-          <View style={styles.more} importantForAccessibility="no-hide-descendants">
+        {disclosure && (
+          <View style={styles.disclosure} importantForAccessibility="no-hide-descendants">
+            <Text numberOfLines={1} style={styles.disclosureLabel}>
+              {disclosure.label}
+            </Text>
             <Icon
               name="chevron-down"
-              size={22}
+              size={16}
               color={palette.secondaryText}
-              iconStyle={expanded ? styles.expanded : undefined}
+              iconStyle={disclosure.expanded ? styles.expanded : undefined}
             />
           </View>
         )}
@@ -91,6 +94,18 @@ const styles = StyleSheet.create({
   name: {fontSize: 16, fontWeight: '600', color: palette.text},
   subtitle: {fontSize: 13, color: palette.secondaryText},
   pressed: {backgroundColor: palette.surface},
+  disclosure: {
+    maxWidth: '48%',
+    minHeight: 28,
+    paddingHorizontal: 8,
+    paddingVertical: 3,
+    borderRadius: 7,
+    backgroundColor: palette.surface,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 3,
+  },
+  disclosureLabel: {flexShrink: 1, color: palette.secondaryText, fontSize: 12},
   expanded: {transform: [{rotate: '180deg'}]},
   more: {width: 48, height: 48, alignItems: 'center', justifyContent: 'center', borderRadius: 8},
 });
