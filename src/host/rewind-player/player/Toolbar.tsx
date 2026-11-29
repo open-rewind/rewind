@@ -10,7 +10,6 @@ interface Props {
   lyric: readonly LyricRow[];
   showTrans: boolean;
   animatedOpacity: ReactNative.Animated.Value;
-  SOFT_MENU_HEIGHT: number;
   width: number;
   isRound: boolean;
 }
@@ -25,16 +24,7 @@ class Toolbar extends React.PureComponent<Props> {
   miniLyric!: boolean;
   render() {
     const props = this.props;
-    const {
-      currentTime,
-      getLyricIndex,
-      lyric,
-      showTrans,
-      animatedOpacity,
-      SOFT_MENU_HEIGHT,
-      width,
-      isRound,
-    } = props;
+    const {currentTime, getLyricIndex, lyric, showTrans, animatedOpacity, width, isRound} = props;
     const m = getLyricIndex(lyric, currentTime + 0.3);
     if (this.miniLyricIndex != null && m != null && m > this.miniLyricIndex) {
       this.miniLyric = false;
@@ -63,7 +53,7 @@ class Toolbar extends React.PureComponent<Props> {
           },
           !isRound && {
             top: null,
-            bottom: 35 + SOFT_MENU_HEIGHT,
+            bottom: 35,
           },
         ]}
       >

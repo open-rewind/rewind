@@ -1,7 +1,6 @@
 import type {Provider} from '../../catalog-ui/services/providers';
 import type {TrackFields} from '../../catalog-ui/services/track';
 import type {Artist, TrackId} from '../../catalog-ui/services/track';
-import type {StyleProp, ViewStyle, ImageStyle} from 'react-native';
 import type {Settings} from '../settings/defaults';
 import type {LyricRow} from '../utils/parseLyric';
 import type {Context} from '@openrewind/core';
@@ -62,8 +61,6 @@ export interface PlayerState {
   isBackground: boolean;
   hidePlayer?: boolean;
   lrcText?: string;
-  playerStyle?: StyleProp<ViewStyle>;
-  imgStyle?: StyleProp<ImageStyle>;
 }
 
 export type PlayMode = 'list' | 'random' | 'circulate';

@@ -8,7 +8,6 @@ export interface AppEvents {
   SettingsChanged: undefined;
   BottomPaddingChange: number;
   ChangeBackground: {path: string; opacity: number; blur: boolean};
-  PlayerShow: boolean;
   PlaylistSetOrder: {api: Provider; index: number};
   SelectedUser: {userId: TrackId; nickname?: string; avatarUrl?: string};
   SetHomeState: {autoSetPlaylistOrder: boolean};

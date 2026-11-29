@@ -6,7 +6,6 @@ const names = {
   SettingsChanged: 'SettingsChanged',
   BottomPaddingChange: 'BottomPaddingChange',
   ChangeBackground: 'ChangeBackground',
-  PlayerShow: 'PlayerShow',
   PlaylistSetOrder: 'PlaylistSetOrder',
   SelectedUser: 'SelectedUser',
   SetHomeState: 'SetHomeState',

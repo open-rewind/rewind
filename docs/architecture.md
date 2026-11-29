@@ -52,6 +52,8 @@
 
 应用布局、底部播放器和插件管理由宿主提供。启动或渲染失败时，恢复界面提供启停、安装与恢复预装插件的操作。[应用布局](../src/host/rewind/src/App.tsx) · [恢复入口](../src/runtime/Root.tsx)
 
+全屏播放器由原生模态窗口承载，在窗口内处理系统安全区和返回动作。队列和歌词设置可以覆盖播放器，返回先关闭当前弹层。收起播放器后回到原浏览页面。[播放器](../src/host/rewind-player/player/index.tsx)
+
 ## 播放归属与生命周期
 
 音乐接口将搜索和取流、队列、播放协调、媒体执行分开。音源返回 `PlaybackResource`，其中 `kind`标识资源种类，`payload`由对应后端解释。音源不选择页面、队列或具体原生播放器。后端声明 `supports(kind)`并创建 `PlaybackSession`，负责播放、暂停、定位、状态订阅与释放。[音乐契约](../packages/music/index.ts)

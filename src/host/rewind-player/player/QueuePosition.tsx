@@ -2,14 +2,13 @@ import Text from '../../shared/rewind-ui/components/Text';
 import * as React from 'react';
 import * as ReactNative from 'react-native';
 class QueuePosition extends React.PureComponent<{
-  extraBottomValue: number;
   animatedOpacity?: ReactNative.Animated.Value;
   currentIndex: number;
   tracksLength: number;
 }> {
   render() {
     const props = this.props;
-    const {extraBottomValue, animatedOpacity, currentIndex, tracksLength} = props;
+    const {animatedOpacity, currentIndex, tracksLength} = props;
     return (
       <ReactNative.Animated.View
         accessible={false}
@@ -18,7 +17,7 @@ class QueuePosition extends React.PureComponent<{
             position: 'absolute',
             padding: 10,
             alignSelf: 'center',
-            bottom: 5 + extraBottomValue,
+            bottom: 5,
             opacity: animatedOpacity,
           },
         ]}

@@ -13,7 +13,6 @@ export interface SeekBarProps {
   slidingEnd(value: number): void;
   width: number;
   disabled?: boolean;
-  SOFT_MENU_HEIGHT?: number;
 }
 class SeekBar extends React.PureComponent<SeekBarProps> {
   render() {

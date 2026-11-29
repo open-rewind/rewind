@@ -8,8 +8,9 @@ import universalNavigator from '../../shared/rewind-ui/utils/universalNavigator'
 import {toast} from '../../shared/rewind-ui/native/toast';
 import {getLyricIndex} from './lyricPosition';
 import React from 'react';
-import {Animated, View} from 'react-native';
-import {DEVICE_HEIGHT} from '../../shared/rewind-ui/theme/constants';
+import {Modal, View} from 'react-native';
+import {SafeAreaProvider, SafeAreaView} from 'react-native-safe-area-context';
+import {MenuProvider, type MenuContext} from 'react-native-popup-menu';
 import {Background} from '../../shared/rewind-ui/components';
 import PlayerView, {MiniPlayerView} from './PlayerView';
 import PlayerController from './PlayerController';
@@ -19,6 +20,20 @@ import {getPlayerQueue} from '../../shared/catalog-ui/services/cordisTracks';
 import {officialCatalog} from '../../shared/catalog-ui/services/officialCatalog';
 
 export default class Player extends PlayerController {
+  private readonly modalMenu = React.createRef<
+    React.ComponentRef<typeof MenuProvider> &
+      Pick<MenuContext['menuActions'], 'isMenuOpen' | 'closeMenu'>
+  >();
+
+  private onRequestClose = () => {
+    const menu = this.modalMenu.current;
+    if (menu?.isMenuOpen()) {
+      void menu.closeMenu();
+      return;
+    }
+    this.presentation.onBackPress();
+  };
+
   likeRequest: number | null = null;
   onLike = async () => {
     const request = this.playbackRequest;
@@ -95,7 +110,7 @@ export default class Player extends PlayerController {
   };
 
   render() {
-    const {expanded, playerStyle, hidePlayer} = this.state;
+    const {expanded, hidePlayer} = this.state;
     if (hidePlayer || !isActiveQueue(getPlayerQueue(this.services))) return null;
     const {
       settings,
@@ -115,44 +130,6 @@ export default class Player extends PlayerController {
       record: !!statistics && statistics.sourceId === current,
       radio: !!this.services.get('personalRadio'),
     };
-    const fullPlayer = (expanded || playerStyle) && (
-      <Animated.View
-        pointerEvents={expanded ? 'auto' : 'none'}
-        style={[
-          styles.container,
-          playerStyle,
-          {
-            opacity: this.presentation.expansion,
-            transform: [
-              {
-                translateY: this.presentation.expansion.interpolate({
-                  inputRange: [0, 1],
-                  outputRange: [DEVICE_HEIGHT - BOTTOM_BAR_HEIGHT, 0],
-                }),
-              },
-            ],
-          },
-        ]}
-      >
-        <PlayerView
-          capabilities={capabilities}
-          playback={this.state}
-          queue={queue}
-          settings={settings}
-          actions={this.actions}
-          animatedOpacity={this.presentation.animatedOpacity}
-          lyricProgress={this.presentation.lyricProgress}
-          lyric={lyric}
-          hasTrans={hasTrans}
-          gesture={{
-            slider: this.presentation.sliderPanResponder,
-            volume: this.presentation.volumePanResponder,
-            y0: this.presentation.y0,
-            sliding: this.presentation.sliding,
-          }}
-        />
-      </Animated.View>
-    );
     const bottomPadding = bottomPaddingValue + (settings.navbarPadding ? SOFT_MENU_HEIGHT : 0);
     return (
       <>
@@ -174,7 +151,37 @@ export default class Player extends PlayerController {
             />
           </View>
         </View>
-        {fullPlayer}
+        <Modal
+          visible={expanded}
+          onRequestClose={this.onRequestClose}
+          animationType={this.context ? 'none' : 'slide'}
+          statusBarTranslucent
+          navigationBarTranslucent
+        >
+          <SafeAreaProvider style={styles.fullscreen}>
+            <SafeAreaView style={styles.fullscreen}>
+              <MenuProvider ref={this.modalMenu} skipInstanceCheck>
+                <PlayerView
+                  capabilities={capabilities}
+                  playback={this.state}
+                  queue={queue}
+                  settings={settings}
+                  actions={this.actions}
+                  animatedOpacity={this.presentation.animatedOpacity}
+                  lyricProgress={this.presentation.lyricProgress}
+                  lyric={lyric}
+                  hasTrans={hasTrans}
+                  gesture={{
+                    slider: this.presentation.sliderPanResponder,
+                    volume: this.presentation.volumePanResponder,
+                    y0: this.presentation.y0,
+                    sliding: this.presentation.sliding,
+                  }}
+                />
+              </MenuProvider>
+            </SafeAreaView>
+          </SafeAreaProvider>
+        </Modal>
       </>
     );
   }

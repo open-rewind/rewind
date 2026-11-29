@@ -11,12 +11,13 @@ const d = ReactNative.StyleSheet.create({
     backgroundColor: '#000000',
     elevation: 10,
   },
+  fullscreen: {flex: 1, backgroundColor: '#000'},
   text: {
     color: '#fff',
   },
   footer: {
     position: 'absolute',
-    bottom: 24 + SOFT_MENU_HEIGHT,
+    bottom: 24,
     left: 0,
     right: 0,
     justifyContent: 'center',
@@ -44,7 +45,7 @@ const d = ReactNative.StyleSheet.create({
   },
   lyric: {
     position: 'absolute',
-    bottom: 220 + SOFT_MENU_HEIGHT,
+    bottom: 220,
     top: 0,
     alignItems: 'center',
     width: constants.DEVICE_WIDTH,
@@ -52,7 +53,7 @@ const d = ReactNative.StyleSheet.create({
   songTitleCon: {
     position: 'absolute',
     width: constants.DEVICE_WIDTH,
-    top: constants.STATUS_BAR_HEIGHT - 5,
+    top: 4,
     justifyContent: 'center',
     paddingLeft: 45,
     paddingRight: 140,
@@ -66,7 +67,7 @@ const d = ReactNative.StyleSheet.create({
   },
   topBtn: {
     position: 'absolute',
-    top: constants.STATUS_BAR_HEIGHT,
+    top: 0,
     height: 48,
     width: 48,
     justifyContent: 'center',
@@ -74,7 +75,7 @@ const d = ReactNative.StyleSheet.create({
   },
   totalTool: {
     position: 'absolute',
-    bottom: 185 + SOFT_MENU_HEIGHT,
+    bottom: 185,
     height: 50,
     width: '100%',
   },
@@ -88,7 +89,7 @@ const d = ReactNative.StyleSheet.create({
   },
   blankLyric: {
     position: 'absolute',
-    bottom: SOFT_MENU_HEIGHT + 30,
+    bottom: 30,
     alignSelf: 'center',
     opacity: 1,
     alignItems: 'center',
@@ -96,15 +97,6 @@ const d = ReactNative.StyleSheet.create({
   roundStyle: {
     opacity: 0.8,
     top: null,
-  },
-  soft: {
-    bottom: SOFT_MENU_HEIGHT,
-  },
-  softPadding: {
-    paddingBottom: SOFT_MENU_HEIGHT,
-  },
-  timeSoftPadding: {
-    bottom: SOFT_MENU_HEIGHT > 30 ? (SOFT_MENU_HEIGHT - 30) / 2 : 0,
   },
   vertical: {
     position: 'absolute',

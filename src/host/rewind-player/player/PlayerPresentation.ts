@@ -6,8 +6,6 @@ import type {
 } from 'react-native';
 import {DEVICE_WIDTH} from '../../shared/rewind-ui/theme/constants';
 import {motion} from '../../shared/rewind-ui/theme/motion';
-import {emitter} from '../../shared/rewind-ui/events';
-import names from '../../shared/rewind-ui/events/names';
 import keys from '../../shared/rewind-ui/storage/keys';
 import {extractFullInfo} from '../../shared/catalog-ui/services/trackInfo';
 import type {TrackFields} from '../../shared/catalog-ui/services/track';
@@ -22,8 +20,6 @@ type PresentationState = Pick<
   PlayerState,
   | 'expanded'
   | 'url'
-  | 'playerStyle'
-  | 'imgStyle'
   | 'showLyric'
   | 'showSlider'
   | 'showCoverElevation'
@@ -71,9 +67,7 @@ export default class PlayerPresentation {
     });
   }
   reset() {
-    this.expansion.stopAnimation();
     this.lyricProgress.stopAnimation();
-    this.expansion.setValue(0);
     this.lyricProgress.setValue(0);
     wakeLock.deactivate();
   }
@@ -95,22 +89,18 @@ export default class PlayerPresentation {
     LayoutAnimation.Properties.opacity,
   );
   animatedOpacity = new Animated.Value(1);
-  expansion = new Animated.Value(0);
   lyricProgress = new Animated.Value(0);
-  animate(value: Animated.Value, toValue: number, onFinished?: () => void) {
-    value.stopAnimation();
+  animateLyric(toValue: number) {
+    this.lyricProgress.stopAnimation();
     if (this.host.reduceMotion()) {
-      value.setValue(toValue);
-      onFinished?.();
+      this.lyricProgress.setValue(toValue);
       return;
     }
-    Animated.timing(value, {
+    Animated.timing(this.lyricProgress, {
       toValue,
-      duration: value === this.expansion ? motion.panel : motion.state,
+      duration: motion.state,
       useNativeDriver: true,
-    }).start(({finished}) => {
-      if (finished) onFinished?.();
-    });
+    }).start();
   }
   onBackPress = () => {
     if (this.host.getState().showLyric) {
@@ -124,49 +114,27 @@ export default class PlayerPresentation {
     return false;
   };
   open = () => {
-    emitter.emit(names.PlayerShow, true);
-    this.host.update(
-      {
-        url: extractFullInfo(this.host.getSong(), 'big').img,
-        playerStyle: {
-          width: DEVICE_WIDTH,
-          height: '100%',
-          top: 0,
-          left: 0,
-          position: 'absolute',
-          marginBottom: 0,
-        },
-        expanded: true,
-        showSlider: true,
-      },
-      () => this.animate(this.expansion, 1),
-    );
+    this.host.update({
+      url: extractFullInfo(this.host.getSong(), 'big').img,
+      expanded: true,
+      showSlider: true,
+    });
     wakeLock.activate();
   };
-  close = (skipAnimation?: boolean) => {
-    emitter.emit(names.PlayerShow, false);
-    const finish = () => {
-      this.lyricProgress.stopAnimation();
-      this.lyricProgress.setValue(0);
-      this.host.update({
-        url: extractFullInfo(this.host.getSong()).img,
-        playerStyle: null,
-        imgStyle: null,
-        showLyric: false,
-        showSlider: false,
-      });
-    };
-    this.host.update({expanded: false});
-    if (skipAnimation) {
-      this.expansion.stopAnimation();
-      this.expansion.setValue(0);
-      finish();
-    } else this.animate(this.expansion, 0, finish);
+  close = () => {
+    this.lyricProgress.stopAnimation();
+    this.lyricProgress.setValue(0);
+    this.host.update({
+      url: extractFullInfo(this.host.getSong()).img,
+      expanded: false,
+      showLyric: false,
+      showSlider: false,
+    });
     wakeLock.deactivate();
   };
   toggleLyric = () => {
     const showLyric = !this.host.getState().showLyric;
-    this.host.update({showLyric}, () => this.animate(this.lyricProgress, showLyric ? 1 : 0));
+    this.host.update({showLyric}, () => this.animateLyric(showLyric ? 1 : 0));
   };
   toggleTools = () => {
     if (!this.host.reduceMotion()) LayoutAnimation.configureNext(this.ANIMATION_CONFIG);

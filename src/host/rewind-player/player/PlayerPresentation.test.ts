@@ -25,7 +25,7 @@ jest.unstable_mockModule('react-native', () => ({
   Animated: {
     Value,
     timing: (value: Value, {toValue}: {toValue: number}) => ({
-      start(done: (result: {finished: boolean}) => void) {
+      start(done?: (result: {finished: boolean}) => void) {
         value.callback = done;
         const complete = () => {
           value.setValue(toValue);
@@ -116,14 +116,14 @@ test('展开即显示进度条，收起后释放亮屏锁，无延迟显示任�
   expect(presentation.onBackPress()).toBe(false);
 });
 
-test('收起过程中重新展开取消旧完成回调，歌词切换不隐藏进度条', () => {
+test('收起取消歌词过渡，再次展开显示封面和进度条', () => {
   autoFinish = false;
   const {presentation, getState} = createPresentation();
   presentation.open();
+  presentation.toggleLyric();
   presentation.close();
   presentation.open();
-  expect(getState()).toMatchObject({expanded: true, showSlider: true});
-  expect(getState().playerStyle).not.toBeNull();
+  expect(getState()).toMatchObject({expanded: true, showLyric: false, showSlider: true});
   presentation.toggleLyric();
   presentation.toggleLyric();
   expect(getState()).toMatchObject({showLyric: false, showSlider: true});
@@ -138,7 +138,7 @@ test('减少动态效果时展开、歌词和收起立即完成', () => {
   presentation.toggleLyric();
   expect(getState()).toMatchObject({expanded: true, showLyric: true, showSlider: true});
   presentation.close();
-  expect(getState()).toMatchObject({expanded: false, playerStyle: null, showLyric: false});
+  expect(getState()).toMatchObject({expanded: false, showLyric: false, showSlider: false});
   expect(pending).toHaveLength(0);
 });
 

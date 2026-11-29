@@ -23,7 +23,6 @@ class LyricTime extends React.PureComponent<{
             justifyContent: 'center',
             flexDirection: 'column',
           },
-          styles.timeSoftPadding,
         ]}
       >
         <Text

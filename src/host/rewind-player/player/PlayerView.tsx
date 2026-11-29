@@ -5,12 +5,11 @@ import * as Animatable from 'react-native-animatable';
 import {Background, TouchableBorderless} from '../../shared/rewind-ui/components';
 import PlayButton from './PlayButton';
 import Text from '../../shared/rewind-ui/components/Text';
-import {DEVICE_WIDTH, STATUS_BAR_HEIGHT} from '../../shared/rewind-ui/theme/constants';
+import {DEVICE_WIDTH} from '../../shared/rewind-ui/theme/constants';
 import buttons from './buttons';
 import styles from './styles';
 import parseArtist from '../../shared/rewind-ui/utils/parseArtist';
 import timeFormatter from '../../shared/rewind-ui/utils/timeFormatter';
-import dimensions from '../../shared/rewind-ui/native/dimensions';
 import PlaybackTime from './PlaybackTime';
 import Cover from './Cover';
 import TrackTitle from './TrackTitle';
@@ -114,7 +113,6 @@ export default function PlayerView({
     reverseGestureHands,
     hideRoundSlider,
   } = settings;
-  const softMenuHeight = settings.navbarPadding ? dimensions.get('SOFT_MENU_BAR_HEIGHT') : 0;
   const leftResponder = reverseGestureHands ? gesture.volume : gesture.slider;
   const rightResponder = reverseGestureHands ? gesture.slider : gesture.volume;
   const sliderVisible =
@@ -146,7 +144,6 @@ export default function PlayerView({
         <LyricsView
           showTool={showTool}
           animatedOpacity={lyricProgress}
-          hidePlayingTime={hidePlayingTime}
           lyric={lyric}
           hasTrans={hasTrans}
           playState={playState}
@@ -199,7 +196,7 @@ export default function PlayerView({
         <TrackTitle
           viewStyle={[
             styles.songTitleCon,
-            !showTool && {alignItems: 'center', alignSelf: 'center', top: STATUS_BAR_HEIGHT},
+            !showTool && {alignItems: 'center', alignSelf: 'center'},
           ]}
           title={queue.songItemInfo.song}
           subtitle={parseArtist(queue.songItemInfo.singer)}
@@ -243,7 +240,6 @@ export default function PlayerView({
           lyric={lyric}
           showTrans={showTrans}
           animatedOpacity={animatedOpacity}
-          SOFT_MENU_HEIGHT={softMenuHeight}
           width={DEVICE_WIDTH}
           isRound={isRound}
         />
@@ -314,7 +310,6 @@ export default function PlayerView({
       )}
       {!hideBottomTip && !showLyric && (
         <QueuePosition
-          extraBottomValue={softMenuHeight}
           animatedOpacity={animatedOpacity}
           currentIndex={queue.playingIndex + 1}
           tracksLength={queue.tracks.length}
@@ -322,7 +317,6 @@ export default function PlayerView({
       )}
       {!showTool && sliderVisible && (
         <SeekBar
-          SOFT_MENU_HEIGHT={softMenuHeight}
           showLyric={showLyric}
           isRound={isRound}
           duration={duration}

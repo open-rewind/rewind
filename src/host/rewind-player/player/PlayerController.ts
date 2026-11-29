@@ -1,5 +1,5 @@
 import React from 'react';
-import {AppState, BackHandler} from 'react-native';
+import {AppState} from 'react-native';
 import type {AppStateStatus} from 'react-native';
 import type {Dispose} from '@openrewind/music';
 import {fromTrack, getPlayerQueue} from '../../shared/catalog-ui/services/cordisTracks';
@@ -120,11 +120,10 @@ export default class PlayerController extends React.PureComponent<PlayerProps, P
       watch();
     });
     this.subscriptions = [
-      BackHandler.addEventListener('hardwareBackPress', this.presentation.onBackPress),
       AppState.addEventListener('change', this.handleAppStateChange),
       subscribePlaybackEvent('HidePlayer', (event) => this.setState({hidePlayer: !!event?.hide})),
       subscribePlaybackEvent('PlayerClose', () => {
-        if (this.state.expanded) this.presentation.close(true);
+        if (this.state.expanded) this.presentation.close();
       }),
       subscribePlaybackEvent('Player', (command) => {
         if (command.type !== 'clearPlayingList') this.failedEntries.clear();
@@ -211,9 +210,7 @@ export default class PlayerController extends React.PureComponent<PlayerProps, P
             currentMiniLyric: '',
             likePending: false,
             isLike: false,
-            ...(entry
-              ? {}
-              : {expanded: false, playerStyle: null, imgStyle: null, showLyric: false}),
+            ...(entry ? {} : {expanded: false, showLyric: false, showSlider: false}),
           }
         : {}),
       ...(!this.props.settings.hideMiniLyric
