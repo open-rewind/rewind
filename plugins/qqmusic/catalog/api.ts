@@ -1,5 +1,5 @@
 import {QQMusicResponses} from '@openrewind/music/catalog';
-const {responses, videoKey, videoFiles} = QQMusicResponses;
+const {responses, followedArtistsResponse, videoKey, videoFiles} = QQMusicResponses;
 import type {
   CatalogTrackId as TrackId,
   CatalogTrackFields as TrackFields,
@@ -9,6 +9,8 @@ interface AccountRequest {
   userId: TrackId;
   cookies: string;
 }
+type CollectionPage = {offset?: number; limit?: number};
+type CollectionRequest = AccountRequest & CollectionPage;
 import {createQQHttp} from './http';
 import type {RequestScope} from '../../../src/host/shared/requests';
 import type {QQSessionStore} from './session';
@@ -100,23 +102,32 @@ export function createQQCatalog(
       return searchSongPage(query).then((result) => result.songs);
     }
     searchSongPage = searchSongPage;
-    user_subed_artist({userId, cookies}: AccountRequest) {
-      return fetch(
-        `http://c.y.qq.com/rsc/fcgi-bin/fcg_order_singer_getlist.fcg?utf8=1&page=1&perpage=100&uin=${userId}&rnd=0.32216905383427985&g_tk=5381&loginUin=${userId}&hostUin=${userId}&format=json&inCharset=utf8&outCharset=utf-8&notice=0&platform=yqq.json&needNewCode=0`,
-        {
-          headers: {
-            Referer: 'https://y.qq.com/portal/profile.html',
-            Cookie: cookies,
-          },
-        },
-      )
-        .then((e) => e.json().then((value) => responses.user_subed_artist.parse(value)))
-        .then((e) => e.list);
+    async user_subed_artist({offset = 0, limit = 100}: CollectionPage) {
+      const response = await qqHttp.call(
+        'music.concern.RelationList',
+        'GetFollowSingerList',
+        {From: offset, Size: limit, HostUin: ''},
+        '歌手收藏',
+        followedArtistsResponse,
+      );
+      const {req_0: result} = response;
+      if (result.code !== 0)
+        throw new Error(
+          result.message || result.msg || `QQ 音乐歌手收藏加载失败（${result.code}）`,
+        );
+      if (!result.data) throw new Error('QQ 音乐歌手收藏响应缺少列表');
+      const items = (result.data.List ?? []).map((artist) => {
+        const mid = artist.singerMid || artist.MID;
+        const name = artist.singerName || artist.Name;
+        if (!mid || !name) throw new Error('QQ 音乐歌手收藏缺少名称或标识');
+        return {mid, name, pic: artist.singerPic, is_follow: 1 as const};
+      });
+      return {items, hasMore: Boolean(result.data.HasMore ?? items.length === limit)};
     }
-    user_subed_album({userId, cookies}: AccountRequest) {
+    user_subed_album({userId, cookies, offset = 0, limit = 10}: CollectionRequest) {
       if (cookies) {
         return fetch(
-          `http://c.y.qq.com/fav/fcgi-bin/fcg_get_profile_order_asset.fcg?g_tk=5381&loginUin=${userId}&hostUin=0&format=json&inCharset=utf8&outCharset=utf-8&notice=0&platform=yqq.json&needNewCode=0&ct=20&cid=205360956&userid=${userId}&reqtype=2&sin=0&ein=9`,
+          `https://c.y.qq.com/fav/fcgi-bin/fcg_get_profile_order_asset.fcg?g_tk=5381&loginUin=${userId}&hostUin=0&format=json&inCharset=utf8&outCharset=utf-8&notice=0&platform=yqq.json&needNewCode=0&ct=20&cid=205360956&userid=${userId}&reqtype=2&sin=${offset}&ein=${offset + limit - 1}`,
           {
             headers: {
               Referer: 'https://y.qq.com/portal/profile.html',
@@ -127,7 +138,14 @@ export function createQQCatalog(
           },
         )
           .then((e) => e.json().then((value) => responses.user_subed_album.parse(value)))
-          .then((e) => e.data.albumlist);
+          .then((result) => {
+            if (result.code !== 0)
+              throw new Error(
+                result.message || result.msg || `QQ 音乐专辑收藏加载失败（${result.code}）`,
+              );
+            if (!result.data?.albumlist) throw new Error('QQ 音乐专辑收藏响应缺少列表');
+            return result.data.albumlist;
+          });
       }
     }
     like_artist({

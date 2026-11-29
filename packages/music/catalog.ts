@@ -138,6 +138,7 @@ export interface CatalogLyricLine {
 type QQResult<K extends keyof typeof qqmusic> = z.output<(typeof qqmusic)[K]>;
 type QQSong = z.output<typeof qqTrack>;
 type QQAccountRequest = {userId: TrackId; cookies: string};
+type QQCollectionRequest = QQAccountRequest & {offset?: number; limit?: number};
 type QQVideoFile = {format_id: number; host: string; filename: string; vid: TrackId};
 
 /** QQ 音乐目录协议；音乐会话与普通 QQ 身份信息分开。 */
@@ -157,10 +158,15 @@ export interface QQMusicCatalog {
     query: string,
     cursor?: QQSearchCursor,
   ): Promise<{songs: QQSong[]; cursor?: QQSearchCursor}>;
-  user_subed_artist(options: QQAccountRequest): Promise<QQResult<'user_subed_artist'>['list']>;
+  user_subed_artist(options: PageRequest): Promise<{
+    items: {mid: string; name: string; pic?: string; is_follow: 1}[];
+    hasMore: boolean;
+  }>;
   user_subed_album(
-    options: QQAccountRequest,
-  ): Promise<QQResult<'user_subed_album'>['data']['albumlist']> | undefined;
+    options: QQCollectionRequest,
+  ):
+    | Promise<NonNullable<NonNullable<QQResult<'user_subed_album'>['data']>['albumlist']>>
+    | undefined;
   like_artist(
     options: QQAccountRequest & {mid: string; isLike?: boolean},
   ): Promise<QQResult<'like_artist'>>;

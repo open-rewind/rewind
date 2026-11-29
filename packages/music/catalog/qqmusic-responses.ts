@@ -53,6 +53,23 @@ export const qqPlaylist = z.looseObject({
   creator: optional(z.looseObject({name: string, uin: optional(id)})),
 });
 const page = z.looseObject({list: z.array(entity), total: number, totalnum: number});
+const followedArtist = z.looseObject({
+  singerMid: string,
+  MID: string,
+  singerName: string,
+  Name: string,
+  singerPic: string,
+});
+export const followedArtistsResponse = response({
+  req_0: response({
+    data: optional(
+      z.looseObject({
+        List: optional(z.array(followedArtist)),
+        HasMore: optional(z.union([z.boolean(), z.number()])),
+      }),
+    ),
+  }),
+});
 export const searchBody = z.looseObject({
   song: optional(z.looseObject({list: z.array(qqTrack)})),
   singer: optional(page),
@@ -116,8 +133,9 @@ export const qqComment = z.looseObject({
 });
 const comments = z.looseObject({commentlist: z.array(qqComment), commenttotal: z.number()});
 export const responses = {
-  user_subed_artist: response({list: z.array(entity)}),
-  user_subed_album: response({data: z.looseObject({albumlist: z.array(entity)})}),
+  user_subed_album: response({
+    data: optional(z.looseObject({albumlist: optional(z.array(entity))})),
+  }),
   like_artist: response({}),
   search: searchResponse,
   search_playlist: response({data: page}),
