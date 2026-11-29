@@ -48,8 +48,13 @@ class SettingItem extends React.PureComponent<Props> {
       onSwitch,
       showChevron,
     } = props;
+    const accessibilityLabel =
+      typeof title === 'string' && (subtitle == null || typeof subtitle === 'string')
+        ? [title, subtitle].filter(Boolean).join(', ')
+        : undefined;
     return (
       <ReactNative.TouchableNativeFeedback
+        accessibilityLabel={accessibilityLabel}
         accessibilityRole={switchButton ? 'switch' : props.onPress ? 'button' : undefined}
         accessibilityState={switchButton ? {checked: switched} : undefined}
         onPress={this.handleOnPress}
@@ -93,6 +98,7 @@ class SettingItem extends React.PureComponent<Props> {
           {showChevron && (
             <components.Icon
               name={icons.CHEVRON_RIGHT}
+              importantForAccessibility="no-hide-descendants"
               color={palette.secondaryText}
               size={20}
               style={{

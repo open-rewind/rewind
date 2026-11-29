@@ -69,6 +69,7 @@ class LanguagePage extends React.PureComponent<ScreenProps<'LanguagePage'>, {lan
           {Object.entries(languageNames).map(([code, name]) => (
             <Pressable
               key={code}
+              accessibilityLabel={name}
               accessibilityRole="radio"
               accessibilityState={{checked: code === language}}
               onPress={() => this.setState({language: code})}
