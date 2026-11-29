@@ -53,9 +53,10 @@ export default function MediaRow({
         {expanded !== undefined && (
           <View style={styles.more} importantForAccessibility="no-hide-descendants">
             <Icon
-              name={expanded ? 'chevron-up' : 'chevron-down'}
+              name="chevron-down"
               size={22}
               color={palette.secondaryText}
+              iconStyle={expanded ? styles.expanded : undefined}
             />
           </View>
         )}
@@ -90,5 +91,6 @@ const styles = StyleSheet.create({
   name: {fontSize: 16, fontWeight: '600', color: palette.text},
   subtitle: {fontSize: 13, color: palette.secondaryText},
   pressed: {backgroundColor: palette.surface},
+  expanded: {transform: [{rotate: '180deg'}]},
   more: {width: 48, height: 48, alignItems: 'center', justifyContent: 'center', borderRadius: 8},
 });

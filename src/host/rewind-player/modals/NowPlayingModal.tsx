@@ -248,7 +248,11 @@ class NowPlayingModal extends React.PureComponent<
             disabled={index === count - 1}
             onPress={() => void moveUpcoming(id, 'later')}
           />
-          <QueueButton icon="close" label={'移出队列 ' + title} onPress={i.deleteBtn} />
+          <QueueButton
+            icon={icons.WINDOW_CLOSE}
+            label={'移出队列 ' + title}
+            onPress={i.deleteBtn}
+          />
         </ReactNative.View>
       );
     }
