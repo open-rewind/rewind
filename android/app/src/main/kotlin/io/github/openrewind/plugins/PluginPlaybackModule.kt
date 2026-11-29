@@ -25,6 +25,7 @@ import com.google.common.util.concurrent.Futures
 import com.google.common.util.concurrent.ListenableFuture
 import org.json.JSONObject
 import java.util.concurrent.CancellationException
+import javax.net.ssl.SSLException
 
 @androidx.annotation.OptIn(androidx.media3.common.util.UnstableApi::class)
 internal class PluginPlaybackModule(private val context: ReactApplicationContext) : ReactContextBaseJavaModule(context), LifecycleEventListener {
@@ -73,7 +74,7 @@ internal class PluginPlaybackModule(private val context: ReactApplicationContext
         return JSONObject().put("status", status).put("positionMs", controller.currentPosition.coerceAtLeast(0))
             .apply {
                 if (controller.duration >= 0) put("durationMs", controller.duration)
-                controller.playerError?.let { put("error", it.message ?: "播放失败") }
+                controller.playerError?.let { put("error", playbackErrorMessage(it)) }
             }
     }
 
@@ -112,12 +113,28 @@ internal class PluginPlaybackModule(private val context: ReactApplicationContext
         session.grants.clear()
     }
 
+    private fun playbackErrorMessage(error: Exception): String {
+        if (error !is PlaybackException) return error.message ?: "播放服务不可用"
+        if (generateSequence<Throwable>(error) { it.cause }.any { it is SSLException }) {
+            return "音源安全连接失败"
+        }
+        return when (error.errorCode) {
+            PlaybackException.ERROR_CODE_IO_NETWORK_CONNECTION_FAILED -> "连接音源失败"
+            PlaybackException.ERROR_CODE_IO_NETWORK_CONNECTION_TIMEOUT -> "连接音源超时"
+            PlaybackException.ERROR_CODE_IO_BAD_HTTP_STATUS -> "音源服务器拒绝请求"
+            PlaybackException.ERROR_CODE_IO_FILE_NOT_FOUND -> "音频资源不存在"
+            PlaybackException.ERROR_CODE_IO_NO_PERMISSION -> "无法读取音频资源"
+            else -> if (error.message == "Source error") "音频加载失败" else error.message ?: "播放失败"
+        }
+    }
+
     private fun fail(session: Session, error: Exception) {
         if (active !== session) return
-        session.ready?.reject("E_PLAYBACK", error.message, error)
+        val message = playbackErrorMessage(error)
+        session.ready?.reject("E_PLAYBACK", message, error)
         session.ready = null
         emit(session, "state", JSONObject().put("status", "error").put("positionMs", 0)
-            .put("error", error.message ?: "播放服务不可用").toString())
+            .put("error", message).toString())
         close(session, true)
     }
 

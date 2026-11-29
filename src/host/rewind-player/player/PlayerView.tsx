@@ -1,7 +1,14 @@
 // Copyright 2026 Sanjeever
 // SPDX-License-Identifier: GPL-3.0-only
-import React, {useState} from 'react';
-import {Animated, Pressable, StyleSheet, View, type PanResponderInstance} from 'react-native';
+import React, {useMemo, useState} from 'react';
+import {
+  Animated,
+  PanResponder,
+  Pressable,
+  StyleSheet,
+  View,
+  type PanResponderInstance,
+} from 'react-native';
 import LinearGradient from 'react-native-linear-gradient';
 import {Menu, MenuOption, MenuOptions, MenuTrigger} from 'react-native-popup-menu';
 import {Background, Icon} from '../../shared/rewind-ui/components';
@@ -77,6 +84,18 @@ export default function PlayerView({
   hasTrans,
 }: PlayerViewProps) {
   const [artworkSize, setArtworkSize] = useState(0);
+  const artworkGesture = useMemo(
+    () =>
+      PanResponder.create({
+        onMoveShouldSetPanResponder: (_, {dy, dx}) =>
+          Math.abs(dy) > 18 && Math.abs(dy) > Math.abs(dx),
+        onPanResponderRelease: (_, {dy}) => {
+          if (dy > 48) actions.close();
+          else if (dy < -48) actions.toggleTools();
+        },
+      }),
+    [actions],
+  );
   const {
     url,
     showLyric,
@@ -114,7 +133,13 @@ export default function PlayerView({
   };
   return (
     <View style={styles.container}>
-      <Background blur coverUrl={url} imageStyle={styles.backgroundImage} />
+      <Background
+        blur
+        coverUrl={url}
+        bgStyle={styles.background}
+        imageStyle={styles.backgroundImage}
+        hideMask
+      />
       <LinearGradient
         pointerEvents="none"
         colors={['rgba(16,20,17,0.57)', 'rgba(12,15,13,0.78)', '#101410']}
@@ -136,7 +161,7 @@ export default function PlayerView({
             accessibilityRole="button"
             customStyles={menuTriggerStyles}
           >
-            <Icon name="dots-horizontal" color={palette.text} size={24} />
+            <Icon name={buttons.MORE.name} color={palette.text} size={24} />
           </MenuTrigger>
           <MenuOptions customStyles={menuOptionsStyles}>
             <MenuOption onSelect={actions.detail} text="歌曲详情和操作" />
@@ -173,7 +198,6 @@ export default function PlayerView({
             playState={playState}
             currentTime={currentTime}
             onTap={actions.toggleLyric}
-            playSound={actions.play}
             seekTo={actions.seek}
             lrcText={lrcText}
             showTrans={showTrans}
@@ -184,27 +208,31 @@ export default function PlayerView({
           />
         ) : (
           <>
-            <Pressable
-              accessibilityRole="button"
-              accessibilityLabel="显示歌词"
-              onPress={actions.toggleLyric}
-              onLongPress={url ? () => savePicture({img: url, song: song ?? undefined}) : undefined}
-              style={[
-                styles.artworkFrame,
-                {borderRadius: settings.isRound ? artworkSize / 2 : 12},
-                showCoverElevation && styles.artworkShadow,
-              ]}
-            >
-              <Artwork
-                uri={url}
-                iconSize={Math.min(64, artworkSize / 4)}
-                style={{
-                  width: artworkSize,
-                  height: artworkSize,
-                  borderRadius: settings.isRound ? artworkSize / 2 : 12,
-                }}
-              />
-            </Pressable>
+            <View {...artworkGesture.panHandlers}>
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel="显示歌词"
+                onPress={actions.toggleLyric}
+                onLongPress={
+                  url ? () => savePicture({img: url, song: song ?? undefined}) : undefined
+                }
+                style={[
+                  styles.artworkFrame,
+                  {borderRadius: settings.isRound ? artworkSize / 2 : 12},
+                  showCoverElevation && styles.artworkShadow,
+                ]}
+              >
+                <Artwork
+                  uri={url}
+                  iconSize={Math.min(64, artworkSize / 4)}
+                  style={{
+                    width: artworkSize,
+                    height: artworkSize,
+                    borderRadius: settings.isRound ? artworkSize / 2 : 12,
+                  }}
+                />
+              </Pressable>
+            </View>
             {!showTool && leftResponder && (
               <View style={[styles.edge, styles.left]} {...leftResponder.panHandlers} />
             )}
@@ -288,11 +316,7 @@ export default function PlayerView({
             onPress={actions.toggleLyric}
             style={[styles.secondaryButton, showLyric && styles.selected]}
           >
-            <Icon
-              name={showLyric ? 'image-outline' : 'format-quote-close-outline'}
-              color={palette.accent}
-              size={18}
-            />
+            <Icon name={showLyric ? 'image' : buttons.NOTE.name} color={palette.accent} size={18} />
             <Text style={styles.actionText}>{showLyric ? '封面' : '歌词'}</Text>
           </Pressable>
           {capabilities.social && (
@@ -301,7 +325,7 @@ export default function PlayerView({
               onPress={actions.comment}
               style={styles.secondaryButton}
             >
-              <Icon name="comment-outline" color={palette.accent} size={18} />
+              <Icon name="chat-outline" color={palette.accent} size={18} />
               <Text style={styles.actionText}>评论</Text>
             </Pressable>
           )}
@@ -317,7 +341,8 @@ export default function PlayerView({
 }
 
 const styles = StyleSheet.create({
-  container: {flex: 1, backgroundColor: palette.background},
+  container: {flex: 1, backgroundColor: palette.background, overflow: 'hidden'},
+  background: {height: '100%'},
   backgroundImage: {opacity: 0.52},
   header: {minHeight: 52, flexDirection: 'row', alignItems: 'center', paddingHorizontal: 12},
   source: {

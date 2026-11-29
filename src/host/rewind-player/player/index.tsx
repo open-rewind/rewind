@@ -89,7 +89,6 @@ export default class Player extends PlayerController {
     open: this.presentation.open,
     close: this.presentation.close,
     detail: this.onDetail,
-    play: this.playSound,
     togglePlay: this.togglePlay,
     showQueue: this.onNowPlaying,
     changePlayMode: this.queue.changeMode,
@@ -139,7 +138,7 @@ export default class Player extends PlayerController {
             importantForAccessibility={expanded ? 'no-hide-descendants' : 'auto'}
             style={[styles.miniPlayer, {marginBottom: 4 + bottomPaddingValue}]}
           >
-            <Background blur={settings.bottomBlur} bgStyle={{top: null, bottom: 0}} />
+            <Background blur={settings.bottomBlur} bgStyle={styles.miniBackground} />
             <MiniPlayerView
               playback={this.state}
               queue={queue}
@@ -192,5 +191,6 @@ const styles = StyleSheet.create({
     overflow: 'hidden',
     backgroundColor: palette.surface,
   },
+  miniBackground: {height: '100%', backgroundColor: 'transparent'},
   fullscreen: {flex: 1, backgroundColor: '#101410'},
 });

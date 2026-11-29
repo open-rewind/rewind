@@ -6,7 +6,6 @@ import Text from '../../shared/rewind-ui/components/Text';
 import type {LyricLineProps} from './LyricLine';
 type Props = Omit<LyricLineProps, 'fontSize' | 'getIndex'> & {
   animatedOpacity: ReactNative.Animated.Value | ReactNative.Animated.AnimatedInterpolation<number>;
-  playSound(): void;
   changeFontSize(size: number): void;
   lyricFontSize: number;
   getLyricIndex: LyricLineProps['getIndex'];
@@ -21,7 +20,6 @@ class LyricsView extends React.PureComponent<Props> {
       hasTrans,
       currentTime,
       onTap,
-      playSound,
       seekTo,
       lrcText,
       showTrans,
@@ -75,10 +73,7 @@ class LyricsView extends React.PureComponent<Props> {
             hasTrans={hasTrans}
             currentTime={currentTime}
             onTap={onTap}
-            seekTo={function (e) {
-              playSound();
-              seekTo(e);
-            }}
+            seekTo={seekTo}
             lrcText={lrcText}
             showTool={showTool}
             showTrans={showTrans}

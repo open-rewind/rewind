@@ -59,7 +59,7 @@ export default class PlayerController extends React.PureComponent<PlayerProps, P
         done,
       ),
     togglePlay: () => this.togglePlay(),
-    seek: (seconds) => this.seekTo(seconds),
+    seek: (seconds) => this.seekTo(seconds, false),
     refreshTime: () => this.synchronize(),
   });
   get activeQueue() {
