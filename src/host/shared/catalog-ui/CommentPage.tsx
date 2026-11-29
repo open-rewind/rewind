@@ -56,7 +56,7 @@ class CommentPage extends React.PureComponent<
           api,
           song: trackInfo.extractFullInfo(song),
         });
-        this.getComment(song, api);
+        void this.getComment(song, api);
       }
     }
   };
@@ -65,15 +65,18 @@ class CommentPage extends React.PureComponent<
       case providers.netEase: {
         const id = e.rid || e.id;
         const isRadio = !!e.rid;
-        this.NeteaseComment({
+        return this.NeteaseComment({
           id: id!,
           isRadio,
         });
-        break;
       }
       case providers.qqMusic: {
-        const r = e.id || e.songid;
-        this.QQMusicCommnet(r!);
+        const id = [e.songid, e.id].find(
+          (value) => value != null && /^[1-9]\d*$/.test(String(value)),
+        );
+        if (id != null) return this.QQMusicCommnet(id);
+        this.setState({loaded: true});
+        toast('歌曲缺少 QQ 音乐评论标识');
       }
     }
   };

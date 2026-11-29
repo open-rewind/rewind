@@ -1,6 +1,6 @@
 import {jest} from '@jest/globals';
 jest.unstable_mockModule('../rewind-ui/features/tracks/SongRow', () => ({default: undefined}));
-const search = jest.fn<() => Promise<unknown>>();
+const search = jest.fn<(options: {songid: number | string}) => Promise<unknown>>();
 const notices: unknown[] = [];
 jest.unstable_mockModule('./services/index', () => ({
   QQMusic: {song_comments: search},
@@ -49,6 +49,18 @@ test('QQ 评论空结果结束加载，请求拒绝显示原因并结束加载',
   await page.QQMusicCommnet(1);
   expect(page.state.loaded).toBe(true);
   expect(notices).toEqual(['网络失败']);
+});
+
+test('从 QQ 专辑队列打开评论使用数字歌曲标识', async () => {
+  const page = new CommentPage({
+    route: {key: 'comment', name: 'CommentPage', params: {song: {}, api: 'qqMusic'}},
+    navigation: {goBack() {}, navigate() {}},
+  });
+  page.setState = jest.fn();
+  search.mockClear().mockResolvedValue({comment: {commentlist: [], commenttotal: 0}});
+  await page.getComment({id: 'qq-mid', songmid: 'qq-mid', songid: 123}, 'qqMusic');
+  await page.getComment({id: 'song-without-numeric-id'}, 'qqMusic');
+  expect(search.mock.calls).toEqual([[{songid: 123}]]);
 });
 
 test('分词保留评论与英文单词边界，重复点击不重复提交，卸载丢弃结果', async () => {
