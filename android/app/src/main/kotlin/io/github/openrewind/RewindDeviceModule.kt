@@ -19,10 +19,10 @@ class RewindDeviceModule(private val context: ReactApplicationContext) : ReactCo
     private val preferences = context.getSharedPreferences(MainActivity::class.java.name, 0)
     override fun getName() = "RewindDevice"
     override fun getConstants(): Map<String, Any> {
-        val locale = context.resources.configuration.locales[0]
-        val current = if (locale.language == "en") "en_US" else "${locale.language}_${locale.country}"
-        val stored = preferences.getString("code", null)
-        val language = if (stored == null || stored == "null") current else stored
+        val language = when (val stored = preferences.getString("code", null)) {
+            "zh_CN", "zh_TW", "zh_HK", "en_US" -> stored
+            else -> "zh_CN"
+        }
         return mapOf("versionCode" to BuildConfig.VERSION_CODE, "versionName" to BuildConfig.VERSION_NAME,
             "applicationId" to BuildConfig.APPLICATION_ID, "isDebug" to BuildConfig.DEBUG,
             "language" to language)

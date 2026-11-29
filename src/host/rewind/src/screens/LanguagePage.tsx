@@ -7,6 +7,8 @@ import icons from '../../../shared/rewind-ui/theme/icons';
 import locales from '../../../shared/rewind-ui/locales/index';
 import restartModule from '../../../shared/rewind-ui/native/restart';
 import languageModule from '../../../shared/rewind-ui/native/language';
+import {toast} from '../../../shared/rewind-ui/native/toast';
+import {errorMessage} from '../../../shared/rewind-ui/utils/types';
 import type {ScreenProps} from '../../../shared/rewind-ui/navigation/types';
 const f = [
   {
@@ -38,11 +40,16 @@ class LanguagePage extends React.PureComponent<
   onBackPress = () => {
     return this.state.changed === true && (this.alertChange(), true);
   };
-  confirmChange = function (e: string) {
-    languageModule.setLanguageCode(e);
-    setTimeout(() => {
+  confirmChange = async (language: string) => {
+    try {
+      await languageModule.setLanguageCode(language);
       restartModule.restart();
-    }, 99);
+    } catch (error) {
+      toast(errorMessage(error));
+    }
+  };
+  goBack = () => {
+    if (!this.onBackPress()) this.props.navigation.goBack();
   };
   changeLanguage = (language: string) => {
     this.setState({
@@ -84,7 +91,7 @@ class LanguagePage extends React.PureComponent<
     return (
       <components.PageContainer
         title={locales.LANGUAGE}
-        goBack={this.props.navigation.goBack}
+        goBack={this.goBack}
         rightIcon={{
           name: icons.CHECK,
           onPress: () => {

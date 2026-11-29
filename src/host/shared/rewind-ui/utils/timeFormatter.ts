@@ -2,16 +2,17 @@ import dayjs from 'dayjs';
 import type {ConfigType} from 'dayjs';
 import languageModule from '../native/language';
 import localizedFormat from 'dayjs/plugin/localizedFormat';
-import english from 'dayjs/locale/en';
 import simplifiedChinese from 'dayjs/locale/zh-cn';
-const i: Record<string, typeof simplifiedChinese> = {
-  zh_CN: simplifiedChinese,
-  zh_TW: simplifiedChinese,
-  zh_HK: simplifiedChinese,
-  en_US: english,
+import taiwanChinese from 'dayjs/locale/zh-tw';
+import hongKongChinese from 'dayjs/locale/zh-hk';
+const localeByLanguage: Record<string, string> = {
+  zh_CN: simplifiedChinese.name,
+  zh_TW: taiwanChinese.name,
+  zh_HK: hongKongChinese.name,
+  en_US: 'en',
 };
+const dateLocale = localeByLanguage[languageModule.language] ?? simplifiedChinese.name;
 dayjs.extend(localizedFormat);
-dayjs.locale(i[languageModule.language]);
 const useDate = function (e: number | string | Date) {
   const t = new Date(e);
   return {
@@ -50,7 +51,7 @@ const g = {
     if (!dayjs(e).isSame(Date.now(), 'year')) {
       t += ', YYYY';
     }
-    return dayjs(e).format(t);
+    return dayjs(e).locale(dateLocale).format(t);
   },
 };
 export default g;
