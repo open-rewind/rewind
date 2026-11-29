@@ -13,7 +13,7 @@ const Host = ({children}: {children?: React.ReactNode}) =>
   React.createElement('View', {}, children);
 const toast = jest.fn();
 const navigate = jest.fn();
-const insertTracks = jest.fn();
+const insertTracks = jest.fn<(options: {onInserted?(): void}) => void>();
 const download = jest.fn();
 const playMV = jest.fn();
 const openURL = jest.fn<() => Promise<void>>().mockResolvedValue();
@@ -159,16 +159,22 @@ test('第三方详情不提供平台入口，直接触发旧处理器也不会�
   expect(navigate).not.toHaveBeenCalled();
   expect(download).not.toHaveBeenCalled();
   expect(playMV).not.toHaveBeenCalled();
-  detail.insertToQueue();
+  const insertion = detail.insertToQueue();
+  await detail.insertToQueue();
+  await insertion;
+  expect(insertTracks).toHaveBeenCalledTimes(1);
   expect(insertTracks).toHaveBeenCalledWith({
     api: 'test.apple',
     tracks: [{...third, api: 'test.apple'}],
+    onInserted: expect.any(Function),
   });
   const selected: unknown[] = [];
   const observer = subscribeModal('CollectModal', (value) => selected.push(value));
   detail.onCollect();
   observer.remove();
   expect(selected).toEqual([{api: 'test.apple', song: {...third, api: 'test.apple'}}]);
+  insertTracks.mock.calls[0][0].onInserted?.();
+  expect(detail.state.songItem).toBeNull();
   const collect = prepare(new Collect({}));
   collect.state = {...collect.state, api: 'qqMusic', songItem: third};
   await collect.loadPlaylists('qqMusic', [third]);
