@@ -5,6 +5,7 @@ import * as ReactNative from 'react-native';
 import * as reactNativeAnimatable from 'react-native-animatable';
 import TouchableScale from '../../components/TouchableScale';
 import Icon from '../../components/Icon';
+import Artwork from '../../components/Artwork';
 import * as constants from '../../theme/constants';
 import icons from '../../theme/icons';
 import * as utils from '../../utils/index';
@@ -14,6 +15,7 @@ interface SongRowProps {
   onLongPress?: () => void;
   songItem?: TrackFields;
   img?: string | null;
+  showArtwork?: boolean;
   index?: number | null;
   song?: string;
   album?: string;
@@ -60,6 +62,7 @@ class SongRow extends React.PureComponent<SongRowProps> {
   render() {
     const {
       img,
+      showArtwork,
       index,
       song,
       album,
@@ -99,18 +102,23 @@ class SongRow extends React.PureComponent<SongRowProps> {
               }}
             />
           )}
-          {b({
-            img,
-            addToQueue,
-          })}
-          {p({
-            index,
-            img,
-            addToQueue,
-            playing,
-            showRank,
-            lastRank,
-          })}
+          {showArtwork ? (
+            <Artwork uri={img} style={T.artwork} />
+          ) : (
+            b({
+              img,
+              addToQueue,
+            })
+          )}
+          {!showArtwork &&
+            p({
+              index,
+              img,
+              addToQueue,
+              playing,
+              showRank,
+              lastRank,
+            })}
           {I({
             textStyle,
             song,
@@ -316,6 +324,7 @@ const T = ReactNative.StyleSheet.create({
     height: 50,
     borderRadius: 25,
   },
+  artwork: {width: 44, height: 44, borderRadius: 7, marginHorizontal: 12},
   textCon: {
     flex: 1,
   },

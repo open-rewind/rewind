@@ -4,6 +4,7 @@ jest.unstable_mockModule('../../modals/commands', () => ({showTrackActions: open
 jest.unstable_mockModule('../../components/Text', () => ({default: undefined}));
 jest.unstable_mockModule('../../components/TouchableScale', () => ({default: undefined}));
 jest.unstable_mockModule('../../components/Icon', () => ({default: undefined}));
+jest.unstable_mockModule('../../components/Artwork', () => ({default: undefined}));
 jest.unstable_mockModule('../../utils/index', () => ({}));
 jest.unstable_mockModule('../../theme/constants', () => ({
   ITEM_HEIGHT: 70,

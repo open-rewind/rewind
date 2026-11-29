@@ -78,7 +78,8 @@ export default function PlayerLayer({ctx, params}: {ctx: Context; params?: unkno
           index={projection.playingIndex}
           setDisplayNowPlaying={setDisplayNowPlaying}
           show={displayNowPlaying}
-          isRound={settings.isRound}
+          order={queue.order}
+          playMode={queue.mode}
         />
       )}
       <ChangePlaylistModal songItem={projection.songItem} />

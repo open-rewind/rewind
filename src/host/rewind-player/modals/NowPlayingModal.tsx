@@ -1,24 +1,19 @@
 import {
   choosePlaylist,
-  savePicture,
   showTrackDetails,
   subscribeModal,
 } from '../../shared/rewind-ui/modals/commands';
-import {
-  playTracks,
-  removeFromPlaybackQueue,
-  insertTracks,
-} from '../../shared/rewind-ui/player/commands';
+import {playTracks, removeFromPlaybackQueue} from '../../shared/rewind-ui/player/commands';
 import SongRow from '../../shared/rewind-ui/features/tracks/SongRow';
+import Artwork from '../../shared/rewind-ui/components/Artwork';
 import * as React from 'react';
 import * as ReactNative from 'react-native';
 import FadingEdge from '../../shared/rewind-ui/components/FadingEdge';
 import * as reactNativeLargelist from '../../shared/rewind-ui/components/Scrolling';
 import * as components from '../../shared/rewind-ui/components/index';
-import * as constants from '../../shared/rewind-ui/theme/constants';
+import {ITEM_HEIGHT, palette} from '../../shared/rewind-ui/theme/constants';
 import icons from '../../shared/rewind-ui/theme/icons';
 import tabIcons from '../../shared/rewind-ui/theme/tabIcons';
-import locales from '../../shared/rewind-ui/locales/index';
 import * as utils from '../../shared/rewind-ui/utils/index';
 import '../../shared/rewind-ui/utils/types';
 import * as b from '../../shared/catalog-ui/services/trackInfo';
@@ -31,6 +26,7 @@ import {motion, ReducedMotionContext} from '../../shared/rewind-ui/theme/motion'
 import parseArtist from '../../shared/rewind-ui/utils/parseArtist';
 import type {RewindTrack} from '../../shared/catalog-ui/services/cordisTracks';
 import {getApi} from '../../shared/catalog-ui/services/trackFields';
+import type {PlayMode} from '../../shared/rewind-ui/player/types';
 
 function entryId(track: RewindTrack) {
   if (!track.queueEntryId) throw new Error('播放队列行缺少条目标识');
@@ -48,7 +44,8 @@ interface Props {
   index: number;
   songItem: TrackFields | null;
   show: boolean;
-  isRound: boolean;
+  order: readonly string[];
+  playMode: PlayMode;
   setDisplayNowPlaying(show: boolean): void;
 }
 class NowPlayingModal extends React.PureComponent<
@@ -58,16 +55,9 @@ class NowPlayingModal extends React.PureComponent<
   static contextType = ReducedMotionContext;
   context = false;
   progress = new ReactNative.Animated.Value(0);
-  positioned = false;
   searchSource: readonly TrackFields[] | null = null;
   searchTracks: TrackFields[] = [];
-  onListReady = () => {
-    if (this.positioned || !this.props.show) return;
-    this.positioned = true;
-    this.scrollTo();
-  };
   sub?: Subscription;
-  _list: reactNativeLargelist.LargeList<TrackFields> | null = null;
   state = {
     filterText: '',
     filterList: [] as TrackFields[],
@@ -236,7 +226,7 @@ class NowPlayingModal extends React.PureComponent<
               style={E.textInput}
               onChangeText={this.onChangeText}
               onSubmitEditing={this.onSubmitEditing}
-              placeholder={locales.FILTER}
+              placeholder="搜索队列"
               accessibilityLabel="搜索队列"
             />
           </React.Fragment>
@@ -247,44 +237,15 @@ class NowPlayingModal extends React.PureComponent<
     clearQueue();
     this.forceClose();
   };
-  _renderIndexPath = ({row}: {row: number}) => {
-    const filterList = this.state.filterList;
-    if (this.props.data.length !== 0) {
-      let r: readonly TrackFields[] = this.props.data;
-      let showPlaying = true;
-      if (this.state.filterText.length > 0) {
-        r = filterList;
-        showPlaying = false;
-      }
-      return this.renderItem({
-        item: r[row],
-        index: row,
-        showPlaying,
-      });
-    }
+  upcomingTracks = (current: string) => {
+    const {order, data} = this.props;
+    const position = order.indexOf(current);
+    const tracksById = new Map(data.map((track) => [entryId(track), track]));
+    return [...order.slice(position + 1), ...order.slice(0, position)].flatMap(
+      (id) => tracksById.get(id) ?? [],
+    );
   };
-  onCover = () => {
-    const songItem = this.props.songItem;
-    if (!songItem) return;
-    const t = b.extractFullInfo(songItem, 'big');
-    savePicture({
-      img: t.img,
-      song: songItem.name,
-    });
-  };
-  scrollTo = () => {
-    const index = this.props.index;
-    this._list?.scrollTo({x: 0, y: constants.ITEM_HEIGHT * index, animated: false});
-  };
-  renderItem = ({
-    item,
-    index,
-    showPlaying,
-  }: {
-    item: TrackFields;
-    index: number;
-    showPlaying: boolean;
-  }) => {
+  renderItem = (item: TrackFields, index: number) => {
     const o = b.extractFullInfo(item);
     const i = this.getSongRowExtra(item, index);
     const api = getApi(item);
@@ -293,13 +254,11 @@ class NowPlayingModal extends React.PureComponent<
         song={o.song}
         singer={o.singer}
         album={o.album}
-        index={index}
-        playing={showPlaying && this.props.index === index}
+        img={o.img}
+        index={null}
+        showArtwork
         onPress={() => {
           return this.playFiltedMusic(item, api);
-        }}
-        addToQueue={() => {
-          return this.addToQueue(item);
         }}
         alias={o.alias}
         {...i}
@@ -340,9 +299,6 @@ class NowPlayingModal extends React.PureComponent<
       });
     }
   };
-  addToQueue = (e: TrackFields) => {
-    insertTracks({tracks: [e], api: getApi(e)});
-  };
   componentDidMount() {
     if (this.props.show) this.animate(1);
     this.sub = subscribeModal('NowPlayingModal', (t) => {
@@ -356,13 +312,9 @@ class NowPlayingModal extends React.PureComponent<
       this.onSubmitEditing();
     if (previous.show === this.props.show) return;
     if (this.props.show) {
-      this.positioned = false;
       this.setState(
         {presented: true, expanded: false, mode: x.normal, filterText: '', filterList: []},
-        () => {
-          this.animate(1);
-          this.scrollTo();
-        },
+        () => this.animate(1),
       );
     } else {
       this.searchSource = null;
@@ -384,21 +336,24 @@ class NowPlayingModal extends React.PureComponent<
   }
   render() {
     const props = this.props;
-    const {songItem, data, isRound} = props;
+    const {songItem, data, playMode} = props;
     const state = this.state;
     const {filterList, filterText} = state;
-    if (!songItem) {
+    if (!songItem || !state.presented) {
       return null;
     }
-    const g = b.extractFullInfo(songItem, 'big');
-    const h = filterText.length > 0;
+    const current = b.extractFullInfo(songItem);
+    const currentId = entryId(songItem);
+    const searching = filterText.length > 0;
+    const visibleTracks = searching
+      ? filterList.filter((track) => entryId(track) !== currentId)
+      : this.upcomingTracks(currentId);
     return (
       <ReactNative.Modal
         animationType="none"
         transparent={true}
         onRequestClose={this.onClose}
         visible={state.presented}
-        onShow={this.scrollTo}
       >
         <ReactNative.View style={{flex: 1, justifyContent: 'flex-end'}}>
           <ReactNative.Animated.View
@@ -432,8 +387,10 @@ class NowPlayingModal extends React.PureComponent<
           >
             <ReactNative.View style={E.header}>
               <ReactNative.View style={{flex: 1}}>
-                <Text style={{fontSize: 18, fontWeight: '600'}}>播放队列</Text>
-                <Text style={{fontSize: 12, opacity: 0.6, marginTop: 4}}>{data.length} 首</Text>
+                <Text accessibilityRole="header" style={E.title}>
+                  播放队列
+                </Text>
+                <Text style={E.caption}>{data.length} 首</Text>
               </ReactNative.View>
               <components.TouchableBorderless
                 accessibilityLabel={state.expanded ? '收起队列' : '展开队列'}
@@ -451,50 +408,31 @@ class NowPlayingModal extends React.PureComponent<
                 <components.Icon name={icons.WINDOW_CLOSE} size={22} />
               </components.TouchableBorderless>
             </ReactNative.View>
-            <ReactNative.TouchableOpacity
-              accessibilityRole="button"
-              accessibilityLabel="定位当前歌曲"
-              onPress={this.scrollTo}
-              onLongPress={this.onCover}
-              style={E.current}
-            >
-              <ReactNative.Image
-                source={{uri: g.img}}
-                style={{width: 40, height: 40, borderRadius: isRound ? 20 : 6}}
-              />
+            <ReactNative.View style={E.current}>
+              <Artwork uri={current.img} style={E.currentCover} />
               <ReactNative.View style={{flex: 1, gap: 4}}>
-                <Text numberOfLines={1} style={{fontSize: 14}}>
-                  {g.song}
+                <Text style={E.currentLabel}>正在播放</Text>
+                <Text numberOfLines={1} style={E.currentTitle}>
+                  {current.song}
                 </Text>
-                <Text numberOfLines={1} style={{fontSize: 12, opacity: 0.6}}>
-                  {parseArtist(g.singer)}
+                <Text numberOfLines={1} style={E.caption}>
+                  {parseArtist(current.singer)}
                 </Text>
               </ReactNative.View>
-            </ReactNative.TouchableOpacity>
+            </ReactNative.View>
             <ReactNative.View style={E.btnsBar}>{this.renderTools()}</ReactNative.View>
-            <FadingEdge top={8} bottom={12}>
+            <Text accessibilityRole="header" style={E.nextLabel}>
+              {searching ? '搜索结果' : playMode === 'circulate' ? '队列曲目' : '接下来'}
+            </Text>
+            <FadingEdge bottom={8}>
               <reactNativeLargelist.LargeList
-                ref={(t) => {
-                  this._list = t;
-                }}
-                data={[
-                  {
-                    items: h ? filterList : data,
-                  },
-                ]}
-                heightForIndexPath={function () {
-                  return constants.ITEM_HEIGHT;
-                }}
-                renderIndexPath={this._renderIndexPath}
-                getItemLayout={(_, index) => ({
-                  length: constants.ITEM_HEIGHT,
-                  offset: Math.max(0, index - 1) * constants.ITEM_HEIGHT,
-                  index,
-                })}
+                key={currentId}
+                data={[{items: visibleTracks}]}
+                heightForIndexPath={() => ITEM_HEIGHT}
+                renderIndexPath={({row}) => this.renderItem(visibleTracks[row], row)}
                 keyboardShouldPersistTaps="handled"
-                onContentSizeChange={this.onListReady}
                 renderEmpty={() => (
-                  <Text style={{padding: 24, opacity: 0.6}}>{h ? '无匹配歌曲' : '队列为空'}</Text>
+                  <Text style={E.empty}>{searching ? '无匹配歌曲' : '没有其他曲目'}</Text>
                 )}
               />
             </FadingEdge>
@@ -506,15 +444,14 @@ class NowPlayingModal extends React.PureComponent<
 }
 const E = ReactNative.StyleSheet.create({
   container: {
-    backgroundColor: '#171717',
+    backgroundColor: palette.surface,
     borderTopLeftRadius: 20,
     borderTopRightRadius: 20,
     overflow: 'hidden',
     paddingBottom: 12,
   },
-  text: {
-    fontSize: 15,
-  },
+  title: {fontSize: 20, fontWeight: '700', color: palette.text},
+  caption: {fontSize: 12, color: palette.secondaryText},
   header: {
     paddingLeft: 20,
     paddingRight: 8,
@@ -526,9 +463,22 @@ const E = ReactNative.StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 12,
-    paddingHorizontal: 20,
-    paddingBottom: 12,
+    marginHorizontal: 20,
+    padding: 12,
+    borderRadius: 12,
+    backgroundColor: palette.elevated,
   },
+  currentCover: {width: 52, height: 52, borderRadius: 8},
+  currentLabel: {fontSize: 11, color: palette.accent, fontWeight: '600'},
+  currentTitle: {fontSize: 16, color: palette.text, fontWeight: '600'},
+  nextLabel: {
+    paddingHorizontal: 20,
+    paddingVertical: 8,
+    fontSize: 15,
+    color: palette.text,
+    fontWeight: '700',
+  },
+  empty: {paddingHorizontal: 20, paddingVertical: 12, color: palette.secondaryText},
   btnsBar: {
     height: 48,
     justifyContent: 'space-between',

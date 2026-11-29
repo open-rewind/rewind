@@ -52,6 +52,7 @@ jest.unstable_mockModule('react-native', () => ({
   StyleSheet: {create: <T,>(value: T) => value},
 }));
 jest.unstable_mockModule('../../shared/rewind-ui/components/Text', () => ({default: Host}));
+jest.unstable_mockModule('../../shared/rewind-ui/components/Artwork', () => ({default: Host}));
 jest.unstable_mockModule('../../shared/rewind-ui/components/FadingEdge', () => ({default: Host}));
 jest.unstable_mockModule('../../shared/rewind-ui/components/index', () => ({
   Background: Host,
@@ -73,7 +74,10 @@ jest.unstable_mockModule('../../playlists/rewind/CustomPlaylistHeader', () => ({
 jest.unstable_mockModule('../../shared/catalog-ui/playlists/PlaylistChoice', () => ({
   default: Host,
 }));
-jest.unstable_mockModule('../../shared/rewind-ui/theme/constants', () => ({ITEM_HEIGHT: 70}));
+jest.unstable_mockModule('../../shared/rewind-ui/theme/constants', () => ({
+  ITEM_HEIGHT: 70,
+  palette: {surface: '#222', elevated: '#333', accent: '#ddd', text: '#fff', secondaryText: '#aaa'},
+}));
 jest.unstable_mockModule('../../shared/rewind-ui/locales/index', () => ({default: {}}));
 jest.unstable_mockModule('../../shared/rewind-ui/native/toast', () => ({toast}));
 jest.unstable_mockModule('../../shared/catalog-ui/services/index', () => ({
@@ -173,13 +177,15 @@ test('队列筛选使用当前输入，按歌曲身份播放同名歌曲，空�
         index={0}
         songItem={tracks[0]}
         show
-        isRound
+        order={['2', '1', '3']}
+        playMode="random"
         setDisplayNowPlaying={close}
       />,
     );
   });
   const modal = tree.root.findByType(NowPlaying).instance as InstanceType<typeof NowPlaying>;
   expect(modal.state.expanded).toBe(false);
+  expect(tree.root.findByType(List).props.data).toEqual([{items: [tracks[2], tracks[1]]}]);
   await act(async () => modal.onMode('deleting'));
   expect(modal.getSongRowExtra(tracks[0], 0).deleteBtn).toBeUndefined();
   expect(modal.getSongRowExtra(tracks[1], 1).deleteBtn).toEqual(expect.any(Function));
@@ -203,7 +209,8 @@ test('队列筛选使用当前输入，按歌曲身份播放同名歌曲，空�
         index={0}
         songItem={tracks[0]}
         show
-        isRound
+        order={['2', '1', '3', '4']}
+        playMode="random"
         setDisplayNowPlaying={close}
       />,
     ),

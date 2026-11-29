@@ -33,6 +33,9 @@ jest.unstable_mockModule('../host/shared/rewind-ui/features/tracks/SongRow', () 
 jest.unstable_mockModule('../host/shared/rewind-ui/components/FadingEdge', () => ({
   default: 'FadingEdge',
 }));
+jest.unstable_mockModule('../host/shared/rewind-ui/components/Artwork', () => ({
+  default: 'Artwork',
+}));
 jest.unstable_mockModule('../host/shared/rewind-ui/components/Scrolling', () => ({
   LargeList: 'LargeList',
 }));
@@ -48,6 +51,7 @@ jest.unstable_mockModule('../host/shared/rewind-ui/components/Text', () => ({
 jest.unstable_mockModule('../host/shared/rewind-ui/theme/constants', () => ({
   ITEM_HEIGHT: 50,
   STATUS_BAR_HEIGHT: 20,
+  palette: {surface: '#222', elevated: '#333', accent: '#ddd', text: '#fff', secondaryText: '#aaa'},
 }));
 jest.unstable_mockModule('../host/shared/rewind-ui/theme/motion', () => ({
   motion: {},
@@ -85,7 +89,8 @@ test('队列过滤后仍按队列条目选中/删除重复歌曲，详情使用�
     index: 0,
     songItem: projected.songItem,
     show: false,
-    isRound: true,
+    order: ctx.queue.snapshot().order,
+    playMode: ctx.queue.snapshot().mode,
     setDisplayNowPlaying: jest.fn(),
   });
   modal.playFiltedMusic(projected.tracks[2], 'qqMusic');
