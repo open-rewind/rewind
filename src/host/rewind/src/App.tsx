@@ -1,7 +1,15 @@
 // Copyright 2026 Sanjeever
 // SPDX-License-Identifier: GPL-3.0-only
 import React, {useEffect, useState, useSyncExternalStore} from 'react';
-import {ActivityIndicator, Keyboard, Pressable, StatusBar, Text, View} from 'react-native';
+import {
+  ActivityIndicator,
+  Keyboard,
+  Pressable,
+  StatusBar,
+  Text,
+  View,
+  useColorScheme,
+} from 'react-native';
 import {SafeAreaProvider, SafeAreaView} from 'react-native-safe-area-context';
 import {MenuProvider} from 'react-native-popup-menu';
 import {PluginView, type Context} from '@openrewind/core';
@@ -17,8 +25,11 @@ import Navigation from './navigation';
 import {MotionProvider} from '../../shared/rewind-ui/theme/motion';
 import {HomeTabBar, type HomeTab} from './screens/Home';
 import {palette} from '../../shared/rewind-ui/theme/constants';
+import {displayColors} from '../../shared/rewind-ui/theme/artworkColors';
 
 export default function App({ctx}: {ctx: Context}) {
+  const light = useColorScheme() === 'light';
+  const backgroundColor = displayColors(light).page;
   const [settings, setSettings] = useState(defaultSettings);
   const [bottomPadding, setBottomPadding] = useState(0);
   const [ready, setReady] = useState(false);
@@ -78,7 +89,7 @@ export default function App({ctx}: {ctx: Context}) {
       <View
         style={{
           flex: 1,
-          backgroundColor: palette.background,
+          backgroundColor,
           alignItems: 'center',
           justifyContent: 'center',
           gap: 20,
@@ -86,31 +97,35 @@ export default function App({ctx}: {ctx: Context}) {
       >
         {failure ? (
           <>
-            <Text style={{color: '#fff'}}>{failure}</Text>
+            <Text style={{color: palette.text}}>{failure}</Text>
             <Pressable onPress={() => setAttempt((value) => value + 1)}>
-              <Text style={{color: '#fff', padding: 16}}>重试</Text>
+              <Text style={{color: palette.text, padding: 16}}>重试</Text>
             </Pressable>
           </>
         ) : (
-          <ActivityIndicator color="#fff" />
+          <ActivityIndicator color={palette.accent} />
         )}
       </View>
     );
   return (
     <MotionProvider>
       <MenuProvider backHandler>
-        <SafeAreaProvider style={{flex: 1, backgroundColor: palette.background}}>
-          <StatusBar hidden={values.hideStatusBar} barStyle="light-content" />
+        <SafeAreaProvider style={{flex: 1, backgroundColor}}>
+          <StatusBar
+            hidden={values.hideStatusBar}
+            barStyle={light ? 'dark-content' : 'light-content'}
+          />
           <Navigation
             ctx={ctx}
             tab={tab}
             onHomeChange={setIsHome}
             animationEnabled={!values.disabledRouterTransition}
             statusBarHidden={values.hideStatusBar}
+            light={light}
           />
           <SafeAreaView
             edges={keyboardVisible ? [] : ['bottom', 'left', 'right']}
-            style={{backgroundColor: palette.background}}
+            style={{backgroundColor}}
           >
             {ctx.ui.entries('rewind.player').map((entry) => (
               <PluginView
@@ -120,13 +135,14 @@ export default function App({ctx}: {ctx: Context}) {
                   settings: values,
                   bottomPaddingValue: bottomPadding,
                   showMiniPlayer: !keyboardVisible,
+                  light,
                 }}
               />
             ))}
-            {showTabs && <HomeTabBar current={tab} onChange={setTab} />}
+            {showTabs && <HomeTabBar key={String(light)} current={tab} onChange={setTab} />}
           </SafeAreaView>
           {ctx.ui.entries('rewind.track-menus').map((entry) => (
-            <PluginView key={entry.id} entry={entry} params={{settings: values}} />
+            <PluginView key={`${entry.id}:${light}`} entry={entry} params={{settings: values}} />
           ))}
         </SafeAreaProvider>
       </MenuProvider>

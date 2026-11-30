@@ -69,10 +69,10 @@ SOFTWARE.
 
 宿主的 [Android 依赖](android/app/build.gradle)及已核对的发布材料如下。
 
-| Android 依赖                       | 许可与证据                                                                                                                                                     |
-| ---------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| React Native、Hermes               | MIT；源码见 [React Native](https://github.com/facebook/react-native) 与 [Hermes](https://github.com/facebook/hermes)，仍需保留实际产物附带的第三方声明         |
-| AndroidX Core SplashScreen、Media3 | Apache-2.0；对应版本 POM 声明，源码见 [AndroidX](https://android.googlesource.com/platform/frameworks/support/) 与 [Media3](https://github.com/androidx/media) |
+| Android 依赖                                | 许可与证据                                                                                                                                                     |
+| ------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| React Native、Hermes                        | MIT；源码见 [React Native](https://github.com/facebook/react-native) 与 [Hermes](https://github.com/facebook/hermes)，仍需保留实际产物附带的第三方声明         |
+| AndroidX Core SplashScreen、Palette、Media3 | Apache-2.0；对应版本 POM 声明，源码见 [AndroidX](https://android.googlesource.com/platform/frameworks/support/) 与 [Media3](https://github.com/androidx/media) |
 
 通用音频标签与评论分词桥使用以下依赖，许可核查结果如下。
 

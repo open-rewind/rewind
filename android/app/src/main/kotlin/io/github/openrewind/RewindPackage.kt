@@ -13,7 +13,7 @@ class RewindPackage : ReactPackage {
             RewindMediaStoreModule(context), PluginPackagesModule(context), PluginPlaybackModule(context),
             RewindCookiesModule(context), RewindCryptoModule(context), RewindDeviceModule(context),
             RewindDialogsModule(context), RewindStorageModule(context), RewindAudioTaggerModule(context),
-            RewindSegmentationModule(context), RewindAudioControlsModule(context),
+            RewindSegmentationModule(context), RewindAudioControlsModule(context), RewindArtworkModule(context),
         )
 
     override fun createViewManagers(context: ReactApplicationContext): List<ViewManager<*, *>> = emptyList()

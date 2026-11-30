@@ -9,15 +9,19 @@ import {
   StyleSheet,
   View,
   useAnimatedValue,
+  useColorScheme,
   type PanResponderInstance,
 } from 'react-native';
 import LinearGradient from 'react-native-linear-gradient';
 import {Menu, MenuOption, MenuOptions, MenuTrigger} from 'react-native-popup-menu';
-import {Background, Icon} from '../../shared/rewind-ui/components';
+import {Icon} from '../../shared/rewind-ui/components';
 import Artwork from '../../shared/rewind-ui/components/Artwork';
+import {extractFullInfo} from '../../shared/catalog-ui/services/trackInfo';
 import Text from '../../shared/rewind-ui/components/Text';
 import {savePicture} from '../../shared/rewind-ui/modals/commands';
 import {palette} from '../../shared/rewind-ui/theme/constants';
+import {artworkSurface} from '../../shared/rewind-ui/theme/artworkColors';
+import {useArtworkColor} from '../../shared/rewind-ui/theme/useArtworkColor';
 import {motion, ReducedMotionContext} from '../../shared/rewind-ui/theme/motion';
 import parseArtist from '../../shared/rewind-ui/utils/parseArtist';
 import timeFormatter from '../../shared/rewind-ui/utils/timeFormatter';
@@ -51,6 +55,9 @@ export function MiniPlayerView({
   settings,
   actions,
 }: Pick<PlayerViewProps, 'playback' | 'queue' | 'settings' | 'actions'>) {
+  const uri = extractFullInfo(queue.tracks[queue.playingIndex]).img;
+  const {swatch, onArtworkLoad} = useArtworkColor(uri);
+  const light = useColorScheme() === 'light';
   return (
     <MiniPlayer
       playingIndex={queue.playingIndex}
@@ -65,6 +72,8 @@ export function MiniPlayerView({
       currentTime={playback.currentTime}
       duration={playback.duration}
       onNowPlaying={actions.showQueue}
+      onArtworkLoad={onArtworkLoad}
+      tint={swatch ? artworkSurface(light, swatch, 'bar') : undefined}
       hideTopBorder={settings.hideMiniPlayerTopBorder}
       playbackError={playback.playbackError}
       unknown={playback.isFM}
@@ -119,6 +128,8 @@ export default function PlayerView({
     lrcText,
     playbackError,
   } = playback;
+  const light = useColorScheme() === 'light';
+  const {swatch, onArtworkLoad} = useArtworkColor(url);
   const reduceMotion = useContext(ReducedMotionContext);
   const modeProgress = useAnimatedValue(showTool ? 1 : 0);
   const [fullHeight, setFullHeight] = useState(0);
@@ -169,17 +180,9 @@ export default function PlayerView({
   };
   return (
     <View style={styles.container}>
-      <Background
-        blur
-        coverUrl={url}
-        bgStyle={styles.background}
-        imageStyle={styles.backgroundImage}
-        hideMask
-      />
       <LinearGradient
         pointerEvents="none"
-        colors={['rgba(16,20,17,0.38)', 'rgba(15,19,17,0.76)', '#101410']}
-        locations={[0, 0.64, 1]}
+        colors={[artworkSurface(light, swatch), artworkSurface(light, undefined)]}
         style={StyleSheet.absoluteFill}
       />
       <View style={styles.header}>
@@ -261,6 +264,7 @@ export default function PlayerView({
               >
                 <Artwork
                   uri={url}
+                  onLoad={onArtworkLoad}
                   iconSize={Math.min(64, artworkSize / 4)}
                   style={{
                     width: artworkSize,
@@ -404,8 +408,6 @@ export default function PlayerView({
 
 const styles = StyleSheet.create({
   container: {flex: 1, backgroundColor: palette.background, overflow: 'hidden'},
-  background: {height: '100%'},
-  backgroundImage: {opacity: 0.44},
   header: {minHeight: 52, flexDirection: 'row', alignItems: 'center', paddingHorizontal: 12},
   source: {
     flex: 1,
@@ -426,7 +428,7 @@ const styles = StyleSheet.create({
   trackText: {flex: 1, gap: 3},
   title: {color: palette.text, fontSize: 28, fontWeight: '700'},
   artist: {color: palette.secondaryText, fontSize: 15},
-  error: {color: '#ffb5a9', fontSize: 13, marginBottom: 2},
+  error: {color: palette.danger, fontSize: 13, marginBottom: 2},
   controlsFrame: {overflow: 'hidden'},
   controlsLayer: {position: 'absolute', top: 0, left: 0, right: 0},
   controlsInFlow: {position: 'relative'},

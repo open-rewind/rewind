@@ -137,6 +137,7 @@ export default class Player extends PlayerController {
       settings,
       bottomPaddingValue = 0,
       showMiniPlayer = true,
+      light,
       tracks,
       songItemInfo,
       playingIndex,
@@ -156,6 +157,7 @@ export default class Player extends PlayerController {
       <>
         {showMiniPlayer && (
           <View
+            key={`mini:${light}`}
             pointerEvents={fullscreen ? 'none' : 'auto'}
             importantForAccessibility={fullscreen ? 'no-hide-descendants' : 'auto'}
             style={[styles.miniPlayer, {marginBottom: 4 + bottomPaddingValue}]}
@@ -176,7 +178,7 @@ export default class Player extends PlayerController {
           statusBarTranslucent
           navigationBarTranslucent
         >
-          <SafeAreaProvider style={styles.fullscreen}>
+          <SafeAreaProvider key={String(light)} style={styles.fullscreen}>
             <SafeAreaView style={styles.fullscreen}>
               <MenuProvider ref={this.modalMenu} skipInstanceCheck>
                 <PlayerView
@@ -214,5 +216,5 @@ const styles = StyleSheet.create({
     backgroundColor: palette.surface,
   },
   miniBackground: {height: '100%', backgroundColor: 'transparent'},
-  fullscreen: {flex: 1, backgroundColor: '#101410'},
+  fullscreen: {flex: 1, backgroundColor: palette.background},
 });

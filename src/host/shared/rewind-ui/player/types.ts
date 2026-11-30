@@ -30,6 +30,7 @@ export interface PlayerProps extends QueueSnapshot {
   settings: Settings;
   bottomPaddingValue?: number;
   showMiniPlayer?: boolean;
+  light?: boolean;
   lyric: LyricRow[] | null;
   hasTrans: boolean;
   setLyric(lyric: LyricRow[] | null, hasTrans: boolean): void;

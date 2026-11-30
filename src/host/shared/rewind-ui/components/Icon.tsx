@@ -2,6 +2,7 @@ import React from 'react';
 import {View, TouchableOpacity} from 'react-native';
 import createIconSet from 'react-native-vector-icons/lib/create-icon-set';
 import glyphs from '../theme/iconGlyphs';
+import {palette} from '../theme/constants';
 import type {
   ColorValue,
   StyleProp,
@@ -30,7 +31,7 @@ const Glyph = createIconSet(glyphs, 'Material Design Icons', 'MaterialCommunityI
 export default function Icon({
   name,
   size = 24,
-  color = '#fff',
+  color = palette.text,
   iconStyle,
   component,
   underlayColor: _underlayColor,
@@ -38,7 +39,7 @@ export default function Icon({
   raised = false,
   containerStyle,
   style,
-  reverseColor = '#fff',
+  reverseColor = palette.onAccent,
   onPress,
   ...props
 }: IconProps) {

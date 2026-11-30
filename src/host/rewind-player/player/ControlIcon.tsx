@@ -3,6 +3,7 @@ import TouchableScale from '../../shared/rewind-ui/components/TouchableScale';
 import {ActivityIndicator} from 'react-native';
 import * as components from '../../shared/rewind-ui/components/index';
 import type {IconProps} from '../../shared/rewind-ui/components/Icon';
+import {palette} from '../../shared/rewind-ui/theme/constants';
 export type ControlIconProps = Pick<
   IconProps,
   | 'name'
@@ -42,7 +43,7 @@ const SComponent = function (e: ControlIconProps) {
       ]}
     >
       {e.busy ? (
-        <ActivityIndicator color={color || '#fff'} style={{width: size_1, height: size_1}} />
+        <ActivityIndicator color={color ?? palette.text} style={{width: size_1, height: size_1}} />
       ) : (
         <components.Icon size={size_1} name={name} color={color} />
       )}

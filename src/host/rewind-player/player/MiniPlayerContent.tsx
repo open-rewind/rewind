@@ -27,6 +27,7 @@ interface Props {
   currentMiniLyric?: string | false;
   playbackError?: string;
   randomArray: readonly number[];
+  onArtworkLoad(uri: string): void;
 }
 export default class MiniPlayerContent extends React.PureComponent<Props> {
   private pager: React.ComponentRef<typeof Pager> | null = null;
@@ -61,7 +62,11 @@ export default class MiniPlayerContent extends React.PureComponent<Props> {
       (position === 1 && (playbackError || currentMiniLyric)) || parseArtist(track?.singer);
     const content = (
       <>
-        <Artwork uri={track?.img} style={styles.cover} />
+        <Artwork
+          uri={track?.img}
+          style={styles.cover}
+          onLoad={position === 1 ? this.props.onArtworkLoad : undefined}
+        />
         <TrackTitle
           viewStyle={styles.details}
           titleStyle={styles.title}
@@ -119,5 +124,5 @@ const styles = StyleSheet.create({
   details: {flex: 1},
   title: {fontSize: 15, fontWeight: '700', color: palette.text},
   subtitle: {fontSize: 12, color: palette.secondaryText},
-  error: {fontSize: 12, color: '#ffb5a9'},
+  error: {fontSize: 12, color: palette.danger},
 });

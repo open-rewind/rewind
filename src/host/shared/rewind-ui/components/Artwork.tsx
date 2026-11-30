@@ -9,16 +9,23 @@ export default function Artwork({
   uri,
   style,
   iconSize = 22,
+  onLoad,
 }: {
   uri?: string | null;
   style?: StyleProp<ViewStyle>;
   iconSize?: number;
+  onLoad?(uri: string): void;
 }) {
   const [failedUri, setFailedUri] = useState<string>();
   return (
     <View style={[styles.surface, style]} importantForAccessibility="no-hide-descendants">
       {uri && uri !== failedUri ? (
-        <Image source={{uri}} style={StyleSheet.absoluteFill} onError={() => setFailedUri(uri)} />
+        <Image
+          source={{uri}}
+          style={StyleSheet.absoluteFill}
+          onError={() => setFailedUri(uri)}
+          onLoad={onLoad ? () => onLoad(uri) : undefined}
+        />
       ) : (
         <Icon name="music-note" size={iconSize} color={palette.secondaryText} />
       )}

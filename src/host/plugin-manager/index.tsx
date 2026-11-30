@@ -281,7 +281,7 @@ const styles = StyleSheet.create({
   title: {color: palette.text, fontSize: 16, fontWeight: '600'},
   secondary: {color: palette.secondaryText, fontSize: 13},
   accent: {color: palette.accent},
-  danger: {color: '#ffb5a9'},
+  danger: {color: palette.danger},
   actions: {flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: 8},
   action: {
     minHeight: 44,

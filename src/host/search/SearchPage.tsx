@@ -1,5 +1,5 @@
 import React, {useMemo, useRef, useState, useSyncExternalStore} from 'react';
-import {Keyboard, Pressable, StyleSheet, Text, TextInput, View} from 'react-native';
+import {Keyboard, Pressable, StyleSheet, Text, TextInput, View, useColorScheme} from 'react-native';
 import {SafeAreaView} from 'react-native-safe-area-context';
 import {TabBar, TabView} from 'react-native-tab-view';
 import {PluginView} from '@openrewind/core';
@@ -8,6 +8,7 @@ import {Icon} from '../shared/rewind-ui/components';
 import {toast} from '../shared/rewind-ui/native/toast';
 import {getContext} from '../shared/rewind-ui/runtime';
 import {palette} from '../shared/rewind-ui/theme/constants';
+import {displayColors} from '../shared/rewind-ui/theme/artworkColors';
 import icons from '../shared/rewind-ui/theme/icons';
 import AggregateSearchResults from './results/AggregateSearchResults';
 import SearchSuggestions from './results/SearchSuggestions';
@@ -25,6 +26,7 @@ export default function SearchPage({
   embedded = false,
 }: ScreenProps<'SearchPage'> & {embedded?: boolean}) {
   const ctx = getContext();
+  const colors = displayColors(useColorScheme() === 'light');
   useSyncExternalStore(
     (listener) => ctx.ui.subscribe(listener),
     () => ctx.ui.getRevision(),
@@ -250,8 +252,8 @@ export default function SearchPage({
                 {...props}
                 style={styles.tabBar}
                 indicatorStyle={styles.indicator}
-                activeColor={palette.accent}
-                inactiveColor={palette.secondaryText}
+                activeColor={colors.accent}
+                inactiveColor={colors.secondaryText}
               />
             )}
             renderScene={({route: scene}) => {

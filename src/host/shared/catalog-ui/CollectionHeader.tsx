@@ -1,10 +1,13 @@
 // Copyright 2026 Sanjeever
 // SPDX-License-Identifier: GPL-3.0-only
 import type {PropsWithChildren, ReactNode} from 'react';
-import {Pressable, StyleSheet, View} from 'react-native';
+import {Pressable, StyleSheet, View, useColorScheme} from 'react-native';
+import LinearGradient from 'react-native-linear-gradient';
 import Artwork from '../rewind-ui/components/Artwork';
 import Text from '../rewind-ui/components/Text';
 import {palette} from '../rewind-ui/theme/constants';
+import {artworkSurface} from '../rewind-ui/theme/artworkColors';
+import {useArtworkColor} from '../rewind-ui/theme/useArtworkColor';
 
 interface Props {
   artwork?: string | null;
@@ -22,9 +25,18 @@ export default function CollectionHeader({
   onArtworkPress,
   children,
 }: PropsWithChildren<Props>) {
-  const cover = <Artwork uri={artwork} style={styles.cover} iconSize={52} />;
+  const light = useColorScheme() === 'light';
+  const {swatch, onArtworkLoad} = useArtworkColor(artwork);
+  const cover = <Artwork uri={artwork} style={styles.cover} iconSize={52} onLoad={onArtworkLoad} />;
   return (
     <View style={styles.overview}>
+      {!!swatch && (
+        <LinearGradient
+          pointerEvents="none"
+          colors={[artworkSurface(light, swatch), artworkSurface(light, undefined)]}
+          style={StyleSheet.absoluteFill}
+        />
+      )}
       {onArtworkPress ? (
         <Pressable
           accessibilityRole="button"

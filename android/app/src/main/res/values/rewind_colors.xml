@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="rewind_background">#F8F9F5</color>
+    <color name="rewind_surface">#EDF1EA</color>
+    <color name="rewind_elevated">#E2E9DF</color>
+    <color name="rewind_border">#C9D3C7</color>
+    <color name="rewind_text">#18211B</color>
+    <color name="rewind_secondary">#4C5B50</color>
+    <color name="rewind_accent">#285735</color>
+    <color name="rewind_on_accent">#F5FFF5</color>
+    <color name="rewind_danger">#A63329</color>
+</resources>

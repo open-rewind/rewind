@@ -6,6 +6,7 @@ import {z} from 'zod';
 import type {PluginViewProps} from '@openrewind/core';
 import type {Track} from '@openrewind/music';
 import {ListItem} from '../shared/rewind-ui/components';
+import {palette} from '../shared/rewind-ui/theme/constants';
 import {errorMessage} from '../shared/rewind-ui/utils/types';
 import {toast} from '../shared/rewind-ui/native/toast';
 
@@ -44,16 +45,16 @@ export function SourcePlaylistPage({ctx, params}: PluginViewProps) {
     );
     return () => request.abort();
   }, [attempt, playlist.id, source]);
-  if (!source?.playlists) return <Text style={{color: '#fff', padding: 20}}>音源不可用</Text>;
+  if (!source?.playlists) return <Text style={{color: palette.text, padding: 20}}>音源不可用</Text>;
   if (!result || result.source !== source) return <ActivityIndicator style={{margin: 20}} />;
   if (result.error)
     return (
       <View style={{padding: 20, gap: 12}}>
-        <Text accessibilityRole="alert" style={{color: '#ef9393'}}>
+        <Text accessibilityRole="alert" style={{color: palette.danger}}>
           {result.error}
         </Text>
         <Pressable accessibilityRole="button" onPress={() => retry((value) => value + 1)}>
-          <Text style={{color: '#fff', paddingVertical: 12}}>重试</Text>
+          <Text style={{color: palette.accent, paddingVertical: 12}}>重试</Text>
         </Pressable>
       </View>
     );
@@ -64,11 +65,11 @@ export function SourcePlaylistPage({ctx, params}: PluginViewProps) {
         JSON.stringify([track.ref.sourceId, track.ref.trackId, index])
       }
       ListHeaderComponent={
-        <Text accessibilityRole="header" style={{fontSize: 20, color: '#fff', padding: 20}}>
+        <Text accessibilityRole="header" style={{fontSize: 20, color: palette.text, padding: 20}}>
           {playlist.title}
         </Text>
       }
-      ListEmptyComponent={<Text style={{color: '#ccc', padding: 20}}>暂无歌曲</Text>}
+      ListEmptyComponent={<Text style={{color: palette.secondaryText, padding: 20}}>暂无歌曲</Text>}
       renderItem={({item, index}) => (
         <ListItem
           title={item.title}

@@ -14,10 +14,11 @@ const parameters = z.object({
   settings: z.custom<Settings>((value) => !!value && typeof value === 'object'),
   bottomPaddingValue: z.number(),
   showMiniPlayer: z.boolean().default(true),
+  light: z.boolean().default(false),
 });
 
 export default function PlayerLayer({ctx, params}: {ctx: Context; params?: unknown}) {
-  const {settings, bottomPaddingValue, showMiniPlayer} = parameters.parse(params);
+  const {settings, bottomPaddingValue, showMiniPlayer, light} = parameters.parse(params);
   const queue = useSyncExternalStore(
     useCallback(
       (listener) => {
@@ -67,11 +68,13 @@ export default function PlayerLayer({ctx, params}: {ctx: Context; params?: unkno
         settings={settings}
         bottomPaddingValue={bottomPaddingValue}
         showMiniPlayer={showMiniPlayer}
+        light={light}
         setLyric={(lyric, hasTrans) => setLyrics({lyric, hasTrans})}
         setDisplayNowPlaying={setDisplayNowPlaying}
       />
       {projection.api !== null && projection.playingIndex !== null && (
         <NowPlayingModal
+          key={String(light)}
           api={projection.api}
           data={projection.tracks}
           songItem={projection.songItem}

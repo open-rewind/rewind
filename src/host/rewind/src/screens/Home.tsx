@@ -184,9 +184,12 @@ const styles = StyleSheet.create({
   section: {marginTop: 20},
   secondary: {color: palette.secondaryText, paddingVertical: 8},
   tabArea: {
+    marginHorizontal: 12,
+    marginBottom: 4,
+    borderRadius: 16,
     backgroundColor: palette.surface,
-    borderTopWidth: StyleSheet.hairlineWidth,
-    borderTopColor: palette.border,
+    borderWidth: StyleSheet.hairlineWidth,
+    borderColor: palette.border,
   },
   tabs: {flexDirection: 'row', padding: 4, gap: 4},
   tab: {

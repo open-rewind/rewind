@@ -5,6 +5,7 @@ import {Alert, FlatList, Pressable, StyleSheet, Text, View} from 'react-native';
 import type {Dispose, MusicSource, SourcePlaylist} from '@openrewind/music';
 import {ListItem} from '../shared/rewind-ui/components';
 import icons from '../shared/rewind-ui/theme/icons';
+import {palette} from '../shared/rewind-ui/theme/constants';
 import locales from '../shared/rewind-ui/locales/index';
 import playlistFiles from '../shared/rewind-ui/storage/playlistFiles';
 import CreatePlaylist from '../playlists/rewind/CreatePlaylist';
@@ -239,6 +240,6 @@ const styles = StyleSheet.create({
   header: {paddingHorizontal: 8},
   playlistHeader: {alignItems: 'flex-end'},
   add: {minHeight: 48, justifyContent: 'center', paddingHorizontal: 6},
-  action: {color: '#bad8ba', fontWeight: '600'},
-  empty: {color: '#b6beb2', padding: 12},
+  action: {color: palette.accent, fontWeight: '600'},
+  empty: {color: palette.secondaryText, padding: 12},
 });

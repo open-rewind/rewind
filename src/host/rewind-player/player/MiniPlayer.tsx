@@ -25,6 +25,8 @@ interface Props {
   randomArray: readonly number[];
   currentTime: number;
   duration: number;
+  tint?: string;
+  onArtworkLoad(uri: string): void;
 }
 class MiniPlayer extends React.PureComponent<Props> {
   static contextType = ReducedMotionContext;
@@ -75,6 +77,8 @@ class MiniPlayer extends React.PureComponent<Props> {
       playbackError,
       onNowPlaying,
       randomArray,
+      tint,
+      onArtworkLoad,
     } = props;
     return (
       <ReactNative.View
@@ -85,6 +89,7 @@ class MiniPlayer extends React.PureComponent<Props> {
             alignItems: 'center',
             flexDirection: 'row',
             paddingRight: 5,
+            backgroundColor: tint,
           },
           hideTopBorder
             ? {
@@ -111,6 +116,7 @@ class MiniPlayer extends React.PureComponent<Props> {
           currentMiniLyric={currentMiniLyric}
           playbackError={playbackError}
           randomArray={randomArray}
+          onArtworkLoad={onArtworkLoad}
         />
         <ReactNative.View
           style={{
@@ -143,7 +149,7 @@ class MiniPlayer extends React.PureComponent<Props> {
             left: 0,
             right: 0,
             height: 2,
-            backgroundColor: 'rgba(255,255,255,0.08)',
+            backgroundColor: palette.border,
           }}
         >
           <ReactNative.Animated.View
