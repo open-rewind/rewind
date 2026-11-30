@@ -12,6 +12,7 @@ import locales from '../../../src/host/shared/rewind-ui/locales/index';
 import * as services from '../../../src/host/shared/catalog-ui/services/index';
 import '../../../src/host/shared/rewind-ui/utils/types';
 import * as trackInfo from '../../../src/host/shared/catalog-ui/services/trackInfo';
+import artwork from '../../../src/host/shared/catalog-ui/services/artistInfo';
 import type {ScreenProps} from '../../../src/host/shared/rewind-ui/navigation/types';
 import type {TrackFields} from '../../../src/host/shared/catalog-ui/services/track';
 import {errorMessage} from '../../../src/host/shared/rewind-ui/utils/types';
@@ -45,7 +46,10 @@ class Cloud extends React.Component<ScreenProps<'Cloud'>, State> {
           title: song.songName,
           singer: song.artist,
           duration: song.simpleSong.dt,
-          coverUrl: trackInfo.extractFullInfo(song.simpleSong).img || undefined,
+          coverUrl: artwork.netEase(
+            {album: song.simpleSong.album, al: song.simpleSong.al},
+            'small',
+          ),
           ar: [
             {
               id: -1,
