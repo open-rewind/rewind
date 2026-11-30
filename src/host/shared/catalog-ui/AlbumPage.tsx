@@ -21,6 +21,7 @@ import * as utils from '../rewind-ui/utils/index';
 import queue from '../rewind-ui/player/videoActions';
 import * as sharedUrlsModule from './services/sharedUrls';
 import Description from './album/Description';
+import {neteaseArtwork} from './services/netease/artwork';
 import {emitter} from '../rewind-ui/events';
 import names from '../rewind-ui/events/names';
 interface State {
@@ -74,7 +75,7 @@ class AlbumPage extends React.PureComponent<
           ?.map(({name}) => name)
           .filter(Boolean)
           .join(' / ') || album.artist?.name,
-      albumImg: album.picUrl ? `${album.picUrl}?param=500y500` : this.state.albumImg,
+      albumImg: neteaseArtwork(album.picUrl, 500) ?? this.state.albumImg,
       publishTime: album.publishTime ? utils.timeFormatter.localeString(album.publishTime) : null,
       company: album.company,
       description: album.description,
@@ -111,7 +112,7 @@ class AlbumPage extends React.PureComponent<
         if (item.id == null) throw new Error('专辑缺少标识');
         this.setState({
           title: item.name,
-          albumImg: item.picUrl ? `${item.picUrl}?param=500y500` : '',
+          albumImg: neteaseArtwork(item.picUrl, 500) ?? '',
         });
         await this.netEaseAlbum(item.id);
       } else {

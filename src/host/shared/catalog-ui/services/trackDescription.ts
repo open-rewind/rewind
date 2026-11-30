@@ -4,6 +4,7 @@ import * as utils from '../../rewind-ui/utils/index';
 import searchTypes from './searchTypes';
 import type {Provider} from './providers';
 import type {SearchEntity} from './searchEntities';
+import {neteaseArtwork} from './netease/artwork';
 interface EntityDescription {
   title?: string;
   trans?: string;
@@ -34,8 +35,8 @@ const f = ({item, api}: EntityOptions) => {
     const {name, artist, picUrl, publishTime} = item;
     const f = utils.timeFormatter.localeString(publishTime);
     i.title = name;
-    i.subtitle = `${artist!.name}  |  ${f}`;
-    i.img = `${picUrl}?param=150y150`;
+    i.subtitle = [artist?.name, f].filter(Boolean).join(' · ');
+    i.img = neteaseArtwork(picUrl, 150);
     i.trans = item.alias?.[0] || item.transNames?.[0];
   } else if (api === providers.qqMusic) {
     const {albumName, singerName, albumPic, publicTime} = item;

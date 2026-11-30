@@ -3,6 +3,7 @@
 import type {Context} from '@openrewind/core';
 import * as z from 'zod';
 import {createRequestScope} from '../../src/host/shared/requests';
+import {neteaseArtwork} from '../../src/host/shared/catalog-ui/services/netease/artwork';
 import {createNeteaseCatalog} from './catalog';
 
 export const manifest = {
@@ -41,21 +42,17 @@ export function apply(ctx: Context, config: Config) {
       if (!data.result?.songs) throw new Error('网易云音乐响应缺少歌曲列表');
       const tracks = data.result.songs.map((item) => {
         if (item.id === undefined || !item.name) throw new Error('网易云曲目缺少标识或标题');
-        const album =
-          typeof item.album === 'object'
-            ? item.album
-            : !Array.isArray(item.al)
-              ? item.al
-              : undefined;
+        const album = Array.isArray(item.al) ? undefined : item.al;
+        const legacyAlbum = typeof item.album === 'object' ? item.album : undefined;
         return {
           ref: {sourceId: manifest.id, trackId: String(item.mainTrackId ?? item.id)},
           title: item.name,
           artists: (item.artists ?? item.ar ?? []).flatMap(({name: artist}) =>
             artist ? [artist] : [],
           ),
-          album: album?.name ?? undefined,
+          album: album?.name ?? legacyAlbum?.name ?? undefined,
           durationMs: item.duration ?? item.dt,
-          artwork: album?.picUrl,
+          artwork: neteaseArtwork(album?.picUrl || legacyAlbum?.picUrl),
           catalogTrack: {...item, api: 'netEase' as const},
         };
       });

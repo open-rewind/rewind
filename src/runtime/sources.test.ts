@@ -186,7 +186,8 @@ test('网易云搜索携带专辑封面，空查询不联网并保留分页和�
             id: 123,
             name: '歌曲',
             ar: [{name: '歌手'}],
-            al: {name: '专辑', picUrl: 'https://cover.example/album.jpg'},
+            al: {name: '专辑', picUrl: 'http://p2.music.126.net/album.jpg'},
+            album: {name: '专辑'},
             dt: 200000,
           },
         ],
@@ -199,7 +200,7 @@ test('网易云搜索携带专辑封面，空查询不联网并保留分页和�
     ref: {sourceId: netease.manifest.id, trackId: '123'},
     artists: ['歌手'],
     album: '专辑',
-    artwork: 'https://cover.example/album.jpg',
+    artwork: 'https://p2.music.126.net/album.jpg',
     durationMs: 200000,
   });
   expect(JSON.parse(weapi.mock.calls[0][0])).toMatchObject({
