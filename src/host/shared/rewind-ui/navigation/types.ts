@@ -47,7 +47,7 @@ export type AppRoutes = {
   MsgHistory: {item: {fromUser: UserProfile}};
   MusicRecommend: undefined;
   Radio: undefined;
-  RadioDetail: {item: {id: TrackId; name?: string}};
+  RadioDetail: {item: {id: TrackId; name?: string; picUrl?: string; category?: string}};
   Charts: undefined;
   HotPlaylist: undefined;
   Favs: undefined;
