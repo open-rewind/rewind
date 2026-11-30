@@ -3,6 +3,9 @@ const songs = jest.fn<() => Promise<unknown>>();
 const videos = jest.fn<() => Promise<unknown>>();
 const Content = () => null;
 const Spinner = () => null;
+jest.unstable_mockModule('../../../src/host/shared/rewind-ui/components/MediaRow', () => ({
+  default: Content,
+}));
 jest.unstable_mockModule('../../../src/host/shared/rewind-ui/components/Text', () => ({
   default: Content,
 }));
@@ -12,8 +15,6 @@ jest.unstable_mockModule('../../../src/host/shared/catalog-ui/services/index', (
 jest.unstable_mockModule('../../../src/host/shared/rewind-ui/components/index', () => ({
   PageContainer: Content,
   Spinkit: Spinner,
-  Title: Content,
-  ListItem: Content,
 }));
 jest.unstable_mockModule('../../../src/host/shared/rewind-ui/components/Scrolling', () => ({
   SpringScrollView: Content,
@@ -29,7 +30,7 @@ jest.unstable_mockModule('../../../src/host/shared/rewind-ui/utils/index', () =>
 }));
 jest.unstable_mockModule('../../../src/host/shared/rewind-ui/locales/index', () => ({default: {}}));
 jest.unstable_mockModule('../../../src/host/shared/rewind-ui/theme/constants', () => ({
-  COLORS: {primary: '#fff'},
+  palette: {text: '#fff'},
 }));
 jest.unstable_mockModule('react-native', () => ({
   View: Content,

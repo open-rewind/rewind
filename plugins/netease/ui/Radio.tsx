@@ -1,6 +1,8 @@
 import React from 'react';
 import {StyleSheet} from 'react-native';
-import {PageContainer, ListItem, Spinkit} from '../../../src/host/shared/rewind-ui/components';
+import {PageContainer, Spinkit} from '../../../src/host/shared/rewind-ui/components';
+import MediaRow from '../../../src/host/shared/rewind-ui/components/MediaRow';
+import {neteaseArtwork} from '../../../src/host/shared/catalog-ui/services/netease/artwork';
 import {SpringScrollView} from '../../../src/host/shared/rewind-ui/components/Scrolling';
 import icons from '../../../src/host/shared/rewind-ui/theme/icons';
 import locales from '../../../src/host/shared/rewind-ui/locales';
@@ -76,13 +78,19 @@ export default class Radio extends React.PureComponent<{navigation: Navigation},
   render() {
     return (
       <PageContainer
-        title={locales.RADIOS}
+        largeTitle
+        title={this.state.type === 0 ? locales.RADIOS : '热门电台'}
         goBack={this.props.navigation.goBack}
         onTop={() => this.list?.scrollToBegin()}
-        rightIcon={{name: icons.FILTER_VARIANT, onPress: this.getHotRadio}}
+        rightIcon={{
+          name: icons.FILTER_VARIANT,
+          accessibilityLabel: this.state.type === 0 ? '查看热门电台' : '查看已订阅电台',
+          onPress: this.getHotRadio,
+        }}
       >
         {!this.state.loaded && <Spinkit style={styles.loading} />}
         <SpringScrollView
+          contentContainerStyle={{paddingHorizontal: 20, paddingBottom: 16}}
           key={this.state.type}
           ref={(view) => {
             this.list = view;
@@ -90,11 +98,11 @@ export default class Radio extends React.PureComponent<{navigation: Navigation},
           onLoading={this.getMore}
         >
           {this.state.radios.map((item, index) => (
-            <ListItem
-              key={index}
-              img={`${item.picUrl}?param=200y200`}
-              title={item.name}
-              subtitle={`${item.rcmdtext} | ${item.category}`}
+            <MediaRow
+              key={item.id ?? index}
+              artwork={neteaseArtwork(item.picUrl, 200)}
+              title={item.name ?? ''}
+              subtitle={[item.rcmdtext, item.category].filter(Boolean).join(' · ')}
               onPress={() => this.props.navigation.navigate('RadioDetail', {item})}
             />
           ))}

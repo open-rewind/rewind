@@ -2,6 +2,8 @@ import {toast} from '../../../src/host/shared/rewind-ui/native/toast';
 import * as React from 'react';
 import * as reactNativeSpringScrollview from '../../../src/host/shared/rewind-ui/components/Scrolling';
 import * as components from '../../../src/host/shared/rewind-ui/components/index';
+import MediaRow from '../../../src/host/shared/rewind-ui/components/MediaRow';
+import {neteaseArtwork} from '../../../src/host/shared/catalog-ui/services/netease/artwork';
 import providers from '../../../src/host/shared/catalog-ui/services/providers';
 import locales from '../../../src/host/shared/rewind-ui/locales/index';
 import * as services from '../../../src/host/shared/catalog-ui/services/index';
@@ -43,11 +45,11 @@ class Charts extends React.PureComponent<
   };
   _renderItem = ({item, index}: {item: Playlist; index: number}) => {
     return (
-      <components.ListItem
-        key={index}
-        img={`${item.coverImgUrl}?param=200y200`}
-        title={item.name}
-        subtitle={`${item.trackCount} ${locales.SONG_COUNT}`}
+      <MediaRow
+        key={item.id ?? index}
+        artwork={neteaseArtwork(item.coverImgUrl, 200)}
+        title={item.name ?? ''}
+        subtitle={item.trackCount == null ? undefined : `${item.trackCount} ${locales.SONG_COUNT}`}
         onPress={() => {
           return this.Playlist(item, index);
         }}
@@ -77,6 +79,7 @@ class Charts extends React.PureComponent<
     const {loading, data} = state;
     return (
       <components.PageContainer
+        largeTitle
         goBack={() => {
           return this.props.navigation.goBack();
         }}
@@ -95,6 +98,7 @@ class Charts extends React.PureComponent<
           />
         )}
         <reactNativeSpringScrollview.SpringScrollView
+          contentContainerStyle={{paddingHorizontal: 20, paddingBottom: 16}}
           ref={(t) => {
             this._scrollView = t;
           }}

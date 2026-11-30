@@ -3,6 +3,8 @@ import * as ReactNative from 'react-native';
 import * as reactNativeSpringScrollview from '../../../src/host/shared/rewind-ui/components/Scrolling';
 import * as components from '../../../src/host/shared/rewind-ui/components/index';
 import * as constants from '../../../src/host/shared/rewind-ui/theme/constants';
+import MediaRow from '../../../src/host/shared/rewind-ui/components/MediaRow';
+import {neteaseArtwork} from '../../../src/host/shared/catalog-ui/services/netease/artwork';
 import icons from '../../../src/host/shared/rewind-ui/theme/icons';
 import locales from '../../../src/host/shared/rewind-ui/locales/index';
 import * as services from '../../../src/host/shared/catalog-ui/services/index';
@@ -101,30 +103,9 @@ class SubNewSongs extends React.PureComponent<
   };
   renderSection = function ({index, publishTime}: {index: number; publishTime?: number}) {
     return (
-      <ReactNative.View
-        style={[
-          {
-            marginBottom: 10,
-            flexDirection: 'row',
-            alignItems: 'center',
-          },
-          index !== 0 && {
-            marginTop: 10,
-          },
-        ]}
-      >
-        <components.Title>{utils.timeFormatter.localeString(publishTime)}</components.Title>
-        <ReactNative.View
-          style={{
-            marginLeft: 10,
-            height: 2,
-            flex: 1,
-            backgroundColor: constants.COLORS.primary,
-            borderRadius: 5,
-            alignSelf: 'center',
-          }}
-        />
-      </ReactNative.View>
+      <Text accessibilityRole="header" style={[v.section, index > 0 && v.laterSection]}>
+        {utils.timeFormatter.localeString(publishTime)}
+      </Text>
     );
   };
   renderMV = () => {
@@ -138,10 +119,15 @@ class SubNewSongs extends React.PureComponent<
             index: t,
             publishTime: e.publishTime,
           })}
-        <components.ListItem
-          img={`${e.mvCoverUrl}?param=200y200`}
-          title={e.mvName}
-          subtitle={`${utils.timeFormatter.parseTime(e.duration! / 1000)}  |  ${e.artistName}`}
+        <MediaRow
+          artwork={neteaseArtwork(e.mvCoverUrl, 200)}
+          title={e.mvName ?? ''}
+          subtitle={[
+            e.artistName,
+            e.duration == null ? undefined : utils.timeFormatter.parseTime(e.duration / 1000),
+          ]
+            .filter(Boolean)
+            .join(' · ')}
           onPress={function () {
             return queue.playMV(e.mvId!, 'netEase');
           }}
@@ -201,6 +187,7 @@ class SubNewSongs extends React.PureComponent<
     const items = showingMV ? state.mvData : state.songData;
     return (
       <components.PageContainer
+        largeTitle
         title={showingMV ? locales.ARTIST_MV : locales.SUB_NEW_SONGS}
         goBack={this.props.navigation.goBack}
         onTop={this.onTop}
@@ -208,10 +195,12 @@ class SubNewSongs extends React.PureComponent<
           showingMV
             ? {
                 name: icons.MUSIC_CIRCLE_OUTLINE,
+                accessibilityLabel: locales.SUB_NEW_SONGS,
                 onPress: this.onShowingMV,
               }
             : {
                 name: icons.VIDEO_OUTLINE,
+                accessibilityLabel: locales.ARTIST_MV,
                 onPress: this.onShowingMV,
               }
         }
@@ -229,7 +218,7 @@ class SubNewSongs extends React.PureComponent<
           </ReactNative.View>
         ) : items.length > 0 ? (
           <reactNativeSpringScrollview.SpringScrollView
-            style={v.container}
+            contentContainerStyle={v.container}
             ref={(t) => {
               this.scrollView = t;
             }}
@@ -247,8 +236,8 @@ class SubNewSongs extends React.PureComponent<
 }
 const v = ReactNative.StyleSheet.create({
   status: {flex: 1, alignItems: 'center', justifyContent: 'center', padding: 20},
-  container: {
-    padding: 20,
-  },
+  container: {paddingHorizontal: 20, paddingBottom: 16},
+  section: {fontSize: 19, fontWeight: '700', color: constants.palette.text, marginBottom: 8},
+  laterSection: {marginTop: 18},
 });
 export default SubNewSongs;

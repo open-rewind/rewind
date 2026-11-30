@@ -3,7 +3,8 @@ import * as reactNativeLargelist from '../../../src/host/shared/rewind-ui/compon
 import * as components from '../../../src/host/shared/rewind-ui/components/index';
 import ParallaxList from '../../../src/host/shared/rewind-ui/components/ParallaxList';
 import providers from '../../../src/host/shared/catalog-ui/services/providers';
-import * as constants from '../../../src/host/shared/rewind-ui/theme/constants';
+import MediaRow from '../../../src/host/shared/rewind-ui/components/MediaRow';
+import {neteaseArtwork} from '../../../src/host/shared/catalog-ui/services/netease/artwork';
 import icons from '../../../src/host/shared/rewind-ui/theme/icons';
 import EntitySearchResults from '../../../src/host/shared/catalog-ui/EntitySearchResults';
 import * as services from '../../../src/host/shared/catalog-ui/services/index';
@@ -141,13 +142,6 @@ class HotPlaylist extends React.PureComponent<ScreenProps<'HotPlaylist'>, State>
       loading: false,
     });
   };
-  formatItem = function (e: Playlist) {
-    const a: {title?: string; subtitle?: string; img?: string} = {};
-    a.title = e.name;
-    a.subtitle = `${e.creator?.nickname} | ${e.playCount}`;
-    a.img = `${e.coverImgUrl}?param=150y150`;
-    return a;
-  };
   _renderIndexPath = ({row}: {row: number}) => {
     const data = this.state.data;
     return this._renderItem({
@@ -156,13 +150,14 @@ class HotPlaylist extends React.PureComponent<ScreenProps<'HotPlaylist'>, State>
     });
   };
   _renderItem = ({item, index}: {item: Playlist; index: number}) => {
-    const i = this.formatItem(item);
     return (
-      <components.ListItem
+      <MediaRow
         key={index}
-        title={i.title}
-        subtitle={i.subtitle}
-        img={i.img}
+        title={item.name ?? ''}
+        subtitle={[item.creator?.nickname, item.playCount]
+          .filter((value) => value != null && value !== '')
+          .join(' · ')}
+        artwork={neteaseArtwork(item.coverImgUrl, 200)}
         onPress={() => {
           return this.Playlist(item);
         }}
@@ -180,6 +175,7 @@ class HotPlaylist extends React.PureComponent<ScreenProps<'HotPlaylist'>, State>
     const {loading, type, data, mainModalShow, search} = state;
     return (
       <components.PageContainer
+        largeTitle={type !== 'search'}
         goBack={() => {
           return this.props.navigation.goBack();
         }}
@@ -187,6 +183,7 @@ class HotPlaylist extends React.PureComponent<ScreenProps<'HotPlaylist'>, State>
         title={type}
         rightIcon={{
           name: icons.TAG_OUTLINE,
+          accessibilityLabel: '筛选歌单',
           onPress: () => {
             return this.setState({
               mainModalShow: !mainModalShow,
@@ -222,6 +219,7 @@ class HotPlaylist extends React.PureComponent<ScreenProps<'HotPlaylist'>, State>
           />
         ) : (
           <reactNativeLargelist.LargeList
+            contentContainerStyle={{paddingHorizontal: 20, paddingBottom: 16}}
             ref={(t) => {
               this._list = t;
             }}
@@ -233,9 +231,6 @@ class HotPlaylist extends React.PureComponent<ScreenProps<'HotPlaylist'>, State>
             onLoading={this.getMore}
             loadingFooter={ParallaxList}
             renderIndexPath={this._renderIndexPath}
-            heightForIndexPath={function () {
-              return constants.ITEM_HEIGHT;
-            }}
           />
         )}
         <PlaylistFilters

@@ -5,12 +5,15 @@ import Text from '../../rewind-ui/components/Text';
 import 'react';
 import * as ReactNative from 'react-native';
 import TouchableScale from '../../rewind-ui/components/TouchableScale';
+import Artwork from '../../rewind-ui/components/Artwork';
+import MediaRow from '../../rewind-ui/components/MediaRow';
 import * as components from '../../rewind-ui/components/index';
-import * as constants from '../../rewind-ui/theme/constants';
+import {palette} from '../../rewind-ui/theme/constants';
 import icons from '../../rewind-ui/theme/icons';
 import locales from '../../rewind-ui/locales/index';
 import * as utils from '../../rewind-ui/utils/index';
 import * as trackInfo from '../services/trackInfo';
+import {neteaseArtwork} from '../services/netease/artwork';
 import type {responses} from '../services/netease/responses';
 import type * as z from 'zod/mini';
 import type {TrackFields} from '../services/track';
@@ -23,15 +26,17 @@ const GComponent = function (item: TrackFields, t: number) {
     <SongRow
       key={t}
       index={null}
+      img={a.img}
+      showArtwork
       song={a.song}
       singer={utils.timeFormatter.parseTime(item.dt! / 1000)}
       album={a.album}
       alias={a.alias}
       containerStyle={{
-        height: 55,
+        paddingHorizontal: 0,
       }}
       onPress={function () {
-        return playTracks({song: item, tracks: [item], index: t, api: 'netEase', type: 'insert'});
+        return playTracks({song: item, tracks: [item], index: 0, api: 'netEase', type: 'insert'});
       }}
       detail={function () {
         return showTrackDetails({song: item, index: t, api: 'netEase'});
@@ -41,13 +46,16 @@ const GComponent = function (item: TrackFields, t: number) {
 };
 const PComponent = ({item, onAlbum}: {item: NewWork; onAlbum(): void}) => {
   const {blockTitle, songLists} = item;
-  const i = songLists.reduce((acc, songList) => acc + songList.dt!, 0);
-  const subtitle = `${utils.timeFormatter.parseTime(i / 1000)}  |  ${songLists.length} ${locales.SONG_COUNT} `;
+  const duration = songLists.reduce((total, song) => total + (song.dt ?? 0), 0);
+  const subtitle = `${songLists.length} ${locales.SONG_COUNT} · ${utils.timeFormatter.parseTime(duration / 1000)}`;
   return (
-    <YComponent
+    <MediaRow
       title={blockTitle.resourceName}
       subtitle={subtitle}
-      onPage={onAlbum}
+      artwork={trackInfo.extractFullInfo(songLists[0]).img}
+      onMorePress={onAlbum}
+      moreLabel={locales.ALBUM}
+      moreIcon={icons.ALBUM}
       onPress={function () {
         return playTracks({
           song: songLists[0],
@@ -60,60 +68,12 @@ const PComponent = ({item, onAlbum}: {item: NewWork; onAlbum(): void}) => {
     />
   );
 };
-const YComponent = function ({
-  title,
-  subtitle,
-  onPress,
-  onPage,
-}: {
-  title: string;
-  subtitle: string;
-  onPress(): void;
-  onPage(): void;
-}) {
-  return (
-    <ReactNative.TouchableNativeFeedback onPress={onPress}>
-      <ReactNative.View style={E.albumCon}>
-        <ReactNative.View
-          style={{
-            flex: 1,
-          }}
-        >
-          <Text
-            style={{
-              fontSize: 15,
-            }}
-            numberOfLines={1}
-          >
-            {title}
-          </Text>
-          <Text
-            style={{
-              fontSize: 12,
-              opacity: 0.8,
-            }}
-            numberOfLines={1}
-          >
-            {subtitle}
-          </Text>
-        </ReactNative.View>
-        <components.Icon
-          containerStyle={{
-            height: 50,
-            width: 50,
-          }}
-          onPress={onPage}
-          size={20}
-          name={icons.ALBUM}
-          component={TouchableScale}
-        />
-      </ReactNative.View>
-    </ReactNative.TouchableNativeFeedback>
-  );
-};
 const E = ReactNative.StyleSheet.create({
   container: {
-    paddingBottom: 10,
+    padding: 12,
+    marginBottom: 10,
+    borderRadius: 12,
+    backgroundColor: palette.surface,
   },
   avatarCon: {
     flexDirection: 'row',
@@ -124,27 +84,9 @@ const E = ReactNative.StyleSheet.create({
     width: 40,
     borderRadius: 20,
     marginRight: 10,
-    borderWidth: 1,
-    borderColor: constants.COLORS.primary,
   },
-  songsCon: {
-    paddingLeft: 45,
-  },
-  timeline: {
-    width: 2,
-    height: '100%',
-    position: 'absolute',
-    backgroundColor: constants.COLORS.primary,
-    borderRadius: 5,
-    top: 0,
-    left: 20,
-  },
-  albumCon: {
-    height: 50,
-    flexDirection: 'row',
-    alignItems: 'center',
-    padding: 5,
-  },
+  songsCon: {paddingTop: 6},
+  subtitle: {color: palette.secondaryText, fontSize: 13},
 });
 const HComponent = function ({
   item,
@@ -155,53 +97,36 @@ const HComponent = function ({
   onAlbum(): void;
   onArtist(): void;
 }) {
-  let n;
   const {blockType, blockTitle} = item;
+  const releaseType = blockType === 'song' ? locales.ARTIST_SONGS : locales.ARTIST_ALBUM;
   return (
-    <ReactNative.View>
-      <ReactNative.View style={E.timeline} />
-      <ReactNative.View style={E.container}>
-        <ReactNative.View style={E.avatarCon}>
-          <TouchableScale onPress={onArtist}>
-            <ReactNative.Image
-              style={E.avatar}
-              source={{
-                uri: `${blockTitle.imgUrl}?param=100y100`,
-              }}
-            />
-          </TouchableScale>
-          <ReactNative.View>
-            <components.Title
-              style={{
-                fontSize: 15,
-              }}
-            >
-              {blockTitle.artistName}
-            </components.Title>
-            <Text
-              style={{
-                opacity: 0.8,
-                fontSize: 13,
-              }}
-            >
-              {
-                ((n =
-                  blockType === 'song'
-                    ? locales.ARTIST_SONGS?.toLowerCase()
-                    : locales.ARTIST_ALBUM?.toLowerCase()),
-                `${locales.PUBLISHED}${n}`)
-              }
-            </Text>
-          </ReactNative.View>
+    <ReactNative.View style={E.container}>
+      <ReactNative.View style={E.avatarCon}>
+        <TouchableScale
+          onPress={onArtist}
+          accessibilityLabel={blockTitle.artistName}
+          accessibilityRole="button"
+        >
+          <Artwork style={E.avatar} uri={neteaseArtwork(blockTitle.imgUrl, 100)} />
+        </TouchableScale>
+        <ReactNative.View>
+          <components.Title
+            style={{
+              fontSize: 15,
+            }}
+          >
+            {blockTitle.artistName}
+          </components.Title>
+          <Text style={E.subtitle}>{`${locales.PUBLISHED}${releaseType?.toLowerCase()}`}</Text>
         </ReactNative.View>
-        <ReactNative.View style={E.songsCon}>
-          {blockType === 'song'
-            ? item.songLists.map(GComponent)
-            : PComponent({
-                item,
-                onAlbum,
-              })}
-        </ReactNative.View>
+      </ReactNative.View>
+      <ReactNative.View style={E.songsCon}>
+        {blockType === 'song'
+          ? item.songLists.map(GComponent)
+          : PComponent({
+              item,
+              onAlbum,
+            })}
       </ReactNative.View>
     </ReactNative.View>
   );

@@ -1,9 +1,9 @@
 import React from 'react';
 import {StyleSheet, View} from 'react-native';
 import {LargeList} from '../rewind-ui/components/Scrolling';
-import {ListItem, Spinkit, TextButton} from '../rewind-ui/components';
+import {Spinkit, TextButton} from '../rewind-ui/components';
+import MediaRow from '../rewind-ui/components/MediaRow';
 import Text from '../rewind-ui/components/Text';
-import {ITEM_HEIGHT} from '../rewind-ui/theme/constants';
 import {searchEntities} from './services/searchEntities';
 import type {EntityKind, SearchEntity} from './services/searchEntities';
 import type {OnlineProvider} from './services/providers';
@@ -108,7 +108,15 @@ export default class EntitySearchResults extends React.PureComponent<Props, Stat
       api: this.props.api,
       page: searchTypes[this.props.kind],
     });
-    return <ListItem {...description} onPress={() => this.open(item)} />;
+    return (
+      <MediaRow
+        title={[description?.title, description?.trans].filter(Boolean).join(' · ')}
+        subtitle={description?.subtitle ?? undefined}
+        artwork={description?.img}
+        round={this.props.kind === 'singers'}
+        onPress={() => this.open(item)}
+      />
+    );
   };
   renderStatus = () => {
     if (this.state.error)
@@ -129,7 +137,7 @@ export default class EntitySearchResults extends React.PureComponent<Props, Stat
           this.list = list;
         }}
         data={[{items: this.state.data}]}
-        heightForIndexPath={() => ITEM_HEIGHT}
+        contentContainerStyle={styles.list}
         renderIndexPath={this.renderItem}
         renderFooter={this.renderStatus}
         onLoading={this.state.hasMore && !this.state.error ? this.loadMore : undefined}
@@ -137,4 +145,7 @@ export default class EntitySearchResults extends React.PureComponent<Props, Stat
     );
   }
 }
-const styles = StyleSheet.create({status: {padding: 20, alignItems: 'center'}});
+const styles = StyleSheet.create({
+  list: {paddingHorizontal: 20, paddingBottom: 16},
+  status: {paddingVertical: 20, alignItems: 'center'},
+});

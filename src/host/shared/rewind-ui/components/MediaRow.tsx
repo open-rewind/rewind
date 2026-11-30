@@ -13,8 +13,11 @@ interface Props {
   round?: boolean;
   onPress(): void;
   onLongPress?(): void;
+  onArtworkPress?(): void;
+  artworkLabel?: string;
   onMorePress?(): void;
   moreLabel?: string;
+  moreIcon?: string;
   disclosure?: {label: string; expanded: boolean};
 }
 
@@ -25,21 +28,39 @@ export default function MediaRow({
   round,
   onPress,
   onLongPress,
+  onArtworkPress,
+  artworkLabel,
   onMorePress,
   moreLabel,
+  moreIcon = 'dots-vertical',
   disclosure,
 }: Props) {
+  const cover = <Artwork uri={artwork} style={[styles.cover, round && styles.round]} />;
   return (
     <View style={styles.row}>
+      {onArtworkPress && (
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={artworkLabel}
+          onPress={onArtworkPress}
+          style={({pressed}) => [styles.artworkButton, pressed && styles.pressed]}
+        >
+          {cover}
+        </Pressable>
+      )}
       <Pressable
         accessibilityRole="button"
         accessibilityLabel={[title, subtitle, disclosure?.label].filter(Boolean).join('，')}
         accessibilityState={disclosure && {expanded: disclosure.expanded}}
         onPress={onPress}
         onLongPress={onLongPress}
-        style={({pressed}) => [styles.media, pressed && styles.pressed]}
+        style={({pressed}) => [
+          styles.media,
+          onArtworkPress && styles.afterArtwork,
+          pressed && styles.pressed,
+        ]}
       >
-        <Artwork uri={artwork} style={[styles.cover, round && styles.round]} />
+        {!onArtworkPress && cover}
         <View style={styles.meta}>
           <Text style={styles.name} numberOfLines={1}>
             {title}
@@ -71,7 +92,7 @@ export default function MediaRow({
           onPress={onMorePress}
           style={({pressed}) => [styles.more, pressed && styles.pressed]}
         >
-          <Icon name="dots-vertical" size={20} color={palette.secondaryText} />
+          <Icon name={moreIcon} size={20} color={palette.secondaryText} />
         </Pressable>
       )}
     </View>
@@ -90,6 +111,14 @@ const styles = StyleSheet.create({
   },
   cover: {width: 46, height: 46, borderRadius: 7},
   round: {borderRadius: 23},
+  artworkButton: {
+    width: 48,
+    height: 48,
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderRadius: 8,
+  },
+  afterArtwork: {paddingLeft: 10},
   meta: {flex: 1, gap: 3, paddingVertical: 6},
   name: {fontSize: 16, fontWeight: '600', color: palette.text},
   subtitle: {fontSize: 13, color: palette.secondaryText},

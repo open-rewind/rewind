@@ -36,12 +36,13 @@ jest.unstable_mockModule('react-native', () => ({
   SectionList: NativeList,
   ActivityIndicator: Indicator,
 }));
-jest.unstable_mockModule('../rewind-ui/theme/constants', () => ({ITEM_HEIGHT: 70}));
+jest.unstable_mockModule('../rewind-ui/components/MediaRow', () => ({
+  default: ({title}: {title: string}) => React.createElement('Row', {title}),
+}));
 jest.unstable_mockModule('./services/searchEntities', () => ({
   searchEntities: search,
 }));
 jest.unstable_mockModule('../rewind-ui/components', () => ({
-  ListItem: ({title}: {title: string}) => React.createElement('Row', {title}),
   Spinkit: Loading,
   TextButton: Retry,
 }));

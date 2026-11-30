@@ -1,13 +1,15 @@
 import {playTracks} from '../../../src/host/shared/rewind-ui/player/commands';
-import SongRow from '../../../src/host/shared/rewind-ui/features/tracks/SongRow';
+import MediaRow from '../../../src/host/shared/rewind-ui/components/MediaRow';
+import CollectionHeader from '../../../src/host/shared/catalog-ui/CollectionHeader';
+import {neteaseArtwork} from '../../../src/host/shared/catalog-ui/services/netease/artwork';
 import * as React from 'react';
 import * as ReactNative from 'react-native';
 import * as reactNativeSpringScrollview from '../../../src/host/shared/rewind-ui/components/Scrolling';
 import * as components from '../../../src/host/shared/rewind-ui/components/index';
 import ParallaxList from '../../../src/host/shared/rewind-ui/components/ParallaxList';
 import providers from '../../../src/host/shared/catalog-ui/services/providers';
-import * as constants from '../../../src/host/shared/rewind-ui/theme/constants';
 import icons from '../../../src/host/shared/rewind-ui/theme/icons';
+import locales from '../../../src/host/shared/rewind-ui/locales';
 import * as services from '../../../src/host/shared/catalog-ui/services/index';
 import type {ScreenProps} from '../../../src/host/shared/rewind-ui/navigation/types';
 import type {TrackId} from '../../../src/host/shared/catalog-ui/services/track';
@@ -17,7 +19,6 @@ import {toast} from '../../../src/host/shared/rewind-ui/native/toast';
 import {errorMessage} from '../../../src/host/shared/rewind-ui/utils/types';
 type Program = z.output<typeof program>;
 interface State {
-  title?: string;
   loaded: boolean;
   data: Program[];
   page: number;
@@ -34,7 +35,6 @@ class RadioDetail extends React.PureComponent<
   pending = false;
   _scrollView: reactNativeSpringScrollview.SpringScrollView | null = null;
   state: State = {
-    title: '',
     loaded: false,
     data: [],
     page: 0,
@@ -102,11 +102,11 @@ class RadioDetail extends React.PureComponent<
   };
   _renderItem = ({item, index}: {item: Program; index: number}) => {
     return (
-      <SongRow
-        key={index}
-        img={`${item.coverUrl}?param=200y200`}
-        song={item.name}
-        singer={item.description}
+      <MediaRow
+        key={item.id ?? index}
+        artwork={neteaseArtwork(item.coverUrl, 200)}
+        title={item.name ?? ''}
+        subtitle={item.description}
         onPress={() => {
           return this.playRadio(item, index);
         }}
@@ -122,10 +122,6 @@ class RadioDetail extends React.PureComponent<
     if (params) {
       const t = params.item;
       if (t) {
-        this.setState({
-          title: t.name,
-          id: t.id,
-        });
         this.getData(t.id);
       }
     }
@@ -135,11 +131,19 @@ class RadioDetail extends React.PureComponent<
   }
   render() {
     const state = this.state;
-    const {loaded, data, title, asc} = state;
+    const {loaded, data, asc} = state;
+    const radio = this.props.route.params?.item;
     return (
-      <ReactNative.View style={m.container}>
-        <components.Background />
-        {loaded === false ? <components.Spinkit style={m.loading} /> : null}
+      <components.PageContainer
+        title={locales.RADIOS}
+        goBack={this.props.navigation.goBack}
+        onTop={this.onTop}
+        rightIcon={{
+          name: asc ? icons.ARROW_UP : icons.ARROW_DOWN,
+          accessibilityLabel: asc ? '按发布时间从新到旧' : '按发布时间从旧到新',
+          onPress: this.onChangeOrder,
+        }}
+      >
         <reactNativeSpringScrollview.SpringScrollView
           ref={(t) => {
             this._scrollView = t;
@@ -147,45 +151,24 @@ class RadioDetail extends React.PureComponent<
           onLoading={this.getMore}
           loadingFooter={ParallaxList}
         >
-          {data.map((item, a) =>
-            this._renderItem({
-              item,
-              index: a,
-            }),
+          <CollectionHeader
+            artwork={neteaseArtwork(radio?.picUrl, 500)}
+            title={radio?.name}
+            subtitle={radio?.category}
+          />
+          {loaded ? (
+            <ReactNative.View style={m.programs}>
+              {data.map((item, index) => this._renderItem({item, index}))}
+            </ReactNative.View>
+          ) : (
+            <components.Spinkit />
           )}
         </reactNativeSpringScrollview.SpringScrollView>
-        <components.HeaderBar
-          headerStyle={m.header}
-          title={title}
-          goBack={() => {
-            return this.props.navigation.goBack();
-          }}
-          onTop={this.onTop}
-          rightIcon={{
-            name: asc === false ? icons.ARROW_DOWN : icons.ARROW_UP,
-            onPress: this.onChangeOrder,
-          }}
-        />
-      </ReactNative.View>
+      </components.PageContainer>
     );
   }
 }
 const m = ReactNative.StyleSheet.create({
-  container: {
-    flex: 1,
-    paddingTop: 40 + constants.STATUS_BAR_HEIGHT,
-  },
-  header: {
-    position: 'absolute',
-    top: 0,
-    zIndex: 10,
-  },
-  loading: {
-    position: 'absolute',
-    top: 0,
-    bottom: 0,
-    left: 0,
-    right: 0,
-  },
+  programs: {paddingHorizontal: 20, paddingBottom: 16},
 });
 export default RadioDetail;

@@ -9,13 +9,15 @@ jest.unstable_mockModule('../../../src/host/shared/catalog-ui/services/index', (
 }));
 jest.unstable_mockModule('../../../src/host/shared/rewind-ui/components', () => ({
   PageContainer: undefined,
-  ListItem: undefined,
   Spinkit: undefined,
 }));
 jest.unstable_mockModule('../../../src/host/shared/rewind-ui/components/Scrolling', () => ({
   SpringScrollView: undefined,
 }));
-jest.unstable_mockModule('../../../src/host/shared/rewind-ui/features/tracks/SongRow', () => ({
+jest.unstable_mockModule('../../../src/host/shared/rewind-ui/components/MediaRow', () => ({
+  default: undefined,
+}));
+jest.unstable_mockModule('../../../src/host/shared/catalog-ui/CollectionHeader', () => ({
   default: undefined,
 }));
 jest.unstable_mockModule('../../../src/host/shared/rewind-ui/components/ParallaxList', () => ({
