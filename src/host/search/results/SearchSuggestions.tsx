@@ -31,6 +31,7 @@ export interface SuggestionSource {
   load(
     query: string,
     signal: AbortSignal,
+    includeCatalogAlbums?: boolean,
   ): Promise<{
     songs: Suggestion[];
     albums: Suggestion[];
@@ -153,7 +154,7 @@ export default class SearchSuggestions extends React.PureComponent<SuggestionPro
     await Promise.all(
       sources.map(async (source) => {
         try {
-          const result = await source.load(query, controller.signal);
+          const result = await source.load(query, controller.signal, this.props.inline);
           if (request !== this.requestId) return;
           loaded.set(source, result);
           const suggestions = (key: 'songs' | 'artists' | 'albums') =>

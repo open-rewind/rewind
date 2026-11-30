@@ -10,13 +10,29 @@ export function catalogSuggestions(source: MusicSource): SuggestionSource | unde
   if (!catalog) return undefined;
   return {
     details: true,
-    async load(query, signal) {
+    async load(query, signal, includeCatalogAlbums) {
       if (catalog.kind === 'netease') {
-        const response = await catalog.api.withSignal(signal).search_suggest(query);
-        if (response.code !== 200)
-          throw new Error(`${source.name} · ${response.message || response.code}`);
-        if (!response.result) throw new Error(`${source.name}搜索建议缺少结果`);
-        const {songs = [], artists = [], albums = []} = response.result;
+        const client = catalog.api.withSignal(signal);
+        const [suggestionResponse, albumResponse] = await Promise.allSettled([
+          client.search_suggest(query),
+          includeCatalogAlbums ? client.search({keywords: query, type: 10, limit: 2}) : undefined,
+        ]);
+        signal.throwIfAborted();
+        const suggested =
+          suggestionResponse.status === 'fulfilled' ? suggestionResponse.value : undefined;
+        const catalogAlbums =
+          albumResponse.status === 'fulfilled' && albumResponse.value?.code === 200
+            ? albumResponse.value.result?.albums
+            : undefined;
+        const result = suggested?.code === 200 ? suggested.result : undefined;
+        if (!result && !catalogAlbums) {
+          if (suggestionResponse.status === 'rejected') throw suggestionResponse.reason;
+          throw new Error(
+            suggested?.message || `${source.name}搜索建议缺少结果（${suggested?.code}）`,
+          );
+        }
+        const {songs = [], artists = []} = result ?? {};
+        const albums = catalogAlbums ?? result?.albums ?? [];
         return {
           songs: songs.map((song) => {
             const album = typeof song.album === 'object' ? song.album : undefined;
