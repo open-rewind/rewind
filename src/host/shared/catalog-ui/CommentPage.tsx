@@ -1,4 +1,6 @@
 import SongRow from '../rewind-ui/features/tracks/SongRow';
+import Text from '../rewind-ui/components/Text';
+import {palette} from '../rewind-ui/theme/constants';
 import type {ScreenProps} from '../rewind-ui/navigation/types';
 import type {Provider} from './services/providers';
 import type {TrackFields, TrackId} from './services/track';
@@ -30,6 +32,7 @@ interface State {
   total: number;
   offset: number;
   text: string;
+  posting: boolean;
   showWordscloud: boolean;
   wordscloud: string[];
   loadWordsCloudDone: boolean;
@@ -47,6 +50,8 @@ class CommentPage extends React.PureComponent<
   _scrollView: reactNativeSpringScrollview.SpringScrollView | null = null;
   keywordRequest = 0;
   keywordsPending = false;
+  posting = false;
+  mounted = false;
   init = () => {
     const params = this.props.route.params;
     if (params) {
@@ -167,40 +172,46 @@ class CommentPage extends React.PureComponent<
     }
   };
   renderTextInput = () => {
-    const text = this.state.text;
+    const {text, posting} = this.state;
+    const disabled = posting || !text.trim();
     return (
-      <ReactNative.View
-        style={{
-          flex: 1,
-          width: '100%',
-          flexDirection: 'row',
-          alignItems: 'center',
-          paddingLeft: 10,
-        }}
-      >
+      <ReactNative.View style={E.composer}>
         <components.Input
           maxLength={140}
-          style={{
-            width: '80%',
-            fontSize: 15,
-            paddingHorizontal: 10,
-          }}
+          accessibilityLabel="写评论"
+          style={E.input}
           placeholder={locales.COMMENT}
           onChangeText={this.textInputChange}
           onSubmitEditing={this.addComment}
-          defaultValue={text}
+          value={text}
+          returnKeyType="send"
         />
-        {this.state.api === providers.netEase && (
-          <components.Icon
-            name={icons.WEB}
-            onPress={this.toWebView}
-            size={20}
-            style={{
-              marginRight: 12,
-            }}
-          />
-        )}
-        <components.Icon name={icons.COMMENT_PLUS_OUTLINE} onPress={this.addComment} size={20} />
+        <ReactNative.Pressable
+          accessibilityRole="button"
+          accessibilityLabel="发送评论"
+          accessibilityState={{disabled, busy: posting}}
+          disabled={disabled}
+          onPress={this.addComment}
+          style={E.action}
+        >
+          {posting ? (
+            <ReactNative.ActivityIndicator color={palette.accent} />
+          ) : (
+            <components.Icon
+              name={icons.COMMENT_PLUS_OUTLINE}
+              size={22}
+              color={disabled ? palette.secondaryText : palette.accent}
+            />
+          )}
+        </ReactNative.Pressable>
+        <ReactNative.Pressable
+          accessibilityRole="button"
+          accessibilityLabel="打开网易云网页"
+          onPress={this.toWebView}
+          style={E.action}
+        >
+          <components.Icon name={icons.WEB} size={20} color={palette.secondaryText} />
+        </ReactNative.Pressable>
       </ReactNative.View>
     );
   };
@@ -216,9 +227,6 @@ class CommentPage extends React.PureComponent<
   renderHeader = () => {
     const state = this.state;
     const {hotComments, total, song, api} = state;
-    if (total === 0) {
-      return null;
-    }
     return (
       <ReactNative.View
         style={{
@@ -227,21 +235,20 @@ class CommentPage extends React.PureComponent<
       >
         {song && (
           <SongRow
+            disabled
+            showArtwork
             song={song.song}
             album={song.album === '空' ? '' : song.album}
             singer={song.singer}
             img={song.img}
-            containerStyle={{
-              height: 70,
-            }}
           />
         )}
         {api === providers.netEase && this.renderTextInput()}
         {hotComments.length > 0 && (
-          <components.Title style={E.section}>
+          <Text accessibilityRole="header" style={E.section}>
             {'热门评论 '}
             {hotComments.length}
-          </components.Title>
+          </Text>
         )}
         {hotComments.map((e, key) => {
           const a = formatItem.getFormattedItem(e, api);
@@ -258,17 +265,13 @@ class CommentPage extends React.PureComponent<
             />
           );
         })}
-        <components.Title
-          style={[
-            E.section,
-            {
-              marginTop: 20,
-            },
-          ]}
-        >
-          {'所有评论 '}
-          {total}
-        </components.Title>
+        {total > 0 ? (
+          <Text accessibilityRole="header" style={E.section}>
+            所有评论 {total}
+          </Text>
+        ) : (
+          <Text style={E.empty}>暂无评论</Text>
+        )}
       </ReactNative.View>
     );
   };
@@ -277,26 +280,18 @@ class CommentPage extends React.PureComponent<
       text,
     });
   };
-  addComment = () => {
-    const state = this.state;
-    const {text, api, id} = state;
-    if (text && id) {
-      ReactNative.Keyboard.dismiss();
-      switch (api) {
-        case providers.netEase:
-          this.addNetease(text, id);
+  addComment = async () => {
+    const {text, api, id} = this.state;
+    if (this.posting || api !== providers.netEase || id == null || !text.trim()) return;
+    this.posting = true;
+    this.setState({posting: true});
+    ReactNative.Keyboard.dismiss();
+    try {
+      const response = await services.Netease.comment_add({id, text: text.trim()});
+      if (!this.mounted) return;
+      if (response.code !== 200 || !response.comment) {
+        throw new Error(response.message || locales.NETEASE_NOT_LOGIN);
       }
-      this.setState({
-        text: '',
-      });
-    }
-  };
-  addNetease = async (text: string, id: TrackId) => {
-    const response = await services.Netease.comment_add({
-      id,
-      text,
-    });
-    if (response?.code === 200 && response.comment) {
       const comment = {
         ...response.comment,
         beReplied: [],
@@ -305,13 +300,18 @@ class CommentPage extends React.PureComponent<
       };
       this.setState((previous) => ({
         hotComments: [],
+        total: previous.total + 1,
+        text: previous.text === text ? '' : previous.text,
         data: [comment, ...previous.data],
       }));
       this._scrollView?.scrollTo({
         y: 0,
       });
-    } else {
-      toast(response?.message || locales.NETEASE_NOT_LOGIN);
+    } catch (error) {
+      if (this.mounted) toast(errorMessage(error));
+    } finally {
+      this.posting = false;
+      if (this.mounted) this.setState({posting: false});
     }
   };
   onWordsCloud = () => {
@@ -424,6 +424,7 @@ class CommentPage extends React.PureComponent<
     total: 0,
     offset: 0,
     text: '',
+    posting: false,
     showWordscloud: false,
     wordscloud: [],
     loadWordsCloudDone: false,
@@ -431,9 +432,11 @@ class CommentPage extends React.PureComponent<
     isRadio: false,
   };
   componentDidMount() {
+    this.mounted = true;
     this.init();
   }
   componentWillUnmount() {
+    this.mounted = false;
     this.keywordRequest++;
   }
   render() {
@@ -442,6 +445,7 @@ class CommentPage extends React.PureComponent<
       state;
     return (
       <components.PageContainer
+        largeTitle
         title={loaded ? `${locales.COMMENT} · ${total}` : locales.COMMENT}
         bold
         goBack={this.props.navigation.goBack}
@@ -463,6 +467,8 @@ class CommentPage extends React.PureComponent<
           <components.Spinkit />
         ) : (
           <reactNativeSpringScrollview.SpringScrollView
+            keyboardShouldPersistTaps="handled"
+            contentContainerStyle={{paddingBottom: 16}}
             ref={(t) => {
               this._scrollView = t;
             }}
@@ -493,7 +499,23 @@ class CommentPage extends React.PureComponent<
 }
 const E = ReactNative.StyleSheet.create({
   section: {
-    paddingLeft: 20,
+    paddingHorizontal: 20,
+    paddingTop: 16,
+    paddingBottom: 8,
+    fontSize: 19,
+    fontWeight: '700',
+    color: palette.text,
   },
+  composer: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    marginHorizontal: 20,
+    marginVertical: 8,
+    borderRadius: 12,
+    backgroundColor: palette.surface,
+  },
+  input: {flex: 1, minHeight: 48, fontSize: 15, paddingHorizontal: 12},
+  action: {width: 48, height: 48, alignItems: 'center', justifyContent: 'center'},
+  empty: {marginHorizontal: 20, marginVertical: 18, color: palette.secondaryText},
 });
 export default CommentPage;

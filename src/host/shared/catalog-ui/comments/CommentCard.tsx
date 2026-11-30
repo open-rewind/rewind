@@ -19,6 +19,8 @@ class CommentCard extends React.PureComponent<
           }}
         >
           <ReactNative.TouchableOpacity
+            accessibilityRole="button"
+            accessibilityLabel={`${userName}的资料`}
             onPress={function () {
               return onUserInfo(item);
             }}
@@ -49,6 +51,8 @@ class CommentCard extends React.PureComponent<
                 <ReactNative.View style={c.replied} key={key}>
                   <ReactNative.View style={c.repliedUser}>
                     <ReactNative.TouchableOpacity
+                      accessibilityRole="button"
+                      accessibilityLabel={`${e.user.nickname}的资料`}
                       onPress={function () {
                         return onUserInfo(e);
                       }}
@@ -76,12 +80,15 @@ class CommentCard extends React.PureComponent<
 export default CommentCard;
 const c = ReactNative.StyleSheet.create({
   comment: {
-    paddingHorizontal: 20,
-    marginTop: 15,
+    marginHorizontal: 20,
+    paddingVertical: 12,
+    borderBottomWidth: ReactNative.StyleSheet.hairlineWidth,
+    borderBottomColor: palette.border,
   },
   content: {
     flex: 1,
-    paddingLeft: 45,
+    paddingLeft: 42,
+    paddingTop: 4,
   },
   nickItem: {
     marginLeft: 10,
@@ -94,13 +101,13 @@ const c = ReactNative.StyleSheet.create({
   },
   subtitle: {
     color: palette.text,
-    fontSize: 14,
-    lineHeight: 20,
+    fontSize: 15,
+    lineHeight: 22,
   },
   userAvatar: {
-    height: 35,
-    width: 35,
-    borderRadius: 17.5,
+    height: 32,
+    width: 32,
+    borderRadius: 16,
   },
   repliedUser: {
     flexDirection: 'row',
@@ -114,13 +121,12 @@ const c = ReactNative.StyleSheet.create({
     marginRight: 10,
   },
   timestamp: {
-    marginBottom: 5,
     fontSize: 12,
     color: palette.secondaryText,
   },
   nickname: {
     color: palette.text,
-    fontWeight: 'bold',
+    fontWeight: '600',
     fontSize: 15,
   },
 });

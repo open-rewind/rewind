@@ -1,6 +1,5 @@
 import {playTracks} from '../../../src/host/shared/rewind-ui/player/commands';
 import * as React from 'react';
-import * as ReactNative from 'react-native';
 import * as reactNativeSpringScrollview from '../../../src/host/shared/rewind-ui/components/Scrolling';
 import * as components from '../../../src/host/shared/rewind-ui/components/index';
 import providers from '../../../src/host/shared/catalog-ui/services/providers';
@@ -8,7 +7,7 @@ import icons from '../../../src/host/shared/rewind-ui/theme/icons';
 import * as services from '../../../src/host/shared/catalog-ui/services/index';
 import * as utils from '../../../src/host/shared/rewind-ui/utils/index';
 import queue from '../../../src/host/shared/rewind-ui/player/videoActions';
-import styles from './messages/styles';
+import MessageBubble from './messages/styles';
 import type {ScreenProps} from '../../../src/host/shared/rewind-ui/navigation/types';
 import type {TrackFields, TrackId} from '../../../src/host/shared/catalog-ui/services/track';
 import type {SearchEntity} from '../../../src/host/shared/catalog-ui/services/searchEntities';
@@ -46,8 +45,6 @@ class MsgHistory extends React.Component<
   formatRow = function (e: Message) {
     const t = messagePayload.parse(JSON.parse(e.msg));
     return {
-      img: `${e.fromUser.avatarUrl}?param=200y200`,
-      title: e.fromUser.nickname,
       subtitle: t.msg,
       data: t,
       time: utils.timeFormatter.localeString(e.time),
@@ -61,11 +58,10 @@ class MsgHistory extends React.Component<
   };
   _renderItem = ({item, index}: {item: Message; index: number}) => {
     const n = this.formatRow(item);
-    return React.createElement(styles, {
+    return React.createElement(MessageBubble, {
       key: index,
-      user: this.state.title,
-      fromUser: item.fromUser.nickname,
-      img: n.img,
+      outgoing:
+        String(item.fromUser.userId) !== String(this.props.route.params?.item.fromUser.userId),
       msg: n.subtitle !== '' ? n.subtitle : null,
       data: n.data,
       time: n.time,
@@ -104,6 +100,7 @@ class MsgHistory extends React.Component<
     const data = this.state.data;
     return (
       <components.PageContainer
+        largeTitle
         goBack={this.onClosed}
         title={this.state.title}
         onTop={this.onTop}
@@ -111,28 +108,14 @@ class MsgHistory extends React.Component<
           name: icons.WINDOW_CLOSE,
         }}
       >
-        {this.state.loaded === false ? (
-          <components.Spinkit
-            style={{
-              position: 'absolute',
-              top: 0,
-              bottom: 0,
-              left: 0,
-              right: 0,
-            }}
-          />
-        ) : null}
+        {!this.state.loaded && <components.Spinkit />}
         <reactNativeSpringScrollview.SpringScrollView
+          contentContainerStyle={{paddingHorizontal: 20, paddingBottom: 16, gap: 12}}
           ref={(t) => {
             this._scrollView = t;
           }}
           showsVerticalScrollIndicator={false}
         >
-          <ReactNative.View
-            style={{
-              height: 12,
-            }}
-          />
           {data.map((t, index) =>
             this._renderItem({
               item: t,

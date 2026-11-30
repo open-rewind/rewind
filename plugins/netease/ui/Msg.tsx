@@ -2,6 +2,8 @@ import {toast} from '../../../src/host/shared/rewind-ui/native/toast';
 import * as React from 'react';
 import * as reactNativeSpringScrollview from '../../../src/host/shared/rewind-ui/components/Scrolling';
 import * as components from '../../../src/host/shared/rewind-ui/components/index';
+import MediaRow from '../../../src/host/shared/rewind-ui/components/MediaRow';
+import {neteaseArtwork} from '../../../src/host/shared/catalog-ui/services/netease/artwork';
 import locales from '../../../src/host/shared/rewind-ui/locales/index';
 import * as services from '../../../src/host/shared/catalog-ui/services/index';
 import '../../../src/host/shared/rewind-ui/utils/index';
@@ -52,7 +54,7 @@ class Msg extends React.PureComponent<ScreenProps<'Msg'>, State> {
   formatRow = function (e: Message) {
     const msg = messagePayload.parse(JSON.parse(e.lastMsg)).msg;
     return {
-      img: `${e.fromUser.avatarUrl}?param=200y200`,
+      img: neteaseArtwork(e.fromUser.avatarUrl, 200),
       title: e.fromUser.nickname,
       subtitle: msg,
     };
@@ -68,15 +70,17 @@ class Msg extends React.PureComponent<ScreenProps<'Msg'>, State> {
   renderItem = ({item, index}: {item: Message; index: number}) => {
     const a = this.formatRow(item);
     return (
-      <components.ListItem
+      <MediaRow
         key={index}
-        img={a.img}
-        title={a.title}
-        subtitle={a.subtitle !== '' ? a.subtitle : null}
+        artwork={a.img}
+        round
+        title={a.title ?? ''}
+        subtitle={a.subtitle}
         onPress={() => {
           return this.onMsg(item);
         }}
-        onPressImg={() => {
+        artworkLabel={`${a.title ?? ''}的资料`}
+        onArtworkPress={() => {
           return this.onUserInfo(item);
         }}
       />
@@ -94,6 +98,7 @@ class Msg extends React.PureComponent<ScreenProps<'Msg'>, State> {
     const data = this.state.data;
     return (
       <components.PageContainer
+        largeTitle
         title={locales.INBOX}
         goBack={() => {
           return this.props.navigation.goBack();
@@ -104,6 +109,7 @@ class Msg extends React.PureComponent<ScreenProps<'Msg'>, State> {
           <components.Spinkit />
         ) : (
           <reactNativeSpringScrollview.SpringScrollView
+            contentContainerStyle={{paddingHorizontal: 20, paddingBottom: 16}}
             ref={(t) => {
               this._scrollView = t;
             }}

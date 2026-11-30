@@ -1,141 +1,89 @@
+import {StyleSheet, View} from 'react-native';
 import Text from '../../../../src/host/shared/rewind-ui/components/Text';
-import 'react';
-import * as ReactNative from 'react-native';
-import * as components from '../../../../src/host/shared/rewind-ui/components/index';
-import * as utils from '../../../../src/host/shared/rewind-ui/utils/index';
+import MediaRow from '../../../../src/host/shared/rewind-ui/components/MediaRow';
+import {palette} from '../../../../src/host/shared/rewind-ui/theme/constants';
+import {neteaseArtwork} from '../../../../src/host/shared/catalog-ui/services/netease/artwork';
+import {extractFullInfo} from '../../../../src/host/shared/catalog-ui/services/trackInfo';
+import {parseArtist} from '../../../../src/host/shared/rewind-ui/utils';
 import type {MessagePayload} from './payload';
-const d = ReactNative.StyleSheet.create({
-  msgItemCon: {
-    minHeight: 100,
-    flex: 1,
-    flexDirection: 'row',
-    alignItems: 'center',
-    padding: 5,
-  },
-  text: {
-    color: '#fff',
-    opacity: 0.8,
-    fontSize: 14,
-  },
-  content: {
-    padding: 10,
-    flex: 1,
-  },
-  msg: {
-    marginBottom: 5,
-  },
-  albumItem: {
-    height: 70,
-    padding: 5,
-    marginTop: 5,
-    marginBottom: 5,
-    borderRadius: 5,
-    borderWidth: ReactNative.StyleSheet.hairlineWidth,
-    borderColor: '#eee',
-  },
-  mvItem: {
-    height: 130,
-    padding: 5,
-    marginTop: 5,
-    marginBottom: 5,
-    borderRadius: 5,
-    borderWidth: ReactNative.StyleSheet.hairlineWidth,
-    borderColor: '#eee',
-  },
-});
-const GComponent = function ({
+
+export default function MessageBubble({
   msg,
   data,
   time,
+  outgoing,
   onAlbum,
   onMV,
   onSong,
-  user,
-  fromUser,
 }: {
   msg?: string | null;
   data: MessagePayload;
   time: string;
+  outgoing: boolean;
   onAlbum(): void;
   onMV(): void;
   onSong(): void;
-  user?: string;
-  fromUser?: string;
-  img?: string;
 }) {
+  const album = data.type === 2 ? data.album : undefined;
+  const video = data.type === 7 ? data.mv : undefined;
+  const song = data.type === 1 && data.song ? extractFullInfo(data.song) : undefined;
   return (
-    <ReactNative.View
+    <View
       style={[
-        d.msgItemCon,
-        user !== fromUser && {
-          alignSelf: 'flex-end',
-        },
+        styles.group,
+        outgoing && styles.outgoing,
+        !!(album || video || song) && styles.withAttachment,
       ]}
     >
-      <ReactNative.View
-        style={[
-          d.content,
-          user !== fromUser && {
-            minWidth: 100,
-          },
-        ]}
-      >
-        <Text
-          style={[
-            d.text,
-            d.msg,
-            user !== fromUser && {
-              alignSelf: 'flex-end',
-            },
-          ]}
-        >
-          {msg}
-        </Text>
-        {data.type === 2 && data.album ? (
-          <components.SettingItem
-            coverImg={`${data.album.picUrl}?param=200y200`}
-            title={data.album.name}
-            subtitle={utils.parseArtist(data.album.artists)}
-            containerStyle={d.albumItem}
+      <View style={[styles.bubble, outgoing && styles.outgoingBubble]}>
+        {!!msg && (
+          <Text selectable style={styles.message}>
+            {msg}
+          </Text>
+        )}
+        {album && (
+          <MediaRow
+            title={album.name ?? ''}
+            subtitle={parseArtist(album.artists) ?? undefined}
+            artwork={neteaseArtwork(album.picUrl, 200)}
             onPress={onAlbum}
           />
-        ) : null}
-        {data.type === 7 && data.mv ? (
-          <components.SettingItem
-            coverImg={`${data.mv.imgurl}?param=200y200`}
-            coverImgStyle={{
-              height: '90%',
-              width: '50%',
-            }}
-            title={data.mv.name}
-            subtitle={data.mv.artistName}
-            containerStyle={d.mvItem}
+        )}
+        {video && (
+          <MediaRow
+            title={video.name ?? ''}
+            subtitle={video.artistName}
+            artwork={neteaseArtwork(video.imgurl, 200)}
             onPress={onMV}
           />
-        ) : null}
-        {data.type === 1 && data.song ? (
-          <components.SettingItem
-            coverImg={`${typeof data.song.album === 'object' ? data.song.album?.picUrl : undefined}?param=200y200`}
-            title={data.song.name}
-            subtitle={typeof data.song.album === 'object' ? data.song.album?.name : undefined}
-            containerStyle={d.albumItem}
+        )}
+        {song && (
+          <MediaRow
+            title={song.song ?? ''}
+            subtitle={song.album || undefined}
+            artwork={song.img}
             onPress={onSong}
           />
-        ) : null}
-        <Text
-          style={[
-            d.text,
-            {
-              fontSize: 12,
-              color: '#eee',
-              alignSelf: 'flex-end',
-            },
-          ]}
-        >
-          {time}
-        </Text>
-      </ReactNative.View>
-    </ReactNative.View>
+        )}
+      </View>
+      <Text style={styles.time}>{time}</Text>
+    </View>
   );
-};
-export default GComponent;
+}
+
+const styles = StyleSheet.create({
+  group: {alignSelf: 'flex-start', maxWidth: '90%', gap: 4, alignItems: 'flex-start'},
+  outgoing: {alignSelf: 'flex-end', alignItems: 'flex-end'},
+  withAttachment: {width: '90%'},
+  bubble: {
+    alignSelf: 'stretch',
+    paddingHorizontal: 12,
+    paddingVertical: 8,
+    borderRadius: 14,
+    backgroundColor: palette.surface,
+    gap: 4,
+  },
+  outgoingBubble: {backgroundColor: palette.elevated},
+  message: {color: palette.text, fontSize: 15, lineHeight: 22},
+  time: {color: palette.secondaryText, fontSize: 12, marginHorizontal: 4},
+});
