@@ -65,6 +65,14 @@ export default class Player extends PlayerController {
     });
   onChangePlaylist = () => choosePlaylist();
   onNowPlaying = () => this.props.setDisplayNowPlaying(true);
+  openPlayer = () => {
+    if (this.state.commentPageKey) {
+      this.stopWatchingComment?.();
+      this.stopWatchingComment = undefined;
+      this.setState({commentPageKey: undefined});
+    }
+    this.presentation.open();
+  };
   onTimer = () => stopTimer.open();
   onCheck = () => {
     const track = this.services.playback.snapshot().entry?.track;
@@ -99,7 +107,7 @@ export default class Player extends PlayerController {
   }
   actions = {
     changeSong: this.changeSong,
-    open: this.presentation.open,
+    open: this.openPlayer,
     close: this.presentation.close,
     detail: this.onDetail,
     togglePlay: this.togglePlay,
@@ -148,8 +156,8 @@ export default class Player extends PlayerController {
       <>
         {showMiniPlayer && (
           <View
-            pointerEvents={expanded ? 'none' : 'auto'}
-            importantForAccessibility={expanded ? 'no-hide-descendants' : 'auto'}
+            pointerEvents={fullscreen ? 'none' : 'auto'}
+            importantForAccessibility={fullscreen ? 'no-hide-descendants' : 'auto'}
             style={[styles.miniPlayer, {marginBottom: 4 + bottomPaddingValue}]}
           >
             <Background blur={settings.bottomBlur} bgStyle={styles.miniBackground} />
@@ -199,8 +207,8 @@ export default class Player extends PlayerController {
 const styles = StyleSheet.create({
   miniPlayer: {
     height: 60,
-    borderRadius: 10,
-    marginHorizontal: 8,
+    borderRadius: 16,
+    marginHorizontal: 12,
     marginTop: 4,
     overflow: 'hidden',
     backgroundColor: palette.surface,

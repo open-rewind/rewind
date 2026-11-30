@@ -5,19 +5,15 @@ import {StyleSheet, View} from 'react-native';
 import Text from '../../shared/rewind-ui/components/Text';
 import {palette} from '../../shared/rewind-ui/theme/constants';
 import timeFormatter from '../../shared/rewind-ui/utils/timeFormatter';
-import type {PlayMode, PlayerState, PlayState} from '../../shared/rewind-ui/player/types';
-import AnimatedPlayButton from './AnimatedPlayButton';
+import type {PlayerState, PlayState} from '../../shared/rewind-ui/player/types';
 import ControlIcon from './ControlIcon';
 import PlayButton from './PlayButton';
 import SeekBar, {type SeekBarProps} from './SeekBar';
 import buttons from './buttons';
 
 interface Props extends Omit<SeekBarProps, 'loaded'> {
-  playMode: PlayMode;
-  onChangePlayStatus(): void;
   changeSong(direction: 'pre' | 'next'): void;
   togglePlay(): void;
-  onNowPlaying(): void;
   playState: PlayState;
   loadState: PlayerState['loadState'];
 }
@@ -25,11 +21,8 @@ interface Props extends Omit<SeekBarProps, 'loaded'> {
 export default function PlaybackControls({
   duration,
   currentTime,
-  playMode,
-  onChangePlayStatus,
   changeSong,
   togglePlay,
-  onNowPlaying,
   playState,
   loadState,
   ...seek
@@ -47,12 +40,6 @@ export default function PlaybackControls({
         <Text style={styles.time}>{timeFormatter.parseTime(duration)}</Text>
       </View>
       <View style={styles.controls}>
-        <AnimatedPlayButton
-          playMode={playMode}
-          onPress={onChangePlayStatus}
-          color={palette.secondaryText}
-          size={22}
-        />
         <ControlIcon
           accessibilityLabel="上一首"
           name={buttons.PREV.name}
@@ -76,13 +63,6 @@ export default function PlaybackControls({
           color={palette.text}
           size={28}
         />
-        <ControlIcon
-          accessibilityLabel="播放队列"
-          onPress={onNowPlaying}
-          name={buttons.LIST.name}
-          color={palette.secondaryText}
-          size={22}
-        />
       </View>
     </>
   );
@@ -91,6 +71,6 @@ export default function PlaybackControls({
 const styles = StyleSheet.create({
   times: {flexDirection: 'row', justifyContent: 'space-between', marginTop: -7, marginBottom: 8},
   time: {fontSize: 12, color: palette.secondaryText, fontVariant: ['tabular-nums']},
-  controls: {flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between'},
+  controls: {flexDirection: 'row', alignItems: 'center', justifyContent: 'space-evenly'},
   play: {width: 64, height: 64, borderRadius: 32, backgroundColor: palette.accent},
 });

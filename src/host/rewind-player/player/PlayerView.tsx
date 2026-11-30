@@ -23,6 +23,7 @@ import parseArtist from '../../shared/rewind-ui/utils/parseArtist';
 import timeFormatter from '../../shared/rewind-ui/utils/timeFormatter';
 import type {PlayerProps, PlayerState, QueueSnapshot} from '../../shared/rewind-ui/player/types';
 import buttons from './buttons';
+import AnimatedPlayButton from './AnimatedPlayButton';
 import ControlIcon from './ControlIcon';
 import LyricsView from './LyricsView';
 import MiniPlayer from './MiniPlayer';
@@ -318,12 +319,9 @@ export default function PlayerView({
           >
             <PlaybackControls
               {...seekProps}
-              playMode={playMode}
               playState={playState}
-              onChangePlayStatus={actions.changePlayMode}
               changeSong={actions.changeSong}
               togglePlay={actions.togglePlay}
-              onNowPlaying={actions.showQueue}
               loadState={loadState}
             />
           </Animated.View>
@@ -355,16 +353,18 @@ export default function PlayerView({
                 onPress={actions.togglePlay}
                 size={28}
               />
-              <ControlIcon
-                name={buttons.LIST.name}
-                accessibilityLabel="播放队列"
-                onPress={actions.showQueue}
-                size={22}
-              />
             </View>
           </Animated.View>
         </Animated.View>
         <View style={styles.secondaryActions}>
+          {showTool && (
+            <AnimatedPlayButton
+              playMode={playMode}
+              onPress={actions.changePlayMode}
+              color={palette.accent}
+              size={22}
+            />
+          )}
           <Pressable
             accessibilityRole="button"
             accessibilityState={{selected: showLyric}}
@@ -384,6 +384,13 @@ export default function PlayerView({
               <Text style={styles.actionText}>评论</Text>
             </Pressable>
           )}
+          <ControlIcon
+            name={buttons.LIST.name}
+            accessibilityLabel="播放队列"
+            onPress={actions.showQueue}
+            color={palette.accent}
+            size={22}
+          />
           {!settings.hideBottomTip && (
             <Text style={styles.position}>
               {queue.playingIndex + 1} / {queue.tracks.length}
@@ -424,7 +431,13 @@ const styles = StyleSheet.create({
   controlsLayer: {position: 'absolute', top: 0, left: 0, right: 0},
   controlsInFlow: {position: 'relative'},
   compactControls: {flexDirection: 'row', justifyContent: 'center', gap: 20},
-  secondaryActions: {flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 12},
+  secondaryActions: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 4,
+  },
   secondaryButton: {
     minHeight: 48,
     flexDirection: 'row',

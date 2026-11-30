@@ -1,7 +1,7 @@
 // Copyright 2026 Sanjeever
 // SPDX-License-Identifier: GPL-3.0-only
 import React from 'react';
-import {StyleSheet, View} from 'react-native';
+import {Pressable, StyleSheet, View} from 'react-native';
 import type {
   PagerViewOnPageSelectedEvent,
   PageScrollStateChangedNativeEventData,
@@ -32,7 +32,7 @@ export default class MiniPlayerContent extends React.PureComponent<Props> {
   private pager: React.ComponentRef<typeof Pager> | null = null;
   private scrollState: PageScrollStateChangedNativeEventData['pageScrollState'] = 'idle';
 
-  private onTouchEnd = () => {
+  private open = () => {
     if (this.scrollState === 'idle') this.props.playerOpen();
   };
   private onPageScrollStateChanged = (
@@ -59,8 +59,8 @@ export default class MiniPlayerContent extends React.PureComponent<Props> {
     const track = unknown && position === 2 ? null : extractFullInfo(data[trackIndex]);
     const secondary =
       (position === 1 && (playbackError || currentMiniLyric)) || parseArtist(track?.singer);
-    return (
-      <View key={position} style={styles.track}>
+    const content = (
+      <>
         <Artwork uri={track?.img} style={styles.cover} />
         <TrackTitle
           viewStyle={styles.details}
@@ -71,21 +71,32 @@ export default class MiniPlayerContent extends React.PureComponent<Props> {
           numberOfLines={1}
           alias={track?.alias}
         />
+      </>
+    );
+    return (
+      <View key={position} style={styles.page} collapsable={false}>
+        {position === 1 ? (
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={['展开播放器', track?.song, playbackError]
+              .filter(Boolean)
+              .join('，')}
+            onPress={this.open}
+            style={({pressed}) => [styles.track, pressed && styles.pressed]}
+          >
+            {content}
+          </Pressable>
+        ) : (
+          <View style={styles.track} importantForAccessibility="no-hide-descendants">
+            {content}
+          </View>
+        )}
       </View>
     );
   };
   render() {
-    const title = extractFullInfo(this.props.data[this.props.index]).song;
-    const name = ['展开播放器', title, this.props.playbackError].filter(Boolean).join('，');
     return (
       <Pager
-        accessible
-        accessibilityRole="button"
-        accessibilityLabel={name}
-        accessibilityActions={[{name: 'activate'}]}
-        onAccessibilityAction={({nativeEvent}) => {
-          if (nativeEvent.actionName === 'activate') this.props.playerOpen();
-        }}
         ref={(pager) => {
           this.pager = pager;
         }}
@@ -93,7 +104,6 @@ export default class MiniPlayerContent extends React.PureComponent<Props> {
         initialPage={1}
         style={styles.pager}
         onPageScrollStateChanged={this.onPageScrollStateChanged}
-        onTouchEnd={this.onTouchEnd}
       >
         {[0, 1, 2].map(this.renderTrack)}
       </Pager>
@@ -102,7 +112,9 @@ export default class MiniPlayerContent extends React.PureComponent<Props> {
 }
 const styles = StyleSheet.create({
   pager: {flex: 1, height: '100%'},
-  track: {height: '100%', flexDirection: 'row', alignItems: 'center', paddingLeft: 10, gap: 12},
+  page: {height: '100%'},
+  track: {flex: 1, flexDirection: 'row', alignItems: 'center', paddingLeft: 10, gap: 10},
+  pressed: {opacity: 0.75},
   cover: {width: 42, height: 42, borderRadius: 7},
   details: {flex: 1},
   title: {fontSize: 15, fontWeight: '700', color: palette.text},

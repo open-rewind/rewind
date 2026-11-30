@@ -130,10 +130,10 @@ class MiniPlayer extends React.PureComponent<Props> {
           />
         </ReactNative.View>
         <ControlIcon
-          accessibilityLabel="播放队列"
-          name={buttons.LIST.name}
-          size={22}
-          onPress={onNowPlaying}
+          accessibilityLabel="下一首"
+          name={buttons.NEXT.name}
+          size={24}
+          onPress={() => changeSong('next')}
         />
         <ReactNative.View
           pointerEvents="none"
