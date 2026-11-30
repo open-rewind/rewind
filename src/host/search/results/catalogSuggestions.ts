@@ -20,16 +20,23 @@ export function catalogSuggestions(source: MusicSource): SuggestionSource | unde
         return {
           songs: songs.map((song) => {
             const album = typeof song.album === 'object' ? song.album : undefined;
-            return {...song, api: 'netEase' as const, artwork: neteaseArtwork(album?.picUrl, 150)};
+            return {
+              ...song,
+              api: 'netEase' as const,
+              sourceName: source.name,
+              artwork: neteaseArtwork(album?.picUrl, 150),
+            };
           }),
           artists: artists.map((artist) => ({
             ...artist,
             api: 'netEase' as const,
+            sourceName: source.name,
             artwork: neteaseArtwork(artist.img1v1Url || artist.picUrl, 150),
           })),
           albums: albums.map((album) => ({
             ...album,
             api: 'netEase' as const,
+            sourceName: source.name,
             artwork: neteaseArtwork(album.picUrl, 150),
           })),
         };
@@ -43,11 +50,13 @@ export function catalogSuggestions(source: MusicSource): SuggestionSource | unde
         songs: (song?.itemlist ?? []).map((item) => ({
           ...item,
           api: 'qqMusic' as const,
+          sourceName: source.name,
           byline: item.singer,
         })),
         artists: (singer?.itemlist ?? []).map((item) => ({
           ...item,
           api: 'qqMusic' as const,
+          sourceName: source.name,
           artwork: item.mid
             ? `https://y.gtimg.cn/music/photo_new/T001R150x150M000${item.mid}.jpg`
             : undefined,
@@ -55,6 +64,7 @@ export function catalogSuggestions(source: MusicSource): SuggestionSource | unde
         albums: (album?.itemlist ?? []).map((item) => ({
           ...item,
           api: 'qqMusic' as const,
+          sourceName: source.name,
           byline: item.singer,
           artwork: item.mid
             ? `https://y.gtimg.cn/music/photo_new/T002R150x150M000${item.mid}.jpg`

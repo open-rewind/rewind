@@ -22,6 +22,8 @@ export interface Suggestion extends SearchEntity {
   api?: OnlineProvider;
   artwork?: string;
   byline?: string;
+  sourceName?: string;
+  alternatives?: readonly Suggestion[];
 }
 export type SuggestionItem = Suggestion | SearchHistoryEntry;
 export interface SuggestionSource {
@@ -51,6 +53,41 @@ interface State {
   artists: Suggestion[];
   history: SearchHistoryEntry[];
   error: Error | null;
+  expanded?: string;
+}
+
+const normalize = (value?: string | null) => value?.normalize('NFKC').trim().toLocaleLowerCase();
+
+function mergeSuggestions(items: Suggestion[], section: 'songs' | 'artists' | 'albums') {
+  const byTitle = new Map<string, Suggestion[]>();
+  const keys = items.map((item) => {
+    const title = normalize(item.name);
+    const artist = normalize(item.byline ?? item.artist?.name ?? item.artists?.[0]?.name);
+    if (!item.api || !title || (section !== 'artists' && !artist)) return undefined;
+    const key = JSON.stringify([title, section === 'artists' ? null : artist]);
+    const previous = byTitle.get(key);
+    if (previous) previous.push(item);
+    else byTitle.set(key, [item]);
+    return key;
+  });
+  return items.flatMap((item, index) => {
+    const key = keys[index];
+    const matches = key ? byTitle.get(key) : undefined;
+    if (
+      !matches ||
+      matches.length < 2 ||
+      new Set(matches.map(({api}) => api)).size !== matches.length
+    )
+      return [item];
+    if (matches[0] !== item) return [];
+    return [
+      {
+        ...item,
+        artwork: matches.find(({artwork}) => artwork)?.artwork,
+        alternatives: section === 'songs' ? undefined : matches,
+      },
+    ];
+  });
 }
 
 export default class SearchSuggestions extends React.PureComponent<SuggestionProps, State> {
@@ -98,7 +135,7 @@ export default class SearchSuggestions extends React.PureComponent<SuggestionPro
     const request = ++this.requestId;
     this.request?.abort();
     this.fetchSuggestions.cancel();
-    this.setState({songs: [], albums: [], artists: [], error: null});
+    this.setState({songs: [], albums: [], artists: [], error: null, expanded: undefined});
     const query = this.props.query.trim();
     const sources = this.props.sources ?? (this.props.source ? [this.props.source] : []);
     if (this.props.focusing && query && sources.length)
@@ -120,8 +157,11 @@ export default class SearchSuggestions extends React.PureComponent<SuggestionPro
           if (request !== this.requestId) return;
           loaded.set(source, result);
           const suggestions = (key: 'songs' | 'artists' | 'albums') =>
-            sources.flatMap(
-              (item) => loaded.get(item)?.[key].slice(0, this.props.inline ? 2 : 3) ?? [],
+            mergeSuggestions(
+              sources.flatMap(
+                (item) => loaded.get(item)?.[key].slice(0, this.props.inline ? 2 : 3) ?? [],
+              ),
+              key,
             );
           this.setState({
             songs: suggestions('songs'),
@@ -216,27 +256,59 @@ export default class SearchSuggestions extends React.PureComponent<SuggestionPro
         {items.map((item, index) => {
           const {name, transName, subName} = this.formatSuggestion(item, section);
           if (!name) return null;
-          return 'text' in item ? (
-            <Pressable
-              key={index}
-              accessibilityRole="button"
-              onPress={() => this.props.onSuggest(item, section)}
-              style={styles.row}
-            >
-              <Icon name="history" color={palette.secondaryText} size={18} />
-              <Text style={[styles.text, styles.name]} numberOfLines={2}>
-                {name}
-              </Text>
-            </Pressable>
-          ) : (
-            <MediaRow
-              key={`${item.api ?? ''}:${item.id ?? item.mid ?? index}:${index}`}
-              title={transName ? `${name} · ${transName}` : name}
-              subtitle={subName}
-              artwork={item.artwork}
-              round={section === SECTION_KEYS.artists}
-              onPress={() => this.props.onSuggest(item, section)}
-            />
+          if ('text' in item)
+            return (
+              <Pressable
+                key={index}
+                accessibilityRole="button"
+                onPress={() => this.props.onSuggest(item, section)}
+                style={styles.row}
+              >
+                <Icon name="history" color={palette.secondaryText} size={18} />
+                <Text style={[styles.text, styles.name]} numberOfLines={2}>
+                  {name}
+                </Text>
+              </Pressable>
+            );
+          const key = `${section}:${item.api ?? ''}:${item.id ?? item.mid ?? index}:${index}`;
+          const expanded = this.state.expanded === key;
+          return (
+            <View key={key}>
+              <MediaRow
+                title={transName ? `${name} · ${transName}` : name}
+                subtitle={subName}
+                artwork={item.artwork}
+                round={section === SECTION_KEYS.artists}
+                disclosure={
+                  item.alternatives && {
+                    label: locales.SEARCH_SOURCE_COUNT(item.alternatives.length),
+                    expanded,
+                  }
+                }
+                onPress={
+                  item.alternatives
+                    ? () => this.setState({expanded: expanded ? undefined : key})
+                    : () => this.props.onSuggest(item, section)
+                }
+              />
+              {expanded && item.alternatives && (
+                <View style={styles.sources}>
+                  {item.alternatives.map((option) => (
+                    <Pressable
+                      key={option.api}
+                      accessibilityRole="button"
+                      onPress={() => this.props.onSuggest(option, section)}
+                      style={styles.source}
+                    >
+                      <Text style={styles.sourceLabel}>
+                        {option.sourceName ??
+                          (option.api === 'netEase' ? locales.NETEASE_MUSIC : locales.QQ_MUSIC)}
+                      </Text>
+                    </Pressable>
+                  ))}
+                </View>
+              )}
+            </View>
           );
         })}
       </React.Fragment>
@@ -291,4 +363,13 @@ const styles = StyleSheet.create({
   clear: {width: 48, height: 48, alignItems: 'center', justifyContent: 'center'},
   row: {minHeight: 48, flexDirection: 'row', alignItems: 'center', gap: 12, paddingRight: 8},
   name: {fontSize: 16, flexShrink: 1, paddingVertical: 6},
+  sources: {marginLeft: 58, flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginBottom: 6},
+  source: {
+    minHeight: 48,
+    justifyContent: 'center',
+    borderRadius: 8,
+    backgroundColor: palette.surface,
+    paddingHorizontal: 12,
+  },
+  sourceLabel: {color: palette.text, fontSize: 13, fontWeight: '600'},
 });

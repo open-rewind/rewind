@@ -196,3 +196,25 @@ test('跨音源搜索建议可先展示已返回的来源，另一来源失败�
   assert.equal(component.state.albums.length, 1);
   component.componentWillUnmount();
 });
+
+test('同名歌手的搜索建议归为一行并保留各自详情标识与封面', async () => {
+  const {component, source, requests} = await suggestions();
+  Object.assign(component, {
+    props: {...component.props, sources: [source('netEase'), source('qqMusic')]},
+  });
+  component.componentDidMount();
+  const netease = {id: 170, api: 'netEase' as const, name: 'Taylor Swift'};
+  const qq = {
+    mid: 'artist-mid',
+    api: 'qqMusic' as const,
+    name: 'TAYLOR SWIFT',
+    artwork: 'https://cover.example/artist.jpg',
+  };
+  requests[0].resolve({songs: [], albums: [], artists: [netease]});
+  requests[1].resolve({songs: [], albums: [], artists: [qq]});
+  await tick();
+  assert.deepEqual(component.state.artists, [
+    {...netease, artwork: qq.artwork, alternatives: [netease, qq]},
+  ]);
+  component.componentWillUnmount();
+});
