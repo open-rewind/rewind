@@ -122,6 +122,8 @@
 
 界面通过数据和命令连接服务，React 组件管理输入、展开状态等本地交互。异步操作在所属控件反馈等待与失败，避免重复提交。页面离开或当前歌曲切换后，旧请求不能覆盖当前反馈。动画必须可中断，遵循系统减少动态效果设置；动画完成不代表网络、播放或持久化已经完成。
 
+专辑、歌单和电台详情共用封面、标题与元数据布局，播放及排序命令由各页提供。媒体行使用方形封面，歌手和用户头像使用圆形。共用封面组件在图片缺失或加载失败时显示占位图。[详情头部](../src/host/shared/catalog-ui/CollectionHeader.tsx) · [媒体行](../src/host/shared/rewind-ui/components/MediaRow.tsx) · [封面组件](../src/host/shared/rewind-ui/components/Artwork.tsx)
+
 运行时、音乐服务和 UI 的 Jest 回归使用真实 Cordis；UI 回归通过 React 渲染验证上下文归属、实际卸载及歌单写入时序。SDK 的 Node 回归验证独立 TSX 包、共享模块和签名产物。这些检查覆盖 JS 与打包边界，网络、存储和原生 mock 不能证明设备上已经完成安装、持久化或音频播放。[运行时回归](../src/runtime/PluginRuntime.test.ts) · [音乐回归](../src/runtime/music.test.ts) · [UI 回归](../src/runtime/ui.test.tsx) · [SDK 回归](../packages/plugin-sdk/pack-plugin.test.mjs)
 
 设备验收应记录构建提交、插件组合和实际操作，分别核对安装、启动、前后台播放、系统媒体指令、URI 授权及作用域释放。当前续测归[问题清单](tasks.md)；[旧音源双路径](validation-history.md#2026-11-21--api-24-音源双路径)、[旧官方插件与 MIDI 引擎](validation-history.md#2026-11-21--官方插件与独立-midi-引擎)、[旧页面扩展基线](validation-history.md#2026-11-22--独立页面扩展与原生播放基线)保留为历史记录，不作为当前完整插件组合的验收结果。
