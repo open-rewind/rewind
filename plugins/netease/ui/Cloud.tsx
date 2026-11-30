@@ -2,8 +2,11 @@ import {insertTracks, playTracks} from '../../../src/host/shared/rewind-ui/playe
 import SongRow from '../../../src/host/shared/rewind-ui/features/tracks/SongRow';
 import {toast} from '../../../src/host/shared/rewind-ui/native/toast';
 import * as React from 'react';
-import * as reactNativeSpringScrollview from '../../../src/host/shared/rewind-ui/components/Scrolling';
+import {FlatList, StyleSheet, View} from 'react-native';
 import * as components from '../../../src/host/shared/rewind-ui/components/index';
+import Text from '../../../src/host/shared/rewind-ui/components/Text';
+import TrackListPlaceholder from '../../../src/host/shared/rewind-ui/components/TrackListPlaceholder';
+import {palette} from '../../../src/host/shared/rewind-ui/theme/constants';
 import providers from '../../../src/host/shared/catalog-ui/services/providers';
 import locales from '../../../src/host/shared/rewind-ui/locales/index';
 import * as services from '../../../src/host/shared/catalog-ui/services/index';
@@ -12,20 +15,27 @@ import * as trackInfo from '../../../src/host/shared/catalog-ui/services/trackIn
 import type {ScreenProps} from '../../../src/host/shared/rewind-ui/navigation/types';
 import type {TrackFields} from '../../../src/host/shared/catalog-ui/services/track';
 import {errorMessage} from '../../../src/host/shared/rewind-ui/utils/types';
-class Cloud extends React.Component<ScreenProps<'Cloud'>, {data: TrackFields[]}> {
-  _scrollView: reactNativeSpringScrollview.SpringScrollView | null = null;
-  state: {data: TrackFields[]} = {
-    data: [],
-  };
+interface State {
+  data: TrackFields[];
+  loading: boolean;
+  error?: string;
+}
+class Cloud extends React.Component<ScreenProps<'Cloud'>, State> {
+  list = React.createRef<FlatList<TrackFields>>();
+  requests = new AbortController();
+  state: State = {data: [], loading: true};
   getList = async () => {
+    const {signal} = this.requests;
+    this.setState({loading: true, error: undefined});
     try {
-      const response = await services.Netease.cloud();
+      const response = await services.Netease.withSignal(signal).cloud();
+      if (signal.aborted) return;
       if (response?.code === 301) {
         toast(locales.NETEASE_NOT_LOGIN);
         this.props.navigation.navigate('NeteaseLogin');
         return;
       }
-      if (!Array.isArray(response?.data)) {
+      if (response?.code !== 200 || !response.data) {
         throw new Error(response?.message || locales.ERROR);
       }
       this.setState({
@@ -35,6 +45,7 @@ class Cloud extends React.Component<ScreenProps<'Cloud'>, {data: TrackFields[]}>
           title: song.songName,
           singer: song.artist,
           duration: song.simpleSong.dt,
+          coverUrl: trackInfo.extractFullInfo(song.simpleSong).img || undefined,
           ar: [
             {
               id: -1,
@@ -45,18 +56,20 @@ class Cloud extends React.Component<ScreenProps<'Cloud'>, {data: TrackFields[]}>
         })),
       });
     } catch (error) {
-      toast(errorMessage(error));
+      if (!signal.aborted) this.setState({error: errorMessage(error)});
+    } finally {
+      if (!signal.aborted) this.setState({loading: false});
     }
   };
   onTop = () => {
-    this._scrollView?.scrollToBegin();
+    this.list.current?.scrollToOffset({offset: 0});
   };
   _renderItem = ({item, index}: {item: TrackFields; index: number}) => {
     const a = trackInfo.extractFullInfo(item);
     return (
       <SongRow
-        key={index}
         index={index}
+        img={a.img}
         song={a.song}
         album={a.album}
         singer={a.singer}
@@ -80,8 +93,11 @@ class Cloud extends React.Component<ScreenProps<'Cloud'>, {data: TrackFields[]}>
   componentDidMount() {
     this.getList();
   }
+  componentWillUnmount() {
+    this.requests.abort();
+  }
   render() {
-    const data = this.state.data;
+    const {data, error, loading} = this.state;
     return (
       <components.PageContainer
         largeTitle
@@ -91,20 +107,32 @@ class Cloud extends React.Component<ScreenProps<'Cloud'>, {data: TrackFields[]}>
         onTop={this.onTop}
         title={locales.CLOUD_DRIVE}
       >
-        <reactNativeSpringScrollview.SpringScrollView
-          ref={(t) => {
-            this._scrollView = t;
-          }}
-        >
-          {data.map((t, n) =>
-            this._renderItem({
-              item: t,
-              index: n,
-            }),
-          )}
-        </reactNativeSpringScrollview.SpringScrollView>
+        <FlatList
+          ref={this.list}
+          data={data}
+          keyExtractor={(item, index) => `${item.id ?? ''}:${index}`}
+          renderItem={this._renderItem}
+          ListEmptyComponent={
+            loading ? (
+              <TrackListPlaceholder />
+            ) : (
+              <View style={styles.status}>
+                <Text selectable={!!error} style={styles.caption}>
+                  {error ?? '云盘暂无歌曲'}
+                </Text>
+                {error && (
+                  <components.TextButton text={locales.RETRY_ACCOUNT} onPress={this.getList} />
+                )}
+              </View>
+            )
+          }
+        />
       </components.PageContainer>
     );
   }
 }
+const styles = StyleSheet.create({
+  status: {alignItems: 'center', padding: 20, gap: 12},
+  caption: {color: palette.secondaryText, textAlign: 'center'},
+});
 export default Cloud;
