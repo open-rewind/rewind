@@ -1,8 +1,9 @@
 import React, {useMemo, useRef, useState, useSyncExternalStore} from 'react';
-import {Keyboard, Pressable, ScrollView, StyleSheet, Text, TextInput, View} from 'react-native';
+import {Keyboard, Pressable, StyleSheet, Text, TextInput, View} from 'react-native';
 import {SafeAreaView} from 'react-native-safe-area-context';
 import {TabBar, TabView} from 'react-native-tab-view';
 import {PluginView} from '@openrewind/core';
+import {Menu, MenuOption, MenuOptions, MenuTrigger} from 'react-native-popup-menu';
 import {Icon} from '../shared/rewind-ui/components';
 import {toast} from '../shared/rewind-ui/native/toast';
 import {getContext} from '../shared/rewind-ui/runtime';
@@ -10,9 +11,13 @@ import {palette} from '../shared/rewind-ui/theme/constants';
 import icons from '../shared/rewind-ui/theme/icons';
 import AggregateSearchResults from './results/AggregateSearchResults';
 import SearchSuggestions from './results/SearchSuggestions';
+import type {SuggestionProps} from './results/SearchSuggestions';
+import {catalogSuggestions} from './results/catalogSuggestions';
+import LibrarySearch from './results/LibrarySearch';
 import {searchHistory} from '../shared/rewind-ui/storage/history';
 import {errorMessage} from '../shared/rewind-ui/utils/types';
 import type {ScreenProps} from '../shared/rewind-ui/navigation/types';
+import locales from '../shared/rewind-ui/locales';
 
 export default function SearchPage({
   navigation,
@@ -34,16 +39,39 @@ export default function SearchPage({
     () => ctx.sources.list(),
   );
   const [selection, setSelection] = useState<string>('all');
-  const selected = available.some((source) => source.id === selection) ? selection : 'all';
+  const selected =
+    selection === 'library' || available.some((source) => source.id === selection)
+      ? selection
+      : 'all';
+  const library = selected === 'library';
   const sources = useMemo(
-    () => (selected === 'all' ? available : available.filter((source) => source.id === selected)),
+    () =>
+      selected === 'all'
+        ? available
+        : available.filter((source) => source.id === (library ? 'org.openrewind.local' : selected)),
     [available, selected],
+  );
+  const previewSources = useMemo(
+    () =>
+      sources.flatMap((source) => {
+        const suggestions = catalogSuggestions(source);
+        return suggestions ? [suggestions] : [];
+      }),
+    [sources],
   );
   const panels = ctx.ui
     .entries('music.search.results')
     .filter(({ctx: owner}) => owner.pluginId === selected)
     .sort((left, right) => (left.order ?? 0) - (right.order ?? 0));
-  const suggestionView = ctx.ui.entries('music.search.suggestions').find(({id}) => id === selected);
+  const suggestionView =
+    !previewSources.length &&
+    ctx.ui.entries('music.search.suggestions').find(({id}) => id === selected);
+  const scopes = [
+    {id: 'all', name: locales.SEARCH_ALL_SOURCES},
+    {id: 'library', name: locales.MUSIC_LIBRARY},
+    ...available.filter(({id}) => id !== 'org.openrewind.local'),
+  ];
+  const scopeLabel = scopes.find(({id}) => id === selected)?.name ?? locales.SEARCH_ALL_SOURCES;
   const routes = [
     {key: 'songs', title: '单曲'},
     ...panels.map(({id, title}) => ({key: id, title})),
@@ -68,6 +96,7 @@ export default function SearchPage({
     updateText(trimmed);
     setQuery(trimmed);
     setFocusing(false);
+    setIndex(0);
     Keyboard.dismiss();
     void searchHistory(trimmed, selected)
       .then(() => setHistoryVersion((version) => version + 1))
@@ -79,7 +108,38 @@ export default function SearchPage({
     setFocusing(true);
     input.current?.focus();
   };
-  const results = () => <AggregateSearchResults key={query} query={query} sources={sources} />;
+  const onSuggest: SuggestionProps['onSuggest'] = (item, section) => {
+    if ('text' in item) submit(item.text);
+    else if (section === 'songs') submit(item.name);
+    else if (item.api && (item.id != null || item.mid)) {
+      Keyboard.dismiss();
+      navigation.navigate(section === 'artists' ? 'ArtistPage' : 'AlbumPage', {
+        item,
+        api: item.api,
+      });
+    }
+  };
+  const results = () => (
+    <AggregateSearchResults
+      key={query}
+      query={query}
+      sources={sources}
+      emptyMessage={library ? locales.NO_LOCAL_SEARCH_RESULTS : undefined}
+      header={
+        library ? (
+          <LibrarySearch ctx={ctx} query={query} />
+        ) : selected === 'all' && previewSources.length ? (
+          <SearchSuggestions
+            query={query}
+            sources={previewSources}
+            focusing
+            inline
+            onSuggest={onSuggest}
+          />
+        ) : undefined
+      }
+    />
+  );
   return (
     <SafeAreaView edges={embedded ? [] : ['top']} style={styles.container}>
       <View style={styles.toolbar}>
@@ -130,30 +190,33 @@ export default function SearchPage({
           )}
         </View>
       </View>
-      <View>
-        <ScrollView
-          horizontal
-          keyboardShouldPersistTaps="handled"
-          showsHorizontalScrollIndicator={false}
-          contentContainerStyle={styles.sources}
-        >
-          {[{id: 'all', name: '全部'}, ...available].map((source) => (
-            <Pressable
-              key={source.id}
-              accessibilityRole="tab"
-              accessibilityState={{selected: selected === source.id}}
-              onPress={() => {
-                setSelection(source.id);
-                setIndex(0);
-              }}
-              style={styles.source}
-            >
-              <Text style={[styles.sourceLabel, selected === source.id && styles.selected]}>
-                {source.name}
-              </Text>
-            </Pressable>
-          ))}
-        </ScrollView>
+      <View style={styles.scopeRow}>
+        <Menu>
+          <MenuTrigger
+            accessibilityRole="button"
+            accessibilityLabel={`${locales.SEARCH_SCOPE} · ${scopeLabel}`}
+            customStyles={{triggerWrapper: styles.scope}}
+          >
+            <Text style={styles.scopeLabel}>{scopeLabel}</Text>
+            <Icon name="chevron-down" size={16} color={palette.accent} />
+          </MenuTrigger>
+          <MenuOptions customStyles={{optionsContainer: styles.scopeMenu}}>
+            {scopes.map(({id, name}) => (
+              <MenuOption
+                key={id}
+                onSelect={() => {
+                  setSelection(id);
+                  setIndex(0);
+                }}
+              >
+                <View style={styles.scopeOption} accessibilityState={{selected: selected === id}}>
+                  <Text style={styles.optionText}>{name}</Text>
+                  {selected === id && <Icon name="check" size={18} color={palette.accent} />}
+                </View>
+              </MenuOption>
+            ))}
+          </MenuOptions>
+        </Menu>
       </View>
       {focusing ? (
         <View style={styles.container}>
@@ -166,11 +229,11 @@ export default function SearchPage({
           ) : (
             <SearchSuggestions
               query={text}
+              sources={previewSources}
               focusing
               historyVersion={historyVersion}
-              onSuggest={(item) => {
-                if ('text' in item) submit(item.text);
-              }}
+              onSuggest={onSuggest}
+              onSubmit={submit}
             />
           )}
         </View>
@@ -183,7 +246,13 @@ export default function SearchPage({
             onIndexChange={setIndex}
             lazy
             renderTabBar={(props) => (
-              <TabBar {...props} style={styles.tabBar} indicatorStyle={styles.indicator} />
+              <TabBar
+                {...props}
+                style={styles.tabBar}
+                indicatorStyle={styles.indicator}
+                activeColor={palette.accent}
+                inactiveColor={palette.secondaryText}
+              />
             )}
             renderScene={({route: scene}) => {
               if (scene.key === 'songs') return results();
@@ -212,22 +281,18 @@ const styles = StyleSheet.create({
   },
   button: {width: 48, height: 48, alignItems: 'center', justifyContent: 'center'},
   input: {flex: 1, minHeight: 48, paddingVertical: 8, color: palette.text, fontSize: 16},
-  sources: {paddingHorizontal: 20, gap: 6, paddingVertical: 4},
-  source: {
-    minHeight: 48,
-    justifyContent: 'center',
+  scopeRow: {paddingHorizontal: 20, alignItems: 'flex-start'},
+  scope: {flexDirection: 'row', alignItems: 'center', minHeight: 48, gap: 4, paddingRight: 12},
+  scopeLabel: {color: palette.accent, fontSize: 14, fontWeight: '600'},
+  scopeMenu: {backgroundColor: palette.elevated, borderRadius: 12, padding: 4, width: 210},
+  scopeOption: {
+    minHeight: 44,
+    paddingHorizontal: 10,
+    gap: 8,
+    flexDirection: 'row',
+    alignItems: 'center',
   },
-  sourceLabel: {
-    fontSize: 13,
-    fontWeight: '600',
-    color: palette.secondaryText,
-    borderRadius: 20,
-    overflow: 'hidden',
-    backgroundColor: palette.surface,
-    paddingHorizontal: 12,
-    paddingVertical: 6,
-  },
-  selected: {color: palette.onAccent, backgroundColor: palette.accent},
+  optionText: {color: palette.text, fontSize: 15, flex: 1},
   tabBar: {backgroundColor: 'transparent', elevation: 0},
   indicator: {backgroundColor: palette.accent},
 });

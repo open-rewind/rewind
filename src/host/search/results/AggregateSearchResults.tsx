@@ -1,4 +1,4 @@
-import React, {useEffect, useMemo, useState, useSyncExternalStore} from 'react';
+import React, {useEffect, useMemo, useState, useSyncExternalStore, type ReactElement} from 'react';
 import {ActivityIndicator, Pressable, SectionList, StyleSheet, View} from 'react-native';
 import type {MusicSource, Track} from '@openrewind/music';
 import {AggregateSearch, rankSearchMatches, type SearchGroup} from './AggregateSearch';
@@ -28,9 +28,13 @@ interface ResultsSection {
 export default function AggregateSearchResults({
   query,
   sources,
+  header,
+  emptyMessage,
 }: {
   query: string;
   sources: readonly MusicSource[];
+  header?: ReactElement;
+  emptyMessage?: string;
 }) {
   const search = useMemo(() => new AggregateSearch(), []);
   const groups = useSyncExternalStore(search.subscribe, search.snapshot);
@@ -75,10 +79,11 @@ export default function AggregateSearchResults({
       keyboardShouldPersistTaps="handled"
       maintainVisibleContentPosition={{minIndexForVisible: 0, autoscrollToTopThreshold: 32}}
       contentContainerStyle={styles.list}
+      ListHeaderComponent={header}
       ListEmptyComponent={
         sources.length && !groups.length ? undefined : (
           <Text style={styles.empty}>
-            {sources.length ? '没有找到相关歌曲' : '没有已启用的音源'}
+            {emptyMessage ?? (sources.length ? '没有找到相关歌曲' : '没有已启用的音源')}
           </Text>
         )
       }
@@ -100,7 +105,7 @@ export default function AggregateSearchResults({
             <MediaRow
               title={track.title}
               subtitle={subtitle}
-              artwork={track.artwork}
+              artwork={track.artwork ?? options?.find((option) => option.artwork)?.artwork}
               disclosure={
                 options
                   ? {label: locales.SEARCH_SOURCE_COUNT(options.length), expanded: open}

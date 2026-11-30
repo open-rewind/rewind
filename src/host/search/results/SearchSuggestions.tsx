@@ -1,20 +1,27 @@
 import React from 'react';
-import {StyleSheet, TouchableNativeFeedback, View} from 'react-native';
+import {Pressable, StyleSheet, View} from 'react-native';
 import debounce from 'lodash/debounce';
 import {SpringScrollView} from '../../shared/rewind-ui/components/Scrolling';
 import {Icon} from '../../shared/rewind-ui/components';
+import MediaRow from '../../shared/rewind-ui/components/MediaRow';
 import Text from '../../shared/rewind-ui/components/Text';
+import {palette} from '../../shared/rewind-ui/theme/constants';
+import locales from '../../shared/rewind-ui/locales';
 import icons from '../../shared/rewind-ui/theme/icons';
 import {storage} from '../../shared/rewind-ui/storage';
 import keys from '../../shared/rewind-ui/storage/keys';
 import {SECTIONS, SECTION_KEYS, SECTION_NAMES} from './sections';
 import type {SectionKey} from './sections';
 import type {Artist} from '../../shared/catalog-ui/services/track';
+import type {OnlineProvider} from '../../shared/catalog-ui/services/providers';
 import type {SearchEntity} from '../../shared/catalog-ui/services/searchEntities';
 import type {SearchHistoryEntry} from '../../shared/rewind-ui/storage/models';
 export interface Suggestion extends SearchEntity {
   artists?: Artist[];
   name?: string;
+  api?: OnlineProvider;
+  artwork?: string;
+  byline?: string;
 }
 export type SuggestionItem = Suggestion | SearchHistoryEntry;
 export interface SuggestionSource {
@@ -31,9 +38,12 @@ export interface SuggestionSource {
 export interface SuggestionProps {
   query: string;
   source?: SuggestionSource;
+  sources?: readonly SuggestionSource[];
   focusing: boolean;
+  inline?: boolean;
   historyVersion?: number;
   onSuggest(item: SuggestionItem, section: SectionKey): void;
+  onSubmit?(query: string): void;
 }
 interface State {
   songs: Suggestion[];
@@ -50,14 +60,14 @@ export default class SearchSuggestions extends React.PureComponent<SuggestionPro
   historyRequest = 0;
   private request?: AbortController;
   fetchSuggestions = debounce(
-    (query: string, source: SuggestionSource, request: number) =>
-      this.loadSuggestions(query, source, request),
-    100,
+    (query: string, sources: readonly SuggestionSource[], request: number) =>
+      this.loadSuggestions(query, sources, request),
+    180,
   );
 
   componentDidMount() {
     this.mounted = true;
-    this.loadHistory();
+    if (!this.props.inline) this.loadHistory();
     this.updateQuery();
   }
 
@@ -65,12 +75,14 @@ export default class SearchSuggestions extends React.PureComponent<SuggestionPro
     if (
       previous.query !== this.props.query ||
       previous.source !== this.props.source ||
+      previous.sources !== this.props.sources ||
       previous.focusing !== this.props.focusing
     )
       this.updateQuery();
     if (
-      (!previous.focusing && this.props.focusing) ||
-      previous.historyVersion !== this.props.historyVersion
+      !this.props.inline &&
+      ((!previous.focusing && this.props.focusing) ||
+        previous.historyVersion !== this.props.historyVersion)
     )
       this.loadHistory();
   }
@@ -88,19 +100,48 @@ export default class SearchSuggestions extends React.PureComponent<SuggestionPro
     this.fetchSuggestions.cancel();
     this.setState({songs: [], albums: [], artists: [], error: null});
     const query = this.props.query.trim();
-    if (this.props.focusing && query && this.props.source)
-      this.fetchSuggestions(query, this.props.source, request);
+    const sources = this.props.sources ?? (this.props.source ? [this.props.source] : []);
+    if (this.props.focusing && query && sources.length)
+      this.fetchSuggestions(query, sources, request);
   };
 
-  loadSuggestions = async (query: string, source: SuggestionSource, request: number) => {
+  loadSuggestions = async (
+    query: string,
+    sources: readonly SuggestionSource[],
+    request: number,
+  ) => {
     const controller = (this.request = new AbortController());
-    try {
-      const data = await source.load(query, controller.signal);
-      if (request === this.requestId) this.setState({...data, error: null});
-    } catch (error) {
-      if (request === this.requestId)
-        this.setState({error: error instanceof Error ? error : new Error(String(error))});
-    }
+    const loaded = new Map<SuggestionSource, Awaited<ReturnType<SuggestionSource['load']>>>();
+    const failures: unknown[] = [];
+    await Promise.all(
+      sources.map(async (source) => {
+        try {
+          const result = await source.load(query, controller.signal);
+          if (request !== this.requestId) return;
+          loaded.set(source, result);
+          const suggestions = (key: 'songs' | 'artists' | 'albums') =>
+            sources.flatMap(
+              (item) => loaded.get(item)?.[key].slice(0, this.props.inline ? 2 : 3) ?? [],
+            );
+          this.setState({
+            songs: suggestions('songs'),
+            artists: suggestions('artists'),
+            albums: suggestions('albums'),
+            error: null,
+          });
+        } catch (error) {
+          if (request === this.requestId) failures.push(error);
+        }
+      }),
+    );
+    if (request === this.requestId && failures.length === sources.length)
+      this.setState({
+        error: new Error(
+          failures
+            .map((error) => (error instanceof Error ? error.message : String(error)))
+            .join('\n'),
+        ),
+      });
   };
 
   loadHistory = async () => {
@@ -130,19 +171,26 @@ export default class SearchSuggestions extends React.PureComponent<SuggestionPro
     section: SectionKey,
   ): {name?: string; subName?: string; transName?: string} {
     if ('text' in item) return {name: item.text};
-    if (!this.props.source?.details) return {name: item.name};
+    if (!item.api && !this.props.source?.details) return {name: item.name};
     if (section === SECTION_KEYS.songs)
       return {
         name: item.name,
-        subName: item.artists?.[0]?.name ?? undefined,
+        subName: item.byline ?? item.artists?.[0]?.name ?? undefined,
         transName: item.transNames?.[0],
       };
-    if (section === SECTION_KEYS.albums) return {name: item.name, subName: item.artist?.name};
+    if (section === SECTION_KEYS.albums)
+      return {name: item.name, subName: item.byline ?? item.artist?.name};
     return {name: item.name, subName: item.alias?.[0]};
   }
 
   renderSection = (section: SectionKey) => {
-    const items = this.state[section];
+    const query = this.props.query.trim().toLocaleLowerCase();
+    const items =
+      section === SECTION_KEYS.history
+        ? this.state.history
+            .filter(({text}) => text.toLocaleLowerCase().includes(query))
+            .slice(0, 8)
+        : this.state[section];
     if (!items.length) return null;
     const isHistory = section === SECTION_KEYS.history;
     const header = (
@@ -151,15 +199,14 @@ export default class SearchSuggestions extends React.PureComponent<SuggestionPro
           {SECTION_NAMES[section]}
         </Text>
         {isHistory && (
-          <TouchableNativeFeedback
+          <Pressable
             onPress={this.clearHistory}
             accessibilityRole="button"
             accessibilityLabel="清空搜索历史"
+            style={styles.clear}
           >
-            <View style={styles.clear}>
-              <Icon name={icons.WINDOW_CLOSE} color="#ddd" size={18} />
-            </View>
-          </TouchableNativeFeedback>
+            <Icon name={icons.WINDOW_CLOSE} color={palette.secondaryText} size={18} />
+          </Pressable>
         )}
       </View>
     );
@@ -168,25 +215,28 @@ export default class SearchSuggestions extends React.PureComponent<SuggestionPro
         {header}
         {items.map((item, index) => {
           const {name, transName, subName} = this.formatSuggestion(item, section);
-          return (
-            <TouchableNativeFeedback
+          if (!name) return null;
+          return 'text' in item ? (
+            <Pressable
               key={index}
               accessibilityRole="button"
               onPress={() => this.props.onSuggest(item, section)}
+              style={styles.row}
             >
-              <View style={styles.row}>
-                <Icon name={isHistory ? 'history' : icons.MAGNIFY} color="#b8c2b9" size={17} />
-                <Text style={[styles.text, styles.name]} numberOfLines={2}>
-                  {name}
-                  {transName ? '(' + transName + ')' : ''}
-                </Text>
-                {!!subName && (
-                  <Text style={[styles.text, styles.fadeText]} numberOfLines={1}>
-                    {subName}
-                  </Text>
-                )}
-              </View>
-            </TouchableNativeFeedback>
+              <Icon name="history" color={palette.secondaryText} size={18} />
+              <Text style={[styles.text, styles.name]} numberOfLines={2}>
+                {name}
+              </Text>
+            </Pressable>
+          ) : (
+            <MediaRow
+              key={`${item.api ?? ''}:${item.id ?? item.mid ?? index}:${index}`}
+              title={transName ? `${name} · ${transName}` : name}
+              subtitle={subName}
+              artwork={item.artwork}
+              round={section === SECTION_KEYS.artists}
+              onPress={() => this.props.onSuggest(item, section)}
+            />
           );
         })}
       </React.Fragment>
@@ -195,9 +245,22 @@ export default class SearchSuggestions extends React.PureComponent<SuggestionPro
 
   render() {
     if (!this.props.focusing) return null;
+    if (this.props.inline) return <>{(['artists', 'albums'] as const).map(this.renderSection)}</>;
+    const query = this.props.query.trim();
+    const onSubmit = this.props.onSubmit;
     return (
       <View style={styles.container}>
         <SpringScrollView keyboardShouldPersistTaps="handled" contentStyle={{paddingTop: 4}}>
+          {!!query && onSubmit && (
+            <Pressable
+              accessibilityRole="button"
+              onPress={() => onSubmit(query)}
+              style={styles.row}
+            >
+              <Icon name={icons.MAGNIFY} color={palette.secondaryText} size={18} />
+              <Text style={styles.name}>{locales.SEARCH_FOR(query)}</Text>
+            </Pressable>
+          )}
           {this.state.error && (
             <Text selectable style={styles.text}>
               {this.state.error.message}
@@ -228,5 +291,4 @@ const styles = StyleSheet.create({
   clear: {width: 48, height: 48, alignItems: 'center', justifyContent: 'center'},
   row: {minHeight: 48, flexDirection: 'row', alignItems: 'center', gap: 12, paddingRight: 8},
   name: {fontSize: 16, flexShrink: 1, paddingVertical: 6},
-  fadeText: {opacity: 0.7, flexShrink: 1},
 });

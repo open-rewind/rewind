@@ -3,8 +3,6 @@
 import type {Context} from '@openrewind/core';
 import type {OnlineProvider} from './services/providers';
 import type {EntityKind} from './services/searchEntities';
-import SearchSuggestions from '../../search/results/SearchSuggestions';
-import type {SuggestionSource} from '../../search/results/SearchSuggestions';
 import EntitySearchResults from './EntitySearchResults';
 
 const sections: readonly {kind: EntityKind; title: string}[] = [
@@ -14,12 +12,8 @@ const sections: readonly {kind: EntityKind; title: string}[] = [
   {kind: 'mvs', title: 'MV'},
 ];
 
-export function registerCatalogSearch(
-  ctx: Context,
-  api: OnlineProvider,
-  suggestions: SuggestionSource,
-) {
-  const results = sections.map(({kind, title}, index) =>
+export function registerCatalogSearch(ctx: Context, api: OnlineProvider) {
+  return sections.map(({kind, title}, index) =>
     ctx.ui.registerSlot('music.search.results', {
       id: ctx.pluginId + '.' + kind,
       title,
@@ -38,34 +32,4 @@ export function registerCatalogSearch(
       },
     }),
   );
-  return [
-    ...results,
-    ctx.ui.registerSlot('music.search.suggestions', {
-      id: ctx.pluginId,
-      component({params}) {
-        const {query, historyVersion, submit} = params as {
-          query: string;
-          historyVersion: number;
-          submit(value: string): void;
-        };
-        return (
-          <SearchSuggestions
-            source={suggestions}
-            query={query}
-            historyVersion={historyVersion}
-            focusing
-            onSuggest={(item, section) => {
-              if ('text' in item) submit(item.text);
-              else if (section === 'songs') submit(item.name ?? '');
-              else
-                ctx.rewindUi.navigate(section === 'artists' ? 'ArtistPage' : 'AlbumPage', {
-                  item,
-                  api,
-                });
-            }}
-          />
-        );
-      },
-    }),
-  ];
 }

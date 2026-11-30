@@ -28,7 +28,7 @@ async function suggestions(
       StyleSheet: {
         create: <T>(value: T) => value,
       },
-      TouchableNativeFeedback: undefined,
+      Pressable: undefined,
       View: undefined,
     },
     'lodash/debounce': <T extends (...args: never[]) => unknown>(callback: T) =>
@@ -43,8 +43,10 @@ async function suggestions(
       Icon: undefined,
     },
     '../../shared/rewind-ui/components/Text': {},
+    '../../shared/rewind-ui/components/MediaRow': {},
+    '../../shared/rewind-ui/locales': {},
     '../../shared/rewind-ui/theme/constants': {
-      STATUS_BAR_HEIGHT: undefined,
+      palette: {},
     },
     '../../shared/rewind-ui/theme/icons': {},
     '../../shared/rewind-ui/storage': {
@@ -177,4 +179,20 @@ test('清空历史成功后，较早读取返回不会恢复已删除的历史',
   ]);
   await loading;
   assert.deepEqual(component.state.history, []);
+});
+
+test('跨音源搜索建议可先展示已返回的来源，另一来源失败后仍保留结果', async () => {
+  const {component, source, requests} = await suggestions();
+  Object.assign(component, {
+    props: {...component.props, sources: [source('netEase'), source('qqMusic')]},
+  });
+  component.componentDidMount();
+  requests[1].resolve({songs: [], albums: [{name: '专辑', api: 'qqMusic'}], artists: []});
+  await tick();
+  assert.deepEqual(component.state.albums, [{name: '专辑', api: 'qqMusic'}]);
+  requests[0].reject(new Error('网易云网络断开'));
+  await tick();
+  assert.equal(component.state.error, null);
+  assert.equal(component.state.albums.length, 1);
+  component.componentWillUnmount();
 });

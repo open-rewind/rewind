@@ -10,17 +10,12 @@ import LyricPage from './LyricPage';
 import Playlist from './Playlist';
 import Video from './Video';
 import {registerCatalogSearch} from './search';
-import type {SuggestionSource} from '../../search/results/SearchSuggestions';
 
-export function registerCatalogViews(
-  ctx: Context,
-  api: OnlineProvider,
-  suggestions: SuggestionSource,
-) {
+export function registerCatalogViews(ctx: Context, api: OnlineProvider) {
   const accepts = (params: unknown) =>
     typeof params === 'object' && params !== null && 'api' in params && params.api === api;
   return [
-    ...registerCatalogSearch(ctx, api, suggestions),
+    ...registerCatalogSearch(ctx, api),
     registerRewindScreen(ctx, 'AlbumPage', {title: '专辑', accepts}, AlbumPage),
     registerRewindScreen(ctx, 'ArtistPage', {title: '歌手', accepts}, ArtistPage),
     registerRewindScreen(ctx, 'CommentPage', {title: '评论', accepts}, CommentPage),

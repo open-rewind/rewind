@@ -1,9 +1,9 @@
-import zh_CN from '../../shared/rewind-ui/locales/zh_CN';
+import locales from '../../shared/rewind-ui/locales';
 export const SECTION_NAMES = {
-  songs: zh_CN.ARTIST_SONGS,
-  albums: zh_CN.ARTIST_ALBUM,
-  artists: zh_CN.ARTIST,
-  history: zh_CN.HISTORY,
+  history: locales.HISTORY,
+  artists: locales.ARTIST,
+  songs: locales.ARTIST_SONGS,
+  albums: locales.ARTIST_ALBUM,
 };
 export const SECTION_KEYS = {
   songs: 'songs',

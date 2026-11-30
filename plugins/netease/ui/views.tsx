@@ -1,7 +1,6 @@
 // Copyright 2026 Sanjeever
 // SPDX-License-Identifier: GPL-3.0-only
 import type {Context} from '@openrewind/core';
-import {officialCatalog} from '../../../src/host/shared/catalog-ui/services/officialCatalog';
 import {ScrollView, StyleSheet} from 'react-native';
 import {
   registerRewindScreen,
@@ -76,18 +75,7 @@ export async function registerNeteaseViews(ctx: Context) {
         </ScrollView>
       ),
     }),
-    ...registerCatalogViews(ctx, 'netEase', {
-      details: true,
-      async load(query, signal) {
-        const catalog = officialCatalog(ctx.sources.get(ctx.pluginId));
-        if (catalog?.kind !== 'netease') throw new Error('网易云音源未启用');
-        const response = await catalog.api.withSignal(signal).search_suggest(query);
-        if (response.code !== 200) throw new Error('搜索建议失败（' + response.code + '）');
-        const data = response.result;
-        if (!data) throw new Error('搜索建议响应缺少结果');
-        return {songs: data.songs ?? [], albums: data.albums ?? [], artists: data.artists ?? []};
-      },
-    }),
+    ...registerCatalogViews(ctx, 'netEase'),
     registerRewindScreen(
       ctx,
       'NeteaseLogin',
