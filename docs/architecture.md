@@ -48,11 +48,11 @@
 
 宿主为每次页面导航创建独立实例键并保留参数。原生返回操作通过 `syncStack()` 同步当前栈的前缀，过期事件无法恢复已撤回的实例。撤回页面注册会清除其全部栈实例，并等待前后台组件卸载。[页面栈回归](../src/runtime/navigation.test.tsx)
 
-宿主持有 React Navigation 容器。启动后进入音乐库的收藏专辑，底栏可切换搜索和音源。歌单、最近播放与本地歌曲从音乐库的歌单页签进入。官方音源的专属功能从各自音源页进入，社区插件使用固定入口展示独立页面。原生导航栈按实例键同步撤回页面。[主界面](../src/host/rewind/src/screens/Home.tsx) · [音乐库](../src/host/rewind-library/index.tsx) · [导航适配](../src/host/rewind/src/navigation/PluginPages.tsx)
+宿主持有 React Navigation 容器。启动后进入音乐库，底栏可切换搜索和音源。音乐库提供歌单、收藏专辑、本地音乐和最近播放入口。有可展示的内容时显示最近添加、最近播放和收藏专辑封面。官方音源的专属功能从各自音源页进入，社区插件使用固定入口展示独立页面。原生导航栈按实例键同步撤回页面。[主界面](../src/host/rewind/src/screens/Home.tsx) · [音乐库](../src/host/rewind-library/LibraryHome.tsx) · [导航适配](../src/host/rewind/src/navigation/PluginPages.tsx)
 
 应用布局、底部播放器和插件管理由宿主提供。Android 重建界面时，新运行时等旧运行时释放界面服务与存储绑定后启动。启动或渲染失败时，恢复界面提供启停、安装与恢复预装插件的操作。[应用布局](../src/host/rewind/src/App.tsx) · [恢复入口](../src/runtime/Root.tsx)
 
-全屏播放器由原生模态窗口承载，在窗口内处理系统安全区和返回动作。队列和歌词设置可以覆盖播放器，返回先关闭当前弹层。从全屏打开评论时保留封面或歌词视图，评论退出后恢复全屏。进度条和歌词定位保持播放或暂停状态。收起播放器后回到原浏览页面。[播放器](../src/host/rewind-player/player/index.tsx)
+全屏播放器由原生模态窗口承载，在窗口内处理系统安全区和返回动作。迷你播放条可播放、暂停和切到下一首。全屏底部提供队列入口。队列和歌词设置可以覆盖播放器，返回先关闭当前弹层。从全屏打开评论时保留封面或歌词视图，直接退出评论后恢复全屏。也可从评论页的播放条重新展开，收起后回到该评论。进度条和歌词定位保持播放或暂停状态。[播放器](../src/host/rewind-player/player/index.tsx)
 
 ## 播放归属与生命周期
 
@@ -88,7 +88,7 @@
 
 目录调用方通过 `catalog.api.withSignal(signal)` 绑定自身作用域。界面插件在撤回页面前取消目录请求，音源和其他消费者继续运行。后台计时器由播放器界面在退出作用域时清理。
 
-本地音源通过 Android 媒体权限读取 MediaStore，以媒体记录 ID 定位歌曲。空查询返回音乐库，播放解析查询指定记录，不依靠每次扫描整库定位歌曲。倒带界面可用时，本地音源注册「本地音乐」页面。停用音源会撤回页面、封面读取和媒体文件删除服务。停用或卸载音源不删除设备媒体文件。[本地音源](../plugins/local/index.ts) · [媒体查询](../android/app/src/main/kotlin/io/github/openrewind/RewindMediaStoreModule.kt)
+本地音源通过 Android 媒体权限读取 MediaStore，以媒体记录 ID 定位歌曲。空查询返回音乐库，播放解析查询指定记录。音乐库首页在媒体权限已授权时查询最近添加的本地歌曲，每次最多读取八首。倒带界面可用时，本地音源注册「本地音乐」页面。停用音源会撤回页面、封面读取和媒体文件删除服务。停用或卸载音源不删除设备媒体文件。[本地音源](../plugins/local/index.ts) · [媒体查询](../android/app/src/main/kotlin/io/github/openrewind/RewindMediaStoreModule.kt)
 
 网易云与 QQ 音源在空查询时不联网。两家音源各自管理授权会话和目录请求，并注册账号、目录详情与搜索分类。停用音源会撤回其页面和分类。网易云使用扫码登录，QQ 音乐使用网页授权。界面等对应音源的 `acceptWebSession()` 成功后保存头像、昵称等展示资料。[网易云界面](../plugins/netease/ui/views.tsx) · [QQ 音乐界面](../plugins/qqmusic/ui/views.ts)
 
@@ -102,7 +102,9 @@
 
 宿主匹配服务提供在线歌词匹配、平台歌单的本地曲目标记，以及缺少下载地址时的备用来源查询。[匹配服务](../src/host/cross-source/index.ts)
 
-默认搜索选择「全部」，一次查询所有已启用音源的歌曲。最匹配的结果优先展示，其余按来源分组。聚合结果按标准化后的歌名、歌手与专辑匹配录音，时长差在两秒以内且每个来源仅匹配一项时合为一行。展开后按来源选择播放，各曲目仍保留自己的身份。各来源独立维护加载、错误与分页游标，单个来源失败不抹除其它结果。切换来源、提交新关键词或页面退出后，旧请求不能覆盖当前结果。分页沿用来源返回的游标，不能根据已显示条数猜测页码。选择网易云或 QQ 音乐时，还可使用各自的歌手、专辑、歌单和 MV 搜索。列表播放与加入队列调用同一队列和播放服务。[搜索入口](../src/host/search/SearchPage.tsx) · [录音匹配](../src/host/search/results/recordings.ts) · [聚合请求与匹配回归](../src/runtime/aggregateSearch.test.ts)
+默认搜索范围为「全部音源」。输入时汇总网易云与 QQ 音乐的歌手、歌曲和专辑建议，各来源返回后即可展示。跨来源匹配的歌手和专辑合成一行，展开后可选择来源。提交后查询已启用音源的歌曲，通过网易云的专辑搜索补齐封面。结果顶部展示歌手和专辑，歌曲按相关度和来源呈现。
+
+聚合结果按标准化后的歌名、歌手与专辑匹配录音，时长差在两秒以内且每个来源仅匹配一项时合为一行。展开后按来源选择播放，各曲目仍保留自己的身份。各来源独立维护加载、错误与分页游标，单个来源失败不抹除其它结果。切换来源、提交新关键词或页面退出后，旧请求不能覆盖当前结果。分页沿用来源返回的游标。选择单一在线音源可查看各自的分类，选择「音乐库」可查询本地歌曲与回听歌单。[搜索入口](../src/host/search/SearchPage.tsx) · [在线建议](../src/host/search/results/catalogSuggestions.ts) · [录音匹配](../src/host/search/results/recordings.ts) · [聚合请求与匹配回归](../src/runtime/aggregateSearch.test.ts)
 
 ## 安装与数据保护
 
@@ -123,6 +125,8 @@
 界面通过数据和命令连接服务，React 组件管理输入、展开状态等本地交互。异步操作在所属控件反馈等待与失败，避免重复提交。页面离开或当前歌曲切换后，旧请求不能覆盖当前反馈。动画必须可中断，遵循系统减少动态效果设置；动画完成不代表网络、播放或持久化已经完成。
 
 专辑、歌单和电台详情共用封面、标题与元数据布局，播放及排序命令由各页提供。媒体行使用方形封面，歌手和用户头像使用圆形。共用封面组件在图片缺失或加载失败时显示占位图。[详情头部](../src/host/shared/catalog-ui/CollectionHeader.tsx) · [媒体行](../src/host/shared/rewind-ui/components/MediaRow.tsx) · [封面组件](../src/host/shared/rewind-ui/components/Artwork.tsx)
+
+界面配色跟随 Android 明暗主题。切换主题时重绘界面，当前页面与播放会话保留。全屏播放器、迷你播放条和专辑详情在封面加载后通过图片管线取色，在线封面复用图片缓存。背景色与副标题文本的对比度至少为 4.5:1，封面缺失时使用主题底色。[封面取色桥](../android/app/src/main/kotlin/io/github/openrewind/RewindArtworkModule.kt) · [配色与对比度回归](../src/host/shared/rewind-ui/theme/artworkColors.test.ts)
 
 运行时、音乐服务和 UI 的 Jest 回归使用真实 Cordis；UI 回归通过 React 渲染验证上下文归属、实际卸载及歌单写入时序。SDK 的 Node 回归验证独立 TSX 包、共享模块和签名产物。这些检查覆盖 JS 与打包边界，网络、存储和原生 mock 不能证明设备上已经完成安装、持久化或音频播放。[运行时回归](../src/runtime/PluginRuntime.test.ts) · [音乐回归](../src/runtime/music.test.ts) · [UI 回归](../src/runtime/ui.test.tsx) · [SDK 回归](../packages/plugin-sdk/pack-plugin.test.mjs)
 
