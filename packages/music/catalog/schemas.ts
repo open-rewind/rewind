@@ -142,7 +142,14 @@ export const radio = z.looseObject({
 export const program = z.looseObject({
   id,
   name: string,
-  mainSong: track,
+  mainSong: z.extend(track, {
+    album: z.optional(
+      z.union([
+        z.string(),
+        z.extend(trackAlbum, {type: z.optional(z.nullable(z.union([z.string(), z.number()])))}),
+      ]),
+    ),
+  }),
   description: string,
   duration: number,
   coverUrl: string,

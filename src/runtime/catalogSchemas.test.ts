@@ -37,6 +37,19 @@ test('云盘保留歌曲缺失的歌手列表与歌手名', () => {
   ).toThrow();
 });
 
+test('电台节目保留主曲目专辑的空类型和数字类型', () => {
+  const entry = {id: 1, mainSong: {id: 2, album: {name: '节目', type: null}}};
+  const numeric = {...entry, mainSong: {...entry.mainSong, album: {type: 0}}};
+  const value = {code: 200, programs: [entry, numeric]};
+  expect(responses.radio_detail.parse(value)).toEqual(value);
+  expect(() =>
+    responses.radio_detail.parse({
+      code: 200,
+      programs: [{...entry, mainSong: {album: {type: []}}}],
+    }),
+  ).toThrow();
+});
+
 test('外部响应校验保留业务错误、未知字段与原始歌曲字段', () => {
   expect(responses.freeMusicUrl.parse({code: -460, message: '拒绝'})).toEqual({
     code: -460,

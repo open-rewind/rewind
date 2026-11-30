@@ -20,13 +20,16 @@ jest.unstable_mockModule('../../../src/host/shared/rewind-ui/components/MediaRow
 jest.unstable_mockModule('../../../src/host/shared/catalog-ui/CollectionHeader', () => ({
   default: undefined,
 }));
+jest.unstable_mockModule('../../../src/host/shared/rewind-ui/components/Text', () => ({
+  default: undefined,
+}));
 jest.unstable_mockModule('../../../src/host/shared/rewind-ui/components/ParallaxList', () => ({
   default: undefined,
 }));
 jest.unstable_mockModule('../../../src/host/shared/rewind-ui/native/toast', () => ({toast() {}}));
 jest.unstable_mockModule('../../../src/host/shared/rewind-ui/locales', () => ({default: {}}));
 jest.unstable_mockModule('../../../src/host/shared/rewind-ui/theme/constants', () => ({
-  STATUS_BAR_HEIGHT: 0,
+  palette: {secondaryText: '#aaa'},
 }));
 jest.unstable_mockModule('../../../src/host/shared/rewind-ui/events/index', () => ({}));
 jest.unstable_mockModule('react-native', () => ({StyleSheet: {create: <T>(value: T) => value}}));
@@ -66,7 +69,7 @@ test('电台切换排序与卸载后，迟到的节目请求失效', async () =>
   };
   const first = page.getData(1, false);
   const second = page.getData(1, true);
-  pending[1]({code: 200, programs: []});
+  pending[1]({code: 200, programs: [], more: true});
   await second;
   pending[0]({code: 200, programs: [{id: 1, mainSong: {id: 2}}]});
   await first;

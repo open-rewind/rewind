@@ -1,12 +1,13 @@
 import {playTracks} from '../../../src/host/shared/rewind-ui/player/commands';
 import MediaRow from '../../../src/host/shared/rewind-ui/components/MediaRow';
+import Text from '../../../src/host/shared/rewind-ui/components/Text';
+import {palette} from '../../../src/host/shared/rewind-ui/theme/constants';
 import CollectionHeader from '../../../src/host/shared/catalog-ui/CollectionHeader';
 import {neteaseArtwork} from '../../../src/host/shared/catalog-ui/services/netease/artwork';
 import * as React from 'react';
 import * as ReactNative from 'react-native';
 import * as reactNativeSpringScrollview from '../../../src/host/shared/rewind-ui/components/Scrolling';
 import * as components from '../../../src/host/shared/rewind-ui/components/index';
-import ParallaxList from '../../../src/host/shared/rewind-ui/components/ParallaxList';
 import providers from '../../../src/host/shared/catalog-ui/services/providers';
 import icons from '../../../src/host/shared/rewind-ui/theme/icons';
 import locales from '../../../src/host/shared/rewind-ui/locales';
@@ -24,7 +25,10 @@ interface State {
   page: number;
   asc: boolean;
   id?: TrackId;
+  error?: string;
+  hasMore: boolean;
 }
+const pageSize = 30;
 class RadioDetail extends React.PureComponent<
   Pick<ScreenProps<'RadioDetail'>, 'route'> & {
     navigation: Pick<ScreenProps<'RadioDetail'>['navigation'], 'goBack'>;
@@ -39,6 +43,7 @@ class RadioDetail extends React.PureComponent<
     data: [],
     page: 0,
     asc: false,
+    hasMore: false,
   };
   onTop = () => {
     this._scrollView?.scrollToBegin();
@@ -46,41 +51,42 @@ class RadioDetail extends React.PureComponent<
   getData = async (id: TrackId, asc = false) => {
     const request = ++this.requestId;
     this.pending = false;
-    this.setState({id, asc, page: 0, data: [], loaded: false});
+    this.setState({id, asc, page: 0, data: [], loaded: false, error: undefined, hasMore: false});
     try {
-      const e = await services.Netease.radio_detail({
-        id,
-        asc,
-      });
+      const result = await services.Netease.radio_detail({id, asc, limit: pageSize});
       if (request !== this.requestId) return;
-      const e_programs = e.programs;
-      if (e.code !== 200 || !e_programs) throw new Error(e.message || '电台节目读取失败');
-      if (e.code === 200 && e_programs) {
-        this.setState({
-          data: e_programs,
-          loaded: true,
-        });
-      }
+      if (result.code !== 200 || !result.programs)
+        throw new Error(result.message || '电台节目读取失败');
+      this.setState({
+        data: result.programs,
+        loaded: true,
+        hasMore: result.more ?? result.programs.length === pageSize,
+      });
     } catch (error) {
       if (request === this.requestId) {
-        this.setState({loaded: true});
-        toast(errorMessage(error));
+        this.setState({loaded: true, error: errorMessage(error)});
       }
     }
   };
   getMore = async () => {
-    if (this.pending || this.state.id == null) return;
+    if (this.pending || this.state.id == null || !this.state.hasMore) return;
     const request = this.requestId;
     const {id, asc} = this.state;
     const page = this.state.page + 1;
     this.pending = true;
     try {
-      const result = await services.Netease.radio_detail({id, asc, offset: 30 * page});
+      const result = await services.Netease.radio_detail({
+        id,
+        asc,
+        limit: pageSize,
+        offset: pageSize * page,
+      });
       if (request !== this.requestId) return;
       const programs = result.programs;
       if (result.code !== 200 || !programs) throw new Error(result.message || '电台节目读取失败');
-      this.setState((state) => ({data: [...state.data, ...programs], page, loaded: true}));
-      this._scrollView?.endLoading(programs.length === 0);
+      const hasMore = programs.length > 0 && (result.more ?? programs.length === pageSize);
+      this.setState((state) => ({data: [...state.data, ...programs], page, hasMore}));
+      this._scrollView?.endLoading(!hasMore);
     } catch (error) {
       if (request === this.requestId) {
         this._scrollView?.endLoading();
@@ -91,13 +97,9 @@ class RadioDetail extends React.PureComponent<
     }
   };
   onChangeOrder = () => {
-    const state = this.state;
-    const {asc, id} = state;
-    this.getData(id!, !asc);
-    this.setState({
-      asc: !asc,
-      loaded: false,
-    });
+    const {asc, id} = this.state;
+    if (id == null) return;
+    void this.getData(id, !asc);
     this.onTop();
   };
   _renderItem = ({item, index}: {item: Program; index: number}) => {
@@ -131,7 +133,7 @@ class RadioDetail extends React.PureComponent<
   }
   render() {
     const state = this.state;
-    const {loaded, data, asc} = state;
+    const {loaded, data, asc, error, hasMore} = state;
     const radio = this.props.route.params?.item;
     return (
       <components.PageContainer
@@ -145,11 +147,11 @@ class RadioDetail extends React.PureComponent<
         }}
       >
         <reactNativeSpringScrollview.SpringScrollView
+          key={String(asc)}
           ref={(t) => {
             this._scrollView = t;
           }}
-          onLoading={this.getMore}
-          loadingFooter={ParallaxList}
+          onLoading={hasMore ? this.getMore : undefined}
         >
           <CollectionHeader
             artwork={neteaseArtwork(radio?.picUrl, 500)}
@@ -159,6 +161,19 @@ class RadioDetail extends React.PureComponent<
           {loaded ? (
             <ReactNative.View style={m.programs}>
               {data.map((item, index) => this._renderItem({item, index}))}
+              {data.length === 0 && (
+                <ReactNative.View style={m.status}>
+                  <Text selectable={!!error} style={m.caption}>
+                    {error ?? '暂无电台节目'}
+                  </Text>
+                  {error && radio && (
+                    <components.TextButton
+                      text={locales.RETRY_ACCOUNT}
+                      onPress={() => this.getData(radio.id, asc)}
+                    />
+                  )}
+                </ReactNative.View>
+              )}
             </ReactNative.View>
           ) : (
             <components.Spinkit />
@@ -170,5 +185,7 @@ class RadioDetail extends React.PureComponent<
 }
 const m = ReactNative.StyleSheet.create({
   programs: {paddingHorizontal: 20, paddingBottom: 16},
+  status: {alignItems: 'center', gap: 12},
+  caption: {color: palette.secondaryText, textAlign: 'center'},
 });
 export default RadioDetail;
