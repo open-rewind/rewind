@@ -4,7 +4,7 @@ import SongRow from '../rewind-ui/features/tracks/SongRow';
 import type {ScreenProps, Navigation} from '../rewind-ui/navigation/types';
 import type {TrackFields, TrackId, Artist} from './services/track';
 import type {OnlineProvider} from './services/providers';
-import Artwork from '../rewind-ui/components/Artwork';
+import CollectionHeader from './CollectionHeader';
 import {errorMessage} from '../rewind-ui/utils/types';
 import {toast} from '../rewind-ui/native/toast';
 import Clipboard from '@react-native-clipboard/clipboard';
@@ -317,13 +317,7 @@ class AlbumPage extends React.PureComponent<
       .filter(Boolean)
       .join(' · ');
     return (
-      <ReactNative.View style={E.overview}>
-        <Artwork uri={albumImg} style={E.artwork} iconSize={54} />
-        <Text accessibilityRole="header" style={E.title}>
-          {title}
-        </Text>
-        {!!artist && <Text style={E.artist}>{artist}</Text>}
-        <Text style={E.subtitle}>{subtitle}</Text>
+      <CollectionHeader artwork={albumImg} title={title} byline={artist} subtitle={subtitle}>
         {data.length > 0 && (
           <ReactNative.View style={E.actions}>
             <ReactNative.Pressable
@@ -364,7 +358,7 @@ class AlbumPage extends React.PureComponent<
         ) : data.length === 0 ? (
           <Text style={E.subtitle}>{locales.ALBUM_EMPTY}</Text>
         ) : null}
-      </ReactNative.View>
+      </CollectionHeader>
     );
   };
 
@@ -421,16 +415,6 @@ class AlbumPage extends React.PureComponent<
 }
 const E = ReactNative.StyleSheet.create({
   list: {paddingBottom: 16},
-  overview: {
-    alignItems: 'center',
-    paddingHorizontal: 20,
-    paddingTop: 16,
-    paddingBottom: 20,
-    gap: 10,
-  },
-  artwork: {width: '80%', maxWidth: 300, aspectRatio: 1, borderRadius: 12},
-  title: {textAlign: 'center', fontSize: 28, fontWeight: '700', color: palette.text, marginTop: 4},
-  artist: {textAlign: 'center', fontSize: 16, color: palette.text},
   subtitle: {textAlign: 'center', fontSize: 14, color: palette.secondaryText},
   actions: {flexDirection: 'row', gap: 10, marginTop: 6, width: '100%', maxWidth: 360},
   play: {

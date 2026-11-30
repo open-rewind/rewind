@@ -18,9 +18,7 @@ import type {ScreenProps, Navigation} from '../../shared/rewind-ui/navigation/ty
 import type {TrackFields} from '../../shared/catalog-ui/services/track';
 import type {Provider} from '../../shared/catalog-ui/services/providers';
 import {errorMessage} from '../../shared/rewind-ui/utils/types';
-const constants_DEVICE_WIDTH = constants.DEVICE_WIDTH;
 interface State {
-  title: string;
   playlistIndex: number | null;
   playlist: TrackFields[];
   oriList: TrackFields[];
@@ -29,7 +27,6 @@ interface State {
   showList: boolean;
   showModal: boolean;
   showRestore: boolean;
-  showHeader: boolean;
   subscribed: boolean;
   showMult: boolean;
   index?: number | null;
@@ -40,10 +37,6 @@ class CustomPlaylist extends React.PureComponent<
   State
 > {
   _list: reactNativeLargelist.LargeList<TrackFields> | null = null;
-  _nativeOffset = {
-    x: new ReactNative.Animated.Value(0),
-    y: new ReactNative.Animated.Value(0),
-  };
   onDeleteCustom = async (selected: TrackFields[]) => {
     const keys = new Set(selected.map((song) => trackInfo.getTrackKey(song)));
     const tracks = this.state.oriList.filter((song) => !keys.has(trackInfo.getTrackKey(song)));
@@ -140,21 +133,6 @@ class CustomPlaylist extends React.PureComponent<
       y: 0,
     });
   };
-  onScroll = (e: ReactNative.NativeSyntheticEvent<ReactNative.NativeScrollEvent>) => {
-    const t = e.nativeEvent.contentOffset.y;
-    const n = constants_DEVICE_WIDTH - 100;
-    if (t < n) {
-      this.setState({
-        showHeader: false,
-        title: locales.MIX,
-      });
-    } else if (t > n) {
-      this.setState({
-        showHeader: true,
-        title: this.state.name!,
-      });
-    }
-  };
   playMusic = (item: TrackFields, t: number, api?: Provider) => {
     const state = this.state;
     const {searching, playlist} = state;
@@ -175,7 +153,6 @@ class CustomPlaylist extends React.PureComponent<
     this.props.navigation.goBack();
   };
   state: State = {
-    title: locales.MIX,
     playlistIndex: null,
     playlist: [],
     oriList: [],
@@ -184,7 +161,6 @@ class CustomPlaylist extends React.PureComponent<
     showList: true,
     showModal: false,
     showRestore: false,
-    showHeader: false,
     subscribed: false,
     showMult: false,
   };
@@ -203,8 +179,13 @@ class CustomPlaylist extends React.PureComponent<
   render() {
     const img = this.props.route.params.playlist.img;
     return (
-      <ReactNative.View style={x.container}>
-        <components.Background />
+      <components.PageContainer
+        title={locales.MIX}
+        goBack={this.goBack}
+        onTop={this.onTop}
+        textInput={!this.state.loading}
+        onChangeText={this.searchSong}
+      >
         <reactNativeLargelist.LargeList
           ref={(t) => {
             this._list = t;
@@ -220,38 +201,15 @@ class CustomPlaylist extends React.PureComponent<
           renderIndexPath={this._renderIndexPath}
           renderHeader={() => {
             return (
-              <ReactNative.View>
-                <PlaylistForeground
-                  coverImgUrl={img}
-                  onMult={() => {
-                    return this.setState({
-                      showMult: true,
-                    });
-                  }}
-                  disabledLastPlayedSong={true}
-                />
-              </ReactNative.View>
+              <PlaylistForeground
+                coverImgUrl={img}
+                name={this.state.name}
+                trackCount={this.state.oriList.length}
+                onMult={() => this.setState({showMult: true})}
+                disabledLastPlayedSong
+              />
             );
           }}
-          onScroll={this.onScroll}
-          onNativeContentOffsetExtract={this._nativeOffset}
-        />
-        <components.HeaderBar
-          headerStyle={x.header}
-          title={this.state.title}
-          goBack={this.goBack}
-          onTop={this.onTop}
-          textInput={!this.state.loading}
-          onChangeText={(t) => {
-            return this.searchSong(t);
-          }}
-          opacity={this._nativeOffset.y.interpolate({
-            inputRange: [0, constants_DEVICE_WIDTH - 100],
-            outputRange: [0, 1],
-            extrapolate: 'clamp',
-          })}
-          blur={true}
-          bold={true}
         />
         <modals.MultiplySelectModal
           visible={this.state.showMult}
@@ -265,17 +223,8 @@ class CustomPlaylist extends React.PureComponent<
           isCustom={true}
           onDeleteCustom={this.onDeleteCustom}
         />
-      </ReactNative.View>
+      </components.PageContainer>
     );
   }
 }
-const x = ReactNative.StyleSheet.create({
-  container: {
-    flex: 1,
-  },
-  header: {
-    position: 'absolute',
-    top: 0,
-  },
-});
 export default CustomPlaylist;

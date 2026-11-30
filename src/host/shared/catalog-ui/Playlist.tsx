@@ -34,7 +34,6 @@ interface State extends PlaylistBase {
   heartPending: boolean;
   subscribePending: boolean;
   loadError: string | null;
-  title?: string;
   loading: boolean;
   index: number | null;
   showList: boolean;
@@ -68,15 +67,11 @@ class Playlist extends React.PureComponent<
   _list: reactNativeLargelist.LargeList<TrackFields> | null = null;
   deleteSub!: Subscription;
   playerSub!: Subscription;
-  _nativeOffset = {
-    x: new ReactNative.Animated.Value(0),
-    y: new ReactNative.Animated.Value(0),
-  };
+  headerHeight = 0;
   state: State = {
     heartPending: false,
     subscribePending: false,
     loadError: null,
-    title: '',
     playlist: [],
     playlistId: null,
     oriList: [],
@@ -438,12 +433,6 @@ class Playlist extends React.PureComponent<
       if (this.active) this.setState({heartPending: false});
     }
   };
-  onScroll = (e: ReactNative.NativeSyntheticEvent<ReactNative.NativeScrollEvent>) => {
-    const t = e.nativeEvent.contentOffset.y;
-    const a = sortModes.FOREGROUND_HEIGHT - 100;
-    const title = t >= a ? this.state.name : '';
-    if (title !== this.state.title) this.setState({title});
-  };
   onLastPlay = () => {
     const state = this.state;
     const {lastPlayedSong, playlist} = state;
@@ -454,7 +443,7 @@ class Playlist extends React.PureComponent<
           actions.playMusic(lastPlayedSong, s, this);
           this._list?.scrollTo({
             x: 0,
-            y: (s + 1) * constants.ITEM_HEIGHT,
+            y: this.headerHeight + s * constants.ITEM_HEIGHT,
           });
         }
         this.setState({
@@ -622,8 +611,14 @@ class Playlist extends React.PureComponent<
     const state = this.state;
     const {api, coverImgUrl, name, trackCount, id, creator} = state;
     return (
-      <ReactNative.View style={I.container}>
-        <components.Background />
+      <components.PageContainer
+        title={locales.MIX}
+        goBack={this.goBack}
+        onTop={this.onTop}
+        textInput={!state.loading}
+        onChangeText={this.searchSong}
+        searchText={state.searchText ?? undefined}
+      >
         <reactNativeLargelist.LargeList
           ref={(t) => {
             this._list = t;
@@ -637,7 +632,6 @@ class Playlist extends React.PureComponent<
             return constants.ITEM_HEIGHT;
           }}
           renderIndexPath={this._renderIndexPath}
-          onScroll={this.onScroll}
           onRefresh={this.onRefresh}
           refreshHeader={PlaylistTabs}
           renderEmpty={() =>
@@ -649,12 +643,15 @@ class Playlist extends React.PureComponent<
               <Text style={{padding: 24, textAlign: 'center', opacity: 0.65}}>暂无歌曲</Text>
             )
           }
-          onNativeContentOffsetExtract={this._nativeOffset}
           renderHeader={() => {
             return (
-              <ReactNative.View>
+              <ReactNative.View
+                onLayout={({nativeEvent}) => {
+                  this.headerHeight = nativeEvent.layout.height;
+                }}
+              >
                 <PlaylistForeground
-                  coverImgUrl={`${coverImgUrl}?param=800y800`}
+                  coverImgUrl={coverImgUrl}
                   name={name}
                   api={api}
                   trackCount={trackCount}
@@ -683,7 +680,7 @@ class Playlist extends React.PureComponent<
                     });
                   }}
                   lastPlayedSong={this.state.lastPlayedSong}
-                  onPlay={this.onLastPlay}
+                  onPlay={state.playlist.length > 0 ? this.onLastPlay : undefined}
                   onInsert={this.onInsertLastPlayed}
                   isCreatedByMe={this.state.isCreatedByMe}
                   onWebview={this.onWebview}
@@ -707,24 +704,6 @@ class Playlist extends React.PureComponent<
             );
           }}
         />
-        <components.HeaderBar
-          opacity={this._nativeOffset.y.interpolate({
-            inputRange: [0, sortModes.FOREGROUND_HEIGHT - 100],
-            outputRange: [0, 1],
-            extrapolate: 'clamp',
-          })}
-          headerStyle={I.header}
-          title={this.state.title}
-          goBack={this.goBack}
-          onTop={this.onTop}
-          textInput={!this.state.loading}
-          onChangeText={(t) => {
-            return this.searchSong(t);
-          }}
-          searchText={this.state.searchText ?? undefined}
-          blur={true}
-          bold={true}
-        />
         <modals.MultiplySelectModal
           visible={this.state.showMult}
           onClose={() => {
@@ -736,17 +715,8 @@ class Playlist extends React.PureComponent<
           api={this.state.api}
           playlistId={this.state.playlistId}
         />
-      </ReactNative.View>
+      </components.PageContainer>
     );
   }
 }
-const I = ReactNative.StyleSheet.create({
-  container: {
-    flex: 1,
-  },
-  header: {
-    position: 'absolute',
-    top: 0,
-  },
-});
 export default Playlist;

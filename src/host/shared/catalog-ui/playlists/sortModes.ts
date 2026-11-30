@@ -1,5 +1,4 @@
 import locales from '../../rewind-ui/locales/index';
-export const FOREGROUND_HEIGHT = 364;
 export const sortModeMap = {
   time: 'random',
   random: 'song',

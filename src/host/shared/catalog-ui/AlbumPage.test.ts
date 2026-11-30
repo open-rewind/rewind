@@ -1,6 +1,8 @@
 import {jest} from '@jest/globals';
 jest.unstable_mockModule('react-native', () => ({
   Animated: {Value: class {}},
+  Pressable: undefined,
+  View: undefined,
   StyleSheet: {create: <T>(value: T) => value},
 }));
 jest.unstable_mockModule('../rewind-ui/components/index', () => ({}));

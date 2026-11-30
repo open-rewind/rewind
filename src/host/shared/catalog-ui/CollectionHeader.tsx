@@ -1,0 +1,65 @@
+// Copyright 2026 Sanjeever
+// SPDX-License-Identifier: GPL-3.0-only
+import type {PropsWithChildren, ReactNode} from 'react';
+import {Pressable, StyleSheet, View} from 'react-native';
+import Artwork from '../rewind-ui/components/Artwork';
+import Text from '../rewind-ui/components/Text';
+import {palette} from '../rewind-ui/theme/constants';
+
+interface Props {
+  artwork?: string | null;
+  title?: string;
+  byline?: ReactNode;
+  subtitle?: string;
+  onArtworkPress?(): void;
+}
+
+export default function CollectionHeader({
+  artwork,
+  title,
+  byline,
+  subtitle,
+  onArtworkPress,
+  children,
+}: PropsWithChildren<Props>) {
+  const cover = <Artwork uri={artwork} style={styles.cover} iconSize={52} />;
+  return (
+    <View style={styles.overview}>
+      {onArtworkPress ? (
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel="保存封面"
+          onPress={onArtworkPress}
+          style={styles.frame}
+        >
+          {cover}
+        </Pressable>
+      ) : (
+        <View style={styles.frame}>{cover}</View>
+      )}
+      {!!title && (
+        <Text accessibilityRole="header" style={styles.title}>
+          {title}
+        </Text>
+      )}
+      {!!byline && <Text style={styles.byline}>{byline}</Text>}
+      {!!subtitle && <Text style={styles.subtitle}>{subtitle}</Text>}
+      {children}
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  overview: {
+    alignItems: 'center',
+    paddingHorizontal: 20,
+    paddingTop: 14,
+    paddingBottom: 22,
+    gap: 8,
+  },
+  frame: {width: '76%', maxWidth: 288},
+  cover: {width: '100%', aspectRatio: 1, borderRadius: 12},
+  title: {textAlign: 'center', fontSize: 28, fontWeight: '700', color: palette.text, marginTop: 6},
+  byline: {textAlign: 'center', fontSize: 16, color: palette.text},
+  subtitle: {textAlign: 'center', fontSize: 13, color: palette.secondaryText},
+});
