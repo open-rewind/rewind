@@ -189,8 +189,6 @@ export default class Playlists extends React.PureComponent<
   }
 
   render() {
-    const {ui} = getContext();
-    const local = ui.pages('source').find(({id}) => id === 'LocalMusic');
     return (
       <>
         <FlatList
@@ -201,36 +199,7 @@ export default class Playlists extends React.PureComponent<
           onRefresh={() => void this.refresh()}
           ListHeaderComponent={
             <View style={styles.header}>
-              <Pressable
-                accessibilityRole="button"
-                style={styles.link}
-                onPress={() => ui.navigate('MusicHistory')}
-              >
-                <Text style={styles.label}>最近播放</Text>
-                <Text style={styles.arrow}>›</Text>
-              </Pressable>
-              <Pressable
-                accessibilityRole="button"
-                style={styles.link}
-                onPress={() => ui.navigate('Favs')}
-              >
-                <Text style={styles.label}>收藏</Text>
-                <Text style={styles.arrow}>›</Text>
-              </Pressable>
-              {local && (
-                <Pressable
-                  accessibilityRole="button"
-                  style={styles.link}
-                  onPress={() => ui.navigate(local.id)}
-                >
-                  <Text style={styles.label}>本地歌曲</Text>
-                  <Text style={styles.arrow}>›</Text>
-                </Pressable>
-              )}
-              <View style={[styles.link, styles.playlistHeader]}>
-                <Text accessibilityRole="header" style={styles.label}>
-                  歌单
-                </Text>
+              <View style={styles.playlistHeader}>
                 <Pressable
                   accessibilityRole="button"
                   style={styles.add}
@@ -268,17 +237,7 @@ export default class Playlists extends React.PureComponent<
 const styles = StyleSheet.create({
   content: {paddingHorizontal: 12, paddingBottom: 16},
   header: {paddingHorizontal: 8},
-  link: {
-    minHeight: 52,
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    borderBottomWidth: StyleSheet.hairlineWidth,
-    borderBottomColor: '#353934',
-  },
-  playlistHeader: {marginTop: 8},
-  label: {color: '#f4f3ee', fontSize: 16, fontWeight: '600'},
-  arrow: {color: '#b6beb2', fontSize: 22, marginRight: 4},
+  playlistHeader: {alignItems: 'flex-end'},
   add: {minHeight: 48, justifyContent: 'center', paddingHorizontal: 6},
   action: {color: '#bad8ba', fontWeight: '600'},
   empty: {color: '#b6beb2', padding: 12},

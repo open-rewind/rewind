@@ -1,5 +1,5 @@
 import type {RouteProp} from '@react-navigation/native';
-import type {Provider} from '../../catalog-ui/services/providers';
+import type {OnlineProvider, Provider} from '../../catalog-ui/services/providers';
 import type {TrackFields, TrackId} from '../../catalog-ui/services/track';
 import type {SearchEntity} from '../../catalog-ui/services/searchEntities';
 import type {CustomPlaylist, Playlist, NeteaseAccount} from '../storage/models';
@@ -36,6 +36,8 @@ export type AppRoutes = {
   SearchPage: {text?: string} | undefined;
   Settings: undefined;
   MusicHistory: undefined;
+  LibraryAlbums: {source?: OnlineProvider} | undefined;
+  LibraryPlaylists: undefined;
   CustomPlaylist: {playlist: CustomPlaylist; index: number};
   NeteaseLogin: undefined;
   QQMusicLogin: undefined;

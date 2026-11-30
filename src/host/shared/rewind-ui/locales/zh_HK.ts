@@ -3,6 +3,7 @@ export default {
   GO_BACK: '返回',
   MUSIC_LIBRARY: '音樂庫',
   FAVORITE_ALBUMS: '收藏專輯',
+  RECENTLY_ADDED: '最近加入',
   SEARCH_SOURCE_COUNT: (count: number) => `${count} 個音源`,
   PLAY_ALBUM: '播放整張專輯',
   ALBUM_INFO: '專輯介紹',

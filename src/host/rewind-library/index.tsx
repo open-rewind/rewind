@@ -1,16 +1,17 @@
 // Copyright 2026 Sanjeever
 // SPDX-License-Identifier: GPL-3.0-only
-import type {Context, PluginViewProps} from '@openrewind/core';
-import {useState} from 'react';
-import {StyleSheet, useWindowDimensions, View} from 'react-native';
+import type {Context} from '@openrewind/core';
+import {useWindowDimensions} from 'react-native';
 import {
   registerRewindScreen,
   registerRewindViews,
 } from '../shared/rewind-ui/navigation/contributions';
-import {MotionProvider} from '../shared/rewind-ui/theme/motion';
+import {PageContainer} from '../shared/rewind-ui/components';
+import type {ScreenProps} from '../shared/rewind-ui/navigation/types';
+import LibraryHome from './LibraryHome';
 import HomeContent from './HomeContent';
 import MusicHistory from './MusicHistory';
-import Favs, {ChoiceRow, FavoriteAlbums} from './Favs';
+import Favs, {FavoriteAlbums} from './Favs';
 import OrderPage from './OrderPage';
 import locales from '../shared/rewind-ui/locales';
 import {SourcePlaylistPage} from './SourcePlaylistPage';
@@ -18,37 +19,28 @@ import {SourcePlaylistPage} from './SourcePlaylistPage';
 export const name = 'org.openrewind.rewind-library';
 export const inject = ['ui', 'rewindUi', 'sources', 'catalogAccounts', 'queue', 'playback'];
 
-const sections = {albums: locales.FAVORITE_ALBUMS, playlists: locales.HOT_PLAYLISTS};
-
-function LibraryHome({ctx}: PluginViewProps) {
-  const [section, setSection] = useState<keyof typeof sections>('albums');
-  const [showPlaylists, setShowPlaylists] = useState(false);
+function LibraryAlbums({navigation, route}: ScreenProps<'LibraryAlbums'>) {
   const {width, fontScale} = useWindowDimensions();
   const columns = width >= 620 && fontScale < 1.4 ? 3 : width >= 320 && fontScale < 1.4 ? 2 : 1;
-  const navigation = {navigate: ctx.rewindUi.navigate, goBack: () => void ctx.ui.back()};
   return (
-    <MotionProvider>
-      <ChoiceRow
-        options={sections}
-        value={section}
-        onSelect={(next) => {
-          setSection(next);
-          if (next === 'playlists') setShowPlaylists(true);
-        }}
+    <PageContainer
+      largeTitle
+      title={locales.FAVORITE_ALBUMS}
+      goBack={navigation.goBack}
+      rightIcon={{
+        name: 'heart-outline',
+        accessibilityLabel: locales.FAVS,
+        onPress: () => navigation.navigate('Favs'),
+      }}
+    >
+      <FavoriteAlbums
+        navigation={navigation}
+        columns={columns}
+        initialSource={route.params?.source}
       />
-      <View style={section === 'albums' ? styles.section : styles.hidden}>
-        <FavoriteAlbums navigation={navigation} columns={columns} />
-      </View>
-      {showPlaylists && (
-        <View style={section === 'playlists' ? styles.section : styles.hidden}>
-          <HomeContent navigation={navigation} />
-        </View>
-      )}
-    </MotionProvider>
+    </PageContainer>
   );
 }
-
-const styles = StyleSheet.create({section: {flex: 1}, hidden: {display: 'none'}});
 
 export function apply(ctx: Context) {
   registerRewindViews(ctx, () => {
@@ -71,6 +63,17 @@ export function apply(ctx: Context) {
         component: SourcePlaylistPage,
       }),
       registerRewindScreen(ctx, 'Favs', {title: '收藏'}, Favs),
+      registerRewindScreen(ctx, 'LibraryAlbums', {title: locales.FAVORITE_ALBUMS}, LibraryAlbums),
+      registerRewindScreen(
+        ctx,
+        'LibraryPlaylists',
+        {title: locales.HOT_PLAYLISTS},
+        ({navigation}) => (
+          <PageContainer largeTitle title={locales.HOT_PLAYLISTS} goBack={navigation.goBack}>
+            <HomeContent navigation={navigation} />
+          </PageContainer>
+        ),
+      ),
       registerRewindScreen(ctx, 'OrderPage', {title: locales.ORDER}, ({navigation}) => (
         <OrderPage navigation={navigation} />
       )),

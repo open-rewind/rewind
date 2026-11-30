@@ -13,6 +13,7 @@ interface MediaRow {
   duration: number;
 }
 const scan = jest.fn<() => Promise<{data: MediaRow[]}>>();
+const recent = jest.fn<() => Promise<{data: MediaRow[]}>>();
 const getAudio = jest.fn<(id: string) => Promise<{uri: string; mimeType: string}>>();
 const getArtWork = jest.fn<(id: string) => Promise<string>>();
 const deleteAudio = jest.fn<(id: string) => Promise<boolean>>();
@@ -31,7 +32,7 @@ jest.unstable_mockModule('axios', () => ({
 }));
 jest.unstable_mockModule('react-native', () => ({
   NativeModules: {
-    RNMediaStore: {getPlayList: scan, getAudio, getArtWork, deleteAudio},
+    RNMediaStore: {getPlayList: scan, getRecentMusic: recent, getAudio, getArtWork, deleteAudio},
     RewindCookies: {get: cookieGet, clear: cookieClear},
     RNCrypto: {weapi, eapi},
   },
@@ -59,6 +60,7 @@ const unbinders: (() => void)[] = [];
 
 beforeEach(() => {
   scan.mockReset();
+  recent.mockReset();
   getAudio
     .mockReset()
     .mockResolvedValue({uri: 'content://media/external/audio/media/42', mimeType: 'audio/mpeg'});
@@ -168,6 +170,23 @@ test('本地媒体操作随音源撤回，已持有的服务也无法再次删�
   expect(ctx.get('localMedia')).toBeUndefined();
   await expect(library.remove('43', {signal: signal()})).rejects.toThrow('请求作用域已结束');
   expect(deleteAudio.mock.calls).toEqual([['42']]);
+});
+
+test('最近添加使用独立媒体查询，未授权时不主动申请权限', async () => {
+  const ctx = await runtime();
+  await ctx.use(local).await();
+  const library = ctx.localMedia;
+  check.mockResolvedValueOnce(false);
+  await expect(library.recent!({signal: signal()})).resolves.toEqual([]);
+  expect(permission).not.toHaveBeenCalled();
+  expect(recent).not.toHaveBeenCalled();
+  recent.mockResolvedValue({
+    data: [{id: '7', title: '新曲目', singer: '歌手', album: '专辑', duration: 40000}],
+  });
+  await expect(library.recent!({signal: signal()})).resolves.toMatchObject([
+    {ref: {sourceId: local.manifest.id, trackId: '7'}, title: '新曲目'},
+  ]);
+  expect(scan).not.toHaveBeenCalled();
 });
 
 test('网易云搜索携带专辑封面，空查询不联网并保留分页和平台错误', async () => {

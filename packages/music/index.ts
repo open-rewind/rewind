@@ -114,6 +114,7 @@ export type SourceTrackAction =
   | 'download'
   | 'deleteLocal';
 export interface LocalMediaLibrary {
+  recent?(options: {signal: AbortSignal}): Promise<readonly Track[]>;
   artwork(albumId: string, options: {signal: AbortSignal}): Promise<string>;
   remove(trackId: string, options: {signal: AbortSignal}): Promise<boolean>;
 }

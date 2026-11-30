@@ -8,7 +8,7 @@ import {createRequestScope} from '../../src/host/shared/requests';
 export const manifest = {
   id: 'org.openrewind.local',
   name: '本地音乐',
-  version: '1.0.1',
+  version: '1.0.2',
   apiVersion: 1,
 } as const;
 export const name = manifest.id;
@@ -25,24 +25,39 @@ interface MediaTrack {
 }
 const media = NativeModules.RNMediaStore as {
   getPlayList(): Promise<{data: MediaTrack[]}>;
+  getRecentMusic(): Promise<{data: MediaTrack[]}>;
   getAudio(id: string): Promise<{uri: string; mimeType: string}>;
   getArtWork(albumId: string): Promise<string>;
   deleteAudio(id: string): Promise<boolean>;
 };
 const midiTypes = new Set(['audio/midi', 'audio/x-midi', 'audio/sp-midi']);
 
+const audioPermission = () =>
+  Number(Platform.Version) >= 33
+    ? PermissionsAndroid.PERMISSIONS.READ_MEDIA_AUDIO
+    : PermissionsAndroid.PERMISSIONS.READ_EXTERNAL_STORAGE;
+
 async function permission(signal: AbortSignal) {
   signal.throwIfAborted();
-  const audio =
-    Number(Platform.Version) >= 33
-      ? PermissionsAndroid.PERMISSIONS.READ_MEDIA_AUDIO
-      : PermissionsAndroid.PERMISSIONS.READ_EXTERNAL_STORAGE;
+  const audio = audioPermission();
   if (
     !(await PermissionsAndroid.check(audio)) &&
     (await PermissionsAndroid.request(audio)) !== PermissionsAndroid.RESULTS.GRANTED
   )
     throw new Error('未获得读取本地音乐权限');
   signal.throwIfAborted();
+}
+
+function toTrack(item: MediaTrack): Track {
+  return {
+    ref: {sourceId: manifest.id, trackId: item.id},
+    title: item.title,
+    artists: item.singer ? [item.singer] : [],
+    album: item.album,
+    durationMs: item.duration,
+    ...(item.albumId ? {artwork: 'content://media/external/audio/albumart/' + item.albumId} : {}),
+    catalogTrack: {...item, api: 'local'},
+  };
 }
 
 async function writePermission(signal: AbortSignal) {
@@ -60,6 +75,15 @@ async function writePermission(signal: AbortSignal) {
 export function apply(ctx: Context) {
   const requests = createRequestScope(ctx);
   ctx.provide('localMedia', {
+    recent({signal}) {
+      return requests.run(async (operation) => {
+        if (!(await PermissionsAndroid.check(audioPermission()))) return [];
+        operation.throwIfAborted();
+        const {data} = await media.getRecentMusic();
+        operation.throwIfAborted();
+        return data.map(toTrack);
+      }, signal);
+    },
     artwork(albumId, {signal}) {
       return requests.run(() => media.getArtWork(albumId), signal);
     },
@@ -89,17 +113,7 @@ export function apply(ctx: Context) {
               value.toLocaleLowerCase().includes(text),
             ),
         )
-        .map((item) => ({
-          ref: {sourceId: manifest.id, trackId: item.id},
-          title: item.title,
-          artists: item.singer ? [item.singer] : [],
-          album: item.album,
-          durationMs: item.duration,
-          ...(item.albumId
-            ? {artwork: 'content://media/external/audio/albumart/' + item.albumId}
-            : {}),
-          catalogTrack: {...item, api: 'local'},
-        }));
+        .map(toTrack);
       return {tracks};
     },
     async resolve(trackId, {signal}) {

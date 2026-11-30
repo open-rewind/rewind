@@ -2,6 +2,7 @@ const zhCN = {
   GO_BACK: '返回',
   MUSIC_LIBRARY: '音乐库',
   FAVORITE_ALBUMS: '收藏专辑',
+  RECENTLY_ADDED: '最近添加',
   SEARCH_SOURCE_COUNT: (count: number) => `${count} 个音源`,
   PLAY_ALBUM: '播放整张专辑',
   ALBUM_INFO: '专辑介绍',

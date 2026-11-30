@@ -36,8 +36,16 @@ export default function Favs({navigation}: ScreenProps<'Favs'>) {
   );
 }
 
-export function FavoriteAlbums({navigation, columns}: {navigation: Navigation; columns: number}) {
-  const [source, setSource] = useState<OnlineProvider>('netEase');
+export function FavoriteAlbums({
+  navigation,
+  columns,
+  initialSource = 'netEase',
+}: {
+  navigation: Navigation;
+  columns: number;
+  initialSource?: OnlineProvider;
+}) {
+  const [source, setSource] = useState<OnlineProvider>(initialSource);
   return (
     <>
       <ChoiceRow<OnlineProvider>
@@ -51,6 +59,23 @@ export function FavoriteAlbums({navigation, columns}: {navigation: Navigation; c
   );
 }
 
+export function FavoritePreview({
+  source,
+  navigation,
+}: {
+  source: OnlineProvider;
+  navigation: Navigation;
+}) {
+  return (
+    <FavoriteList
+      source={source}
+      kind="album"
+      navigation={navigation}
+      openShelf={() => navigation.navigate('LibraryAlbums', {source})}
+    />
+  );
+}
+
 function FavoriteList({
   source,
   kind,
@@ -58,6 +83,7 @@ function FavoriteList({
   columns,
   navigation,
   ref,
+  openShelf,
 }: {
   source: OnlineProvider;
   kind: SubscriptionKind;
@@ -65,6 +91,7 @@ function FavoriteList({
   columns?: number;
   navigation: Navigation;
   ref?: React.Ref<Subscriptions>;
+  openShelf?(): void;
 }) {
   return (
     <Subscriptions
@@ -75,6 +102,7 @@ function FavoriteList({
       kind={kind}
       query={query}
       columns={columns}
+      openShelf={openShelf}
       onOpen={(item) =>
         navigation.navigate(kind === 'artist' ? 'ArtistPage' : 'AlbumPage', {item, api: source})
       }

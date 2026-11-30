@@ -11,6 +11,7 @@ import names from '../shared/rewind-ui/events/names';
 import {palette} from '../shared/rewind-ui/theme/constants';
 import {errorMessage} from '../shared/rewind-ui/utils/types';
 import locales from '../shared/rewind-ui/locales';
+import ArtworkShelf, {ShelfHeading, ShelfTile} from './ArtworkShelf';
 import type {Subscription} from '../shared/rewind-ui/events/Emitter';
 import type {OnlineProvider} from '../shared/catalog-ui/services/providers';
 import type {SearchEntity} from '../shared/catalog-ui/services/searchEntities';
@@ -41,6 +42,7 @@ interface Props {
   columns?: number;
   onOpen(item: SearchEntity): void;
   onAccount(): void;
+  openShelf?(): void;
 }
 
 interface State {
@@ -135,7 +137,7 @@ export default class Subscriptions extends React.PureComponent<Props, State> {
     const {signal} = request;
     try {
       const catalog = officialCatalog(getContext().sources.get(sourceIds[api]));
-      const page = {offset: this.offset, limit: PAGE_SIZE};
+      const page = {offset: this.offset, limit: this.props.openShelf ? 8 : PAGE_SIZE};
       let items: SubscriptionItem[];
       let hasMore: boolean;
       if (api === 'netEase' && catalog?.kind === 'netease') {
@@ -202,7 +204,26 @@ export default class Subscriptions extends React.PureComponent<Props, State> {
 
   render() {
     const {items, error, loading, signedOut, hasMore} = this.state;
-    const {kind, query, sourceName, onOpen, onAccount, columns = 1} = this.props;
+    const {kind, query, sourceName, onOpen, onAccount, openShelf, columns = 1} = this.props;
+    if (openShelf) {
+      if (!items.length) return null;
+      return (
+        <View>
+          <ShelfHeading title={locales.FAVORITE_ALBUMS} onPress={openShelf} />
+          <ArtworkShelf>
+            {items.map(({key, title, detail, artwork, item}) => (
+              <ShelfTile
+                key={key}
+                title={title}
+                subtitle={detail}
+                artwork={artwork}
+                onPress={() => onOpen(item)}
+              />
+            ))}
+          </ArtworkShelf>
+        </View>
+      );
+    }
     const term = query.trim().toLocaleLowerCase();
     const visible = term
       ? items.filter(({title, detail}) =>

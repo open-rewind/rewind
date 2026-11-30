@@ -52,14 +52,21 @@ class RewindMediaStoreModule(private val context: ReactApplicationContext) : Rea
     override fun getName() = "RNMediaStore"
 
     @ReactMethod
-    fun getPlayList(promise: Promise) {
+    fun getPlayList(promise: Promise) = scanAudio("is_music != 0", "date_added ASC", Int.MAX_VALUE, promise)
+
+    @ReactMethod
+    fun getRecentMusic(promise: Promise) = scanAudio(
+        "is_music != 0 AND duration > 30000", "date_added DESC, _id DESC", 8, promise,
+    )
+
+    private fun scanAudio(selection: String, order: String, limit: Int, promise: Promise) {
         executor.execute {
             try {
                 val songs = Arguments.createArray()
                 val uri = MediaStore.Audio.Media.EXTERNAL_CONTENT_URI
                 val columns = arrayOf("_id", "title", "artist", "album", "album_id", "duration")
-                context.contentResolver.query(uri, columns, "is_music != 0", null, "date_added ASC")?.use { cursor ->
-                    while (cursor.moveToNext()) {
+                context.contentResolver.query(uri, columns, selection, null, order)?.use { cursor ->
+                    while (songs.size() < limit && cursor.moveToNext()) {
                         val song = Arguments.createMap()
                         val id = cursor.getLong(0)
                         song.putString("id", id.toString())
