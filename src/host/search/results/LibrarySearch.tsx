@@ -10,17 +10,12 @@ import {fromTrack} from '../../shared/catalog-ui/services/cordisTracks';
 import {playTracks} from '../../shared/rewind-ui/player/commands';
 import {palette} from '../../shared/rewind-ui/theme/constants';
 import locales from '../../shared/rewind-ui/locales';
+import {useOptionalService} from '../../shared/rewind-ui/useOptionalService';
 
 const empty: readonly Playlist[] = [];
 
 export default function LibrarySearch({ctx, query}: {ctx: Context; query: string}) {
-  const collection = useSyncExternalStore(
-    (listener) =>
-      ctx.on('internal/service', (name) => {
-        if (name === 'playlists') listener();
-      }),
-    () => ctx.get('playlists'),
-  );
+  const collection = useOptionalService(ctx, 'playlists');
   const playlists = useSyncExternalStore(
     (listener) => {
       const stop = collection?.subscribe(listener);

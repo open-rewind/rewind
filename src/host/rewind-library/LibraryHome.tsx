@@ -9,6 +9,7 @@ import {Icon} from '../shared/rewind-ui/components';
 import Text from '../shared/rewind-ui/components/Text';
 import {palette} from '../shared/rewind-ui/theme/constants';
 import locales from '../shared/rewind-ui/locales';
+import {useOptionalService} from '../shared/rewind-ui/useOptionalService';
 import ArtworkShelf, {ShelfHeading, ShelfTile} from './ArtworkShelf';
 import {FavoritePreview} from './Favs';
 
@@ -21,20 +22,8 @@ export default function LibraryHome({ctx}: PluginViewProps) {
     (listener) => ctx.ui.subscribe(listener),
     () => ctx.ui.getRevision(),
   );
-  const history = useSyncExternalStore(
-    (listener) =>
-      ctx.on('internal/service', (name) => {
-        if (name === 'history') listener();
-      }),
-    () => ctx.get('history'),
-  );
-  const local = useSyncExternalStore(
-    (listener) =>
-      ctx.on('internal/service', (name) => {
-        if (name === 'localMedia') listener();
-      }),
-    () => ctx.get('localMedia'),
-  );
+  const history = useOptionalService(ctx, 'history');
+  const local = useOptionalService(ctx, 'localMedia');
   const accounts = useSyncExternalStore(
     (listener) => {
       const stop = ctx.catalogAccounts.subscribe(listener);
