@@ -12,7 +12,6 @@ import providers from '../../../src/host/shared/catalog-ui/services/providers';
 import icons from '../../../src/host/shared/rewind-ui/theme/icons';
 import locales from '../../../src/host/shared/rewind-ui/locales/index';
 import * as services from '../../../src/host/shared/catalog-ui/services/index';
-import * as utils from '../../../src/host/shared/rewind-ui/utils/index';
 import * as trackInfo from '../../../src/host/shared/catalog-ui/services/trackInfo';
 import type {ScreenProps, Navigation} from '../../../src/host/shared/rewind-ui/navigation/types';
 import type {TrackFields} from '../../../src/host/shared/catalog-ui/services/track';
@@ -21,6 +20,8 @@ import type {Provider} from '../../../src/host/shared/catalog-ui/services/provid
 import type {PagerViewOnPageSelectedEvent} from 'react-native-pager-view';
 import {errorMessage} from '../../../src/host/shared/rewind-ui/utils/types';
 import TrackListPlaceholder from '../../../src/host/shared/rewind-ui/components/TrackListPlaceholder';
+import MediaRow from '../../../src/host/shared/rewind-ui/components/MediaRow';
+import {neteaseArtwork} from '../../../src/host/shared/catalog-ui/services/netease/artwork';
 const tabNames = [locales.ARTIST_SONGS, locales.MIX];
 const l: Record<string, string> = {};
 l[locales.ARTIST_SONGS] = '1';
@@ -135,16 +136,12 @@ class MusicRecommend extends React.Component<
         if (playlistData?.length > 0) {
           return (
             <reactNativeSpringScrollview.SpringScrollView
+              contentContainerStyle={{paddingHorizontal: 20}}
               ref={(e) => {
                 this._playlistScrollView = e;
               }}
             >
-              {playlistData.map((e, t) =>
-                this._renderPlaylist({
-                  item: e,
-                  index: t,
-                }),
-              )}
+              {playlistData.map(this.renderPlaylist)}
               <components.EmptyFooter />
             </reactNativeSpringScrollview.SpringScrollView>
           );
@@ -167,7 +164,8 @@ class MusicRecommend extends React.Component<
         };
     return (
       <SongRow
-        img={`${u.img}?param=200y200`}
+        key={item.id ?? index}
+        img={u.img}
         song={u.song}
         album={u.album}
         singer={u.singer}
@@ -182,12 +180,13 @@ class MusicRecommend extends React.Component<
       />
     );
   };
-  _renderPlaylist = ({item}: {item: Playlist; index?: number}) => {
+  renderPlaylist = (item: Playlist, index: number) => {
     return (
-      <SongRow
-        img={`${item.picUrl}?param=200y200`}
-        song={item.name}
-        singer={item.copywriter}
+      <MediaRow
+        key={item.id ?? index}
+        artwork={neteaseArtwork(item.picUrl, 200)}
+        title={item.name ?? ''}
+        subtitle={item.copywriter}
         onPress={() => {
           return this.onPlaylist(item);
         }}
@@ -236,13 +235,15 @@ class MusicRecommend extends React.Component<
     const dislikeMode = this.state.dislikeMode;
     return (
       <components.PageContainer
-        title={utils.timeFormatter.localeString()}
+        largeTitle
+        title={locales.RECOMMEND}
         goBack={() => {
           return this.props.navigation.goBack();
         }}
         onTop={this.onTop}
         rightIcon={{
           name: dislikeMode ? icons.DELETE_OUTLINE : icons.DELETE,
+          accessibilityLabel: dislikeMode ? '结束推荐偏好调整' : '标记不感兴趣的歌曲',
           onPress: () => {
             return this.setState({
               dislikeMode: !dislikeMode,

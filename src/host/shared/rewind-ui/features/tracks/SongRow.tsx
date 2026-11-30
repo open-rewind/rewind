@@ -10,6 +10,7 @@ import * as constants from '../../theme/constants';
 import icons from '../../theme/icons';
 import * as utils from '../../utils/index';
 import type {Artist, TrackFields} from '../../../catalog-ui/services/track';
+const {palette} = constants;
 interface SongRowProps {
   onPress?: () => void;
   onLongPress?: () => void;
@@ -243,7 +244,7 @@ const p = ({
       <ReactNative.TouchableOpacity onPress={addToQueue}>
         <ReactNative.View style={T.index}>
           {playing ? (
-            <Icon name={icons.EMOTICON_HAPPY_OUTLINE} size={20} />
+            <Icon name={icons.PLAY} size={18} color={palette.accent} />
           ) : (
             <Text style={[T.song, T.indexText]}>{1 + (0 | (index ?? 0))}</Text>
           )}
@@ -269,15 +270,7 @@ const I = ({
   singers?: string | null;
 }) => (
   <ReactNative.View style={[T.textCon, textStyle]}>
-    <Text
-      numberOfLines={1}
-      style={[
-        T.song,
-        playing && {
-          fontWeight: 'bold',
-        },
-      ]}
-    >
+    <Text numberOfLines={1} style={[T.song, playing && T.playing]}>
       {song}
       {alias && (
         <Text style={T.alias}>
@@ -303,11 +296,11 @@ const I = ({
           />
         </reactNativeAnimatable.View>
       ) : null}
-      {singers && singers.length > 0 ? (
+      {(singers || album) && (
         <Text numberOfLines={1} style={[T.singer]}>
-          {singers} {album && `|  ${album}`}
+          {[singers, album].filter(Boolean).join(' · ')}
         </Text>
-      ) : null}
+      )}
     </ReactNative.View>
   </ReactNative.View>
 );
@@ -317,48 +310,54 @@ const T = ReactNative.StyleSheet.create({
     width: '100%',
     alignItems: 'center',
     flexDirection: 'row',
-    padding: 5,
+    paddingHorizontal: 20,
   },
   img: {
-    width: 50,
-    height: 50,
-    borderRadius: 25,
+    width: 46,
+    height: 46,
+    borderRadius: 7,
   },
-  artwork: {width: 44, height: 44, borderRadius: 7, marginHorizontal: 12},
+  artwork: {width: 46, height: 46, borderRadius: 7, marginRight: 12},
   textCon: {
     flex: 1,
+    gap: 3,
   },
   song: {
-    fontSize: 15,
+    color: palette.text,
+    fontSize: 16,
+    fontWeight: '600',
   },
+  playing: {color: palette.accent},
   alias: {
     fontSize: 13,
-    color: constants.COLORS.primaryAlpha70,
+    color: palette.secondaryText,
   },
   singer: {
-    fontSize: 12,
-    opacity: 0.8,
+    color: palette.secondaryText,
+    fontSize: 13,
+    flexShrink: 1,
   },
   key: {
-    width: constants.ITEM_HEIGHT,
+    width: 58,
     height: constants.ITEM_HEIGHT,
-    alignItems: 'center',
+    alignItems: 'flex-start',
     justifyContent: 'center',
   },
   index: {
-    width: 40,
+    width: 36,
     height: constants.ITEM_HEIGHT,
     alignItems: 'center',
     justifyContent: 'center',
     opacity: 0.8,
   },
   indexText: {
+    color: palette.secondaryText,
     fontSize: 14,
+    fontWeight: '400',
   },
   next: {
     height: constants.ITEM_HEIGHT,
-    width: 56,
-    marginRight: 12,
+    width: 48,
     alignItems: 'center',
     justifyContent: 'center',
   },

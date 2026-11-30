@@ -119,6 +119,7 @@ export default function LocalMusic({navigation}: ScreenProps<'LocalMusic'>) {
 
   return (
     <PageContainer
+      largeTitle
       title={locales.LOCAL_MUSIC}
       goBack={navigation.goBack}
       onTop={() => list.current?.scrollToOffset({offset: 0})}
@@ -211,7 +212,7 @@ export default function LocalMusic({navigation}: ScreenProps<'LocalMusic'>) {
               return (
                 <MediaRow
                   title={item.title}
-                  subtitle={artistName(item)}
+                  subtitle={[artistName(item), item.album].filter(Boolean).join(' · ')}
                   artwork={item.artwork}
                   onPress={() => void play(index)}
                   onLongPress={() => showTrackActions({item: song})}
@@ -230,7 +231,6 @@ export default function LocalMusic({navigation}: ScreenProps<'LocalMusic'>) {
 const styles = StyleSheet.create({
   search: {
     marginHorizontal: 20,
-    marginTop: 12,
     paddingLeft: 14,
     flexDirection: 'row',
     alignItems: 'center',

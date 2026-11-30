@@ -1,11 +1,12 @@
 import type {ArtworkSize, TrackFields} from './track';
+import {neteaseArtwork} from './netease/artwork';
 export default {
   netEase(song: TrackFields, size: ArtworkSize) {
     const image =
       (typeof song.album === 'object' && song.album?.picUrl) ||
       (!Array.isArray(song.al) && song.al?.picUrl) ||
       song.coverUrl;
-    if (image) return image + (size === 'small' ? '?param=100y100' : '?param=1000y1000');
+    return neteaseArtwork(image, size === 'small' ? 100 : 1000);
   },
   qqMusic(song: TrackFields, size: ArtworkSize) {
     const albumId = (typeof song.album === 'object' && song.album?.mid) || song.albummid;

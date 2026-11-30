@@ -17,6 +17,9 @@ jest.unstable_mockModule(
 jest.unstable_mockModule('../../../src/host/shared/rewind-ui/features/tracks/SongRow', () => ({
   default: undefined,
 }));
+jest.unstable_mockModule('../../../src/host/shared/rewind-ui/components/MediaRow', () => ({
+  default: undefined,
+}));
 jest.unstable_mockModule('../../../src/host/shared/rewind-ui/components/Scrolling', () => ({}));
 jest.unstable_mockModule('../../../src/host/shared/rewind-ui/native/TabbedViewPager', () => ({
   default: undefined,

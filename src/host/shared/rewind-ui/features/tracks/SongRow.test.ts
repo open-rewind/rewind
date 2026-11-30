@@ -8,7 +8,8 @@ jest.unstable_mockModule('../../components/Artwork', () => ({default: undefined}
 jest.unstable_mockModule('../../utils/index', () => ({}));
 jest.unstable_mockModule('../../theme/constants', () => ({
   ITEM_HEIGHT: 70,
-  COLORS: {primaryAlpha70: '#aaa', primaryAlpha10: '#333'},
+  COLORS: {secondary: '#aaa'},
+  palette: {text: '#fff', secondaryText: '#aaa', accent: '#ddd'},
 }));
 jest.unstable_mockModule('react-native-animatable', () => ({}));
 jest.unstable_mockModule('react-native', () => ({StyleSheet: {create: <T>(value: T) => value}}));

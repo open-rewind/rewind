@@ -1,8 +1,9 @@
 import React from 'react';
-import {View, Text, Pressable} from 'react-native';
+import {View, Text, Pressable, StyleSheet} from 'react-native';
 import PagerView from '../components/Pager';
 import type {PagerProps} from '../components/Pager';
 import type {ColorValue} from 'react-native';
+import {palette} from '../theme/constants';
 interface Props extends PagerProps {
   tabNames?: string[];
   tabTextColor?: ColorValue;
@@ -20,9 +21,9 @@ export default class TabbedViewPager extends React.Component<Props, {index: numb
   render() {
     const {
       tabNames,
-      tabTextColor = '#aaa',
-      tabSelectedTextColor = '#fff',
-      tabIndicatorColor = '#fff',
+      tabTextColor = palette.secondaryText,
+      tabSelectedTextColor = palette.accent,
+      tabIndicatorColor = palette.accent,
       tabBackground = 'transparent',
       tabIndicatorHeight = 2,
       style,
@@ -33,21 +34,27 @@ export default class TabbedViewPager extends React.Component<Props, {index: numb
     return (
       <View style={[{flex: 1}, style]}>
         {tabNames && (
-          <View style={{flexDirection: 'row', backgroundColor: tabBackground}}>
+          <View style={[styles.tabs, {backgroundColor: tabBackground}]}>
             {tabNames.map((title, index) => (
               <Pressable
                 key={index}
+                accessibilityRole="tab"
+                accessibilityState={{selected: index === this.state.index}}
                 onPress={() => this.setPage(index)}
-                style={{
-                  flex: 1,
-                  paddingVertical: 14,
-                  alignItems: 'center',
-                  borderBottomWidth: tabIndicatorHeight,
-                  borderBottomColor: index === this.state.index ? tabIndicatorColor : 'transparent',
-                }}
+                style={[
+                  styles.tab,
+                  {
+                    borderBottomWidth: tabIndicatorHeight,
+                    borderBottomColor:
+                      index === this.state.index ? tabIndicatorColor : 'transparent',
+                  },
+                ]}
               >
                 <Text
-                  style={{color: index === this.state.index ? tabSelectedTextColor : tabTextColor}}
+                  style={[
+                    styles.label,
+                    {color: index === this.state.index ? tabSelectedTextColor : tabTextColor},
+                  ]}
                 >
                   {title}
                 </Text>
@@ -81,3 +88,13 @@ export default class TabbedViewPager extends React.Component<Props, {index: numb
     );
   }
 }
+const styles = StyleSheet.create({
+  tabs: {
+    flexDirection: 'row',
+    marginHorizontal: 20,
+    borderBottomWidth: StyleSheet.hairlineWidth,
+    borderColor: palette.border,
+  },
+  tab: {flex: 1, minHeight: 48, alignItems: 'center', justifyContent: 'center', padding: 8},
+  label: {fontSize: 15, fontWeight: '600', textAlign: 'center'},
+});

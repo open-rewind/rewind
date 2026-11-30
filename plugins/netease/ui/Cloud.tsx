@@ -41,12 +41,7 @@ class Cloud extends React.Component<ScreenProps<'Cloud'>, {data: TrackFields[]}>
               name: song.artist,
             },
           ],
-          al: [
-            {
-              id: -1,
-              name: song.album,
-            },
-          ],
+          albumname: song.album,
         })),
       });
     } catch (error) {
@@ -89,6 +84,7 @@ class Cloud extends React.Component<ScreenProps<'Cloud'>, {data: TrackFields[]}>
     const data = this.state.data;
     return (
       <components.PageContainer
+        largeTitle
         goBack={() => {
           return this.props.navigation.goBack();
         }}
