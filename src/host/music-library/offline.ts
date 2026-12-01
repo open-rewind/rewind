@@ -38,12 +38,33 @@ export async function apply(ctx: Context) {
   for (const file of files) {
     if (filenamePattern.test(file) && !retained.has(file)) await fs.unlink(root + '/' + file);
   }
-  const jobs = new Map<string, AbortController>();
+  const jobs = new Map<string, {abort: AbortController; done: Promise<void>; finish(): void}>();
   const listeners = new Set<() => void>();
   let sequence = 0;
   const notify = () => listeners.forEach((listener) => listener());
-  ctx.effect(() => () => {
-    for (const job of jobs.values()) job.abort();
+  const begin = (key: string) => {
+    const abort = new AbortController();
+    let end!: () => void;
+    const done = new Promise<void>((resolve) => {
+      end = resolve;
+    });
+    const job = {
+      abort,
+      done,
+      finish() {
+        jobs.delete(key);
+        end();
+        notify();
+      },
+    };
+    jobs.set(key, job);
+    notify();
+    return job;
+  };
+  ctx.effect(() => async () => {
+    const active = [...jobs.values()];
+    for (const job of active) job.abort.abort();
+    await Promise.all(active.map((job) => job.done));
   });
   ctx.provide('offlineMusic', {
     subscribe(listener) {
@@ -58,16 +79,15 @@ export async function apply(ctx: Context) {
       return file && filenamePattern.test(file) ? 'file://' + root + '/' + file : undefined;
     },
     cancel(ref) {
-      jobs.get(trackKey(ref))?.abort();
+      jobs.get(trackKey(ref))?.abort.abort();
     },
     async save(track) {
       const key = trackKey(track.ref);
       if (jobs.has(key) || ctx.musicLibrary.entry(track.ref)?.offlineFile) return;
       const source = ctx.sources.get(track.ref.sourceId);
       if (!source?.trackActions?.includes('download')) throw new Error('音源未提供下载');
-      const job = new AbortController();
-      jobs.set(key, job);
-      notify();
+      const active = begin(key);
+      const job = active.abort;
       let file: string;
       do {
         file = 'audio-' + Date.now() + '-' + ++sequence;
@@ -119,8 +139,7 @@ export async function apply(ctx: Context) {
         try {
           if (!retained.has(file) && (await fs.exists(path))) await fs.unlink(path);
         } finally {
-          jobs.delete(key);
-          notify();
+          active.finish();
         }
       }
     },
@@ -128,16 +147,14 @@ export async function apply(ctx: Context) {
       const key = trackKey(track.ref);
       const file = ctx.musicLibrary.entry(track.ref)?.offlineFile;
       if (!file || jobs.has(key)) return;
-      jobs.set(key, new AbortController());
-      notify();
+      const active = begin(key);
       try {
         await ctx.musicLibrary.setOfflineFile(track);
         retained.delete(file);
         if (filenamePattern.test(file) && (await fs.exists(root + '/' + file)))
           await fs.unlink(root + '/' + file);
       } finally {
-        jobs.delete(key);
-        notify();
+        active.finish();
       }
     },
   });

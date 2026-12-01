@@ -16,6 +16,7 @@ export class MusicLibrary {
   private value: readonly LibraryEntry[];
   private listeners = new Set<() => void>();
   private pending = Promise.resolve();
+  private closed = false;
 
   constructor(
     initial: readonly LibraryEntry[],
@@ -33,6 +34,7 @@ export class MusicLibrary {
     };
   };
   private update(tracks: readonly Track[], change: (entry: LibraryEntry) => LibraryEntry) {
+    if (this.closed) return Promise.reject(new Error('资料库已关闭'));
     const write = this.pending.then(async () => {
       let entries: Map<string, LibraryEntry> | undefined;
       for (const track of tracks) {
@@ -74,6 +76,11 @@ export class MusicLibrary {
       entry.offlineFile === offlineFile ? entry : {...entry, offlineFile},
     );
   }
+  async close() {
+    this.closed = true;
+    await this.pending;
+    this.listeners.clear();
+  }
 }
 declare module 'cordis' {
   interface Context {
@@ -85,8 +92,7 @@ export const name = 'org.openrewind.music-library';
 export const inject = ['storage'];
 export async function apply(ctx: Context) {
   const entries = await ctx.storage.get<LibraryEntry[]>('tracks', []);
-  ctx.provide(
-    'musicLibrary',
-    new MusicLibrary(entries, (value) => ctx.storage.set('tracks', value)),
-  );
+  const library = new MusicLibrary(entries, (value) => ctx.storage.set('tracks', value));
+  ctx.provide('musicLibrary', library);
+  ctx.effect(() => () => library.close());
 }
