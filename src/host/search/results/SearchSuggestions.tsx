@@ -16,7 +16,9 @@ import type {Artist} from '../../shared/catalog-ui/services/track';
 import type {OnlineProvider} from '../../shared/catalog-ui/services/providers';
 import type {SearchEntity} from '../../shared/catalog-ui/services/searchEntities';
 import type {SearchHistoryEntry} from '../../shared/rewind-ui/storage/models';
+import type {Track} from '@openrewind/music';
 export interface Suggestion extends SearchEntity {
+  track?: Track;
   artists?: Artist[];
   name?: string;
   api?: OnlineProvider;
@@ -60,6 +62,7 @@ interface State {
 const normalize = (value?: string | null) => value?.normalize('NFKC').trim().toLocaleLowerCase();
 
 function mergeSuggestions(items: Suggestion[], section: 'songs' | 'artists' | 'albums') {
+  if (section === 'songs') return items;
   const byTitle = new Map<string, Suggestion[]>();
   const keys = items.map((item) => {
     const title = normalize(item.name);
@@ -85,7 +88,7 @@ function mergeSuggestions(items: Suggestion[], section: 'songs' | 'artists' | 'a
       {
         ...item,
         artwork: matches.find(({artwork}) => artwork)?.artwork,
-        alternatives: section === 'songs' ? undefined : matches,
+        alternatives: matches,
       },
     ];
   });
@@ -216,7 +219,9 @@ export default class SearchSuggestions extends React.PureComponent<SuggestionPro
     if (section === SECTION_KEYS.songs)
       return {
         name: item.name,
-        subName: item.byline ?? item.artists?.[0]?.name ?? undefined,
+        subName: [item.byline ?? item.artists?.[0]?.name, item.sourceName]
+          .filter(Boolean)
+          .join(' · '),
         transName: item.transNames?.[0],
       };
     if (section === SECTION_KEYS.albums)

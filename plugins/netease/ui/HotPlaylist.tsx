@@ -38,7 +38,7 @@ class HotPlaylist extends React.PureComponent<ScreenProps<'HotPlaylist'>, State>
     data: [],
     loading: true,
     mainModalShow: false,
-    type,
+    type: this.props.route.params?.category ?? type,
     page: 0,
     search: '',
     submittedSearch: '',
@@ -165,7 +165,7 @@ class HotPlaylist extends React.PureComponent<ScreenProps<'HotPlaylist'>, State>
     );
   };
   componentDidMount() {
-    this.getPlaylists();
+    this.getPlaylists(this.props.route.params?.category);
   }
   componentWillUnmount() {
     this.requestId++;

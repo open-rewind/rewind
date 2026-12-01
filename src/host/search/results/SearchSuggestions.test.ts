@@ -218,3 +218,19 @@ test('同名歌手的搜索建议归为一行并保留各自详情标识与封�
   ]);
   component.componentWillUnmount();
 });
+
+test('同名歌曲的建议保留两个来源的播放标识', async () => {
+  const {component, source, requests} = await suggestions();
+  Object.assign(component, {
+    props: {...component.props, sources: [source('netEase'), source('qqMusic')]},
+  });
+  component.componentDidMount();
+  const song = {name: 'YOUNG', byline: '蔡徐坤'};
+  const netease = {...song, id: 1, api: 'netEase' as const};
+  const qq = {...song, mid: 'qq-mid', api: 'qqMusic' as const};
+  requests[0].resolve({songs: [netease], albums: [], artists: []});
+  requests[1].resolve({songs: [qq], albums: [], artists: []});
+  await tick();
+  assert.deepEqual(component.state.songs, [netease, qq]);
+  component.componentWillUnmount();
+});

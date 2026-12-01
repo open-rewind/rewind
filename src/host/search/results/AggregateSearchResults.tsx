@@ -12,6 +12,7 @@ import {errorMessage} from '../../shared/rewind-ui/utils/types';
 import {palette} from '../../shared/rewind-ui/theme/constants';
 import {groupRecordings} from './recordings';
 import locales from '../../shared/rewind-ui/locales';
+import {trackKey} from '../../music-library';
 
 interface ResultRow {
   track: Track;
@@ -30,11 +31,15 @@ export default function AggregateSearchResults({
   sources,
   header,
   emptyMessage,
+  savedTracks,
+  headerHasMatches,
 }: {
   query: string;
   sources: readonly MusicSource[];
   header?: ReactElement;
   emptyMessage?: string;
+  savedTracks?: readonly Track[];
+  headerHasMatches?: boolean;
 }) {
   const search = useMemo(() => new AggregateSearch(), []);
   const groups = useSyncExternalStore(search.subscribe, search.snapshot);
@@ -47,9 +52,10 @@ export default function AggregateSearchResults({
     const matches = groups.length > 1 ? rankSearchMatches(query, groups) : [];
     const recordings = groupRecordings(groups.flatMap(({tracks}) => tracks));
     const used = new Set<Track>();
+    const saved = new Set(savedTracks?.map((track) => trackKey(track.ref)));
     const rowsFor = (tracks: readonly Track[]) =>
       tracks.flatMap((track): ResultRow[] => {
-        if (used.has(track)) return [];
+        if (used.has(track) || saved.has(trackKey(track.ref))) return [];
         const options = recordings.get(track);
         for (const option of options ?? [track]) used.add(option);
         return [{track: options?.[0] ?? track, options}];
@@ -58,6 +64,12 @@ export default function AggregateSearchResults({
     const sections: ResultsSection[] = promoted.length
       ? [{key: 'matches', title: '最匹配', data: promoted}]
       : [];
+    if (savedTracks?.length)
+      sections.unshift({
+        key: 'library-songs',
+        title: locales.ARTIST_SONGS,
+        data: savedTracks.map((track) => ({track})),
+      });
     for (const group of groups) {
       const data = rowsFor(group.tracks);
       if (data.length || group.loading || group.error || group.cursor)
@@ -69,7 +81,7 @@ export default function AggregateSearchResults({
         });
     }
     return sections;
-  }, [groups, query]);
+  }, [groups, query, savedTracks]);
   const sourceNames = useMemo(() => new Map(sources.map(({id, name}) => [id, name])), [sources]);
   return (
     <SectionList<ResultRow, ResultsSection>
@@ -81,7 +93,7 @@ export default function AggregateSearchResults({
       contentContainerStyle={styles.list}
       ListHeaderComponent={header}
       ListEmptyComponent={
-        sources.length && !groups.length ? undefined : (
+        headerHasMatches || (sources.length && !groups.length) ? undefined : (
           <Text style={styles.empty}>
             {emptyMessage ?? (sources.length ? '没有找到相关歌曲' : '没有已启用的音源')}
           </Text>

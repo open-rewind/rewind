@@ -4,6 +4,7 @@ import type {MusicSource} from '@openrewind/music';
 import {officialCatalog} from '../../shared/catalog-ui/services/officialCatalog';
 import {neteaseArtwork} from '../../shared/catalog-ui/services/netease/artwork';
 import type {SuggestionSource} from './SearchSuggestions';
+import {toTrack} from '../../shared/catalog-ui/services/cordisTracks';
 
 export function catalogSuggestions(source: MusicSource): SuggestionSource | undefined {
   const catalog = officialCatalog(source);
@@ -38,6 +39,7 @@ export function catalogSuggestions(source: MusicSource): SuggestionSource | unde
             const album = typeof song.album === 'object' ? song.album : undefined;
             return {
               ...song,
+              track: song.id != null ? toTrack(song, 'netEase') : undefined,
               api: 'netEase' as const,
               sourceName: source.name,
               artwork: neteaseArtwork(album?.picUrl, 150),
@@ -68,6 +70,9 @@ export function catalogSuggestions(source: MusicSource): SuggestionSource | unde
           api: 'qqMusic' as const,
           sourceName: source.name,
           byline: item.singer,
+          track: item.mid
+            ? toTrack({name: item.name, mid: item.mid, id: item.id, singer: item.singer}, 'qqMusic')
+            : undefined,
         })),
         artists: (singer?.itemlist ?? []).map((item) => ({
           ...item,

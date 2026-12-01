@@ -1,5 +1,16 @@
-import React, {useMemo, useRef, useState, useSyncExternalStore} from 'react';
-import {Keyboard, Pressable, StyleSheet, Text, TextInput, View, useColorScheme} from 'react-native';
+import React, {useCallback, useMemo, useRef, useState, useSyncExternalStore} from 'react';
+import {
+  BackHandler,
+  Keyboard,
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  Text,
+  TextInput,
+  View,
+  useColorScheme,
+} from 'react-native';
+import {useFocusEffect, useScrollToTop} from '@react-navigation/native';
 import {SafeAreaView} from 'react-native-safe-area-context';
 import {TabBar, TabView} from 'react-native-tab-view';
 import {PluginView} from '@openrewind/core';
@@ -19,12 +30,16 @@ import {searchHistory} from '../shared/rewind-ui/storage/history';
 import {errorMessage} from '../shared/rewind-ui/utils/types';
 import type {ScreenProps} from '../shared/rewind-ui/navigation/types';
 import locales from '../shared/rewind-ui/locales';
+import {fromTrack} from '../shared/catalog-ui/services/cordisTracks';
+import {playTracks} from '../shared/rewind-ui/player/commands';
+import {officialCatalog} from '../shared/catalog-ui/services/officialCatalog';
 
 export default function SearchPage({
   navigation,
   route,
   embedded = false,
-}: ScreenProps<'SearchPage'> & {embedded?: boolean}) {
+  onEditingChange,
+}: ScreenProps<'SearchPage'> & {embedded?: boolean; onEditingChange?(active: boolean): void}) {
   const ctx = getContext();
   const colors = displayColors(useColorScheme() === 'light');
   useSyncExternalStore(
@@ -79,12 +94,39 @@ export default function SearchPage({
     ...panels.map(({id, title}) => ({key: id, title})),
   ];
   const [text, setText] = useState(route.params?.text ?? '');
+  const [editing, setEditing] = useState(!embedded || Boolean(text));
+  const browseList = useRef<React.ComponentRef<typeof ScrollView>>(null);
+  useScrollToTop(browseList);
+  const browseCatalog = officialCatalog(available.find(({id}) => id === 'org.openrewind.netease'));
+  const categories =
+    browseCatalog?.kind === 'netease' && ctx.ui.pages().some(({id}) => id === 'HotPlaylist')
+      ? browseCatalog.api.playlist_category_names.slice(1, 25)
+      : [];
   const latestText = useRef(text);
   const input = useRef<React.ComponentRef<typeof TextInput>>(null);
   const [query, setQuery] = useState('');
   const [focusing, setFocusing] = useState(true);
   const [index, setIndex] = useState(0);
   const [historyVersion, setHistoryVersion] = useState(0);
+  const endSearch = useCallback(() => {
+    Keyboard.dismiss();
+    latestText.current = '';
+    setText('');
+    setQuery('');
+    setEditing(false);
+    setFocusing(true);
+    onEditingChange?.(false);
+  }, [onEditingChange]);
+  useFocusEffect(
+    useCallback(() => {
+      if (!embedded || !editing) return;
+      const listener = BackHandler.addEventListener('hardwareBackPress', () => {
+        endSearch();
+        return true;
+      });
+      return () => listener.remove();
+    }, [embedded, editing, endSearch]),
+  );
   const updateText = (value: string) => {
     latestText.current = value;
     setText(value);
@@ -96,6 +138,8 @@ export default function SearchPage({
       return;
     }
     updateText(trimmed);
+    setEditing(true);
+    onEditingChange?.(true);
     setQuery(trimmed);
     setFocusing(false);
     setIndex(0);
@@ -112,7 +156,11 @@ export default function SearchPage({
   };
   const onSuggest: SuggestionProps['onSuggest'] = (item, section) => {
     if ('text' in item) submit(item.text);
-    else if (section === 'songs') submit(item.name);
+    else if (section === 'songs' && item.track) {
+      Keyboard.dismiss();
+      const song = fromTrack(item.track);
+      void playTracks({song, tracks: [song], api: song.api, index: 0, type: 'insert'});
+    } else if (section === 'songs') submit(item.name);
     else if (item.api && (item.id != null || item.mid)) {
       Keyboard.dismiss();
       navigation.navigate(section === 'artists' ? 'ArtistPage' : 'AlbumPage', {
@@ -121,35 +169,35 @@ export default function SearchPage({
       });
     }
   };
-  const results = () => (
-    <AggregateSearchResults
-      key={query}
-      query={query}
-      sources={sources}
-      emptyMessage={library ? locales.NO_LOCAL_SEARCH_RESULTS : undefined}
-      header={
-        library ? (
-          <LibrarySearch ctx={ctx} query={query} />
-        ) : selected === 'all' && previewSources.length ? (
-          <SearchSuggestions
-            query={query}
-            sources={previewSources}
-            focusing
-            inline
-            onSuggest={onSuggest}
-          />
-        ) : undefined
-      }
-    />
-  );
+  const results = () =>
+    library ? (
+      <LibrarySearch key={query} ctx={ctx} query={query} sources={sources} />
+    ) : (
+      <AggregateSearchResults
+        key={query}
+        query={query}
+        sources={sources}
+        header={
+          selected === 'all' && previewSources.length ? (
+            <SearchSuggestions
+              query={query}
+              sources={previewSources}
+              focusing
+              inline
+              onSuggest={onSuggest}
+            />
+          ) : undefined
+        }
+      />
+    );
   return (
     <SafeAreaView edges={embedded ? [] : ['top']} style={styles.container}>
       <View style={styles.toolbar}>
-        {!embedded && (
+        {(!embedded || editing) && (
           <Pressable
             accessibilityRole="button"
             accessibilityLabel="返回"
-            onPress={() => navigation.goBack()}
+            onPress={() => (embedded ? endSearch() : navigation.goBack())}
             style={styles.button}
           >
             <Icon name={icons.ARROW_LEFT} color={palette.text} />
@@ -178,7 +226,11 @@ export default function SearchPage({
             underlineColorAndroid="transparent"
             onChangeText={updateText}
             onSubmitEditing={({nativeEvent}) => submit(nativeEvent.text)}
-            onFocus={() => setFocusing(true)}
+            onFocus={() => {
+              setFocusing(true);
+              setEditing(true);
+              onEditingChange?.(true);
+            }}
           />
           {!!text && (
             <Pressable
@@ -192,35 +244,77 @@ export default function SearchPage({
           )}
         </View>
       </View>
-      <View style={styles.scopeRow}>
-        <Menu>
-          <MenuTrigger
-            accessibilityRole="button"
-            accessibilityLabel={`${locales.SEARCH_SCOPE} · ${scopeLabel}`}
-            customStyles={{triggerWrapper: styles.scope}}
+      {editing && (
+        <View style={styles.scopeRow}>
+          <Pressable
+            accessibilityRole="tab"
+            accessibilityState={{selected: !library}}
+            style={[styles.scopeTab, !library && styles.scopeSelected]}
+            onPress={() => {
+              setSelection('all');
+              setIndex(0);
+            }}
           >
-            <Text style={styles.scopeLabel}>{scopeLabel}</Text>
-            <Icon name="chevron-down" size={16} color={palette.accent} />
-          </MenuTrigger>
-          <MenuOptions customStyles={{optionsContainer: styles.scopeMenu}}>
-            {scopes.map(({id, name}) => (
-              <MenuOption
-                key={id}
-                onSelect={() => {
-                  setSelection(id);
-                  setIndex(0);
-                }}
-              >
-                <View style={styles.scopeOption} accessibilityState={{selected: selected === id}}>
-                  <Text style={styles.optionText}>{name}</Text>
-                  {selected === id && <Icon name="check" size={18} color={palette.accent} />}
-                </View>
-              </MenuOption>
-            ))}
-          </MenuOptions>
-        </Menu>
-      </View>
-      {focusing ? (
+            <Text style={styles.scopeText}>
+              {selected === 'all' || library ? locales.SEARCH_ALL_SOURCES : scopeLabel}
+            </Text>
+          </Pressable>
+          <Pressable
+            accessibilityRole="tab"
+            accessibilityState={{selected: library}}
+            style={[styles.scopeTab, library && styles.scopeSelected]}
+            onPress={() => {
+              setSelection('library');
+              setIndex(0);
+            }}
+          >
+            <Text style={styles.scopeText}>{locales.MUSIC_LIBRARY}</Text>
+          </Pressable>
+          <Menu>
+            <MenuTrigger
+              accessibilityRole="button"
+              accessibilityLabel={`${locales.SEARCH_SCOPE} · ${scopeLabel}`}
+              customStyles={{triggerWrapper: styles.scope}}
+            >
+              <Icon name="filter-variant" size={20} color={palette.accent} />
+            </MenuTrigger>
+            <MenuOptions customStyles={{optionsContainer: styles.scopeMenu}}>
+              {scopes.map(({id, name}) => (
+                <MenuOption
+                  key={id}
+                  onSelect={() => {
+                    setSelection(id);
+                    setIndex(0);
+                  }}
+                >
+                  <View style={styles.scopeOption} accessibilityState={{selected: selected === id}}>
+                    <Text style={styles.optionText}>{name}</Text>
+                    {selected === id && <Icon name="check" size={18} color={palette.accent} />}
+                  </View>
+                </MenuOption>
+              ))}
+            </MenuOptions>
+          </Menu>
+        </View>
+      )}
+      {!editing && categories.length ? (
+        <ScrollView ref={browseList} contentContainerStyle={styles.categories}>
+          {categories.map(({name}, index) => (
+            <Pressable
+              key={name}
+              accessibilityRole="button"
+              onPress={() => navigation.navigate('HotPlaylist', {category: name})}
+              style={({pressed}) => [
+                styles.category,
+                {backgroundColor: categoryColors[index % categoryColors.length]},
+                pressed && {opacity: 0.8},
+              ]}
+            >
+              <Text style={styles.categoryText}>{name}</Text>
+            </Pressable>
+          ))}
+        </ScrollView>
+      ) : focusing ? (
         <View style={styles.container}>
           {suggestionView ? (
             <PluginView
@@ -271,6 +365,16 @@ export default function SearchPage({
     </SafeAreaView>
   );
 }
+const categoryColors = [
+  '#9d385e',
+  '#00699a',
+  '#695090',
+  '#9e4932',
+  '#34796f',
+  '#645b9c',
+  '#8f4e78',
+  '#42658c',
+];
 const styles = StyleSheet.create({
   container: {flex: 1, backgroundColor: palette.background},
   toolbar: {flexDirection: 'row', alignItems: 'center', paddingHorizontal: 20, paddingTop: 4},
@@ -283,9 +387,39 @@ const styles = StyleSheet.create({
   },
   button: {width: 48, height: 48, alignItems: 'center', justifyContent: 'center'},
   input: {flex: 1, minHeight: 48, paddingVertical: 8, color: palette.text, fontSize: 16},
-  scopeRow: {paddingHorizontal: 20, alignItems: 'flex-start'},
+  scopeRow: {
+    marginHorizontal: 20,
+    marginVertical: 6,
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: palette.surface,
+    borderRadius: 12,
+  },
+  scopeTab: {
+    flex: 1,
+    minHeight: 44,
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderRadius: 10,
+  },
+  scopeSelected: {backgroundColor: palette.elevated},
+  scopeText: {color: palette.text, fontSize: 14, fontWeight: '600'},
+  categories: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    padding: 20,
+    justifyContent: 'space-between',
+    rowGap: 10,
+  },
+  category: {
+    width: '48.5%',
+    minHeight: 90,
+    borderRadius: 8,
+    justifyContent: 'flex-end',
+    padding: 12,
+  },
+  categoryText: {fontSize: 17, fontWeight: '700', color: '#fff'},
   scope: {flexDirection: 'row', alignItems: 'center', minHeight: 48, gap: 4, paddingRight: 12},
-  scopeLabel: {color: palette.accent, fontSize: 14, fontWeight: '600'},
   scopeMenu: {backgroundColor: palette.elevated, borderRadius: 12, padding: 4, width: 210},
   scopeOption: {
     minHeight: 44,
