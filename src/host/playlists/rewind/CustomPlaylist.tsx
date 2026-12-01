@@ -2,7 +2,6 @@ import {showTrackDetails} from '../../shared/rewind-ui/modals/commands';
 import {insertTracks, playTracks} from '../../shared/rewind-ui/player/commands';
 import SongRow from '../../shared/rewind-ui/features/tracks/SongRow';
 import {toast} from '../../shared/rewind-ui/native/toast';
-import * as immer from 'immer';
 import * as React from 'react';
 import * as ReactNative from 'react-native';
 import * as reactNativeLargelist from '../../shared/rewind-ui/components/Scrolling';
@@ -19,7 +18,6 @@ import type {TrackFields} from '../../shared/catalog-ui/services/track';
 import type {Provider} from '../../shared/catalog-ui/services/providers';
 import {errorMessage} from '../../shared/rewind-ui/utils/types';
 interface State {
-  playlistIndex: number | null;
   playlist: TrackFields[];
   oriList: TrackFields[];
   loading: boolean;
@@ -37,23 +35,12 @@ class CustomPlaylist extends React.PureComponent<
   State
 > {
   _list: reactNativeLargelist.LargeList<TrackFields> | null = null;
+  private query = '';
   onDeleteCustom = async (selected: TrackFields[]) => {
-    const keys = new Set(selected.map((song) => trackInfo.getTrackKey(song)));
-    const tracks = this.state.oriList.filter((song) => !keys.has(trackInfo.getTrackKey(song)));
-    await this.updatePlaylist(tracks);
+    const tracks = await playlistFiles.removeTracks(this.props.route.params.playlist.id, selected);
     this.setState({
-      playlist: tracks,
+      playlist: this.query ? utils.filterHelper.quickSearch(tracks, this.query) : tracks,
       oriList: tracks,
-    });
-  };
-  updatePlaylist = async (tracks: TrackFields[]) => {
-    const current = await playlistFiles.getPlaylist();
-    const playlists = immer.produce(current.playlists, (draft) => {
-      draft[this.state.playlistIndex!].tracks = tracks;
-    });
-    await playlistFiles.toPlaylist({
-      ...current,
-      playlists,
     });
   };
   _renderIndexPath = ({row}: {row: number}) => {
@@ -72,7 +59,7 @@ class CustomPlaylist extends React.PureComponent<
         singer={l.singer}
         album={l.album}
         onLongPress={() => {
-          return this.alertDeleteItem(index);
+          return this.alertDeleteItem(item);
         }}
         onPress={() => {
           return this.playMusic(item, index, item.api);
@@ -86,7 +73,7 @@ class CustomPlaylist extends React.PureComponent<
       />
     );
   };
-  alertDeleteItem = (e: number) => {
+  alertDeleteItem = (item: TrackFields) => {
     ReactNative.Alert.alert(locales.DELETE_THIS_SONG, locales.CAN_NOT_RECOVER, [
       {
         text: locales.CANCEL,
@@ -98,24 +85,20 @@ class CustomPlaylist extends React.PureComponent<
       {
         text: locales.CONFIRM,
         onPress: () => {
-          return this.deleteItem(e);
+          return this.deleteItem(item);
         },
       },
     ]);
   };
-  deleteItem = async (index: number) => {
-    const tracks = this.state.playlist.filter((song, i) => i !== index);
+  deleteItem = async (item: TrackFields) => {
     try {
-      await this.updatePlaylist(tracks);
-      this.setState({
-        playlist: tracks,
-        oriList: tracks,
-      });
+      await this.onDeleteCustom([item]);
     } catch (error) {
       toast(`保存歌单失败：${errorMessage(error)}`);
     }
   };
   searchSong = (e: string) => {
+    this.query = e;
     const oriList = this.state.oriList;
     if (oriList) {
       const playlist = utils.filterHelper.quickSearch(oriList, e);
@@ -153,7 +136,6 @@ class CustomPlaylist extends React.PureComponent<
     this.props.navigation.goBack();
   };
   state: State = {
-    playlistIndex: null,
     playlist: [],
     oriList: [],
     loading: true,
@@ -166,10 +148,9 @@ class CustomPlaylist extends React.PureComponent<
   };
   componentDidMount() {
     const params = this.props.route.params;
-    const {playlist, index} = params;
+    const {playlist} = params;
     const playlist_tracks = playlist.tracks;
     this.setState({
-      playlistIndex: index,
       playlist: playlist_tracks,
       oriList: playlist_tracks,
       name: playlist.title,

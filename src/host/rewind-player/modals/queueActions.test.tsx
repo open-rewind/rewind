@@ -2,6 +2,7 @@ import {jest} from '@jest/globals';
 import React from 'react';
 import renderer, {act} from 'react-test-renderer';
 import type {TrackFields} from '../../shared/catalog-ui/services/track';
+import type {PlaylistDocument} from '../../shared/rewind-ui/storage/models';
 import type {PlayTracks} from '../../shared/rewind-ui/player/commands';
 import {collectTracks} from '../../shared/rewind-ui/modals/commands';
 import {Context} from '@openrewind/core';
@@ -19,9 +20,7 @@ const toast = jest.fn();
 const collect = jest.fn<() => Promise<{code: number}>>(async () => ({code: 500}));
 const qqLike = jest.fn<() => Promise<{code: number}>>(async () => ({code: 0}));
 const savePlaylist = jest.fn<(value: unknown) => Promise<void>>(async () => {});
-let document: {playlists: {title: string; tracks: TrackFields[]}[]; opaque?: string} = {
-  playlists: [],
-};
+let document: PlaylistDocument = {playlists: []};
 const tracks: TrackFields[] = [
   {id: 1, name: '同名', queueEntryId: '1'},
   {id: 2, name: '同名', queueEntryId: '2'},
@@ -86,7 +85,7 @@ jest.unstable_mockModule('../../shared/catalog-ui/services/index', () => ({
   QQMusic: {like: qqLike},
 }));
 jest.unstable_mockModule('../../shared/rewind-ui/storage/playlistFiles', () => ({
-  default: {getPlaylist: async () => document, toPlaylist: savePlaylist},
+  default: {getPlaylist: async () => document, prepend: savePlaylist},
 }));
 jest.unstable_mockModule('../../shared/catalog-ui/storage/users', () => ({
   default: {
@@ -277,10 +276,9 @@ function createCollector() {
   };
   return modal;
 }
-test('混合收藏保留逐曲来源、原始字段和未知文档字段', async () => {
+test('批量收藏按指定歌单标识发送原始歌曲与逐曲来源', async () => {
   document = {
-    opaque: '保留',
-    playlists: [{title: '目标', tracks: [{api: 'local', id: 1, path: 'content://one'}]}],
+    playlists: [{id: 'selected', title: '目标', tracks: []}],
   };
   const songs = [
     {api: 'netEase' as const, id: 1, name: '网易', opaque: 7},
@@ -288,16 +286,17 @@ test('混合收藏保留逐曲来源、原始字段和未知文档字段', async
   ];
   const modal = createCollector();
   modal.state = {...modal.state, api: 'local', data: songs, mainModalShow: true};
-  await modal.onLocalCollect(0);
-  expect(savePlaylist).toHaveBeenCalledWith(
-    {
-      opaque: '保留',
-      playlists: [{title: '目标', tracks: [...songs, document.playlists[0].tracks[0]]}],
-    },
-    songs,
-  );
-  expect(songs[0].api).toBe('netEase');
-  expect(document.playlists[0].tracks).toHaveLength(1);
+  await modal.loadPlaylists('local', songs);
+  document = {playlists: [{id: 'other', title: '新歌单', tracks: []}, ...document.playlists]};
+  const selectedId = modal.state.locals[0].id;
+  const failure = '已加入歌单，自动加入资料库失败：磁盘空间不足';
+  savePlaylist.mockRejectedValueOnce(new Error(failure));
+  await modal.onLocalCollect(selectedId);
+  expect(toast).toHaveBeenLastCalledWith(failure);
+  expect(modal.state.mainModalShow).toBe(true);
+  await modal.onLocalCollect(selectedId);
+  expect(savePlaylist).toHaveBeenCalledWith('selected', songs, 'local');
+  expect(modal.state.mainModalShow).toBe(false);
 });
 test('QQ 批量收藏逐首传递当前会话，部分失败保留弹层并报告完成数量', async () => {
   const modal = createCollector();

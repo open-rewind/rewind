@@ -43,7 +43,7 @@ export interface PlaylistCache {
   tracks: TrackFields[];
 }
 export interface CustomPlaylist {
-  id?: TrackId;
+  id: string;
   title: string;
   img?: string;
   tracks: TrackFields[];

@@ -103,21 +103,16 @@ export default class Playlists extends React.PureComponent<
 
   createPL = async ({title, img}: {title: string; img: string}) => {
     try {
-      const current = await playlistFiles.getPlaylist();
-      const playlists = [...current.playlists, {title, img, tracks: []}];
-      await playlistFiles.toPlaylist({...current, playlists});
-      this.setState({custom: playlists, showModal: false});
+      await playlistFiles.create(title, img);
+      this.setState({showModal: false});
     } catch (error) {
       toast('创建歌单失败：' + errorMessage(error));
     }
   };
 
-  deleteLocalPL = async (index: number) => {
+  deleteLocalPL = async (id: string) => {
     try {
-      const current = await playlistFiles.getPlaylist();
-      const playlists = current.playlists.filter((_, position) => position !== index);
-      await playlistFiles.toPlaylist({...current, playlists});
-      this.setState({custom: playlists});
+      await playlistFiles.remove(id);
     } catch (error) {
       toast('删除歌单失败：' + errorMessage(error));
     }
@@ -141,7 +136,7 @@ export default class Playlists extends React.PureComponent<
     const official = this.props.apisOrder.flatMap((source): LibraryRow[] => {
       if (source === 'custom')
         return this.state.custom.map((playlist, index) => ({
-          id: 'rewind/' + (playlist.id ?? index),
+          id: 'rewind/' + playlist.id,
           title: playlist.title,
           image: playlist.img,
           subtitle: '回听歌单 · ' + playlist.tracks.length + ' 首',
@@ -152,7 +147,7 @@ export default class Playlists extends React.PureComponent<
               {
                 text: locales.CONFIRM,
                 style: 'destructive',
-                onPress: () => void this.deleteLocalPL(index),
+                onPress: () => void this.deleteLocalPL(playlist.id),
               },
             ]),
         }));

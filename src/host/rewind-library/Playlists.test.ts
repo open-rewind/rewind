@@ -3,10 +3,11 @@ const document = {
   playlists: [{title: '原歌单', tracks: [{id: 1, name: '保留'}]}],
   legacy: {keep: true},
 };
-const save = jest.fn<(value: unknown) => Promise<void>>(async () => {});
+const create = jest.fn<() => Promise<void>>(async () => {});
+const remove = jest.fn<() => Promise<void>>(async () => {});
 const toast = jest.fn();
 jest.unstable_mockModule('../shared/rewind-ui/storage/playlistFiles', () => ({
-  default: {getPlaylist: async () => document, toPlaylist: save},
+  default: {getPlaylist: async () => document, create, remove},
 }));
 jest.unstable_mockModule('../shared/rewind-ui/components', () => ({ListItem: undefined}));
 jest.unstable_mockModule('../shared/rewind-ui/theme/constants', () => ({palette: {}}));
@@ -22,7 +23,7 @@ jest.unstable_mockModule('react-native', () => ({
   StyleSheet: {create: <T>(value: T) => value},
 }));
 const {default: Playlists} = await import('./Playlists');
-test('创建与删除本地歌单保留文档未知字段，写入失败不改变页面列表', async () => {
+test('创建歌单传递自定义封面，删除按歌单标识，创建失败保持页面状态', async () => {
   const page = new Playlists({
     apisOrder: ['custom'],
     accounts: [],
@@ -35,15 +36,12 @@ test('创建与删除本地歌单保留文档未知字段，写入失败不改�
       ...(typeof update === 'function' ? update(page.state, page.props) : update),
     };
   };
-  await page.createPL({title: '新歌单', img: ''});
-  expect(save).toHaveBeenLastCalledWith({
-    ...document,
-    playlists: [...document.playlists, {title: '新歌单', img: '', tracks: []}],
-  });
-  await page.deleteLocalPL(0);
-  expect(save).toHaveBeenLastCalledWith({...document, playlists: []});
+  await page.createPL({title: '新歌单', img: 'file:///cover.jpg'});
+  expect(create).toHaveBeenCalledWith('新歌单', 'file:///cover.jpg');
+  await page.deleteLocalPL('original');
+  expect(remove).toHaveBeenCalledWith('original');
   const previous = page.state.custom;
-  save.mockRejectedValue(new Error('无法写入'));
+  create.mockRejectedValue(new Error('无法写入'));
   await page.createPL({title: '不应出现', img: ''});
   expect(page.state.custom).toBe(previous);
   expect(toast).toHaveBeenCalledWith('创建歌单失败：无法写入');

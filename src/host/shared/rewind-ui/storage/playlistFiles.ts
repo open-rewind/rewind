@@ -2,10 +2,9 @@
 // SPDX-License-Identifier: GPL-3.0-only
 import {getContext} from '../runtime';
 import {fromTrack, toTrack} from '../../catalog-ui/services/cordisTracks';
-import {getApi} from '../../catalog-ui/services/trackFields';
 import type {PlaylistDocument} from './models';
 import type {TrackFields} from '../../catalog-ui/services/track';
-import {readSettings} from '../settings/preferences';
+import type {Provider} from '../../catalog-ui/services/providers';
 
 function collection() {
   const service = getContext().get('playlists');
@@ -26,20 +25,30 @@ export default {
         })),
     };
   },
-  async toPlaylist(data: PlaylistDocument, additions?: readonly TrackFields[]) {
-    const alsoAdd = additions?.length && (await readSettings()).addPlaylistSongsToLibrary.on;
-    await collection().replace(
-      data.playlists.map((playlist) => ({
-        id: playlist.id === undefined ? undefined : String(playlist.id),
-        title: playlist.title,
-        artwork: playlist.img,
-        tracks: playlist.tracks.map((track) => toTrack(track, getApi(track))),
-      })),
+  create(title: string, artwork?: string) {
+    return collection().create(title, artwork);
+  },
+  remove(id: string) {
+    return collection().remove(id);
+  },
+  prepend(id: string, tracks: readonly TrackFields[], fallback: Provider) {
+    return collection().add(
+      id,
+      tracks.map((track) => toTrack(track, fallback)),
+      'start',
     );
-    if (alsoAdd)
-      await getContext().musicLibrary.setAdded(
-        additions.map((track) => toTrack(track)),
-        true,
-      );
+  },
+  async removeTracks(id: string, tracks: readonly TrackFields[]) {
+    const playlists = collection();
+    await playlists.removeTrack(
+      id,
+      tracks.map((track) => toTrack(track)),
+    );
+    return (
+      playlists
+        .snapshot()
+        .find((playlist) => playlist.id === id)
+        ?.tracks.map(fromTrack) ?? []
+    );
   },
 };

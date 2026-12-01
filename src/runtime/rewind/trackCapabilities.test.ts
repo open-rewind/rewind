@@ -1,18 +1,16 @@
 // Copyright 2026 Sanjeever
 // SPDX-License-Identifier: GPL-3.0-only
-import {afterEach, expect, test} from '@jest/globals';
+import {afterEach, expect, jest, test} from '@jest/globals';
 import {Context} from '@openrewind/core';
 import * as music from '../../host/music-services';
 import {bindContext} from '../../host/shared/rewind-ui/runtime';
 import {getApi, getTrackKey} from '../../host/shared/catalog-ui/services/trackFields';
 import {normalizeTrack} from '../../host/shared/catalog-ui/services/trackInfo';
 import {trackActions, requireOnlineTrack} from '../../host/rewind-player/modals/trackCapabilities';
-import {
-  onlineCollection,
-  addToLocalPlaylist,
-} from '../../host/rewind-player/modals/collectionActions';
+import {onlineCollection} from '../../host/rewind-player/modals/collectionActions';
+import playlistFiles from '../../host/shared/rewind-ui/storage/playlistFiles';
 import type {TrackFields} from '../../host/shared/catalog-ui/services/track';
-import type {NeteaseCatalog} from '@openrewind/music';
+import type {NeteaseCatalog, PlaylistCollection} from '@openrewind/music';
 
 const contexts: Context[] = [];
 const unbind: (() => void)[] = [];
@@ -48,24 +46,24 @@ test('sourceRef优先于平台外观字段，第三方曲目只暴露通用菜�
   });
 });
 
-test('本地歌单保存第三方引用与逐曲来源，跨来源相同ID不互相覆盖', () => {
+test('本地收藏在未启用音源时仍按曲目自身引用转换第三方与官方歌曲', async () => {
+  const ctx = new Context();
+  contexts.push(ctx);
+  unbind.push(bindContext(ctx));
+  const add = jest.fn<PlaylistCollection['add']>().mockResolvedValue();
+  ctx.provide('playlists', {add} as unknown as PlaylistCollection);
   const netease = {api: 'netEase' as const, id: 1, name: '网易'};
-  const previous = {...thirdParty, name: '旧标题'};
-  const document = {
-    opaque: true,
-    playlists: [{id: 'local-list', title: '收藏', tracks: [previous, netease]}],
-  };
-  const result = addToLocalPlaylist(document, 0, [thirdParty], 'qqMusic');
-  expect(result).toEqual({
-    opaque: true,
-    playlists: [
-      {id: 'local-list', title: '收藏', tracks: [{...thirdParty, api: 'test.apple'}, netease]},
+  await playlistFiles.prepend('selected', [thirdParty, netease], 'qqMusic');
+  expect(add).toHaveBeenCalledWith(
+    'selected',
+    [
+      expect.objectContaining({
+        ref: thirdParty.sourceRef,
+        catalogTrack: expect.objectContaining({api: 'test.apple'}),
+      }),
+      expect.objectContaining({ref: {sourceId: 'org.openrewind.netease', trackId: '1'}}),
     ],
-  });
-  expect(document.playlists[0].tracks[0].name).toBe('旧标题');
-  expect(result.playlists[0].tracks[0].sourceRef).toBe(thirdParty.sourceRef);
-  expect(() => addToLocalPlaylist(document, 1, [thirdParty], 'qqMusic')).toThrow(
-    '本地歌单已不存在',
+    'start',
   );
 });
 
@@ -127,10 +125,6 @@ test('平台操作在执行时读取当前注册表，停用后的旧菜单得�
   await fiber.dispose();
   expect(() => requireOnlineTrack(song)).toThrow('网易云音源未启用');
   expect(trackActions(song, undefined, ctx.sources)).toEqual(['queue', 'collect']);
-  expect(
-    addToLocalPlaylist({playlists: [{title: '离线收藏', tracks: []}]}, 0, [song], 'netEase')
-      .playlists[0].tracks,
-  ).toHaveLength(1);
 });
 
 test('歌曲键编码完整来源和标识，分隔符与数值形式不会制造冲突', () => {

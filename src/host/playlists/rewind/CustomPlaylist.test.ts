@@ -5,14 +5,12 @@ const tracks: TrackFields[] = [
   {id: 1, api: 'qqMusic', name: 'QQ'},
   {id: 1, api: 'local', path: 'content://one', title: '本地'},
 ];
-const document = {playlists: [{title: '混合', tracks}], legacy: '保留'};
-const saved: unknown[] = [];
+const document = {playlists: [{id: 'mixed', title: '混合', tracks}]};
+const removeTracks = jest.fn<() => Promise<TrackFields[]>>().mockResolvedValue(tracks.slice(1));
 jest.unstable_mockModule('../../shared/rewind-ui/storage/playlistFiles', () => ({
   default: {
     getPlaylist: async () => document,
-    toPlaylist: async (value: unknown) => {
-      saved.push(value);
-    },
+    removeTracks,
   },
 }));
 jest.unstable_mockModule('../../shared/rewind-ui/native/toast', () => ({toast() {}}));
@@ -28,13 +26,18 @@ jest.unstable_mockModule('../../shared/rewind-ui/components/Scrolling', () => ({
 jest.unstable_mockModule('../../shared/rewind-ui/modals/index', () => ({}));
 jest.unstable_mockModule('../../shared/rewind-ui/theme/constants', () => ({DEVICE_WIDTH: 400}));
 jest.unstable_mockModule('../../shared/rewind-ui/locales/index', () => ({default: {}}));
-jest.unstable_mockModule('../../shared/rewind-ui/utils/index', () => ({}));
+jest.unstable_mockModule('../../shared/rewind-ui/utils/index', () => ({
+  filterHelper: {
+    quickSearch: (items: TrackFields[], query: string) =>
+      items.filter((song) => song.name === query),
+  },
+}));
 jest.unstable_mockModule('react-native', () => ({
   Animated: {Value: class {}},
   StyleSheet: {create: <T>(value: T) => value},
 }));
 const {default: CustomPlaylist} = await import('./CustomPlaylist');
-test('本地混合歌单按来源身份删除，保留其它来源相同 ID 与未知文档字段', async () => {
+test('筛选歌单后删除单曲只发送选中歌曲，保留搜索条件与未显示的歌曲', async () => {
   const page = new CustomPlaylist({
     route: {
       key: 'custom',
@@ -50,10 +53,10 @@ test('本地混合歌单按来源身份删除，保留其它来源相同 ID 与�
     };
   };
   page.componentDidMount();
-  await page.onDeleteCustom([tracks[0]]);
-  expect(page.state.playlist).toEqual([tracks[1], tracks[2]]);
-  expect(saved).toEqual([
-    {playlists: [{title: '混合', tracks: [tracks[1], tracks[2]]}], legacy: '保留'},
-  ]);
-  expect(document.playlists[0].tracks).toHaveLength(3);
+  page.searchSong('网易');
+  expect(page.state.playlist).toEqual([tracks[0]]);
+  await page.deleteItem(page.state.playlist[0]);
+  expect(removeTracks).toHaveBeenCalledWith('mixed', [tracks[0]]);
+  expect(page.state.playlist).toEqual([]);
+  expect(page.state.oriList).toEqual([tracks[1], tracks[2]]);
 });

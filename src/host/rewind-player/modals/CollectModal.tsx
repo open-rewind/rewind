@@ -17,7 +17,7 @@ import CustomPlaylistHeader from '../../playlists/rewind/CustomPlaylistHeader';
 import PlaylistChoice from '../../shared/catalog-ui/playlists/PlaylistChoice';
 import {formatPlaylist} from '../../shared/catalog-ui/services/playlistInfo';
 import {getApi} from '../../shared/catalog-ui/services/trackFields';
-import {onlineCollection, addToLocalPlaylist} from './collectionActions';
+import {onlineCollection} from './collectionActions';
 import {platformCatalog} from './trackCapabilities';
 import {errorMessage} from '../../shared/rewind-ui/utils/types';
 import type {Provider} from '../../shared/catalog-ui/services/providers';
@@ -98,7 +98,7 @@ class CollectModal extends React.PureComponent<Record<string, never>, State> {
       />
     );
   };
-  onLocalCollect = async (index: number) => {
+  onLocalCollect = async (id: string) => {
     if (this.collecting) return;
     this.collecting = true;
     this.setState({collecting: true});
@@ -110,14 +110,10 @@ class CollectModal extends React.PureComponent<Record<string, never>, State> {
       if (!additions?.length) {
         return;
       }
-      const current = await playlistFiles.getPlaylist();
-      await playlistFiles.toPlaylist(
-        addToLocalPlaylist(current, index, additions, api),
-        additions.map((track) => ({...track, api: getApi(track, api)})),
-      );
+      await playlistFiles.prepend(id, additions, api);
       if (request === this.requestId) this.onClosed();
     } catch (error) {
-      if (request === this.requestId) toast(`收藏失败：${errorMessage(error)}`);
+      if (request === this.requestId) toast(errorMessage(error));
     } finally {
       this.collecting = false;
       if (!this.disposed) this.setState({collecting: false});
@@ -271,13 +267,13 @@ class CollectModal extends React.PureComponent<Record<string, never>, State> {
               }}
             >
               <React.Fragment>
-                {locals.map((t, a) => (
+                {locals.map((t) => (
                   <CustomPlaylistHeader
-                    key={a}
+                    key={t.id}
                     title={t.title}
                     img={t.img}
                     onPress={() => {
-                      return this.onLocalCollect(a);
+                      return this.onLocalCollect(t.id);
                     }}
                     trackCount={t.tracks.length}
                   />

@@ -17,7 +17,7 @@ const insertTracks = jest.fn<(options: {onInserted?(): void}) => void>();
 const download = jest.fn();
 const playMV = jest.fn();
 const openURL = jest.fn<() => Promise<void>>().mockResolvedValue();
-const savePlaylist = jest.fn<(value: PlaylistDocument) => Promise<void>>().mockResolvedValue();
+const savePlaylist = jest.fn<() => Promise<void>>().mockResolvedValue();
 const storedPlaylists = jest
   .fn<() => Promise<{netEase: {id: number}[]}>>()
   .mockResolvedValue({netEase: [{id: 10}]});
@@ -99,7 +99,7 @@ jest.unstable_mockModule('../../host/shared/rewind-ui/utils/index', () => ({
   usable: (value: unknown) => value !== undefined,
 }));
 jest.unstable_mockModule('../../host/shared/rewind-ui/storage/playlistFiles', () => ({
-  default: {getPlaylist: async () => document, toPlaylist: savePlaylist},
+  default: {getPlaylist: async () => document, prepend: savePlaylist},
 }));
 jest.unstable_mockModule('../../host/shared/catalog-ui/storage/users', () => ({
   default: {getUserPlayList: storedPlaylists, removeNetEasePlaylistCache: jest.fn()},
@@ -181,10 +181,8 @@ test('第三方详情不提供平台入口，直接触发旧处理器也不会�
   await collect.loadPlaylists('qqMusic', [third]);
   expect(storedPlaylists).not.toHaveBeenCalled();
   expect(collect.state.locals).toHaveLength(1);
-  await collect.onLocalCollect(0);
-  expect(savePlaylist.mock.calls[0][0].playlists[0].tracks).toEqual([
-    {...third, api: 'test.apple'},
-  ]);
+  await collect.onLocalCollect(collect.state.locals[0].id);
+  expect(savePlaylist).toHaveBeenCalledWith('local', [third], 'qqMusic');
   const longPress = prepare(new LongPress({}));
   longPress.state = {...longPress.state, item: third, defaultType: true};
   longPress.onChangeType();
