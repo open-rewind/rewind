@@ -8,6 +8,7 @@ import * as queue from '../host/queue';
 import * as playback from '../host/playback';
 import * as media from '../host/media-engine';
 import * as history from '../host/history';
+import * as musicLibrary from '../host/music-library';
 import * as layout from '../host/rewind';
 import * as player from '../host/rewind-player';
 import * as library from '../host/rewind-library';
@@ -24,6 +25,7 @@ export async function initializeHost(ctx: Context) {
     queue,
     playback,
     history,
+    musicLibrary,
     layout,
     player,
     library,

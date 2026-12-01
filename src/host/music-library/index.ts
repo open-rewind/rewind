@@ -1,0 +1,84 @@
+// Copyright 2026 Sanjeever
+// SPDX-License-Identifier: GPL-3.0-only
+import type {Context} from '@openrewind/core';
+import type {Track, TrackRef} from '@openrewind/music';
+
+export interface LibraryEntry {
+  readonly track: Track;
+  readonly liked: boolean;
+  readonly addedAt?: number;
+  readonly offlineFile?: string;
+}
+export const trackKey = ({sourceId, trackId}: TrackRef) => JSON.stringify([sourceId, trackId]);
+
+export class MusicLibrary {
+  private entries: Map<string, LibraryEntry>;
+  private value: readonly LibraryEntry[];
+  private listeners = new Set<() => void>();
+  private pending = Promise.resolve();
+
+  constructor(
+    initial: readonly LibraryEntry[],
+    private persist: (entries: readonly LibraryEntry[]) => Promise<void>,
+  ) {
+    this.value = initial;
+    this.entries = new Map(initial.map((entry) => [trackKey(entry.track.ref), entry]));
+  }
+  snapshot = () => this.value;
+  entry = (ref: TrackRef) => this.entries.get(trackKey(ref));
+  subscribe = (listener: () => void) => {
+    this.listeners.add(listener);
+    return () => {
+      this.listeners.delete(listener);
+    };
+  };
+  private update(track: Track, change: (entry: LibraryEntry) => LibraryEntry) {
+    const key = trackKey(track.ref);
+    const write = this.pending.then(async () => {
+      const previous = this.entries.get(key);
+      const next = change(previous ?? {track, liked: false});
+      const keep = next.liked || next.addedAt !== undefined || next.offlineFile !== undefined;
+      if (previous === next || (!previous && !keep)) return;
+      const entries = new Map(this.entries);
+      if (keep) entries.set(key, next);
+      else entries.delete(key);
+      const value = Array.from(entries.values());
+      await this.persist(value);
+      this.entries = entries;
+      this.value = value;
+      for (const listener of this.listeners) listener();
+    });
+    this.pending = write.catch(() => {});
+    return write;
+  }
+  setLiked(track: Track, liked: boolean) {
+    return this.update(track, (entry) => (entry.liked === liked ? entry : {...entry, liked}));
+  }
+  setAdded(track: Track, added: boolean) {
+    return this.update(track, (entry) =>
+      (entry.addedAt !== undefined) === added
+        ? entry
+        : {...entry, addedAt: added ? Date.now() : undefined},
+    );
+  }
+  setOfflineFile(track: Track, offlineFile?: string) {
+    return this.update(track, (entry) =>
+      entry.offlineFile === offlineFile ? entry : {...entry, offlineFile},
+    );
+  }
+}
+declare module 'cordis' {
+  interface Context {
+    musicLibrary: MusicLibrary;
+  }
+}
+
+export const name = 'org.openrewind.music-library';
+export const inject = ['storage'];
+export async function apply(ctx: Context) {
+  const entries = await ctx.storage.get<LibraryEntry[]>('tracks', []);
+  ctx.provide(
+    'musicLibrary',
+    new MusicLibrary(entries, (value) => ctx.storage.set('tracks', value)),
+  );
+}
