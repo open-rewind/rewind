@@ -16,6 +16,9 @@ interface OfflineMusic {
   save(track: Track): Promise<void>;
   cancel(ref: TrackRef): void;
   remove(track: Track): Promise<void>;
+  albumPending(id: string): boolean;
+  saveAlbum(id: string, tracks: readonly Track[]): Promise<void>;
+  cancelAlbum(id: string): void;
 }
 declare module 'cordis' {
   interface Context {
@@ -66,7 +69,7 @@ export async function apply(ctx: Context) {
     for (const job of active) job.abort.abort();
     await Promise.all(active.map((job) => job.done));
   });
-  ctx.provide('offlineMusic', {
+  const service: OfflineMusic = {
     subscribe(listener) {
       listeners.add(listener);
       return () => {
@@ -80,6 +83,49 @@ export async function apply(ctx: Context) {
     },
     cancel(ref) {
       jobs.get(trackKey(ref))?.abort.abort();
+    },
+    albumPending: (id) => jobs.has('album:' + id),
+    cancelAlbum(id) {
+      jobs.get('album:' + id)?.abort.abort();
+    },
+    async saveAlbum(id, tracks) {
+      const key = 'album:' + id;
+      const existing = jobs.get(key);
+      if (existing) return existing.done;
+      const batch = begin(key);
+      const signal = batch.abort.signal;
+      try {
+        for (const track of tracks) {
+          if (signal.aborted) break;
+          if (service.uri(track.ref)) continue;
+          const active = jobs.get(trackKey(track.ref));
+          if (active) {
+            // 单曲已在其他页面下载，取消专辑时保留先前任务。
+            let release!: () => void;
+            const cancelled = new Promise<void>((resolve) => {
+              release = resolve;
+            });
+            signal.addEventListener('abort', release);
+            try {
+              await Promise.race([active.done, cancelled]);
+            } finally {
+              signal.removeEventListener('abort', release);
+            }
+          } else {
+            const cancel = () => service.cancel(track.ref);
+            signal.addEventListener('abort', cancel);
+            try {
+              await service.save(track);
+            } finally {
+              signal.removeEventListener('abort', cancel);
+            }
+          }
+          if (!signal.aborted && !service.uri(track.ref))
+            throw new Error('歌曲下载未完成：' + track.title);
+        }
+      } finally {
+        batch.finish();
+      }
     },
     async save(track) {
       const key = trackKey(track.ref);
@@ -157,5 +203,6 @@ export async function apply(ctx: Context) {
         active.finish();
       }
     },
-  });
+  };
+  ctx.provide('offlineMusic', service);
 }
