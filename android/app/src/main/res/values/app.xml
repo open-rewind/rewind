@@ -3,11 +3,11 @@
   <string name="app_name">回听</string>
   <string name="channelDesc">rewindDesc</string>
   <string name="channelName">rewindChannel</string>
-  <style name="AppTheme" parent="@style/Theme.ReactNative.AppCompat.Light.NoActionBar.FullScreen">
+  <style name="AppTheme" parent="@style/Theme.ReactNative.AppCompat.Light">
     <item name="android:windowBackground">@android:color/black</item>
     <item name="android:windowIsTranslucent">false</item>
     <item name="android:windowContentOverlay">@null</item>
-    <item name="android:windowFullscreen">true</item>
+    <item name="android:windowNoTitle">true</item>
     <item name="android:statusBarColor">@android:color/transparent</item>
     <item name="android:navigationBarColor">@android:color/transparent</item>
     <item name="colorAccent">@android:color/white</item>
@@ -25,11 +25,5 @@
   </style>
   <style name="Theme.ReactNative.AppCompat.Light" parent="@style/Theme.AppCompat.Light.NoActionBar">
     <item name="android:textColor">@android:color/black</item>
-  </style>
-  <style name="Theme.ReactNative.AppCompat.Light.NoActionBar.FullScreen" parent="@style/Theme.ReactNative.AppCompat.Light">
-    <item name="android:windowNoTitle">true</item>
-    <item name="android:windowContentOverlay">@null</item>
-    <item name="android:windowFullscreen">true</item>
-    <item name="windowActionBar">false</item>
   </style>
 </resources>

@@ -107,7 +107,10 @@ export default function App({ctx}: {ctx: Context}) {
     <MotionProvider>
       <MenuProvider backHandler>
         <SafeAreaProvider style={{flex: 1, backgroundColor}}>
-          <StatusBar barStyle={light && !expanded ? 'dark-content' : 'light-content'} />
+          <StatusBar
+            hidden={false}
+            barStyle={light && !expanded ? 'dark-content' : 'light-content'}
+          />
           <View
             style={{flex: 1}}
             importantForAccessibility={expanded ? 'no-hide-descendants' : 'auto'}
