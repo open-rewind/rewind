@@ -9,7 +9,7 @@ import SearchPage from '../../../search/SearchPage';
 import {getContext} from '../../../shared/rewind-ui/runtime';
 import {Icon} from '../../../shared/rewind-ui/components';
 import stopTimer from '../../../shared/rewind-ui/utils/stopTimer';
-import {palette} from '../../../shared/rewind-ui/theme/constants';
+import {useDisplayColors} from '../../../shared/rewind-ui/theme/useDisplayColors';
 import locales from '../../../shared/rewind-ui/locales';
 import DiscoveryFeed from './DiscoveryFeed';
 
@@ -23,8 +23,9 @@ export const tabs = [
 export type HomeTab = (typeof tabs)[number]['id'];
 
 export function HomeTabBar({current, onChange}: {current: HomeTab; onChange(tab: HomeTab): void}) {
+  const colors = useDisplayColors();
   return (
-    <View style={styles.tabs} accessibilityRole="tablist">
+    <View style={[styles.tabs, {backgroundColor: colors.bar}]} accessibilityRole="tablist">
       {tabs.map(({id, title, icon}) => {
         const selected = current === id;
         return (
@@ -39,12 +40,15 @@ export function HomeTabBar({current, onChange}: {current: HomeTab; onChange(tab:
             }}
             style={({pressed}) => [
               styles.tab,
-              selected && styles.selected,
+              selected && {backgroundColor: colors.elevated},
               pressed && styles.pressed,
             ]}
           >
-            <Icon name={icon} size={22} color={selected ? palette.accent : palette.text} />
-            <Text numberOfLines={1} style={[styles.tabLabel, selected && styles.activeLabel]}>
+            <Icon name={icon} size={22} color={selected ? colors.accent : colors.text} />
+            <Text
+              numberOfLines={1}
+              style={[styles.tabLabel, {color: selected ? colors.accent : colors.text}]}
+            >
               {title}
             </Text>
           </Pressable>
@@ -55,6 +59,7 @@ export function HomeTabBar({current, onChange}: {current: HomeTab; onChange(tab:
 }
 
 export default function Home({tab}: {tab: HomeTab}) {
+  const colors = useDisplayColors();
   const ctx = getContext();
   const [searchActive, setSearchActive] = useState(false);
   useSyncExternalStore(
@@ -62,10 +67,13 @@ export default function Home({tab}: {tab: HomeTab}) {
     () => ctx.ui.getRevision(),
   );
   return (
-    <SafeAreaView edges={['top', 'left', 'right']} style={styles.surface}>
+    <SafeAreaView
+      edges={['top', 'left', 'right']}
+      style={[styles.surface, {backgroundColor: colors.page}]}
+    >
       {!searchActive && (
         <View style={styles.heading}>
-          <Text accessibilityRole="header" style={styles.title}>
+          <Text accessibilityRole="header" style={[styles.title, {color: colors.text}]}>
             {tabs.find(({id}) => id === tab)?.title}
           </Text>
           {tab === 'library' && ctx.ui.pages().some(({id}) => id === 'playlists') && (
@@ -73,7 +81,7 @@ export default function Home({tab}: {tab: HomeTab}) {
               accessibilityRole="button"
               accessibilityLabel={locales.NEW_PLAYLIST}
               onPress={() => ctx.ui.navigate('playlists', 'create')}
-              style={styles.action}
+              style={[styles.action, {backgroundColor: colors.bar}]}
             >
               <Icon name="playlist-plus" size={22} />
             </Pressable>
@@ -82,16 +90,18 @@ export default function Home({tab}: {tab: HomeTab}) {
             <MenuTrigger
               accessibilityRole="button"
               accessibilityLabel={locales.MORE_ACTIONS}
-              customStyles={{triggerWrapper: styles.action}}
+              customStyles={{triggerWrapper: [styles.action, {backgroundColor: colors.bar}]}}
             >
               <Icon name="dots-vertical" size={21} />
             </MenuTrigger>
-            <MenuOptions customStyles={{optionsContainer: styles.menu}}>
+            <MenuOptions
+              customStyles={{optionsContainer: [styles.menu, {backgroundColor: colors.elevated}]}}
+            >
               <MenuOption onSelect={() => stopTimer.open()}>
-                <Text style={styles.option}>{locales.SLEEP_TIMER}</Text>
+                <Text style={[styles.option, {color: colors.text}]}>{locales.SLEEP_TIMER}</Text>
               </MenuOption>
               <MenuOption onSelect={() => ctx.rewindUi.navigate('Settings')}>
-                <Text style={styles.option}>{locales.SETTING}</Text>
+                <Text style={[styles.option, {color: colors.text}]}>{locales.SETTING}</Text>
               </MenuOption>
             </MenuOptions>
           </Menu>
@@ -114,7 +124,7 @@ export default function Home({tab}: {tab: HomeTab}) {
 }
 
 const styles = StyleSheet.create({
-  surface: {flex: 1, backgroundColor: palette.background},
+  surface: {flex: 1},
   heading: {
     paddingHorizontal: 20,
     paddingTop: 12,
@@ -123,17 +133,16 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: 4,
   },
-  title: {flex: 1, color: palette.text, fontSize: 32, fontWeight: '700'},
+  title: {flex: 1, fontSize: 32, fontWeight: '700'},
   action: {
     minWidth: 44,
     minHeight: 44,
     borderRadius: 22,
-    backgroundColor: palette.surface,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  option: {color: palette.text, padding: 12, fontSize: 16},
-  menu: {backgroundColor: palette.elevated, padding: 4, borderRadius: 14},
+  option: {padding: 12, fontSize: 16},
+  menu: {padding: 4, borderRadius: 14},
   tabs: {
     flexDirection: 'row',
     marginHorizontal: 16,
@@ -141,7 +150,6 @@ const styles = StyleSheet.create({
     paddingHorizontal: 3,
     paddingVertical: 3,
     borderRadius: 32,
-    backgroundColor: palette.surface,
   },
   tab: {
     flex: 1,
@@ -151,8 +159,6 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     borderRadius: 26,
   },
-  tabLabel: {color: palette.text, fontSize: 11, fontWeight: '600'},
-  activeLabel: {color: palette.accent},
-  selected: {backgroundColor: palette.elevated},
+  tabLabel: {fontSize: 11, fontWeight: '600'},
   pressed: {opacity: 0.7},
 });

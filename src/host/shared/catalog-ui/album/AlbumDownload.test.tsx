@@ -24,6 +24,7 @@ const cancelAlbum = jest.fn(() => {
   for (const notify of listeners) notify();
 });
 jest.unstable_mockModule('react-native', () => ({
+  useColorScheme: () => 'light',
   Pressable: 'Pressable',
   Text: 'Text',
   StyleSheet: {create: (styles: object) => styles},

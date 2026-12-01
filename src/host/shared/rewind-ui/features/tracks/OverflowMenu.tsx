@@ -2,7 +2,7 @@ import {StyleSheet, Text, View} from 'react-native';
 import {Menu, MenuOption, MenuOptions, MenuTrigger} from 'react-native-popup-menu';
 import Icon from '../../components/Icon';
 import icons from '../../theme/icons';
-import {palette} from '../../theme/constants';
+import {useDisplayColors} from '../../theme/useDisplayColors';
 import locales from '../../locales';
 
 export default function OverflowMenu({
@@ -22,6 +22,7 @@ export default function OverflowMenu({
   onLike?(): void;
   onInsertNext?(): void;
 }) {
+  const colors = useDisplayColors();
   const actions = [
     {title: locales.ADD_TO_QUEUE, icon: icons.PLAYLIST_PLUS, run: onInsertNext},
     {
@@ -43,7 +44,9 @@ export default function OverflowMenu({
       >
         <Icon name={icons.DOTS_VERTICAL} size={23} />
       </MenuTrigger>
-      <MenuOptions customStyles={{optionsContainer: styles.menu}}>
+      <MenuOptions
+        customStyles={{optionsContainer: [styles.menu, {backgroundColor: colors.elevated}]}}
+      >
         {actions.map(
           ({title, icon, run}) =>
             run && (
@@ -55,7 +58,7 @@ export default function OverflowMenu({
               >
                 <View style={styles.row}>
                   <Icon name={icon} size={20} />
-                  <Text style={styles.title}>{title}</Text>
+                  <Text style={[styles.title, {color: colors.text}]}>{title}</Text>
                 </View>
               </MenuOption>
             ),
@@ -66,7 +69,7 @@ export default function OverflowMenu({
 }
 const styles = StyleSheet.create({
   trigger: {minWidth: 48, minHeight: 48, alignItems: 'center', justifyContent: 'center'},
-  menu: {minWidth: 200, backgroundColor: palette.elevated, borderRadius: 14, padding: 4},
+  menu: {minWidth: 200, borderRadius: 14, padding: 4},
   row: {flexDirection: 'row', minHeight: 40, alignItems: 'center', paddingHorizontal: 8, gap: 12},
-  title: {flexShrink: 1, color: palette.text, fontSize: 15},
+  title: {flexShrink: 1, fontSize: 15},
 });

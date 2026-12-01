@@ -4,7 +4,7 @@ import {useMemo, useSyncExternalStore} from 'react';
 import {Pressable, StyleSheet, Text} from 'react-native';
 import Icon from '../../rewind-ui/components/Icon';
 import {useCatalogTrackContext} from '../../rewind-ui/features/tracks/useLibraryActions';
-import {palette} from '../../rewind-ui/theme/constants';
+import {useDisplayColors} from '../../rewind-ui/theme/useDisplayColors';
 import {toTrack, sourceIds} from '../services/cordisTracks';
 import type {OnlineProvider} from '../services/providers';
 import type {TrackFields, TrackId} from '../services/track';
@@ -19,6 +19,7 @@ export default function AlbumDownload({
   api: OnlineProvider;
   id: TrackId;
 }) {
+  const colors = useDisplayColors();
   const ctx = useCatalogTrackContext();
   const offline = ctx.offlineMusic;
   const key = JSON.stringify([sourceIds[api], String(id)]);
@@ -45,15 +46,19 @@ export default function AlbumDownload({
         if (running) offline.cancelAlbum(key);
         else void offline.saveAlbum(key, tracks).catch(ctx.rewindUi.reportError);
       }}
-      style={({pressed}) => [styles.button, pressed && {opacity: 0.7}]}
+      style={({pressed}) => [
+        styles.button,
+        {backgroundColor: colors.bar},
+        pressed && {opacity: 0.7},
+      ]}
     >
       <Icon
         name={running ? 'stop' : complete ? 'check' : 'arrow-down'}
         size={21}
-        color={palette.text}
+        color={colors.text}
       />
       {running && (
-        <Text style={styles.progress}>
+        <Text style={[styles.progress, {color: colors.secondaryText}]}>
           {count}/{tracks.length}
         </Text>
       )}
@@ -65,10 +70,9 @@ const styles = StyleSheet.create({
     minHeight: 48,
     minWidth: 48,
     borderRadius: 24,
-    backgroundColor: palette.surface,
     alignItems: 'center',
     justifyContent: 'center',
     paddingHorizontal: 6,
   },
-  progress: {fontSize: 10, color: palette.secondaryText},
+  progress: {fontSize: 10},
 });
