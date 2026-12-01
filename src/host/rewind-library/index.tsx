@@ -9,6 +9,7 @@ import {
 import {PageContainer} from '../shared/rewind-ui/components';
 import type {ScreenProps} from '../shared/rewind-ui/navigation/types';
 import LibraryHome from './LibraryHome';
+import LibrarySongs from './LibrarySongs';
 import HomeContent from './HomeContent';
 import MusicHistory from './MusicHistory';
 import Favs, {FavoriteAlbums} from './Favs';
@@ -17,7 +18,15 @@ import locales from '../shared/rewind-ui/locales';
 import {SourcePlaylistPage} from './SourcePlaylistPage';
 
 export const name = 'org.openrewind.rewind-library';
-export const inject = ['ui', 'rewindUi', 'sources', 'catalogAccounts', 'queue', 'playback'];
+export const inject = [
+  'ui',
+  'rewindUi',
+  'sources',
+  'catalogAccounts',
+  'queue',
+  'playback',
+  'musicLibrary',
+];
 
 function LibraryAlbums({navigation, route}: ScreenProps<'LibraryAlbums'>) {
   const {width, fontScale} = useWindowDimensions();
@@ -63,6 +72,7 @@ export function apply(ctx: Context) {
         component: SourcePlaylistPage,
       }),
       registerRewindScreen(ctx, 'Favs', {title: '收藏'}, Favs),
+      registerRewindScreen(ctx, 'LibrarySongs', {title: '资料库'}, LibrarySongs),
       registerRewindScreen(ctx, 'LibraryAlbums', {title: locales.FAVORITE_ALBUMS}, LibraryAlbums),
       registerRewindScreen(
         ctx,

@@ -4,6 +4,8 @@ import {getContext} from '../runtime';
 import {fromTrack, toTrack} from '../../catalog-ui/services/cordisTracks';
 import {getApi} from '../../catalog-ui/services/trackFields';
 import type {PlaylistDocument} from './models';
+import type {TrackFields} from '../../catalog-ui/services/track';
+import {readSettings} from '../settings/preferences';
 
 function collection() {
   const service = getContext().get('playlists');
@@ -24,8 +26,9 @@ export default {
         })),
     };
   },
-  toPlaylist(data: PlaylistDocument) {
-    return collection().replace(
+  async toPlaylist(data: PlaylistDocument, additions?: readonly TrackFields[]) {
+    const alsoAdd = additions?.length && (await readSettings()).addPlaylistSongsToLibrary.on;
+    await collection().replace(
       data.playlists.map((playlist) => ({
         id: playlist.id === undefined ? undefined : String(playlist.id),
         title: playlist.title,
@@ -33,5 +36,10 @@ export default {
         tracks: playlist.tracks.map((track) => toTrack(track, getApi(track))),
       })),
     );
+    if (alsoAdd)
+      await getContext().musicLibrary.setAdded(
+        additions.map((track) => toTrack(track)),
+        true,
+      );
   },
 };

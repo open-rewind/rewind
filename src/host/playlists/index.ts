@@ -128,8 +128,13 @@ class LocalPlaylists extends Service implements PlaylistCollection {
     });
   }
 
-  add(id: string, track: Track) {
-    return this.update((value) => {
+  async add(id: string, track: Track) {
+    const library = this.ctx.get('musicLibrary');
+    const alsoAdd =
+      library &&
+      (await (await import('../shared/rewind-ui/settings/preferences')).readSettings())
+        .addPlaylistSongsToLibrary.on;
+    await this.update((value) => {
       if (!value.some((playlist) => playlist.id === id)) throw new Error('歌单不存在');
       return value.map((playlist) =>
         playlist.id !== id || playlist.tracks.some((item) => sameTrack(item, track))
@@ -137,6 +142,7 @@ class LocalPlaylists extends Service implements PlaylistCollection {
           : {...playlist, tracks: [...playlist.tracks, track]},
       );
     });
+    if (alsoAdd) await library.setAdded(track, true);
   }
 
   removeTrack(id: string, track: Track) {

@@ -111,7 +111,10 @@ class CollectModal extends React.PureComponent<Record<string, never>, State> {
         return;
       }
       const current = await playlistFiles.getPlaylist();
-      await playlistFiles.toPlaylist(addToLocalPlaylist(current, index, additions, api));
+      await playlistFiles.toPlaylist(
+        addToLocalPlaylist(current, index, additions, api),
+        additions.map((track) => ({...track, api: getApi(track, api)})),
+      );
       if (request === this.requestId) this.onClosed();
     } catch (error) {
       if (request === this.requestId) toast(`收藏失败：${errorMessage(error)}`);

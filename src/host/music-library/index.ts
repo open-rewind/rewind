@@ -32,16 +32,20 @@ export class MusicLibrary {
       this.listeners.delete(listener);
     };
   };
-  private update(track: Track, change: (entry: LibraryEntry) => LibraryEntry) {
-    const key = trackKey(track.ref);
+  private update(tracks: readonly Track[], change: (entry: LibraryEntry) => LibraryEntry) {
     const write = this.pending.then(async () => {
-      const previous = this.entries.get(key);
-      const next = change(previous ?? {track, liked: false});
-      const keep = next.liked || next.addedAt !== undefined || next.offlineFile !== undefined;
-      if (previous === next || (!previous && !keep)) return;
-      const entries = new Map(this.entries);
-      if (keep) entries.set(key, next);
-      else entries.delete(key);
+      let entries: Map<string, LibraryEntry> | undefined;
+      for (const track of tracks) {
+        const key = trackKey(track.ref);
+        const previous = (entries ?? this.entries).get(key);
+        const next = change(previous ?? {track, liked: false});
+        const keep = next.liked || next.addedAt !== undefined || next.offlineFile !== undefined;
+        if (previous === next || (!previous && !keep)) continue;
+        entries ??= new Map(this.entries);
+        if (keep) entries.set(key, next);
+        else entries.delete(key);
+      }
+      if (!entries) return;
       const value = Array.from(entries.values());
       await this.persist(value);
       this.entries = entries;
@@ -51,18 +55,22 @@ export class MusicLibrary {
     this.pending = write.catch(() => {});
     return write;
   }
-  setLiked(track: Track, liked: boolean) {
-    return this.update(track, (entry) => (entry.liked === liked ? entry : {...entry, liked}));
+  setLiked(track: Track, liked: boolean, addToLibrary = false) {
+    return this.update([track], (entry) => {
+      if (liked && addToLibrary && entry.addedAt === undefined)
+        return {...entry, liked, addedAt: Date.now()};
+      return entry.liked === liked ? entry : {...entry, liked};
+    });
   }
-  setAdded(track: Track, added: boolean) {
-    return this.update(track, (entry) =>
+  setAdded(track: Track | readonly Track[], added: boolean) {
+    return this.update('ref' in track ? [track] : track, (entry) =>
       (entry.addedAt !== undefined) === added
         ? entry
         : {...entry, addedAt: added ? Date.now() : undefined},
     );
   }
   setOfflineFile(track: Track, offlineFile?: string) {
-    return this.update(track, (entry) =>
+    return this.update([track], (entry) =>
       entry.offlineFile === offlineFile ? entry : {...entry, offlineFile},
     );
   }

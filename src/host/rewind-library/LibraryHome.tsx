@@ -1,165 +1,100 @@
 // Copyright 2026 Sanjeever
 // SPDX-License-Identifier: GPL-3.0-only
-import {useCallback, useState, useSyncExternalStore} from 'react';
+import {useMemo, useSyncExternalStore} from 'react';
 import {Pressable, ScrollView, StyleSheet, View} from 'react-native';
-import {useFocusEffect} from '@react-navigation/native';
 import type {PluginViewProps} from '@openrewind/core';
-import type {Track} from '@openrewind/music';
 import {Icon} from '../shared/rewind-ui/components';
 import Text from '../shared/rewind-ui/components/Text';
 import {palette} from '../shared/rewind-ui/theme/constants';
-import locales from '../shared/rewind-ui/locales';
-import {useOptionalService} from '../shared/rewind-ui/useOptionalService';
 import ArtworkShelf, {ShelfHeading, ShelfTile} from './ArtworkShelf';
-import {FavoritePreview} from './Favs';
-
-const emptyHistory = [] as const;
+import {categoryLabels, type LibraryCategory} from './LibrarySongs';
 
 export default function LibraryHome({ctx}: PluginViewProps) {
-  const [added, setAdded] = useState<readonly Track[]>([]);
-  const [mediaError, setMediaError] = useState<string>();
+  const entries = useSyncExternalStore(ctx.musicLibrary.subscribe, ctx.musicLibrary.snapshot);
+  const recent = useMemo(
+    () =>
+      entries
+        .filter((entry) => entry.addedAt !== undefined)
+        .sort((a, b) => b.addedAt! - a.addedAt!)
+        .slice(0, 8)
+        .map(({track}) => track),
+    [entries],
+  );
   useSyncExternalStore(
     (listener) => ctx.ui.subscribe(listener),
     () => ctx.ui.getRevision(),
   );
-  const history = useOptionalService(ctx, 'history');
-  const local = useOptionalService(ctx, 'localMedia');
-  const accounts = useSyncExternalStore(
-    (listener) => {
-      const stop = ctx.catalogAccounts.subscribe(listener);
-      return () => {
-        void stop();
-      };
-    },
-    () => ctx.catalogAccounts.list(),
-  );
-  const recent = useSyncExternalStore(
-    (listener) => {
-      const stop = history?.subscribe(listener);
-      return () => {
-        void stop?.();
-      };
-    },
-    () => history?.snapshot() ?? emptyHistory,
-  );
-  useFocusEffect(
-    useCallback(() => {
-      const request = new AbortController();
-      setMediaError(undefined);
-      if (!local?.recent) setAdded([]);
-      else
-        void local
-          .recent({signal: request.signal})
-          .then((tracks) => {
-            if (!request.signal.aborted) setAdded(tracks);
-          })
-          .catch((error: unknown) => {
-            if (!request.signal.aborted) {
-              setAdded([]);
-              setMediaError(error instanceof Error ? error.message : String(error));
-            }
-          });
-      return () => request.abort();
-    }, [local]),
-  );
   const navigate = ctx.rewindUi.navigate;
-  const navigation = {navigate, goBack: () => void ctx.ui.back()};
-  const localPage = ctx.ui.pages('source').some(({id}) => id === 'LocalMusic');
-  const favoriteAccount =
-    accounts.find((account) => account.snapshot().loginProfile) ?? accounts[0];
-  const trackShelf = (tracks: readonly Track[]) => (
-    <ArtworkShelf>
-      {tracks.map((track) => (
-        <ShelfTile
-          key={JSON.stringify(track.ref)}
-          title={track.title}
-          artwork={track.artwork}
-          subtitle={track.artists.filter((artist) => artist !== '<unknown>').join(' / ')}
-          onPress={() => {
-            ctx.queue.replace(tracks, tracks.indexOf(track));
-            void ctx.playback.play().catch(ctx.rewindUi.reportError);
-          }}
-        />
-      ))}
-    </ArtworkShelf>
-  );
-  return (
-    <ScrollView contentContainerStyle={styles.library}>
-      <View style={styles.categories}>
-        <LibraryLink
-          title={locales.HOT_PLAYLISTS}
-          icon="playlist-music"
-          onPress={() => navigate('LibraryPlaylists')}
-        />
-        <LibraryLink
-          title={locales.FAVORITE_ALBUMS}
-          icon="album"
-          onPress={() => navigate('LibraryAlbums', {source: favoriteAccount?.key})}
-        />
-        {localPage && (
-          <LibraryLink
-            title={locales.LOCAL_MUSIC}
-            icon="music-note"
-            onPress={() => navigate('LocalMusic')}
-          />
-        )}
-        {history && (
-          <LibraryLink
-            title={locales.RECENT_PLAY}
-            icon="history"
-            onPress={() => navigate('MusicHistory')}
-          />
-        )}
-      </View>
-      {local && added.length > 0 && (
-        <View style={styles.section}>
-          <ShelfHeading title={locales.RECENTLY_ADDED} onPress={() => navigate('LocalMusic')} />
-          {trackShelf(added)}
-        </View>
-      )}
-      {!!mediaError && (
-        <Text style={styles.status} selectable>
-          {mediaError}
-        </Text>
-      )}
-      {recent.length > 0 && (
-        <View style={styles.section}>
-          <ShelfHeading title={locales.RECENT_PLAY} onPress={() => navigate('MusicHistory')} />
-          {trackShelf(recent.slice(0, 8).map(({track}) => track))}
-        </View>
-      )}
-      {favoriteAccount && <FavoritePreview source={favoriteAccount.key} navigation={navigation} />}
-    </ScrollView>
-  );
-}
-
-function LibraryLink({title, icon, onPress}: {title: string; icon: string; onPress(): void}) {
-  return (
+  const link = (title: string, icon: string, press: () => void) => (
     <Pressable
+      key={title}
       accessibilityRole="button"
-      onPress={onPress}
-      style={({pressed}) => [styles.link, pressed && styles.pressed]}
+      onPress={press}
+      style={({pressed}) => [styles.row, pressed && styles.pressed]}
     >
-      <Icon name={icon} size={22} color={palette.accent} />
+      <Icon name={icon} size={22} color={palette.text} />
       <Text style={styles.label}>{title}</Text>
       <Icon name="chevron-right" size={18} color={palette.secondaryText} />
     </Pressable>
   );
+  const icons: Record<LibraryCategory, string> = {
+    artists: 'account-music',
+    albums: 'album',
+    songs: 'music-note',
+    downloads: 'arrow-down',
+    liked: 'star-outline',
+  };
+  return (
+    <ScrollView contentContainerStyle={styles.page}>
+      <View style={styles.group}>
+        {link('播放列表', 'playlist-music', () => navigate('LibraryPlaylists'))}
+        {(Object.keys(categoryLabels) as LibraryCategory[]).map((category) =>
+          link(categoryLabels[category], icons[category], () =>
+            navigate('LibrarySongs', {category}),
+          ),
+        )}
+      </View>
+      {recent.length > 0 && (
+        <View>
+          <ShelfHeading
+            title="最近添加"
+            onPress={() => navigate('LibrarySongs', {category: 'songs'})}
+          />
+          <ArtworkShelf>
+            {recent.map((track, index) => (
+              <ShelfTile
+                key={JSON.stringify(track.ref)}
+                title={track.title}
+                artwork={track.artwork}
+                subtitle={track.artists.join(' / ')}
+                onPress={() => {
+                  ctx.queue.replace(recent, index);
+                  void ctx.playback.play().catch(ctx.rewindUi.reportError);
+                }}
+              />
+            ))}
+          </ArtworkShelf>
+        </View>
+      )}
+      <View style={styles.group}>
+        {link('平台收藏', 'account-music-outline', () => navigate('Favs'))}
+        {ctx.ui.pages('source').some(({id}) => id === 'LocalMusic') &&
+          link('设备音乐', 'headphones', () => navigate('LocalMusic'))}
+      </View>
+    </ScrollView>
+  );
 }
-
 const styles = StyleSheet.create({
-  library: {paddingBottom: 20, gap: 24},
-  categories: {paddingHorizontal: 20},
-  link: {
-    minHeight: 52,
+  page: {paddingBottom: 24, gap: 24},
+  group: {paddingHorizontal: 20},
+  row: {
+    minHeight: 48,
+    alignItems: 'center',
     flexDirection: 'row',
     gap: 12,
-    alignItems: 'center',
-    borderBottomWidth: StyleSheet.hairlineWidth,
     borderBottomColor: palette.border,
+    borderBottomWidth: StyleSheet.hairlineWidth,
   },
-  label: {flex: 1, color: palette.text, fontSize: 16},
-  section: {gap: 4},
-  status: {paddingHorizontal: 20, color: palette.secondaryText},
-  pressed: {opacity: 0.7},
+  label: {flex: 1, fontSize: 17, color: palette.text},
+  pressed: {opacity: 0.65},
 });
