@@ -30,7 +30,9 @@ Wrapper 的换行规则见 [.gitattributes](../.gitattributes)。`gradlew` 在 G
 
 [公共 SDK](../packages/core/index.ts)定义 UI、插件管理与存储接口，[音乐接口](../packages/music/index.ts)定义曲目、音源、队列与播放后端。`@openrewind/core` 和 `@openrewind/music` 当前是仓库内 workspace 包；本地开发先在仓库根目录执行 `pnpm install --frozen-lockfile`。
 
-音源插件向 `ctx.sources` 注册 `MusicSource`，实现 `search` 与 `resolve` 即可参与搜索和播放。曲目引用使用音源 ID 和音源内曲目 ID，播放地址在 `resolve` 中获取。搜索可返回下一页游标。提供 `playlists` 时，宿主在音乐库呈现该音源的歌单。提供 `lyrics` 时，播放器可读取对应曲目歌词。请求使用传入的 `AbortSignal`，插件停用时宿主会取消仍在执行的音源调用。
+音源插件向 `ctx.sources` 注册 `MusicSource`，实现 `search` 与 `resolve` 即可参与搜索和播放。曲目引用使用音源 ID 和音源内曲目 ID，播放地址在 `resolve` 中获取。搜索可返回下一页游标。提供 `playlists` 时，宿主在资料库呈现该音源的歌单。提供 `lyrics` 时，播放器可读取对应曲目歌词。请求使用传入的 `AbortSignal`，插件停用时宿主会取消仍在执行的音源调用。
+
+支持按档位取流的音源声明 `supportsQuality: true`。宿主根据无线局域网、移动数据和下载偏好向 `resolve` 传入 `quality`，可取 `standard` 或 `high`。「使用音源设置」对应 `undefined`，由音源使用自身配置。[音质选择](../src/host/shared/rewind-ui/settings/audioQuality.ts) · [网易云音源](../plugins/netease/index.ts) · [QQ 音源](../plugins/qqmusic/index.ts)
 
 [独立音源验收示例](../packages/plugin-sdk/fixtures/runtime-ui/fixture.tsx)实现注册、歌单读取、媒体资源解析和 React Native 页面。构建任务在仓库外的临时目录打包该示例，用 Android 仪器测试核对宿主接入。
 
@@ -71,19 +73,19 @@ node packages/plugin-sdk/development-key.mjs .cache/plugins/test.pem
 node packages/plugin-sdk/pack-plugin.mjs .cache/plugins/hello.tsx .cache/plugins/hello.orp .cache/plugins/test.pem
 ```
 
-把 `hello.orp` 放入设备，在「音源 → 插件管理」点「安装插件」选择该文件。进入「音源 → 社区扩展 → 示例」打开页面。停用插件会撤回入口和已打开的页面。升级时修改版本并使用原密钥重新打包和安装。
+把 `hello.orp` 放入设备，从顶部更多菜单进入「设置 → 音源与插件 → 插件管理」，点「安装插件」选择该文件。返回「音源与插件」，在「社区扩展」下打开「示例」。停用插件会撤回入口和已打开的页面。独立发布新版本时使用原密钥重新打包和安装。
 
 [打包器](../packages/plugin-sdk/pack-plugin.mjs)处理 TS/TSX、纯 JS 依赖与图片导入，图片转换为 data URI。可外置的共享模块以其 `sharedModules` 列表为准。新增原生模块须提供 Android 实现并纳入应用构建，JS 插件包不能自行加载未编译的原生代码。
 
 ### 默认组合与调试
 
-Android `preBuild` 根据 [composition.json](../plugins/composition.json)构建三个官方音源和 MIDI 后端，同时生成内置目录与默认预装清单。三个音源随应用首次初始化，MIDI 后端从「插件 → 内置插件」安装。Metro 加载宿主代码。修改插件源码后，须重打对应 `.orp` 并安装。
+Android `preBuild` 根据 [composition.json](../plugins/composition.json)构建三个官方音源和 MIDI 后端。首个版本发布前，四个随附插件的清单版本固定为 `1.0.0`。三个音源在首次启动时安装，MIDI 后端可从「插件管理 → 内置插件」安装。Metro 加载宿主代码。调试插件改动时，重新构建并覆盖安装 APK，或手动安装同签名的 `.orp`。
 
-默认插件只在安装存储初始化时自动装入。再次安装 APK 会保留已安装插件记录；测试修改后的插件时，可安装同签名 `.orp`，也可在重建并安装 APK 后，从「内置插件」点「重新安装」。恢复默认组合会补齐缺少的默认插件并启用已有项，不替换已有代码或清除配置。
+Debug 和 standalone 构建使用随附包内容摘要识别变更。覆盖安装后首次读取插件列表时，宿主刷新已安装、签名相同且随附内容发生变化的插件，保留配置和启停状态。已卸载的插件保持卸载。要用当前 APK 随附包覆盖独立安装的同签名代码，可从「内置插件」点「重新安装」。「恢复默认组合」会补齐缺少的默认插件并启用已有项。[原生安装存储](../android/app/src/main/kotlin/io/github/openrewind/plugins/PluginPackagesStore.kt)
 
 插件协议从 v1 开始。开发期旧协议的安装记录、配置和插件数据不迁入 v1。覆盖安装时，应用初始化 v1 的预装组合。
 
-插件配置在「插件 → 配置」中编辑为 JSON 对象。字段由插件自己的 `Config` 校验；例如[网易云音源](../plugins/netease/index.ts)的 `highQuality` 控制请求码率。服务的必需依赖用 `inject` 声明，可选能力用 `ctx.inject()` 挂载子作用域。注册和资源释放要求见[架构约束](architecture.md)。
+插件配置在「插件管理 → 配置」中编辑为 JSON 对象。字段由插件的 `Config` 校验。服务的必需依赖用 `inject` 声明，可选能力用 `ctx.inject()` 挂载子作用域。注册和资源释放要求见[架构约束](architecture.md)。
 
 ## 伴生 APK 播放协议
 
@@ -152,9 +154,9 @@ node scripts/android.mjs :app:assembleStandalone :app:assembleStandaloneAndroidT
 adb -s SERIAL shell am instrument -w io.github.openrewind.test/androidx.test.runner.AndroidJUnitRunner
 ```
 
-`CompletePluginRuntimeTest` 经真实页面安装独立签名包，覆盖 Hooks、图片、启停、卸载和布局恢复。包存储、会话控制权、URI 授权与无 URL 资源传输分别有原生回归；MediaStore 用例要求 API 29。可以用 `-e class 完整类名` 单独选择用例。这些测试不替代音频播放验收。播放验收从「音乐库 → 歌单 → 本地歌曲」点播曲目，用 `adb shell dumpsys media_session` 核对活动服务和进度，并检查暂停、切歌、后台播放与后端停用后的会话释放。
+`CompletePluginRuntimeTest` 经真实页面安装独立签名包，覆盖 Hooks、图片、启停、卸载和布局恢复。包存储、会话控制权、URI 授权与无 URL 资源传输分别有原生回归。MediaStore 用例要求 API 29。用 `-e class 完整类名` 可单独选择用例。播放验收从「资料库 → 设备音乐」点播曲目，用 `adb shell dumpsys media_session` 核对活动服务和进度，并检查暂停、切歌、后台播放与后端停用后的会话释放。
 
-安装独立 MIDI 引擎 APK 后，在「插件 → 内置插件」安装「独立 MIDI 播放后端」，再从音乐库点播设备上的 MIDI 文件。该插件默认连接 `io.github.openrewind.midiengine` 中的 `MidiService`，处理 `media.midi`；默认 Media3 后端继续处理 `media.uri`。
+安装独立 MIDI 引擎 APK 后，在「插件管理 → 内置插件」安装「独立 MIDI 播放后端」，再从「资料库 → 设备音乐」点播设备上的 MIDI 文件。该插件默认连接 `io.github.openrewind.midiengine` 中的 `MidiService`，处理 `media.midi`，默认 Media3 后端处理 `media.uri`。
 
 两种实现经同一[播放桥](../android/app/src/main/kotlin/io/github/openrewind/plugins/PluginPlaybackModule.kt)连接。验收应覆盖普通音频与 MIDI 的混合队列、URI 授权、引擎进程退出、锁屏指令及跨后端切换。API 36 可用 `adb shell cmd media_session dispatch next` 检查系统下一首指令。
 
