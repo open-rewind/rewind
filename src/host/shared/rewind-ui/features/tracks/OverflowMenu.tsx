@@ -1,15 +1,18 @@
-import 'react';
-import * as ReactNative from 'react-native';
-import * as reactNativePopupMenu from 'react-native-popup-menu';
-import * as components from '../../components/index';
+import {StyleSheet, Text, View} from 'react-native';
+import {Menu, MenuOption, MenuOptions, MenuTrigger} from 'react-native-popup-menu';
+import Icon from '../../components/Icon';
 import icons from '../../theme/icons';
-const DComponent = function ({
+import {palette} from '../../theme/constants';
+import locales from '../../locales';
+
+export default function OverflowMenu({
   onWebview,
   onOpenUrl,
   onCopy,
   onShare,
   followed,
   onLike,
+  onInsertNext,
 }: {
   onWebview(): void;
   onOpenUrl(): void;
@@ -17,93 +20,53 @@ const DComponent = function ({
   onShare(): void;
   followed: boolean;
   onLike?(): void;
+  onInsertNext?(): void;
 }) {
+  const actions = [
+    {title: locales.ADD_TO_QUEUE, icon: icons.PLAYLIST_PLUS, run: onInsertNext},
+    {
+      title: followed ? locales.UNFAVORITE : locales.FAVS,
+      icon: followed ? icons.HEART : icons.HEART_OUTLINE,
+      run: onLike,
+    },
+    {title: locales.SHARE, icon: icons.SHARE_VARIANT_OUTLINE, run: onShare},
+    {title: locales.COPY_NAME, icon: icons.CONTENT_COPY, run: onCopy},
+    {title: locales.OPEN_WEB_PAGE, icon: icons.WEB, run: onWebview},
+    {title: locales.OPEN_IN_BROWSER, icon: icons.LINK_VARIANT, run: onOpenUrl},
+  ];
   return (
-    <reactNativePopupMenu.Menu
-      style={{
-        position: 'absolute',
-      }}
-    >
-      <reactNativePopupMenu.MenuTrigger
-        customStyles={{
-          triggerWrapper: {
-            alignItems: 'center',
-            justifyContent: 'center',
-          },
-          TriggerTouchableComponent: ReactNative.TouchableOpacity,
-        }}
+    <Menu>
+      <MenuTrigger
+        accessibilityRole="button"
+        accessibilityLabel={locales.MORE_ACTIONS}
+        customStyles={{triggerWrapper: styles.trigger}}
       >
-        <components.IconButton name={icons.DOTS_VERTICAL} size={25} disabled />
-      </reactNativePopupMenu.MenuTrigger>
-      <reactNativePopupMenu.MenuOptions
-        optionsContainerStyle={{
-          elevation: 0,
-          borderRadius: 16,
-          flex: 0,
-          width: 'auto',
-          marginTop: 32,
-        }}
-        customStyles={{
-          optionsWrapper: {
-            backgroundColor: 'rgba(0, 0, 0, 0.95)',
-            borderWidth: 1,
-            borderColor: '#fff',
-            borderRadius: 16,
-            padding: 8,
-            flex: 0,
-            justifyContent: 'center',
-            alignItems: 'center',
-          },
-          OptionTouchableComponent: ReactNative.TouchableOpacity,
-        }}
-      >
-        {onLike && (
-          <reactNativePopupMenu.MenuOption onSelect={onLike}>
-            <components.Icon
-              name={followed ? icons.HEART : icons.HEART_OUTLINE}
-              style={{margin: 2}}
-              size={25}
-            />
-          </reactNativePopupMenu.MenuOption>
+        <Icon name={icons.DOTS_VERTICAL} size={23} />
+      </MenuTrigger>
+      <MenuOptions customStyles={{optionsContainer: styles.menu}}>
+        {actions.map(
+          ({title, icon, run}) =>
+            run && (
+              <MenuOption
+                key={title}
+                onSelect={run}
+                accessibilityRole="button"
+                accessibilityLabel={title}
+              >
+                <View style={styles.row}>
+                  <Icon name={icon} size={20} />
+                  <Text style={styles.title}>{title}</Text>
+                </View>
+              </MenuOption>
+            ),
         )}
-        <reactNativePopupMenu.MenuOption onSelect={onCopy}>
-          <components.Icon
-            name={icons.CONTENT_COPY}
-            style={{
-              margin: 2,
-            }}
-            size={23}
-          />
-        </reactNativePopupMenu.MenuOption>
-        <reactNativePopupMenu.MenuOption onSelect={onOpenUrl}>
-          <components.Icon
-            name={icons.LINK_VARIANT}
-            style={{
-              margin: 2,
-            }}
-            size={25}
-          />
-        </reactNativePopupMenu.MenuOption>
-        <reactNativePopupMenu.MenuOption onSelect={onWebview}>
-          <components.Icon
-            name={icons.WEB}
-            style={{
-              margin: 2,
-            }}
-            size={25}
-          />
-        </reactNativePopupMenu.MenuOption>
-        <reactNativePopupMenu.MenuOption onSelect={onShare}>
-          <components.Icon
-            name={icons.SHARE_VARIANT_OUTLINE}
-            style={{
-              margin: 2,
-            }}
-            size={25}
-          />
-        </reactNativePopupMenu.MenuOption>
-      </reactNativePopupMenu.MenuOptions>
-    </reactNativePopupMenu.Menu>
+      </MenuOptions>
+    </Menu>
   );
-};
-export default DComponent;
+}
+const styles = StyleSheet.create({
+  trigger: {minWidth: 48, minHeight: 48, alignItems: 'center', justifyContent: 'center'},
+  menu: {minWidth: 200, backgroundColor: palette.elevated, borderRadius: 14, padding: 4},
+  row: {flexDirection: 'row', minHeight: 40, alignItems: 'center', paddingHorizontal: 8, gap: 12},
+  title: {flexShrink: 1, color: palette.text, fontSize: 15},
+});

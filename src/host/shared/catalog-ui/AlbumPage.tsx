@@ -1,6 +1,6 @@
 import {playTracks, insertTracks} from '../rewind-ui/player/commands';
 import {showTrackDetails} from '../rewind-ui/modals/commands';
-import SongRow from '../rewind-ui/features/tracks/SongRow';
+import {SwipeTrackRow} from '../rewind-ui/features/tracks/SwipeTrackRow';
 import type {ScreenProps, Navigation} from '../rewind-ui/navigation/types';
 import type {TrackFields, TrackId, Artist} from './services/track';
 import type {OnlineProvider} from './services/providers';
@@ -21,6 +21,7 @@ import * as utils from '../rewind-ui/utils/index';
 import queue from '../rewind-ui/player/videoActions';
 import * as sharedUrlsModule from './services/sharedUrls';
 import Description from './album/Description';
+import AlbumDownload from './album/AlbumDownload';
 import {neteaseArtwork} from './services/netease/artwork';
 import {emitter} from '../rewind-ui/events';
 import names from '../rewind-ui/events/names';
@@ -261,7 +262,8 @@ class AlbumPage extends React.PureComponent<
     const {api, data} = state;
     const s = this.formatListItem(item);
     return (
-      <SongRow
+      <SwipeTrackRow
+        api={api}
         index={index}
         song={s.song}
         album={s.duration}
@@ -339,14 +341,7 @@ class AlbumPage extends React.PureComponent<
               <components.Icon name="play" size={22} color={palette.onAccent} />
               <Text style={E.playText}>{locales.PLAY_ALBUM}</Text>
             </ReactNative.Pressable>
-            <ReactNative.Pressable
-              accessibilityRole="button"
-              accessibilityLabel={locales.ADD_TO_QUEUE}
-              onPress={this.addToPlaylist}
-              style={({pressed}) => [E.secondary, pressed && E.pressed]}
-            >
-              <components.Icon name="playlist-plus" size={22} color={palette.text} />
-            </ReactNative.Pressable>
+            {this.state.id != null && <AlbumDownload items={data} api={api} id={this.state.id} />}
           </ReactNative.View>
         )}
         {error ? (
@@ -377,6 +372,7 @@ class AlbumPage extends React.PureComponent<
           loaded
             ? () => (
                 <OverflowMenu
+                  onInsertNext={data.length ? this.addToPlaylist : undefined}
                   followed={!!followed}
                   onLike={followed === null ? undefined : this.onLikeAlbum}
                   onWebview={this.onWebview}

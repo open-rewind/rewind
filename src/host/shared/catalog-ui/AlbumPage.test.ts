@@ -6,7 +6,10 @@ jest.unstable_mockModule('react-native', () => ({
   StyleSheet: {create: <T>(value: T) => value},
 }));
 jest.unstable_mockModule('../rewind-ui/components/index', () => ({}));
-jest.unstable_mockModule('../rewind-ui/features/tracks/SongRow', () => ({default: undefined}));
+jest.unstable_mockModule('../rewind-ui/features/tracks/SwipeTrackRow', () => ({
+  SwipeTrackRow: undefined,
+}));
+jest.unstable_mockModule('./album/AlbumDownload', () => ({default: undefined}));
 jest.unstable_mockModule('../rewind-ui/components/Text', () => ({default: undefined}));
 jest.unstable_mockModule('./CollectionHeader', () => ({default: undefined}));
 jest.unstable_mockModule('../rewind-ui/native/toast', () => ({toast() {}}));
