@@ -15,6 +15,7 @@ import * as uiPlugin from '../host/ui';
 import * as musicPlugin from '../host/music-services';
 import * as queuePlugin from '../host/queue';
 import * as playbackPlugin from '../host/playback';
+import {MusicLibrary} from '../host/music-library';
 
 Object.assign(globalThis, {IS_REACT_ACT_ENVIRONMENT: true});
 const Host = ({children, ...props}: {children?: ReactNode}) =>
@@ -32,6 +33,9 @@ jest.unstable_mockModule('react-native', () => ({
   StyleSheet: {create: <T,>(value: T) => value},
 }));
 const playlistsPlugin = await import('../host/playlists');
+jest.unstable_mockModule('../host/shared/rewind-ui/settings/preferences', () => ({
+  readSettings: async () => ({addPlaylistSongsToLibrary: {on: true}}),
+}));
 
 function deferred<T>() {
   let resolve!: (value: T) => void;
@@ -171,6 +175,63 @@ test('歌单串行写入成功后发布，写入失败保留旧状态且下一�
   ]);
   expect(ctx.playlists.snapshot().map((item) => item.title)).toEqual(['保留歌单']);
   expect(writes[1].value.map((item) => item.title)).toEqual(['保留歌单']);
+  await ctx.fiber.dispose();
+});
+
+test('并发歌单编辑按标识合并，批量收藏保留顺序与来源，目标删除后拒绝收藏', async () => {
+  const writing = deferred<void>();
+  const gate = deferred<void>();
+  let writes = 0;
+  const {ctx} = await playlistRuntime(async () => {
+    if (++writes === 2) {
+      writing.resolve();
+      await gate.promise;
+    }
+  });
+  const one = {ref: {sourceId: 'one', trackId: '1'}, title: '一', artists: []};
+  const two = {ref: {sourceId: 'two', trackId: '1'}, title: '二', artists: []};
+  const three = {ref: {sourceId: 'three', trackId: '3'}, title: '三', artists: []};
+  await ctx.playlists.replace([
+    {id: 'old', title: '旧', tracks: []},
+    {id: 'chosen', title: '目标', tracks: [three, one]},
+  ]);
+  const removeOld = ctx.playlists.remove('old');
+  await writing.promise;
+  const create = ctx.playlists.create('新', 'file:///cover');
+  const fresh = {...one, title: '一（新标题）'};
+  const prepend = ctx.playlists.add('chosen', [two, fresh, two], 'start');
+  gate.resolve();
+  await Promise.all([removeOld, create, prepend]);
+  expect(ctx.playlists.snapshot()).toEqual([
+    {id: 'chosen', title: '目标', tracks: [two, fresh, three]},
+    {id: expect.any(String), title: '新', artwork: 'file:///cover', tracks: []},
+  ]);
+  await ctx.playlists.removeTrack('chosen', [fresh, three]);
+  expect(ctx.playlists.snapshot()[0].tracks).toEqual([two]);
+  await ctx.playlists.remove('chosen');
+  await expect(ctx.playlists.add('chosen', one)).rejects.toThrow('歌单不存在');
+  expect(ctx.playlists.snapshot().map(({title, tracks}) => [title, tracks])).toEqual([['新', []]]);
+  await ctx.fiber.dispose();
+});
+
+test('自动加入资料库失败后明确报告已保存歌单，重试不重复歌曲', async () => {
+  const {ctx} = await playlistRuntime(async () => {});
+  const libraryWrite = jest
+    .fn<() => Promise<void>>()
+    .mockRejectedValueOnce(new Error('磁盘空间不足'))
+    .mockResolvedValue();
+  const library = new MusicLibrary([], libraryWrite);
+  ctx.provide('musicLibrary', library);
+  await ctx.playlists.replace([{id: 'selected', title: '收藏', tracks: []}]);
+  const song = {ref: {sourceId: 'one', trackId: '1'}, title: '歌', artists: []};
+  await expect(ctx.playlists.add('selected', song, 'start')).rejects.toThrow(
+    '已加入歌单，自动加入资料库失败：磁盘空间不足',
+  );
+  expect(ctx.playlists.snapshot()[0].tracks).toEqual([song]);
+  expect(library.snapshot()).toHaveLength(0);
+  await ctx.playlists.add('selected', song, 'start');
+  expect(ctx.playlists.snapshot()[0].tracks).toEqual([song]);
+  expect(library.entry(song.ref)?.addedAt).toEqual(expect.any(Number));
   await ctx.fiber.dispose();
 });
 

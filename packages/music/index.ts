@@ -230,11 +230,11 @@ export interface Playlist {
 export interface PlaylistCollection {
   snapshot(): readonly Playlist[];
   subscribe(listener: () => void): Dispose;
-  create(title: string): Promise<void>;
+  create(title: string, artwork?: string): Promise<void>;
   replace(playlists: readonly (Omit<Playlist, 'id'> & {id?: string})[]): Promise<void>;
   remove(id: string): Promise<void>;
-  add(id: string, track: Track): Promise<void>;
-  removeTrack(id: string, track: Track): Promise<void>;
+  add(id: string, tracks: Track | readonly Track[], position?: 'start' | 'end'): Promise<void>;
+  removeTrack(id: string, tracks: Track | readonly Track[]): Promise<void>;
   canPlay(): boolean;
   play(id: string, index: number): Promise<void>;
 }

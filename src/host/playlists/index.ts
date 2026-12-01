@@ -4,6 +4,7 @@ import {Context, Service, type PluginManifest} from '@openrewind/core';
 import type {Track, Playlist, PlaylistCollection} from '@openrewind/music';
 export type {Playlist, PlaylistCollection} from '@openrewind/music';
 import {AddToPlaylist, PlaylistsPage} from './view';
+import {trackKey} from '../music-library';
 
 export const manifest = {
   id: 'org.openrewind.playlists',
@@ -13,10 +14,6 @@ export const manifest = {
 } satisfies PluginManifest;
 export const name = 'playlists';
 export const inject = ['ui', 'storage'];
-
-function sameTrack(left: Track, right: Track) {
-  return left.ref.sourceId === right.ref.sourceId && left.ref.trackId === right.ref.trackId;
-}
 
 class LocalPlaylists extends Service implements PlaylistCollection {
   private readonly data: {
@@ -85,6 +82,7 @@ class LocalPlaylists extends Service implements PlaylistCollection {
     if (this.data.closed) return Promise.reject(new Error('歌单插件已停用'));
     const task = this.data.pending.then(async () => {
       const next = transform(this.data.value);
+      if (next === this.data.value) return;
       await this.persist(next);
       this.data.value = next;
       for (const listener of this.listeners) listener();
@@ -97,7 +95,7 @@ class LocalPlaylists extends Service implements PlaylistCollection {
     return task;
   }
 
-  create(title: string) {
+  create(title: string, artwork?: string) {
     const trimmed = title.trim();
     if (!trimmed) return Promise.reject(new Error('请输入歌单名称'));
     return this.update((value) => [
@@ -105,6 +103,7 @@ class LocalPlaylists extends Service implements PlaylistCollection {
       {
         id: `${Date.now()}-${++this.data.sequence}`,
         title: trimmed,
+        artwork,
         tracks: [],
       },
     ]);
@@ -128,31 +127,51 @@ class LocalPlaylists extends Service implements PlaylistCollection {
     });
   }
 
-  async add(id: string, track: Track) {
-    const library = this.ctx.get('musicLibrary');
-    const alsoAdd =
-      library &&
-      (await (await import('../shared/rewind-ui/settings/preferences')).readSettings())
-        .addPlaylistSongsToLibrary.on;
-    await this.update((value) => {
-      if (!value.some((playlist) => playlist.id === id)) throw new Error('歌单不存在');
-      return value.map((playlist) =>
-        playlist.id !== id || playlist.tracks.some((item) => sameTrack(item, track))
-          ? playlist
-          : {...playlist, tracks: [...playlist.tracks, track]},
-      );
+  private editTracks(id: string, transform: (tracks: readonly Track[]) => readonly Track[]) {
+    return this.update((value) => {
+      const target = value.find((playlist) => playlist.id === id);
+      if (!target) throw new Error('歌单不存在');
+      const tracks = transform(target.tracks);
+      return tracks === target.tracks
+        ? value
+        : value.map((playlist) => (playlist === target ? {...playlist, tracks} : playlist));
     });
-    if (alsoAdd) await library.setAdded(track, true);
   }
 
-  removeTrack(id: string, track: Track) {
-    return this.update((value) =>
-      value.map((playlist) =>
-        playlist.id === id
-          ? {...playlist, tracks: playlist.tracks.filter((item) => !sameTrack(item, track))}
-          : playlist,
-      ),
-    );
+  async add(id: string, input: Track | readonly Track[], position: 'start' | 'end' = 'end') {
+    const tracks = 'ref' in input ? [input] : input;
+    const additions = new Map(tracks.map((track) => [trackKey(track.ref), track]));
+    if (!additions.size) return;
+    await this.editTracks(id, (current) => {
+      if (position === 'start')
+        return [
+          ...additions.values(),
+          ...current.filter((track) => !additions.has(trackKey(track.ref))),
+        ];
+      for (const track of current) additions.delete(trackKey(track.ref));
+      return additions.size ? [...current, ...additions.values()] : current;
+    });
+    const library = this.ctx.get('musicLibrary');
+    if (!library) return;
+    try {
+      const {readSettings} = await import('../shared/rewind-ui/settings/preferences');
+      if ((await readSettings()).addPlaylistSongsToLibrary.on) await library.setAdded(tracks, true);
+    } catch (cause) {
+      throw new Error(
+        '已加入歌单，自动加入资料库失败：' +
+          (cause instanceof Error ? cause.message : String(cause)),
+        {cause},
+      );
+    }
+  }
+
+  removeTrack(id: string, input: Track | readonly Track[]) {
+    const tracks = 'ref' in input ? [input] : input;
+    const keys = new Set(tracks.map((track) => trackKey(track.ref)));
+    return this.editTracks(id, (current) => {
+      const remaining = current.filter((track) => !keys.has(trackKey(track.ref)));
+      return remaining.length === current.length ? current : remaining;
+    });
   }
 }
 
