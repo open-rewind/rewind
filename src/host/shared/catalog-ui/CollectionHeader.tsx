@@ -17,23 +17,36 @@ interface Props {
   onArtworkPress?(): void;
 }
 
-export default function CollectionHeader({
+export function useCollectionArtwork(artwork?: string | null) {
+  const light = useColorScheme() === 'light';
+  const {swatch, onArtworkLoad} = useArtworkColor(artwork);
+  return {
+    top: artworkSurface(light, swatch),
+    base: artworkSurface(light, undefined),
+    onArtworkLoad,
+  };
+}
+
+export type CollectionArtwork = ReturnType<typeof useCollectionArtwork>;
+
+export function CollectionOverview({
+  colors,
   artwork,
   title,
   byline,
   subtitle,
   onArtworkPress,
   children,
-}: PropsWithChildren<Props>) {
-  const light = useColorScheme() === 'light';
-  const {swatch, onArtworkLoad} = useArtworkColor(artwork);
-  const cover = <Artwork uri={artwork} style={styles.cover} iconSize={52} onLoad={onArtworkLoad} />;
+}: PropsWithChildren<Props & {colors: CollectionArtwork}>) {
+  const cover = (
+    <Artwork uri={artwork} style={styles.cover} iconSize={52} onLoad={colors.onArtworkLoad} />
+  );
   return (
     <View style={styles.overview}>
-      {!!swatch && (
+      {colors.top !== colors.base && (
         <LinearGradient
           pointerEvents="none"
-          colors={[artworkSurface(light, swatch), artworkSurface(light, undefined)]}
+          colors={[colors.top, colors.base]}
           style={StyleSheet.absoluteFill}
         />
       )}
@@ -59,6 +72,11 @@ export default function CollectionHeader({
       {children}
     </View>
   );
+}
+
+export default function CollectionHeader(props: PropsWithChildren<Props>) {
+  const colors = useCollectionArtwork(props.artwork);
+  return <CollectionOverview {...props} colors={colors} />;
 }
 
 const styles = StyleSheet.create({

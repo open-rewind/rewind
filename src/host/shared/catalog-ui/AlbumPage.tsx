@@ -4,7 +4,7 @@ import {SwipeTrackRow} from '../rewind-ui/features/tracks/SwipeTrackRow';
 import type {ScreenProps, Navigation} from '../rewind-ui/navigation/types';
 import type {TrackFields, TrackId, Artist} from './services/track';
 import type {OnlineProvider} from './services/providers';
-import CollectionHeader from './CollectionHeader';
+import {CollectionOverview, useCollectionArtwork, type CollectionArtwork} from './CollectionHeader';
 import {errorMessage} from '../rewind-ui/utils/types';
 import {toast} from '../rewind-ui/native/toast';
 import Clipboard from '@react-native-clipboard/clipboard';
@@ -25,6 +25,16 @@ import AlbumDownload from './album/AlbumDownload';
 import {neteaseArtwork} from './services/netease/artwork';
 import {emitter} from '../rewind-ui/events';
 import names from '../rewind-ui/events/names';
+
+function AlbumSurface({
+  artwork,
+  children,
+}: {
+  artwork: string;
+  children(colors: CollectionArtwork): React.ReactNode;
+}) {
+  return children(useCollectionArtwork(artwork));
+}
 interface State {
   albumImg: string;
   api: OnlineProvider;
@@ -308,7 +318,7 @@ class AlbumPage extends React.PureComponent<
     this.mounted = false;
     this.requests.abort();
   }
-  renderHeader = () => {
+  renderHeader = (colors: CollectionArtwork) => {
     const {api, data, albumImg, publishTime, title, artist, loaded, error, duration} = this.state;
     const subtitle = [
       api === 'netEase' ? locales.NETEASE_MUSIC : locales.QQ_MUSIC,
@@ -319,7 +329,13 @@ class AlbumPage extends React.PureComponent<
       .filter(Boolean)
       .join(' · ');
     return (
-      <CollectionHeader artwork={albumImg} title={title} byline={artist} subtitle={subtitle}>
+      <CollectionOverview
+        colors={colors}
+        artwork={albumImg}
+        title={title}
+        byline={artist}
+        subtitle={subtitle}
+      >
         {data.length > 0 && (
           <ReactNative.View style={E.actions}>
             <ReactNative.Pressable
@@ -356,16 +372,17 @@ class AlbumPage extends React.PureComponent<
         ) : data.length === 0 ? (
           <Text style={E.subtitle}>{locales.ALBUM_EMPTY}</Text>
         ) : null}
-      </CollectionHeader>
+      </CollectionOverview>
     );
   };
 
-  render() {
+  renderPage = (colors: CollectionArtwork) => {
     const {followed, data, albumImg, publishTime, company, loaded, showModal, description} =
       this.state;
     return (
       <components.PageContainer
         title={locales.ALBUM}
+        headerStyle={{backgroundColor: colors.top, borderBottomWidth: 0}}
         goBack={this.goBack}
         onTop={this.onTop}
         rightIcon={
@@ -391,7 +408,7 @@ class AlbumPage extends React.PureComponent<
             `${item.id ?? item.mid ?? item.songmid ?? 'track'}:${index}`
           }
           renderItem={this._renderItem}
-          ListHeaderComponent={this.renderHeader()}
+          ListHeaderComponent={this.renderHeader(colors)}
           ListFooterComponent={
             loaded && data.length > 0 ? (
               <ReactNative.Pressable
@@ -429,6 +446,10 @@ class AlbumPage extends React.PureComponent<
         )}
       </components.PageContainer>
     );
+  };
+
+  render() {
+    return <AlbumSurface artwork={this.state.albumImg}>{this.renderPage}</AlbumSurface>;
   }
 }
 const E = ReactNative.StyleSheet.create({

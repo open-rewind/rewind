@@ -11,7 +11,10 @@ jest.unstable_mockModule('../rewind-ui/features/tracks/SwipeTrackRow', () => ({
 }));
 jest.unstable_mockModule('./album/AlbumDownload', () => ({default: undefined}));
 jest.unstable_mockModule('../rewind-ui/components/Text', () => ({default: undefined}));
-jest.unstable_mockModule('./CollectionHeader', () => ({default: undefined}));
+jest.unstable_mockModule('./CollectionHeader', () => ({
+  CollectionOverview: undefined,
+  useCollectionArtwork: jest.fn(),
+}));
 jest.unstable_mockModule('../rewind-ui/native/toast', () => ({toast() {}}));
 jest.unstable_mockModule('@react-native-clipboard/clipboard', () => ({default: {}}));
 jest.unstable_mockModule('../rewind-ui/theme/constants', () => ({palette: {}}));
@@ -34,4 +37,22 @@ test('专辑总时长分别读取网易云毫秒与 QQ 秒数', () => {
   expect(page.getDurationSum([{interval: 120}, {interval: 65}])).toBe(185);
   page.state = {...page.state, api: 'netEase'};
   expect(page.getDurationSum([{duration: 9000}, {duration: 1000}])).toBe(10);
+});
+
+test('专辑状态栏安全区与封面渐变共用同一首色', () => {
+  const page = new AlbumPage({
+    route: {key: 'album', name: 'AlbumPage', params: {item: {id: 1}, api: 'netEase'}},
+    navigation: {goBack() {}, navigate() {}},
+  });
+  for (const colors of [
+    {top: '#c8d8db', base: '#fcfcfd', onArtworkLoad() {}},
+    {top: '#2d4245', base: '#101012', onArtworkLoad() {}},
+  ]) {
+    const header = page.renderHeader(colors);
+    expect(header.props.colors).toBe(colors);
+    expect(page.renderPage(colors).props.headerStyle).toEqual({
+      backgroundColor: colors.top,
+      borderBottomWidth: 0,
+    });
+  }
 });

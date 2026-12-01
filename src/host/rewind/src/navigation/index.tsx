@@ -106,7 +106,6 @@ function TabStack({tab, light}: {tab: HomeTab; light: boolean}) {
     <Stack.Navigator
       screenOptions={{
         headerShown: false,
-        statusBarStyle: light ? 'dark' : 'light',
         contentStyle: {backgroundColor: displayColors(light).page},
         animation: reducedMotion ? 'none' : 'slide_from_right',
       }}

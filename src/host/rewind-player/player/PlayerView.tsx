@@ -5,7 +5,6 @@ import {
   Animated,
   AccessibilityInfo,
   Pressable,
-  StatusBar,
   StyleSheet,
   View,
   useAnimatedValue,
@@ -303,7 +302,6 @@ export default function PlayerView({
         },
       ]}
     >
-      <StatusBar barStyle="light-content" />
       <View {...drag} collapsable={false}>
         <Pressable
           ref={handle}
