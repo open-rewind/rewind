@@ -51,6 +51,8 @@ SOFTWARE.
 
 ## 依赖许可
 
+底部导航使用 `@react-navigation/bottom-tabs`，版权归 React Navigation Contributors，采用 MIT 许可。[许可证正文](LICENSES/ReactNavigation.txt)
+
 依赖保持各自许可。下表保存 2026-11-16 的 JS 依赖核查结果，表中项目随倒带界面恢复。当时其余直接 JS 运行依赖的 `package.json` 均声明 MIT；包内字体、图片、原生依赖与其它第三方组件的许可仍须分别核实。当前依赖清单以 [package.json](package.json)为准。
 
 | 2026-11-16 的直接 JS 运行依赖                                                                                                                                        | 当时的许可声明                        |
