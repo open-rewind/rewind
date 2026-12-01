@@ -5,8 +5,6 @@ import type PlayerPresentation from './PlayerPresentation';
 const tasks = new Map<number, () => void>();
 let timerId = 0;
 const save = jest.fn();
-const activate = jest.fn();
-const deactivate = jest.fn();
 let autoFinish = true;
 const pending: (() => void)[] = [];
 class Value {
@@ -46,9 +44,6 @@ jest.unstable_mockModule('../../shared/rewind-ui/theme/constants', () => ({
   DEVICE_HEIGHT: 800,
 }));
 jest.unstable_mockModule('../../shared/rewind-ui/native/audioPlayer', () => ({default: {}}));
-jest.unstable_mockModule('../../shared/rewind-ui/native/wakeLock', () => ({
-  default: {activate, deactivate},
-}));
 jest.unstable_mockModule('./timer', () => ({
   default: {
     setTimeout(callback: () => void) {
@@ -117,22 +112,18 @@ function createPresentation(reducedMotion = false) {
 beforeEach(() => {
   tasks.clear();
   save.mockClear();
-  activate.mockClear();
-  deactivate.mockClear();
   autoFinish = true;
   pending.length = 0;
 });
 
-test('展开即显示进度条，收起后释放亮屏锁，无延迟显示任务', () => {
+test('展开和收起不安排延迟显示任务', () => {
   const {presentation, getState} = createPresentation();
   presentation.open();
   expect(getState().expanded).toBe(true);
-  expect(activate).toHaveBeenCalledTimes(1);
   expect(tasks.size).toBe(0);
   expect(presentation.onBackPress()).toBe(true);
   expect(getState().expanded).toBe(false);
   expect(tasks.size).toBe(0);
-  expect(deactivate).toHaveBeenCalledTimes(1);
   expect(presentation.onBackPress()).toBe(false);
 });
 

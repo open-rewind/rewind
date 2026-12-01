@@ -4,7 +4,6 @@ import keys from '../../shared/rewind-ui/storage/keys';
 import {extractFullInfo} from '../../shared/catalog-ui/services/trackInfo';
 import type {TrackFields} from '../../shared/catalog-ui/services/track';
 import timer from './timer';
-import wakeLock from '../../shared/rewind-ui/native/wakeLock';
 import lyricPreferences from './lyricPreferences';
 import type {PlayerState} from '../../shared/rewind-ui/player/types';
 import type {UserInterface} from '@openrewind/core';
@@ -36,7 +35,6 @@ export default class PlayerPresentation {
   reset() {
     this.lyricProgress.stopAnimation();
     this.lyricProgress.setValue(0);
-    wakeLock.deactivate();
   }
   dispose() {
     this.reset();
@@ -73,7 +71,6 @@ export default class PlayerPresentation {
       url: extractFullInfo(this.host.getSong(), 'big').img,
       expanded: true,
     });
-    wakeLock.activate();
   };
   close = () => {
     this.clearSliding();
@@ -84,7 +81,6 @@ export default class PlayerPresentation {
       expanded: false,
       showLyric: false,
     });
-    wakeLock.deactivate();
   };
   toggleLyric = () => {
     const showLyric = !this.host.getState().showLyric;

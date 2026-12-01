@@ -21,6 +21,7 @@ import {
   type GestureResponderHandlers,
 } from 'react-native';
 import {motion, ReducedMotionContext} from '../../shared/rewind-ui/theme/motion';
+import wakeLock from '../../shared/rewind-ui/native/wakeLock';
 
 export const MINI_PLAYER_HEIGHT = 64;
 interface Props {
@@ -47,6 +48,13 @@ export default function PlayerSheet(props: Props) {
   const latest = useRef(props);
   latest.current = props;
   const drag = useRef<{origin?: number; distance: number; target: boolean} | null>(null);
+  useEffect(() => {
+    if (!expanded) return;
+    wakeLock.activate();
+    return () => {
+      wakeLock.deactivate();
+    };
+  }, [expanded]);
   const settle = useCallback(
     (open: boolean) => {
       progress.stopAnimation();

@@ -25,6 +25,11 @@ class Value {
 let handlers: PanResponderCallbacks;
 let progress: Value;
 let back: () => boolean;
+const activate = jest.fn();
+const deactivate = jest.fn();
+jest.unstable_mockModule('../../shared/rewind-ui/native/wakeLock', () => ({
+  default: {activate, deactivate},
+}));
 const View = ({children}: React.PropsWithChildren) => React.createElement('View', {}, children);
 jest.unstable_mockModule('react-native', () => ({
   Animated: {
@@ -61,6 +66,33 @@ jest.unstable_mockModule('react-native', () => ({
 const {default: Sheet} = await import('./PlayerSheet');
 const event = {} as GestureResponderEvent;
 const gesture = (dy: number, vy = 0, dx = 0) => ({dy, vy, dx}) as PanResponderGestureState;
+
+test('播放器随可见性保持亮屏，进入评论或卸载时释放窗口标记', async () => {
+  const sheet = (expanded: boolean) => (
+    <Sheet
+      expanded={expanded}
+      bottomInset={0}
+      showMini
+      onOpen={jest.fn()}
+      onClose={jest.fn()}
+      onBack={jest.fn()}
+      mini={() => <View />}
+    >
+      {() => <View />}
+    </Sheet>
+  );
+  let tree!: renderer.ReactTestRenderer;
+  await act(async () => {
+    tree = renderer.create(sheet(true));
+  });
+  expect(activate).toHaveBeenCalledTimes(1);
+  await act(async () => tree.update(sheet(false)));
+  expect(deactivate).toHaveBeenCalledTimes(1);
+  await act(async () => tree.update(sheet(true)));
+  expect(activate).toHaveBeenCalledTimes(2);
+  await act(async () => tree.unmount());
+  expect(deactivate).toHaveBeenCalledTimes(2);
+});
 
 test('纵向拖动跟手、允许回拖和系统中断，横向滑动留给切歌', async () => {
   const onOpen = jest.fn();
