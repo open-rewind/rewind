@@ -11,13 +11,14 @@ import {showTrackDetails} from '../shared/rewind-ui/modals/commands';
 import {fromTrack} from '../shared/catalog-ui/services/cordisTracks';
 import {palette} from '../shared/rewind-ui/theme/constants';
 import {trackKey} from '../music-library';
+import locales from '../shared/rewind-ui/locales';
 
 export const categoryLabels = {
-  artists: '艺人',
-  albums: '专辑',
-  songs: '歌曲',
-  downloads: '已下载',
-  liked: '喜爱歌曲',
+  artists: locales.LIBRARY_ARTISTS,
+  albums: locales.LIBRARY_ALBUMS,
+  songs: locales.LIBRARY_SONGS,
+  downloads: locales.LIBRARY_DOWNLOADS,
+  liked: locales.LIBRARY_LIKED,
 };
 export type LibraryCategory = keyof typeof categoryLabels;
 export default function LibrarySongs({route, navigation}: ScreenProps<'LibrarySongs'>) {
@@ -66,7 +67,7 @@ export default function LibrarySongs({route, navigation}: ScreenProps<'LibrarySo
   }, [category, tracks]);
   const selected = group ? groups.get(group) : undefined;
   const songs = group ? (selected?.tracks ?? []) : tracks;
-  const empty = <Text style={styles.empty}>暂无{categoryLabels[category]}</Text>;
+  const empty = <Text style={styles.empty}>{locales.EMPTY_FEED}</Text>;
   return (
     <PageContainer
       largeTitle
@@ -82,7 +83,7 @@ export default function LibrarySongs({route, navigation}: ScreenProps<'LibrarySo
           renderItem={({item: [key, collection]}) => (
             <MediaRow
               title={collection.title}
-              subtitle={collection.tracks.length + ' 首歌曲'}
+              subtitle={collection.tracks.length + ' ' + locales.SONG_COUNT}
               artwork={collection.tracks[0].artwork}
               round={category === 'artists'}
               onPress={() => navigation.navigate('LibrarySongs', {category, group: key})}
@@ -100,7 +101,7 @@ export default function LibrarySongs({route, navigation}: ScreenProps<'LibrarySo
               title={item.title}
               subtitle={[
                 item.artists.join(' / '),
-                ctx.sources.get(item.ref.sourceId)?.name ?? '音源已停用',
+                ctx.sources.get(item.ref.sourceId)?.name ?? locales.FAVORITE_SOURCE_DISABLED,
               ]
                 .filter(Boolean)
                 .join(' · ')}
@@ -109,7 +110,7 @@ export default function LibrarySongs({route, navigation}: ScreenProps<'LibrarySo
                 ctx.queue.replace(songs, index);
                 void ctx.playback.play().catch(ctx.rewindUi.reportError);
               }}
-              moreLabel={'更多选项，' + item.title}
+              moreLabel={locales.MORE_ACTIONS + ' · ' + item.title}
               onMorePress={() => {
                 const song = fromTrack(item);
                 showTrackDetails({song, api: song.api});

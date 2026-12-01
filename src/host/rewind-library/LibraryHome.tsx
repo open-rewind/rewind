@@ -1,6 +1,7 @@
 // Copyright 2026 Sanjeever
 // SPDX-License-Identifier: GPL-3.0-only
-import {useMemo, useSyncExternalStore} from 'react';
+import {useMemo, useRef, useSyncExternalStore} from 'react';
+import {useScrollToTop} from '@react-navigation/native';
 import {Pressable, ScrollView, StyleSheet, View} from 'react-native';
 import type {PluginViewProps} from '@openrewind/core';
 import {Icon} from '../shared/rewind-ui/components';
@@ -8,8 +9,11 @@ import Text from '../shared/rewind-ui/components/Text';
 import {palette} from '../shared/rewind-ui/theme/constants';
 import ArtworkShelf, {ShelfHeading, ShelfTile} from './ArtworkShelf';
 import {categoryLabels, type LibraryCategory} from './LibrarySongs';
+import locales from '../shared/rewind-ui/locales';
 
 export default function LibraryHome({ctx}: PluginViewProps) {
+  const scroll = useRef<React.ComponentRef<typeof ScrollView>>(null);
+  useScrollToTop(scroll);
   const entries = useSyncExternalStore(ctx.musicLibrary.subscribe, ctx.musicLibrary.snapshot);
   const recent = useMemo(
     () =>
@@ -45,9 +49,9 @@ export default function LibraryHome({ctx}: PluginViewProps) {
     liked: 'star-outline',
   };
   return (
-    <ScrollView contentContainerStyle={styles.page}>
+    <ScrollView ref={scroll} contentContainerStyle={styles.page}>
       <View style={styles.group}>
-        {link('播放列表', 'playlist-music', () => navigate('LibraryPlaylists'))}
+        {link(locales.LIBRARY_PLAYLISTS, 'playlist-music', () => navigate('LibraryPlaylists'))}
         {(Object.keys(categoryLabels) as LibraryCategory[]).map((category) =>
           link(categoryLabels[category], icons[category], () =>
             navigate('LibrarySongs', {category}),
@@ -57,7 +61,7 @@ export default function LibraryHome({ctx}: PluginViewProps) {
       {recent.length > 0 && (
         <View>
           <ShelfHeading
-            title="最近添加"
+            title={locales.RECENTLY_ADDED}
             onPress={() => navigate('LibrarySongs', {category: 'songs'})}
           />
           <ArtworkShelf>
@@ -77,9 +81,9 @@ export default function LibraryHome({ctx}: PluginViewProps) {
         </View>
       )}
       <View style={styles.group}>
-        {link('平台收藏', 'account-music-outline', () => navigate('Favs'))}
+        {link(locales.PLATFORM_FAVORITES, 'account-music-outline', () => navigate('Favs'))}
         {ctx.ui.pages('source').some(({id}) => id === 'LocalMusic') &&
-          link('设备音乐', 'headphones', () => navigate('LocalMusic'))}
+          link(locales.DEVICE_MUSIC, 'headphones', () => navigate('LocalMusic'))}
       </View>
     </ScrollView>
   );
