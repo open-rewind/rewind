@@ -113,11 +113,11 @@ export function removeFromPlaybackQueue(selection: {item: TrackFields; api?: Pro
   });
 }
 
-export function moveUpcoming(entryId: string, direction: 'earlier' | 'later') {
+export function moveUpcoming(entryId: string, target: 'earlier' | 'later' | {toEntryId: string}) {
   return run((ctx) => {
     const queue = ctx.get('queue');
     if (!queue) throw new Error('播放队列未启用');
-    queue.moveUpcoming(entryId, direction);
+    queue.moveUpcoming(entryId, target);
   });
 }
 

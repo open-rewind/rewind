@@ -151,6 +151,16 @@ test.each(['list', 'random'] as const)('重排 %s 队列保留当前项和重复
   );
   expect(ctx.queue.next()).toBe(true);
   expect(ctx.queue.snapshot().currentId).toBe(first);
+  const before = ctx.queue.snapshot();
+  const changes = jest.fn();
+  const stopWatching = ctx.queue.subscribe(changes);
+  ctx.queue.moveUpcoming(second, {toEntryId: first});
+  expect(ctx.queue.snapshot()).toBe(before);
+  ctx.queue.moveUpcoming(current, {toEntryId: next});
+  expect(ctx.queue.snapshot().currentId).toBe(first);
+  expect(ctx.queue.snapshot().order).toEqual([current, next, second, first]);
+  expect(changes).toHaveBeenCalledTimes(1);
+  await stopWatching();
   await ctx.fiber.dispose();
 });
 

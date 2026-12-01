@@ -14,6 +14,7 @@ const Host = ({children}: {children?: React.ReactNode}) =>
   React.createElement('View', {}, children);
 const List = (props: object) => React.createElement('List', props);
 const play = jest.fn<(options: PlayTracks) => void>();
+const moveUpcoming = jest.fn();
 const toast = jest.fn();
 const collect = jest.fn<() => Promise<{code: number}>>(async () => ({code: 500}));
 const qqLike = jest.fn<() => Promise<{code: number}>>(async () => ({code: 0}));
@@ -105,7 +106,7 @@ jest.unstable_mockModule('../../shared/rewind-ui/player/commands', () => ({
   clearQueue() {},
   insertTracks() {},
   removeFromPlaybackQueue() {},
-  moveUpcoming() {},
+  moveUpcoming,
 }));
 const {default: NowPlaying} = await import('./NowPlayingModal');
 const {default: filterHelper} = await import('../../shared/rewind-ui/utils/filterHelper');
@@ -185,13 +186,11 @@ test('队列筛选使用当前输入，按歌曲身份播放同名歌曲，空�
     );
   });
   const modal = tree.root.findByType(NowPlaying).instance as InstanceType<typeof NowPlaying>;
-  expect(modal.state.expanded).toBe(false);
   expect(tree.root.findByType(List).props.data).toEqual([{items: [tracks[2], tracks[1]]}]);
   await act(async () => modal.onMode('deleting'));
   expect(modal.getSongRowExtra(tracks[0], 0).deleteBtn).toBeUndefined();
   expect(modal.getSongRowExtra(tracks[1], 1).deleteBtn).toEqual(expect.any(Function));
   await act(async () => modal.onMode('filtering'));
-  expect(modal.state.expanded).toBe(true);
   await act(async () => modal.onChangeText('同名'));
   expect(modal.state.filterList.map((track) => track.id)).toEqual([1, 2]);
   await act(async () => modal.onChangeText('tongming'));
@@ -218,12 +217,21 @@ test('队列筛选使用当前输入，按歌曲身份播放同名歌曲，空�
   );
   expect(modal.state.filterList.map((track) => track.id)).toEqual([4]);
   await act(async () => modal.onClose());
-  expect(modal.state).toMatchObject({mode: 'normal', filterText: '', expanded: true});
-  await act(async () => modal.onClose());
-  expect(modal.state.expanded).toBe(false);
+  expect(modal.state).toMatchObject({mode: 'normal', filterText: ''});
   expect(close).not.toHaveBeenCalled();
   await act(async () => modal.onClose());
   expect(close).toHaveBeenCalledWith(false);
+  const upcoming = modal.upcomingTracks('1');
+  await act(async () => modal.beginDrag('3', 100, 0, upcoming));
+  await act(async () => {
+    modal.updateDrag(160);
+  });
+  await act(async () => modal.onClose());
+  expect(moveUpcoming).not.toHaveBeenCalled();
+  await act(async () => modal.beginDrag('3', 100, 0, upcoming));
+  await act(async () => modal.finishDrag(true, 160));
+  expect(moveUpcoming).toHaveBeenCalledTimes(1);
+  expect(moveUpcoming).toHaveBeenCalledWith('3', {toEntryId: '4'});
   await act(async () => tree.unmount());
 });
 
@@ -281,10 +289,13 @@ test('混合收藏保留逐曲来源、原始字段和未知文档字段', async
   const modal = createCollector();
   modal.state = {...modal.state, api: 'local', data: songs, mainModalShow: true};
   await modal.onLocalCollect(0);
-  expect(savePlaylist).toHaveBeenCalledWith({
-    opaque: '保留',
-    playlists: [{title: '目标', tracks: [...songs, document.playlists[0].tracks[0]]}],
-  });
+  expect(savePlaylist).toHaveBeenCalledWith(
+    {
+      opaque: '保留',
+      playlists: [{title: '目标', tracks: [...songs, document.playlists[0].tracks[0]]}],
+    },
+    songs,
+  );
   expect(songs[0].api).toBe('netEase');
   expect(document.playlists[0].tracks).toHaveLength(1);
 });

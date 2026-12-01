@@ -164,15 +164,22 @@ class PlaybackQueue extends Service implements Queue {
     });
   }
 
-  moveUpcoming(entryId: string, direction: 'earlier' | 'later') {
+  moveUpcoming(entryId: string, target: 'earlier' | 'later' | {toEntryId: string}) {
     const snapshot = this.snapshot();
     const {currentId, entries, mode, order} = snapshot;
-    const from = order.indexOf(entryId);
-    if (from < 0 || !currentId || entryId === currentId) return;
-    const target = (from + (direction === 'earlier' ? -1 : 1) + order.length) % order.length;
-    if (order[target] === currentId) return;
-    const reordered = [...order];
-    [reordered[from], reordered[target]] = [reordered[target], reordered[from]];
+    if (!currentId || currentId === entryId) return;
+    const current = order.indexOf(currentId);
+    const upcoming = [...order.slice(current + 1), ...order.slice(0, current)];
+    const from = upcoming.indexOf(entryId);
+    const to =
+      typeof target === 'object'
+        ? upcoming.indexOf(target.toEntryId)
+        : from + (target === 'earlier' ? -1 : 1);
+    if (from < 0 || to < 0 || to >= upcoming.length || from === to) return;
+    upcoming.splice(from, 1);
+    upcoming.splice(to, 0, entryId);
+    const wrap = order.length - current - 1;
+    const reordered = [...upcoming.slice(wrap), currentId, ...upcoming.slice(0, wrap)];
     if (mode === 'random') {
       this.commit({...snapshot, order: reordered});
     } else {

@@ -8,14 +8,13 @@ import {
   playTracks,
   removeFromPlaybackQueue,
 } from '../../shared/rewind-ui/player/commands';
-import SongRow from '../../shared/rewind-ui/features/tracks/SongRow';
 import Artwork from '../../shared/rewind-ui/components/Artwork';
 import * as React from 'react';
 import * as ReactNative from 'react-native';
 import FadingEdge from '../../shared/rewind-ui/components/FadingEdge';
 import * as reactNativeLargelist from '../../shared/rewind-ui/components/Scrolling';
 import * as components from '../../shared/rewind-ui/components/index';
-import {ITEM_HEIGHT, palette} from '../../shared/rewind-ui/theme/constants';
+import parseArtist from '../../shared/rewind-ui/utils/parseArtist';
 import icons from '../../shared/rewind-ui/theme/icons';
 import tabIcons from '../../shared/rewind-ui/theme/tabIcons';
 import * as utils from '../../shared/rewind-ui/utils/index';
@@ -26,20 +25,21 @@ import type {TrackFields} from '../../shared/catalog-ui/services/track';
 import type {Subscription} from '../../shared/rewind-ui/events/Emitter';
 import {clearQueue} from '../../shared/rewind-ui/player/commands';
 import Text from '../../shared/rewind-ui/components/Text';
-import {motion, ReducedMotionContext} from '../../shared/rewind-ui/theme/motion';
-import parseArtist from '../../shared/rewind-ui/utils/parseArtist';
 import type {RewindTrack} from '../../shared/catalog-ui/services/cordisTracks';
 import {getApi} from '../../shared/catalog-ui/services/trackFields';
 import type {PlayMode} from '../../shared/rewind-ui/player/types';
+import type {ListeningHistory, Track} from '@openrewind/music';
 
 function entryId(track: RewindTrack) {
   if (!track.queueEntryId) throw new Error('播放队列行缺少条目标识');
   return track.queueEntryId;
 }
+const ROW_HEIGHT = 58;
 const x = {
   normal: 'normal',
   deleting: 'deleting',
   filtering: 'filtering',
+  history: 'history',
 } as const;
 type Mode = (typeof x)[keyof typeof x];
 interface Props {
@@ -50,50 +50,36 @@ interface Props {
   show: boolean;
   order: readonly string[];
   playMode: PlayMode;
+  onSetMode?(mode: PlayMode): void;
+  history?: ListeningHistory;
+  playHistory?(track: Track): void;
   setDisplayNowPlaying(show: boolean): void;
 }
 class NowPlayingModal extends React.PureComponent<
   Props,
-  {filterText: string; filterList: TrackFields[]; mode: Mode; expanded: boolean; presented: boolean}
+  {filterText: string; filterList: TrackFields[]; mode: Mode; dragging?: string; target?: string}
 > {
-  static contextType = ReducedMotionContext;
-  context = false;
-  progress = new ReactNative.Animated.Value(0);
+  private gesture?: {
+    id: string;
+    y: number;
+    index: number;
+    rows: readonly TrackFields[];
+    order: readonly string[];
+    current: string;
+  };
   searchSource: readonly TrackFields[] | null = null;
   searchTracks: TrackFields[] = [];
   sub?: Subscription;
-  state = {
+  state: {
+    filterText: string;
+    filterList: TrackFields[];
+    mode: Mode;
+    dragging?: string;
+    target?: string;
+  } = {
     filterText: '',
     filterList: [] as TrackFields[],
     mode: x.normal as Mode,
-    expanded: false,
-    presented: this.props.show,
-  };
-  animate = (toValue: number, done?: () => void) => {
-    this.progress.stopAnimation();
-    if (this.context) {
-      this.progress.setValue(toValue);
-      done?.();
-      return;
-    }
-    ReactNative.Animated.timing(this.progress, {
-      toValue,
-      duration: motion.panel,
-      useNativeDriver: true,
-    }).start(({finished}) => {
-      if (finished) done?.();
-    });
-  };
-  toggleExpanded = () => {
-    ReactNative.Keyboard.dismiss();
-    if (!this.context)
-      ReactNative.LayoutAnimation.configureNext(ReactNative.LayoutAnimation.Presets.easeInEaseOut);
-    this.setState((state) => ({
-      expanded: !state.expanded,
-      mode: x.normal,
-      filterText: '',
-      filterList: [],
-    }));
   };
   handledBack = () => {
     return (
@@ -108,9 +94,12 @@ class NowPlayingModal extends React.PureComponent<
   };
   onClose = () => {
     ReactNative.Keyboard.dismiss();
+    if (this.gesture) {
+      this.finishDrag(false);
+      return;
+    }
     if (this.handledBack()) return;
-    if (this.state.expanded) this.toggleExpanded();
-    else this.forceClose();
+    this.forceClose();
   };
   forceClose = () => {
     const props = this.props;
@@ -152,7 +141,6 @@ class NowPlayingModal extends React.PureComponent<
     if (mode !== x.filtering) ReactNative.Keyboard.dismiss();
     this.setState((state) => ({
       mode,
-      expanded: true,
       filterText: mode === x.normal ? '' : state.filterText,
       filterList: mode === x.normal ? [] : state.filterList,
     }));
@@ -162,8 +150,28 @@ class NowPlayingModal extends React.PureComponent<
       case x.normal:
         return (
           <React.Fragment>
+            <QueueButton
+              label="随机播放"
+              icon={icons.SHUFFLE}
+              selected={this.props.playMode === 'random'}
+              onPress={() =>
+                this.props.onSetMode?.(this.props.playMode === 'random' ? 'list' : 'random')
+              }
+            />
+            <QueueButton
+              label={this.props.playMode === 'circulate' ? '关闭单曲循环' : '单曲循环'}
+              icon={icons.REPEAT_ONCE}
+              selected={this.props.playMode === 'circulate'}
+              onPress={() =>
+                this.props.onSetMode?.(this.props.playMode === 'circulate' ? 'list' : 'circulate')
+              }
+            />
+            {this.props.history && (
+              <QueueButton label="历史记录" icon="history" onPress={() => this.onMode(x.history)} />
+            )}
             <components.Icon
               name={icons.MAGNIFY}
+              color="#fff"
               accessibilityLabel="搜索队列"
               accessibilityRole="button"
               style={{minWidth: 48, minHeight: 48}}
@@ -173,12 +181,17 @@ class NowPlayingModal extends React.PureComponent<
             />
             <components.Icon
               name={tabIcons.DISC.name}
+              color="#fff"
               accessibilityLabel="切换歌单"
               accessibilityRole="button"
               style={{minWidth: 48, minHeight: 48}}
               onPress={this.changePlaylist}
             />
-            <QueueButton label="编辑队列" onPress={() => this.onMode(x.deleting)} />
+            <QueueButton
+              label="编辑队列"
+              icon="sort-variant"
+              onPress={() => this.onMode(x.deleting)}
+            />
           </React.Fragment>
         );
       case x.deleting:
@@ -188,11 +201,20 @@ class NowPlayingModal extends React.PureComponent<
             <QueueButton label="清空队列" onPress={this.onClear} />
           </React.Fragment>
         );
+      case x.history:
+        return (
+          <QueueButton
+            label="返回待播队列"
+            icon={icons.ARROW_LEFT}
+            onPress={() => this.onMode(x.normal)}
+          />
+        );
       case x.filtering:
         return (
           <React.Fragment>
             <components.Icon
               name={icons.ARROW_LEFT}
+              color="#fff"
               accessibilityLabel="退出队列搜索"
               style={{minWidth: 48, minHeight: 48}}
               onPress={() => {
@@ -205,6 +227,7 @@ class NowPlayingModal extends React.PureComponent<
               onChangeText={this.onChangeText}
               onSubmitEditing={this.onSubmitEditing}
               placeholder="搜索队列"
+              placeholderTextColor="#e8e5e9"
               accessibilityLabel="搜索队列"
             />
           </React.Fragment>
@@ -223,7 +246,42 @@ class NowPlayingModal extends React.PureComponent<
       (id) => tracksById.get(id) ?? [],
     );
   };
-  renderItem = (item: TrackFields, index: number, count: number) => {
+  beginDrag = (id: string, y: number, index: number, rows: readonly TrackFields[]) => {
+    this.gesture = {
+      id,
+      y,
+      index,
+      rows,
+      order: this.props.order,
+      current: entryId(this.props.data[this.props.index]),
+    };
+    this.setState({dragging: id, target: id});
+  };
+  updateDrag = (y: number) => {
+    const g = this.gesture;
+    if (!g) return;
+    const offset = Math.round((y - g.y) / ROW_HEIGHT);
+    const target = entryId(g.rows[Math.min(g.rows.length - 1, Math.max(0, g.index + offset))]);
+    if (target !== this.state.target) this.setState({target});
+    return target;
+  };
+  finishDrag = (commit: boolean, y?: number) => {
+    const g = this.gesture;
+    if (!g) return;
+    const target = y === undefined ? this.state.target : this.updateDrag(y);
+    this.gesture = undefined;
+    this.setState({dragging: undefined, target: undefined});
+    if (
+      commit &&
+      target &&
+      target !== g.id &&
+      this.props.order === g.order &&
+      g.current === entryId(this.props.data[this.props.index])
+    ) {
+      void moveUpcoming(g.id, {toEntryId: target});
+    }
+  };
+  renderItem = (item: TrackFields, index: number, rows: readonly TrackFields[]) => {
     const o = b.extractFullInfo(item);
     const i = this.getSongRowExtra(item, index);
     const api = getApi(item);
@@ -245,7 +303,7 @@ class NowPlayingModal extends React.PureComponent<
           <QueueButton
             icon="arrow-down"
             label={'下移 ' + title}
-            disabled={index === count - 1}
+            disabled={index === rows.length - 1}
             onPress={() => void moveUpcoming(id, 'later')}
           />
           <QueueButton
@@ -256,20 +314,50 @@ class NowPlayingModal extends React.PureComponent<
         </ReactNative.View>
       );
     }
+    const id = entryId(item);
     return (
-      <SongRow
-        song={o.song}
-        singer={o.singer}
-        album={o.album}
-        img={o.img}
-        index={null}
-        showArtwork
-        onPress={() => {
-          return this.playFiltedMusic(item, api);
-        }}
-        alias={o.alias}
-        {...i}
-      />
+      <ReactNative.View style={[E.editRow, this.state.target === id && E.target]}>
+        <ReactNative.Pressable
+          accessibilityRole="button"
+          onPress={() => this.playFiltedMusic(item, api)}
+          onLongPress={i.detail}
+          style={E.track}
+        >
+          <Artwork uri={o.img} style={E.editCover} />
+          <ReactNative.View style={{flex: 1}}>
+            <Text style={E.trackTitle} numberOfLines={1}>
+              {o.song}
+            </Text>
+            <Text style={E.subtitle} numberOfLines={1}>
+              {parseArtist(o.singer)}
+            </Text>
+          </ReactNative.View>
+        </ReactNative.Pressable>
+        {this.state.mode === x.normal && (
+          <ReactNative.View
+            accessible
+            accessibilityRole="adjustable"
+            accessibilityLabel={'调整顺序 ' + o.song}
+            accessibilityActions={[
+              {name: 'decrement', label: '上移'},
+              {name: 'increment', label: '下移'},
+            ]}
+            onAccessibilityAction={({nativeEvent}) => {
+              if (nativeEvent.actionName === 'decrement' || nativeEvent.actionName === 'increment')
+                void moveUpcoming(id, nativeEvent.actionName === 'decrement' ? 'earlier' : 'later');
+            }}
+            onStartShouldSetResponder={() => true}
+            onResponderGrant={({nativeEvent}) => this.beginDrag(id, nativeEvent.pageY, index, rows)}
+            onResponderMove={({nativeEvent}) => this.updateDrag(nativeEvent.pageY)}
+            onResponderRelease={({nativeEvent}) => this.finishDrag(true, nativeEvent.pageY)}
+            onResponderTerminationRequest={() => false}
+            onResponderTerminate={() => this.finishDrag(false)}
+            style={E.queueButton}
+          >
+            <components.Icon name="menu" size={22} color="#e8e5e9" />
+          </ReactNative.View>
+        )}
+      </ReactNative.View>
     );
   };
   getSongRowExtra = (e: TrackFields, t: number) => {
@@ -307,7 +395,6 @@ class NowPlayingModal extends React.PureComponent<
     }
   };
   componentDidMount() {
-    if (this.props.show) this.animate(1);
     this.sub = subscribeModal('NowPlayingModal', (t) => {
       if (t.forceClose === true) {
         this.forceClose();
@@ -315,141 +402,103 @@ class NowPlayingModal extends React.PureComponent<
     });
   }
   componentDidUpdate(previous: Props) {
+    if (
+      this.gesture &&
+      (this.props.order !== previous.order || this.props.index !== previous.index)
+    )
+      this.finishDrag(false);
     if (this.props.show && previous.data !== this.props.data && this.state.filterText)
       this.onSubmitEditing();
-    if (previous.show === this.props.show) return;
-    if (this.props.show) {
-      this.setState(
-        {presented: true, expanded: false, mode: x.normal, filterText: '', filterList: []},
-        () => this.animate(1),
-      );
-    } else {
-      this.searchSource = null;
-      this.searchTracks = [];
-      this.animate(0, () =>
-        this.setState({
-          presented: false,
-          expanded: false,
-          mode: x.normal,
-          filterText: '',
-          filterList: [],
-        }),
-      );
-    }
   }
   componentWillUnmount() {
-    this.progress.stopAnimation();
     this.sub?.remove();
   }
   render() {
     const props = this.props;
-    const {songItem, data, playMode} = props;
+    const {songItem, playMode} = props;
     const state = this.state;
     const {filterList, filterText} = state;
-    if (!songItem || !state.presented) {
+    if (!songItem || !props.show) {
       return null;
     }
-    const current = b.extractFullInfo(songItem);
     const currentId = entryId(songItem);
     const searching = filterText.length > 0;
     const visibleTracks = searching
       ? filterList.filter((track) => entryId(track) !== currentId)
       : this.upcomingTracks(currentId);
     return (
-      <ReactNative.Modal
-        animationType="none"
-        transparent={true}
-        onRequestClose={this.onClose}
-        visible={state.presented}
-      >
-        <ReactNative.View style={{flex: 1, justifyContent: 'flex-end'}}>
-          <ReactNative.Animated.View
-            pointerEvents="none"
-            style={[
-              ReactNative.StyleSheet.absoluteFill,
-              {backgroundColor: 'rgba(0,0,0,0.6)', opacity: this.progress},
-            ]}
-          />
-          <ReactNative.Pressable
-            accessibilityLabel="关闭播放队列"
-            onPress={this.forceClose}
-            style={ReactNative.StyleSheet.absoluteFill}
-          />
-          <ReactNative.Animated.View
-            style={[
-              E.container,
-              {
-                height: state.expanded ? '92%' : '62%',
-                opacity: this.progress,
-                transform: [
-                  {
-                    translateY: this.progress.interpolate({
-                      inputRange: [0, 1],
-                      outputRange: [80, 0],
-                    }),
-                  },
-                ],
-              },
-            ]}
-          >
-            <ReactNative.View style={E.header}>
-              <ReactNative.View style={{flex: 1}}>
-                <Text accessibilityRole="header" style={E.title}>
-                  播放队列
-                </Text>
-                <Text style={E.caption}>{data.length} 首</Text>
-              </ReactNative.View>
-              <components.TouchableBorderless
-                accessibilityLabel={state.expanded ? '收起队列' : '展开队列'}
-                onPress={this.toggleExpanded}
-              >
-                <components.Icon
-                  name={state.expanded ? icons.FULLSCREEN_EXIT : icons.FULLSCREEN}
-                  size={22}
-                />
-              </components.TouchableBorderless>
-              <components.TouchableBorderless
-                accessibilityLabel="关闭播放队列"
-                onPress={this.forceClose}
-              >
-                <components.Icon name={icons.WINDOW_CLOSE} size={22} />
-              </components.TouchableBorderless>
-            </ReactNative.View>
-            <ReactNative.View style={E.current}>
-              <Artwork uri={current.img} style={E.currentCover} />
-              <ReactNative.View style={{flex: 1, gap: 4}}>
-                <Text style={E.currentLabel}>当前曲目</Text>
-                <Text numberOfLines={1} style={E.currentTitle}>
-                  {current.song}
-                </Text>
-                <Text numberOfLines={1} style={E.caption}>
-                  {parseArtist(current.singer)}
-                </Text>
-              </ReactNative.View>
-            </ReactNative.View>
-            <ReactNative.View style={E.btnsBar}>{this.renderTools()}</ReactNative.View>
+      <ReactNative.View style={E.container}>
+        <ReactNative.View style={E.btnsBar}>{this.renderTools()}</ReactNative.View>
+        {state.mode === x.history && props.history && props.playHistory ? (
+          <HistoryList history={props.history} play={props.playHistory} />
+        ) : (
+          <>
             <Text accessibilityRole="header" style={E.nextLabel}>
               {searching ? '搜索结果' : playMode === 'circulate' ? '队列曲目' : '接下来'}
             </Text>
-            <FadingEdge bottom={8}>
+            <FadingEdge>
               <reactNativeLargelist.LargeList
                 key={currentId}
                 data={[{items: visibleTracks}]}
-                heightForIndexPath={() => ITEM_HEIGHT}
-                renderIndexPath={({row}) =>
-                  this.renderItem(visibleTracks[row], row, visibleTracks.length)
-                }
+                heightForIndexPath={() => ROW_HEIGHT}
+                scrollEnabled={!state.dragging}
+                renderIndexPath={({row}) => this.renderItem(visibleTracks[row], row, visibleTracks)}
                 keyboardShouldPersistTaps="handled"
                 renderEmpty={() => (
                   <Text style={E.empty}>{searching ? '无匹配歌曲' : '没有其他曲目'}</Text>
                 )}
               />
             </FadingEdge>
-          </ReactNative.Animated.View>
-        </ReactNative.View>
-      </ReactNative.Modal>
+          </>
+        )}
+      </ReactNative.View>
     );
   }
+}
+
+function HistoryList({history, play}: {history: ListeningHistory; play(track: Track): void}) {
+  const entries = React.useSyncExternalStore(
+    React.useCallback(
+      (listener) => {
+        const dispose = history.subscribe(listener);
+        return () => {
+          void dispose();
+        };
+      },
+      [history],
+    ),
+    React.useCallback(() => history.snapshot(), [history]),
+  );
+  return (
+    <>
+      <Text accessibilityRole="header" style={E.nextLabel}>
+        历史记录
+      </Text>
+      <ReactNative.FlatList
+        data={entries}
+        keyboardShouldPersistTaps="handled"
+        keyExtractor={({track}) => JSON.stringify([track.ref.sourceId, track.ref.trackId])}
+        ListEmptyComponent={<Text style={E.empty}>暂无播放记录</Text>}
+        renderItem={({item: {track}}) => (
+          <ReactNative.Pressable
+            accessibilityRole="button"
+            onPress={() => play(track)}
+            style={[E.editRow, {height: ROW_HEIGHT, gap: 10}]}
+          >
+            <Artwork uri={track.artwork} style={E.editCover} />
+            <ReactNative.View style={{flex: 1}}>
+              <Text style={E.trackTitle} numberOfLines={1}>
+                {track.title}
+              </Text>
+              <Text style={E.subtitle} numberOfLines={1}>
+                {track.artists.join('、')}
+              </Text>
+            </ReactNative.View>
+          </ReactNative.Pressable>
+        )}
+      />
+    </>
+  );
 }
 
 function QueueButton({
@@ -457,23 +506,29 @@ function QueueButton({
   onPress,
   icon,
   disabled,
+  selected,
 }: {
   label: string;
   onPress(): void;
   icon?: string;
   disabled?: boolean;
+  selected?: boolean;
 }) {
   return (
     <ReactNative.Pressable
       accessibilityRole="button"
       accessibilityLabel={label}
-      accessibilityState={{disabled}}
+      accessibilityState={{disabled, selected}}
       disabled={disabled}
       onPress={onPress}
-      style={({pressed}) => [E.queueButton, (pressed || disabled) && E.dimmed]}
+      style={({pressed}) => [
+        E.queueButton,
+        selected && E.target,
+        (pressed || disabled) && E.dimmed,
+      ]}
     >
       {icon ? (
-        <components.Icon name={icon} size={21} color={palette.secondaryText} />
+        <components.Icon name={icon} size={21} color="#fff" />
       ) : (
         <Text style={E.buttonLabel}>{label}</Text>
       )}
@@ -483,36 +538,18 @@ function QueueButton({
 
 const E = ReactNative.StyleSheet.create({
   container: {
-    backgroundColor: palette.surface,
-    borderTopLeftRadius: 20,
-    borderTopRightRadius: 20,
+    flex: 1,
+    width: '100%',
+    paddingBottom: 4,
     overflow: 'hidden',
-    paddingBottom: 12,
   },
-  title: {fontSize: 20, fontWeight: '700', color: palette.text},
-  caption: {fontSize: 12, color: palette.secondaryText},
-  header: {
-    paddingLeft: 20,
-    paddingRight: 8,
-    paddingVertical: 12,
-    flexDirection: 'row',
-    alignItems: 'center',
-  },
-  current: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 12,
-    marginHorizontal: 20,
-    padding: 12,
-    borderRadius: 12,
-    backgroundColor: palette.elevated,
-  },
-  currentCover: {width: 52, height: 52, borderRadius: 8},
-  currentLabel: {fontSize: 11, color: palette.accent, fontWeight: '600'},
-  currentTitle: {fontSize: 16, color: palette.text, fontWeight: '600'},
   editRow: {flex: 1, paddingLeft: 16, paddingRight: 8, flexDirection: 'row', alignItems: 'center'},
   editCover: {width: 40, height: 40, borderRadius: 6},
-  editTitle: {flex: 1, paddingLeft: 10, color: palette.text, fontSize: 15},
+  editTitle: {flex: 1, paddingLeft: 10, color: '#fff', fontSize: 15},
+  track: {flex: 1, flexDirection: 'row', height: '100%', alignItems: 'center', gap: 10},
+  trackTitle: {color: '#fff', fontSize: 16, fontWeight: '600'},
+  subtitle: {color: '#e8e5e9', fontSize: 13},
+  target: {backgroundColor: 'rgba(255,255,255,0.24)', borderRadius: 8},
   queueButton: {
     minWidth: 48,
     minHeight: 48,
@@ -520,16 +557,16 @@ const E = ReactNative.StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  buttonLabel: {fontSize: 14, fontWeight: '600', color: palette.accent},
+  buttonLabel: {fontSize: 14, fontWeight: '600', color: '#fff'},
   dimmed: {opacity: 0.4},
   nextLabel: {
     paddingHorizontal: 20,
     paddingVertical: 8,
     fontSize: 15,
-    color: palette.text,
+    color: '#fff',
     fontWeight: '700',
   },
-  empty: {paddingHorizontal: 20, paddingVertical: 12, color: palette.secondaryText},
+  empty: {paddingHorizontal: 20, paddingVertical: 12, color: '#e8e5e9'},
   btnsBar: {
     height: 48,
     justifyContent: 'space-between',
@@ -539,6 +576,7 @@ const E = ReactNative.StyleSheet.create({
     marginBottom: 4,
   },
   textInput: {
+    color: '#fff',
     height: '100%',
     flex: 1,
     fontSize: 16,
