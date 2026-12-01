@@ -81,17 +81,23 @@ class CompletePluginRuntimeTest {
     }
 
     private fun home() {
-        repeat(6) {
-            if (named("音源").isNotEmpty() && named("音乐库").isNotEmpty()) return
+        repeat(10) {
+            if (named("更多操作").isNotEmpty() && named("主页").isNotEmpty()) return
             instrumentation.sendKeyDownUpSync(KeyEvent.KEYCODE_BACK)
             SystemClock.sleep(350)
         }
-        text("音源")
+        text("更多操作")
+    }
+
+    private fun extensions() {
+        home()
+        click("更多操作")
+        click("设置")
+        click(reveal("音源与插件"))
     }
 
     private fun manager() {
-        home()
-        click("音源")
+        extensions()
         click(reveal("插件管理"))
         text("安装插件")
         text("内置插件")
@@ -111,10 +117,22 @@ class CompletePluginRuntimeTest {
 
     private fun control() {
         if (named("测试打开页面").isNotEmpty()) return
-        home()
-        click("音源")
+        extensions()
         click(reveal("测试控制"))
         text("测试打开页面")
+    }
+
+    private fun inspectSearchSource(installed: Boolean) {
+        home()
+        click("搜索")
+        click("搜索音乐")
+        click("搜索范围 · 全部音源")
+        text("全部音源")
+        if (installed) text("社区试听音源") else absent("社区试听音源")
+        instrumentation.sendKeyDownUpSync(KeyEvent.KEYCODE_BACK)
+        click("返回")
+        text("更多操作")
+        absent("搜索范围 · 全部音源")
     }
 
     private fun writeAudio() {
@@ -150,10 +168,9 @@ class CompletePluginRuntimeTest {
             text("测试播放完成")
             click("暂停")
             text("播放")
-            home()
-            click("搜索")
-            text("社区试听音源")
-            click("音乐库")
+            inspectSearchSource(true)
+            click("资料库")
+            click("播放列表")
             click(reveal("Rewind SDK Playlist"))
             text("返回")
             text("Rewind SDK Tone")
@@ -203,9 +220,7 @@ class CompletePluginRuntimeTest {
             click("测试发送事件")
             text("测试发送完成")
             text("测试事件响应 2")
-            home()
-            click("搜索")
-            absent("社区试听音源")
+            inspectSearchSource(false)
             control()
             click("测试卸载控制插件")
             absent("测试控制")
