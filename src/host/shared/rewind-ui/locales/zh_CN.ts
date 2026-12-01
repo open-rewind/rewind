@@ -13,6 +13,7 @@ const zhCN = {
   CANCEL_DOWNLOAD: '取消下载',
   REMOVE_DOWNLOAD: '移除下载',
   DOWNLOAD_TO_APP: '下载到应用',
+  DOWNLOAD_ALBUM: '下载整张专辑',
   DISPLAY_ACCESSIBILITY: '显示与辅助功能',
   INCREASE_PLAYER_CONTRAST: '增强播放器对比度',
   LYRIC_FONT_SIZE: '歌词字号',

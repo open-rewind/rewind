@@ -14,6 +14,7 @@ export default {
   CANCEL_DOWNLOAD: '取消下載',
   REMOVE_DOWNLOAD: '移除下載',
   DOWNLOAD_TO_APP: '下載至應用程式',
+  DOWNLOAD_ALBUM: '下載整張專輯',
   DISPLAY_ACCESSIBILITY: '顯示與輔助使用',
   INCREASE_PLAYER_CONTRAST: '增強播放器對比',
   LYRIC_FONT_SIZE: '歌詞文字大小',

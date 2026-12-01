@@ -14,6 +14,7 @@ export default {
   CANCEL_DOWNLOAD: 'Cancel Download',
   REMOVE_DOWNLOAD: 'Remove Download',
   DOWNLOAD_TO_APP: 'Download to App',
+  DOWNLOAD_ALBUM: 'Download Album',
   DISPLAY_ACCESSIBILITY: 'Display & Accessibility',
   INCREASE_PLAYER_CONTRAST: 'Increase Player Contrast',
   LYRIC_FONT_SIZE: 'Lyrics Text Size',
