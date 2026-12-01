@@ -26,7 +26,7 @@ export function useLibraryActions(ctx: Context, song: TrackFields, api: Provider
     track,
     libraryAction: {
       title: added ? locales.REMOVE_FROM_LIBRARY : locales.ADD_TO_LIBRARY,
-      icon: added ? 'delete-outline' : 'plus',
+      icon: added ? 'playlist-remove' : 'playlist-plus',
       destructive: added,
       run: () => void library.setAdded(track, !added).catch(report),
     },

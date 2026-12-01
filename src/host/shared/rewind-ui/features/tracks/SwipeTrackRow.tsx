@@ -9,7 +9,7 @@ import {
   useState,
   type RefObject,
 } from 'react';
-import {Pressable, ScrollView, StyleSheet, View, useWindowDimensions} from 'react-native';
+import {Pressable, ScrollView, StyleSheet, Text, View, useWindowDimensions} from 'react-native';
 import Icon from '../../components/Icon';
 import {ReducedMotionContext} from '../../theme/motion';
 import {CatalogTrackContext, useCatalogTrackContext, useLibraryActions} from './useLibraryActions';
@@ -36,7 +36,7 @@ export function SwipeTrackRow({
   api,
   ...props
 }: React.ComponentProps<typeof SongRow> & {songItem: TrackFields; api: Provider}) {
-  const {width: screenWidth} = useWindowDimensions();
+  const {width: screenWidth, fontScale} = useWindowDimensions();
   const list = useRef<React.ComponentRef<typeof ScrollView>>(null);
   const [width, setWidth] = useState(screenWidth);
   const [revealed, setRevealed] = useState(false);
@@ -46,6 +46,7 @@ export function SwipeTrackRow({
   const ctx = useCatalogTrackContext();
   const {libraryAction, downloadAction} = useLibraryActions(ctx, props.songItem, api);
   const actions = [libraryAction, ...(downloadAction ? [downloadAction] : [])];
+  const actionWidth = Math.min(Math.ceil(94 * Math.max(1, fontScale)), width / actions.length);
   useEffect(
     () => () => {
       if (opened?.current === close) opened.current = undefined;
@@ -61,7 +62,7 @@ export function SwipeTrackRow({
         showsHorizontalScrollIndicator={false}
         overScrollMode="never"
         decelerationRate="fast"
-        snapToOffsets={[0, actions.length * 64]}
+        snapToOffsets={[0, actions.length * actionWidth]}
         onScrollBeginDrag={() => {
           if (!opened || opened.current === close) return;
           opened.current?.();
@@ -91,11 +92,13 @@ export function SwipeTrackRow({
               }}
               style={({pressed}) => [
                 styles.action,
+                {width: actionWidth},
                 action === libraryAction && libraryAction.destructive && styles.destructive,
                 pressed && styles.pressed,
               ]}
             >
-              <Icon name={action.icon} color="#fff" size={23} />
+              <Icon name={action.icon} color="#fff" size={21} />
+              <Text style={styles.title}>{action.title}</Text>
             </Pressable>
           ))}
         </View>
@@ -105,7 +108,15 @@ export function SwipeTrackRow({
 }
 const styles = StyleSheet.create({
   actions: {flexDirection: 'row'},
-  action: {width: 64, backgroundColor: '#005dc7', alignItems: 'center', justifyContent: 'center'},
+  action: {
+    backgroundColor: '#005dc7',
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingHorizontal: 4,
+    paddingVertical: 4,
+    gap: 2,
+  },
+  title: {fontSize: 12, fontWeight: '600', color: '#fff', textAlign: 'center'},
   destructive: {backgroundColor: '#bd2c35'},
   pressed: {opacity: 0.7},
 });

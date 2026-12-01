@@ -11,10 +11,11 @@ const save = jest.fn(),
 const provided = createContext<Context | null>(null);
 jest.unstable_mockModule('react-native', () => ({
   View: 'View',
+  Text: 'Text',
   Pressable: 'Pressable',
   ScrollView: 'ScrollView',
   StyleSheet: {create: (styles: object) => styles},
-  useWindowDimensions: () => ({width: 400}),
+  useWindowDimensions: () => ({width: 400, fontScale: 2}),
 }));
 jest.unstable_mockModule('../../components/Icon', () => ({default: 'Icon'}));
 jest.unstable_mockModule('./SongRow', () => ({default: 'SongRow'}));
@@ -22,9 +23,9 @@ jest.unstable_mockModule('../../theme/motion', () => ({ReducedMotionContext: cre
 jest.unstable_mockModule('./useLibraryActions', () => ({
   CatalogTrackContext: provided,
   useCatalogTrackContext: () => useContext(provided),
-  useLibraryActions: () => ({
-    libraryAction: {title: '加入资料库', run: add},
-    downloadAction: {title: '下载到应用', run: save},
+  useLibraryActions: (_ctx: Context, {id}: {id: number}) => ({
+    libraryAction: {title: id === 1 ? '从资料库移除' : '加入资料库', run: add},
+    downloadAction: {title: id === 1 ? '移除下载' : '下载到应用', run: save},
   }),
 }));
 const {SwipeTrackRow, withSwipeTrackList} = await import('./SwipeTrackRow');
@@ -49,6 +50,11 @@ test('左滑露出可访问操作，切换到另一行会收起前一行', async
   });
   try {
     const [first, second] = tree.root.findAllByProps({horizontal: true});
+    expect(first.props.snapToOffsets).toEqual([0, 376]);
+    for (const title of ['从资料库移除', '移除下载']) {
+      const action = first.findByProps({accessibilityLabel: title});
+      expect(action.findByProps({children: title}).children).toEqual([title]);
+    }
     expect(
       tree.root.findAllByProps({importantForAccessibility: 'no-hide-descendants'}),
     ).toHaveLength(2);
