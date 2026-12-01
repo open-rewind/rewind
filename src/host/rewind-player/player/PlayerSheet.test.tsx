@@ -82,7 +82,7 @@ test('纵向拖动跟手、允许回拖和系统中断，横向滑动留给切�
           setExpanded(false);
         }}
         onBack={onBack}
-        mini={<View />}
+        mini={() => <View />}
       >
         {() => <View />}
       </Sheet>

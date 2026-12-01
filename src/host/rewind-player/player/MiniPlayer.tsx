@@ -7,6 +7,7 @@ import buttons from './buttons';
 import type {TrackFields} from '../../shared/catalog-ui/services/track';
 import type {PlayMode, PlayState, PlayerState} from '../../shared/rewind-ui/player/types';
 interface Props {
+  restoreFocus: boolean;
   playingIndex: number;
   tracks: readonly TrackFields[];
   changeSong(direction: 'pre' | 'next'): void;
@@ -55,6 +56,7 @@ class MiniPlayer extends React.PureComponent<Props> {
         }}
       >
         <MiniPlayerContent
+          restoreFocus={props.restoreFocus}
           index={playingIndex}
           data={tracks}
           next={function () {

@@ -11,6 +11,7 @@ import PlayerSheet from './PlayerSheet';
 import {MenuProvider, type MenuContext} from 'react-native-popup-menu';
 import PlayerView, {MiniPlayerView} from './PlayerView';
 import PlayerController from './PlayerController';
+import {onReturnFromComment} from './PlayerPresentation';
 import {isActiveQueue} from '../../shared/rewind-ui/player/types';
 import {getPlayerQueue} from '../../shared/catalog-ui/services/cordisTracks';
 import {officialCatalog} from '../../shared/catalog-ui/services/officialCatalog';
@@ -110,8 +111,7 @@ export default class Player extends PlayerController {
     if (!instance) return;
     this.setState({commentPageKey: instance.key});
     this.stopWatchingComment?.();
-    this.stopWatchingComment = ui.subscribe(() => {
-      if (ui.stack().some(({key}) => key === instance.key)) return;
+    this.stopWatchingComment = onReturnFromComment(ui, instance.key, () => {
       this.stopWatchingComment?.();
       this.stopWatchingComment = undefined;
       this.setState({commentPageKey: undefined});
@@ -178,7 +178,14 @@ export default class Player extends PlayerController {
         onOpen={this.openPlayer}
         onClose={this.closePlayer}
         onBack={this.onRequestClose}
-        mini={<MiniPlayerView playback={this.state} queue={queue} actions={this.actions} />}
+        mini={(active) => (
+          <MiniPlayerView
+            playback={this.state}
+            queue={queue}
+            actions={this.actions}
+            restoreFocus={active && !commentPageKey}
+          />
+        )}
       >
         {(progress, drag) => (
           <MenuProvider ref={this.modalMenu} skipInstanceCheck>
@@ -187,6 +194,8 @@ export default class Player extends PlayerController {
               queue={queue}
               actions={this.actions}
               highContrast={this.props.settings.increasePlayerContrast}
+              expanded={fullscreen}
+              keyboardVisible={!showMiniPlayer}
               capabilities={capabilities}
               queueOpen={this.props.displayNowPlaying}
               queueView={this.props.queueView}

@@ -88,6 +88,7 @@ export interface UserInterface {
   registerSlot(slot: string, entry: Omit<ViewEntry, 'ctx'>): () => Promise<void>;
   pages(location?: PageEntry['location']): readonly PageEntry[];
   selectStack(name: string): void;
+  readonly currentStack: string;
   stack(name?: string): readonly PageInstance[];
   /** 同步原生导航的返回操作；过期或不属于当前栈的实例返回 false。 */
   syncStack(keys: readonly string[], name?: string): boolean;

@@ -108,6 +108,9 @@ class UiService extends Service {
     this.state.selected = name;
     this.changed();
   }
+  get currentStack() {
+    return this.state.selected;
+  }
   stack(name = this.state.selected) {
     const history = this.state.histories.get(name);
     if (history?.length) return history;

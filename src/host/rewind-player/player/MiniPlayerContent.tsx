@@ -1,7 +1,7 @@
 // Copyright 2026 Sanjeever
 // SPDX-License-Identifier: GPL-3.0-only
 import React from 'react';
-import {Pressable, StyleSheet, View} from 'react-native';
+import {AccessibilityInfo, Pressable, StyleSheet, View} from 'react-native';
 import type {
   PagerViewOnPageSelectedEvent,
   PageScrollStateChangedNativeEventData,
@@ -17,6 +17,7 @@ import {getNextPlayIndexByPagerPos} from './playOrder';
 import TrackTitle from './TrackTitle';
 
 interface Props {
+  restoreFocus: boolean;
   playerOpen(): void;
   prev(): void;
   next(): void;
@@ -30,6 +31,15 @@ interface Props {
   onArtworkLoad(uri: string): void;
 }
 export default class MiniPlayerContent extends React.PureComponent<Props> {
+  private readonly openButton = React.createRef<React.ComponentRef<typeof View>>();
+  componentDidUpdate(previous: Props) {
+    if (!previous.restoreFocus && this.props.restoreFocus) {
+      void AccessibilityInfo.isScreenReaderEnabled().then((enabled) => {
+        if (enabled && this.props.restoreFocus && this.openButton.current)
+          AccessibilityInfo.sendAccessibilityEvent(this.openButton.current, 'focus');
+      });
+    }
+  }
   private pager: React.ComponentRef<typeof Pager> | null = null;
   private scrollState: PageScrollStateChangedNativeEventData['pageScrollState'] = 'idle';
 
@@ -82,6 +92,7 @@ export default class MiniPlayerContent extends React.PureComponent<Props> {
       <View key={position} style={styles.page} collapsable={false}>
         {position === 1 ? (
           <Pressable
+            ref={this.openButton}
             accessibilityRole="button"
             accessibilityLabel={['展开播放器', track?.song, playbackError]
               .filter(Boolean)

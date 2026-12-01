@@ -1,8 +1,9 @@
 // Copyright 2026 Sanjeever
 // SPDX-License-Identifier: GPL-3.0-only
-import React, {useContext, useLayoutEffect, useMemo, useState} from 'react';
+import React, {useContext, useEffect, useLayoutEffect, useMemo, useRef, useState} from 'react';
 import {
   Animated,
+  AccessibilityInfo,
   Pressable,
   StatusBar,
   StyleSheet,
@@ -37,6 +38,8 @@ import buttons from './buttons';
 
 interface Props {
   highContrast: boolean;
+  expanded: boolean;
+  keyboardVisible: boolean;
   playback: PlayerState;
   queue: Pick<QueueSnapshot, 'tracks' | 'songItemInfo'> & {playingIndex: number};
   actions: Player['actions'];
@@ -54,12 +57,14 @@ export function MiniPlayerView({
   playback,
   queue,
   actions,
-}: Pick<Props, 'playback' | 'queue' | 'actions'>) {
+  restoreFocus,
+}: Pick<Props, 'playback' | 'queue' | 'actions'> & {restoreFocus: boolean}) {
   const uri = extractFullInfo(queue.tracks[queue.playingIndex]).img;
   const {swatch, onArtworkLoad} = useArtworkColor(uri);
   const light = useColorScheme() === 'light';
   return (
     <MiniPlayer
+      restoreFocus={restoreFocus}
       playingIndex={queue.playingIndex}
       tracks={queue.tracks}
       changeSong={actions.changeSong}
@@ -113,9 +118,25 @@ export default function PlayerView({
   lyric,
   hasTrans,
   highContrast,
+  expanded,
+  keyboardVisible,
 }: Props) {
   const insets = useSafeAreaInsets();
   const {width, height} = useWindowDimensions();
+  const landscape = width > height && width >= 550;
+  const hideTransport = queueOpen && keyboardVisible;
+  const handle = useRef<React.ComponentRef<typeof View>>(null);
+  useEffect(() => {
+    if (!expanded) return;
+    let active = true;
+    void AccessibilityInfo.isScreenReaderEnabled().then((enabled) => {
+      if (enabled && active && handle.current)
+        AccessibilityInfo.sendAccessibilityEvent(handle.current, 'focus');
+    });
+    return () => {
+      active = false;
+    };
+  }, [expanded]);
   const {swatch, onArtworkLoad} = useArtworkColor(playback.url);
   const colors = useMemo(
     () => (highContrast ? ['#101010', '#101010'] : coverGradient(swatch)),
@@ -124,10 +145,10 @@ export default function PlayerView({
   const menuColors = displayColors(useColorScheme() === 'light');
   const menuForeground = useColorScheme() === 'light' ? '#161616' : '#fff';
   const reduced = useContext(ReducedMotionContext);
-  const [stage, setStage] = useState({width, height: Math.max(1, height - 330), y: 30});
+  const [stage, setStage] = useState({width, height: Math.max(1, height - 330)});
   const miniCover = queueOpen || playback.showLyric;
   const thumbnail = useAnimatedValue(miniCover ? 1 : 0);
-  const [thumbnailY, setThumbnailY] = useState(61);
+  const [thumbnailY, setThumbnailY] = useState(31);
   useLayoutEffect(() => {
     const toValue = Number(miniCover);
     if (reduced) {
@@ -159,8 +180,8 @@ export default function PlayerView({
     change.start();
     return () => change.stop();
   }, [playing, reduced, coverScale]);
-  const centerX = stage.width / 2;
-  const centerY = insets.top + stage.y + stage.height / 2;
+  const centerX = insets.left + stage.width / 2;
+  const centerY = insets.top + HANDLE_HEIGHT + stage.height / 2;
   const startX = 43 - centerX;
   const startY = 32 - centerY;
   const artworkTransform = useMemo(() => {
@@ -173,13 +194,13 @@ export default function PlayerView({
       {
         translateX: Animated.add(
           progress.interpolate({inputRange: [0, 1], outputRange: [startX, 0]}),
-          Animated.multiply(thumbnailProgress, 51 - centerX),
+          Animated.multiply(thumbnailProgress, insets.left + 51 - centerX),
         ),
       },
       {
         translateY: Animated.add(
           progress.interpolate({inputRange: [0, 1], outputRange: [startY, 0]}),
-          Animated.multiply(thumbnailProgress, insets.top + thumbnailY - centerY),
+          Animated.multiply(thumbnailProgress, insets.top + HANDLE_HEIGHT + thumbnailY - centerY),
         ),
       },
       {
@@ -200,6 +221,7 @@ export default function PlayerView({
     centerY,
     thumbnailY,
     insets.top,
+    insets.left,
   ]);
   const {song, singer} = queue.songItemInfo;
   const contentOpacity = useMemo(
@@ -240,13 +262,13 @@ export default function PlayerView({
       {miniCover && (
         <View
           style={styles.thumbnail}
-          onLayout={({nativeEvent: {layout}}) => setThumbnailY(30 + layout.y + layout.height / 2)}
+          onLayout={({nativeEvent: {layout}}) => setThumbnailY(layout.y + layout.height / 2)}
         />
       )}
       <View style={styles.trackText}>
         <Text
           accessibilityRole="header"
-          numberOfLines={2}
+          numberOfLines={landscape ? 1 : 2}
           style={[styles.title, miniCover && styles.compactTitle]}
         >
           {song}
@@ -271,11 +293,20 @@ export default function PlayerView({
   return (
     <LinearGradient
       colors={colors}
-      style={[styles.container, {paddingTop: insets.top, paddingBottom: insets.bottom}]}
+      style={[
+        styles.container,
+        {
+          paddingTop: insets.top,
+          paddingBottom: insets.bottom,
+          paddingLeft: insets.left,
+          paddingRight: insets.right,
+        },
+      ]}
     >
       <StatusBar barStyle="light-content" />
       <View {...drag} collapsable={false}>
         <Pressable
+          ref={handle}
           accessibilityRole="button"
           accessibilityLabel="收起播放器"
           onPress={actions.close}
@@ -284,89 +315,99 @@ export default function PlayerView({
           <View style={styles.grip} />
         </Pressable>
       </View>
-      {miniCover && metadata}
-      <View
-        style={styles.stage}
-        {...(!miniCover ? drag : {})}
-        onLayout={({nativeEvent: {layout}}) => {
-          if (!miniCover)
-            setStage({width: layout.width, height: layout.height, y: layout.y - insets.top});
-        }}
-      >
-        {queueOpen ? (
-          queueView
-        ) : playback.showLyric ? (
-          <LyricsView
-            animatedOpacity={lyricProgress}
-            lyric={lyric}
-            hasTrans={hasTrans}
-            playState={playback.playState}
-            currentTime={playback.currentTime}
-            onTap={actions.toggleLyric}
-            seekTo={actions.seek}
-            highContrast={highContrast}
-            reducedMotion={reduced}
-            showTrans={playback.showTrans}
-            changeShowTrans={actions.toggleTranslation}
-            changeFontSize={actions.changeFontSize}
-            lyricFontSize={playback.lyricFontSize}
-            getLyricIndex={actions.getLyricIndex}
-          />
-        ) : (
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel="显示歌词"
-            onPress={actions.toggleLyric}
-            onLongPress={actions.detail}
-            style={{width: coverSize, height: coverSize}}
-          />
+      <View style={[styles.body, landscape && styles.columns]}>
+        <View style={styles.body}>
+          {miniCover && metadata}
+          <View
+            style={styles.stage}
+            {...(!miniCover ? drag : {})}
+            onLayout={({nativeEvent: {layout}}) => {
+              if (!miniCover) setStage({width: layout.width, height: layout.height});
+            }}
+          >
+            {queueOpen ? (
+              queueView
+            ) : playback.showLyric ? (
+              <LyricsView
+                animatedOpacity={lyricProgress}
+                lyric={lyric}
+                hasTrans={hasTrans}
+                playState={playback.playState}
+                currentTime={playback.currentTime}
+                onTap={actions.toggleLyric}
+                seekTo={actions.seek}
+                highContrast={highContrast}
+                reducedMotion={reduced}
+                showTrans={playback.showTrans}
+                changeShowTrans={actions.toggleTranslation}
+                changeFontSize={actions.changeFontSize}
+                lyricFontSize={playback.lyricFontSize}
+                getLyricIndex={actions.getLyricIndex}
+              />
+            ) : (
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel="显示歌词"
+                onPress={actions.toggleLyric}
+                onLongPress={actions.detail}
+                style={{width: coverSize, height: coverSize}}
+              />
+            )}
+          </View>
+        </View>
+        {!hideTransport && (
+          <Animated.View
+            style={[
+              {opacity: contentOpacity, paddingBottom: height < 580 ? 0 : 8},
+              landscape && styles.landscapeTransport,
+            ]}
+          >
+            {!miniCover && metadata}
+            {!!playback.playbackError && (
+              <Text accessibilityLiveRegion="polite" style={styles.error} numberOfLines={2}>
+                {playback.playbackError}
+              </Text>
+            )}
+            <View style={styles.transport}>
+              <PlaybackControls
+                duration={playback.duration}
+                currentTime={playback.currentTime}
+                slidingStart={actions.slidingStart}
+                onSliderValueChange={actions.slide}
+                slidingEnd={actions.slidingEnd}
+                playState={playback.playState}
+                changeSong={actions.changeSong}
+                togglePlay={actions.togglePlay}
+                loadState={playback.loadState}
+              />
+            </View>
+            <View style={styles.secondaryActions}>
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel="歌词"
+                accessibilityState={{selected: playback.showLyric && !queueOpen}}
+                onPress={actions.toggleLyric}
+                style={styles.action}
+              >
+                <View style={playback.showLyric && !queueOpen && styles.selected}>
+                  <Icon name="comment-text" color="#fff" size={24} />
+                </View>
+              </Pressable>
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel="播放队列"
+                accessibilityState={{selected: queueOpen}}
+                onPress={actions.showQueue}
+                style={styles.action}
+              >
+                <View style={queueOpen && styles.selected}>
+                  <Icon name="format-list-bulleted" color="#fff" size={26} />
+                </View>
+              </Pressable>
+            </View>
+          </Animated.View>
         )}
       </View>
-      <Animated.View style={{opacity: contentOpacity, paddingBottom: height < 580 ? 0 : 8}}>
-        {!miniCover && metadata}
-        {!!playback.playbackError && (
-          <Text accessibilityLiveRegion="polite" style={styles.error} numberOfLines={2}>
-            {playback.playbackError}
-          </Text>
-        )}
-        <View style={styles.transport}>
-          <PlaybackControls
-            duration={playback.duration}
-            currentTime={playback.currentTime}
-            slidingStart={actions.slidingStart}
-            onSliderValueChange={actions.slide}
-            slidingEnd={actions.slidingEnd}
-            playState={playback.playState}
-            changeSong={actions.changeSong}
-            togglePlay={actions.togglePlay}
-            loadState={playback.loadState}
-          />
-        </View>
-        <View style={styles.secondaryActions}>
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel="歌词"
-            accessibilityState={{selected: playback.showLyric && !queueOpen}}
-            onPress={actions.toggleLyric}
-            style={styles.action}
-          >
-            <View style={playback.showLyric && !queueOpen && styles.selected}>
-              <Icon name="comment-text" color="#fff" size={24} />
-            </View>
-          </Pressable>
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel="播放队列"
-            accessibilityState={{selected: queueOpen}}
-            onPress={actions.showQueue}
-            style={styles.action}
-          >
-            <View style={queueOpen && styles.selected}>
-              <Icon name="format-list-bulleted" color="#fff" size={26} />
-            </View>
-          </Pressable>
-        </View>
-      </Animated.View>
       <Animated.View
         pointerEvents="none"
         importantForAccessibility="no-hide-descendants"
@@ -387,9 +428,13 @@ export default function PlayerView({
     </LinearGradient>
   );
 }
+const HANDLE_HEIGHT = 48;
 const styles = StyleSheet.create({
   container: {flex: 1},
-  handle: {height: 30, alignItems: 'center', justifyContent: 'center'},
+  body: {flex: 1, minWidth: 0, minHeight: 0},
+  columns: {flexDirection: 'row'},
+  landscapeTransport: {flex: 1, minWidth: 0, justifyContent: 'center'},
+  handle: {height: HANDLE_HEIGHT, alignItems: 'center', justifyContent: 'center'},
   grip: {width: 34, height: 4, borderRadius: 2, backgroundColor: 'rgba(255,255,255,0.55)'},
   stage: {flex: 1, minHeight: 0, justifyContent: 'center', alignItems: 'center'},
   track: {flexDirection: 'row', alignItems: 'center', paddingHorizontal: 24, paddingVertical: 8},

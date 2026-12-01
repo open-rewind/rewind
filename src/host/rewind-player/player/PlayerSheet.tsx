@@ -32,7 +32,7 @@ interface Props {
   onBack(): void;
   onMiniHeightChange?(height: number): void;
   onExpandedChange?(expanded: boolean): void;
-  mini: React.ReactNode;
+  mini(active: boolean): React.ReactNode;
   children(progress: Animated.Value, drag: GestureResponderHandlers): React.ReactNode;
 }
 
@@ -157,7 +157,7 @@ export default function PlayerSheet(props: Props) {
       {full && (
         <>
           <Animated.View
-            pointerEvents={expanded ? 'auto' : 'none'}
+            pointerEvents="auto"
             style={[
               StyleSheet.absoluteFill,
               {opacity: progress, backgroundColor: 'rgba(0,0,0,0.42)'},
@@ -179,7 +179,7 @@ export default function PlayerSheet(props: Props) {
           importantForAccessibility={expanded ? 'no-hide-descendants' : 'auto'}
           style={[styles.mini, {bottom: bottomInset + 4, opacity: miniOpacity}]}
         >
-          {props.mini}
+          {props.mini(!full)}
         </Animated.View>
       )}
     </View>
