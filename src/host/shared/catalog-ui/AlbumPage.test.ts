@@ -1,4 +1,5 @@
 import {jest} from '@jest/globals';
+import {displayColors} from '../rewind-ui/theme/artworkColors';
 jest.unstable_mockModule('react-native', () => ({
   Animated: {Value: class {}},
   Pressable: undefined,
@@ -26,7 +27,7 @@ jest.unstable_mockModule('../rewind-ui/player/videoActions', () => ({default: {}
 jest.unstable_mockModule('../rewind-ui/features/tracks/OverflowMenu', () => ({
   default: undefined,
 }));
-jest.unstable_mockModule('./album/Description', () => ({default: undefined}));
+jest.unstable_mockModule('./album/AlbumCredits', () => ({default: undefined}));
 const {default: AlbumPage} = await import('./AlbumPage');
 test('专辑总时长分别读取网易云毫秒与 QQ 秒数', () => {
   const page = new AlbumPage({
@@ -45,8 +46,8 @@ test('专辑状态栏安全区与封面渐变共用同一首色', () => {
     navigation: {goBack() {}, navigate() {}},
   });
   for (const colors of [
-    {top: '#c8d8db', base: '#fcfcfd', onArtworkLoad() {}},
-    {top: '#2d4245', base: '#101012', onArtworkLoad() {}},
+    {top: '#c8d8db', base: '#fcfcfd', controls: displayColors(true), onArtworkLoad() {}},
+    {top: '#2d4245', base: '#101012', controls: displayColors(false), onArtworkLoad() {}},
   ]) {
     const header = page.renderHeader(colors);
     expect(header.props.colors).toBe(colors);

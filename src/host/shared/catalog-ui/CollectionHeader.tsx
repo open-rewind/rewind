@@ -6,7 +6,7 @@ import LinearGradient from 'react-native-linear-gradient';
 import Artwork from '../rewind-ui/components/Artwork';
 import Text from '../rewind-ui/components/Text';
 import {palette} from '../rewind-ui/theme/constants';
-import {artworkSurface} from '../rewind-ui/theme/artworkColors';
+import {artworkSurface, displayColors} from '../rewind-ui/theme/artworkColors';
 import {useArtworkColor} from '../rewind-ui/theme/useArtworkColor';
 
 interface Props {
@@ -23,6 +23,7 @@ export function useCollectionArtwork(artwork?: string | null) {
   return {
     top: artworkSurface(light, swatch),
     base: artworkSurface(light, undefined),
+    controls: displayColors(light),
     onArtworkLoad,
   };
 }

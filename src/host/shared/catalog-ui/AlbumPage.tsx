@@ -20,7 +20,7 @@ import * as services from './services/index';
 import * as utils from '../rewind-ui/utils/index';
 import queue from '../rewind-ui/player/videoActions';
 import * as sharedUrlsModule from './services/sharedUrls';
-import Description from './album/Description';
+import AlbumCredits from './album/AlbumCredits';
 import AlbumDownload from './album/AlbumDownload';
 import {neteaseArtwork} from './services/netease/artwork';
 import {emitter} from '../rewind-ui/events';
@@ -48,7 +48,6 @@ interface State {
   publishTime?: string | null;
   company?: string | null;
   description?: string | null;
-  showModal: boolean;
   duration?: number;
 }
 class AlbumPage extends React.PureComponent<
@@ -139,11 +138,6 @@ class AlbumPage extends React.PureComponent<
   };
   goBack = () => {
     this.props.navigation.goBack();
-  };
-  onDesc = () => {
-    this.setState({
-      showModal: true,
-    });
   };
   onPlayAll = () => {
     const state = this.state;
@@ -307,7 +301,6 @@ class AlbumPage extends React.PureComponent<
     publishTime: null,
     company: null,
     description: null,
-    showModal: false,
     duration: 0,
   };
   componentDidMount() {
@@ -319,10 +312,9 @@ class AlbumPage extends React.PureComponent<
     this.requests.abort();
   }
   renderHeader = (colors: CollectionArtwork) => {
-    const {api, data, albumImg, publishTime, title, artist, loaded, error, duration} = this.state;
+    const {api, data, albumImg, title, artist, loaded, error, duration} = this.state;
     const subtitle = [
       api === 'netEase' ? locales.NETEASE_MUSIC : locales.QQ_MUSIC,
-      publishTime,
       loaded && `${data.length} ${locales.SONG_COUNT}`,
       !!duration && utils.timeFormatter.parseTime(duration),
     ]
@@ -345,14 +337,22 @@ class AlbumPage extends React.PureComponent<
                 const index = Math.floor(Math.random() * data.length);
                 void playTracks({song: data[index], tracks: data, index, api, mode: 'random'});
               }}
-              style={({pressed}) => [E.secondary, pressed && E.pressed]}
+              style={({pressed}) => [
+                E.secondary,
+                {backgroundColor: colors.controls.bar},
+                pressed && E.pressed,
+              ]}
             >
               <components.Icon name="shuffle" size={22} color={palette.text} />
             </ReactNative.Pressable>
             <ReactNative.Pressable
               accessibilityRole="button"
               onPress={this.onPlayAll}
-              style={({pressed}) => [E.play, pressed && E.pressed]}
+              style={({pressed}) => [
+                E.play,
+                {backgroundColor: colors.controls.accent},
+                pressed && E.pressed,
+              ]}
             >
               <components.Icon name="play" size={22} color={palette.onAccent} />
               <Text style={E.playText}>{locales.PLAY_ALBUM}</Text>
@@ -368,7 +368,10 @@ class AlbumPage extends React.PureComponent<
             <components.TextButton text={locales.RETRY_ACCOUNT} onPress={this.getAlbum} />
           </ReactNative.View>
         ) : !loaded ? (
-          <ReactNative.ActivityIndicator accessibilityRole="progressbar" color={palette.accent} />
+          <ReactNative.ActivityIndicator
+            accessibilityRole="progressbar"
+            color={colors.controls.accent}
+          />
         ) : data.length === 0 ? (
           <Text style={E.subtitle}>{locales.ALBUM_EMPTY}</Text>
         ) : null}
@@ -377,8 +380,7 @@ class AlbumPage extends React.PureComponent<
   };
 
   renderPage = (colors: CollectionArtwork) => {
-    const {followed, data, albumImg, publishTime, company, loaded, showModal, description} =
-      this.state;
+    const {followed, data, publishTime, company, loaded, description} = this.state;
     return (
       <components.PageContainer
         title={locales.ALBUM}
@@ -410,40 +412,12 @@ class AlbumPage extends React.PureComponent<
           renderItem={this._renderItem}
           ListHeaderComponent={this.renderHeader(colors)}
           ListFooterComponent={
-            loaded && data.length > 0 ? (
-              <ReactNative.Pressable
-                accessibilityRole="button"
-                accessibilityLabel={locales.ALBUM_INFO}
-                onPress={this.onDesc}
-                style={E.footer}
-              >
-                <Text style={E.credits}>
-                  {[publishTime, company].filter(Boolean).join(' · ') || locales.ALBUM_INFO}
-                </Text>
-                <components.Icon
-                  name="information-outline"
-                  size={18}
-                  color={palette.secondaryText}
-                />
-              </ReactNative.Pressable>
+            loaded ? (
+              <AlbumCredits publishTime={publishTime} company={company} description={description} />
             ) : undefined
           }
           contentContainerStyle={E.list}
         />
-        {showModal && (
-          <Description
-            showModal={showModal}
-            albumImg={albumImg}
-            onClose={() => {
-              return this.setState({
-                showModal: false,
-              });
-            }}
-            company={company}
-            publishTime={publishTime}
-            description={description}
-          />
-        )}
       </components.PageContainer>
     );
   };
@@ -454,14 +428,6 @@ class AlbumPage extends React.PureComponent<
 }
 const E = ReactNative.StyleSheet.create({
   list: {paddingBottom: 16},
-  footer: {
-    minHeight: 56,
-    paddingHorizontal: 20,
-    alignItems: 'center',
-    flexDirection: 'row',
-    gap: 8,
-  },
-  credits: {flex: 1, color: palette.secondaryText, fontSize: 13},
   subtitle: {textAlign: 'center', fontSize: 14, color: palette.secondaryText},
   actions: {flexDirection: 'row', gap: 10, marginTop: 6, width: '100%', maxWidth: 360},
   play: {
@@ -473,7 +439,6 @@ const E = ReactNative.StyleSheet.create({
     justifyContent: 'center',
     flexDirection: 'row',
     gap: 6,
-    backgroundColor: palette.accent,
   },
   playText: {
     flexShrink: 1,
@@ -488,7 +453,6 @@ const E = ReactNative.StyleSheet.create({
     borderRadius: 24,
     alignItems: 'center',
     justifyContent: 'center',
-    backgroundColor: palette.surface,
   },
   pressed: {opacity: 0.72},
   status: {alignItems: 'center', gap: 8},
