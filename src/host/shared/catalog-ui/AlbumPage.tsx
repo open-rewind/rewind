@@ -322,6 +322,17 @@ class AlbumPage extends React.PureComponent<
           <ReactNative.View style={E.actions}>
             <ReactNative.Pressable
               accessibilityRole="button"
+              accessibilityLabel="随机播放专辑"
+              onPress={() => {
+                const index = Math.floor(Math.random() * data.length);
+                void playTracks({song: data[index], tracks: data, index, api, mode: 'random'});
+              }}
+              style={({pressed}) => [E.secondary, pressed && E.pressed]}
+            >
+              <components.Icon name="shuffle" size={22} color={palette.text} />
+            </ReactNative.Pressable>
+            <ReactNative.Pressable
+              accessibilityRole="button"
               onPress={this.onPlayAll}
               style={({pressed}) => [E.play, pressed && E.pressed]}
             >
@@ -335,14 +346,6 @@ class AlbumPage extends React.PureComponent<
               style={({pressed}) => [E.secondary, pressed && E.pressed]}
             >
               <components.Icon name="playlist-plus" size={22} color={palette.text} />
-            </ReactNative.Pressable>
-            <ReactNative.Pressable
-              accessibilityRole="button"
-              accessibilityLabel={locales.ALBUM_INFO}
-              onPress={this.onDesc}
-              style={({pressed}) => [E.secondary, pressed && E.pressed]}
-            >
-              <components.Icon name="information-outline" size={22} color={palette.text} />
             </ReactNative.Pressable>
           </ReactNative.View>
         )}
@@ -393,6 +396,25 @@ class AlbumPage extends React.PureComponent<
           }
           renderItem={this._renderItem}
           ListHeaderComponent={this.renderHeader()}
+          ListFooterComponent={
+            loaded && data.length > 0 ? (
+              <ReactNative.Pressable
+                accessibilityRole="button"
+                accessibilityLabel={locales.ALBUM_INFO}
+                onPress={this.onDesc}
+                style={E.footer}
+              >
+                <Text style={E.credits}>
+                  {[publishTime, company].filter(Boolean).join(' · ') || locales.ALBUM_INFO}
+                </Text>
+                <components.Icon
+                  name="information-outline"
+                  size={18}
+                  color={palette.secondaryText}
+                />
+              </ReactNative.Pressable>
+            ) : undefined
+          }
           contentContainerStyle={E.list}
         />
         {showModal && (
@@ -415,12 +437,20 @@ class AlbumPage extends React.PureComponent<
 }
 const E = ReactNative.StyleSheet.create({
   list: {paddingBottom: 16},
+  footer: {
+    minHeight: 56,
+    paddingHorizontal: 20,
+    alignItems: 'center',
+    flexDirection: 'row',
+    gap: 8,
+  },
+  credits: {flex: 1, color: palette.secondaryText, fontSize: 13},
   subtitle: {textAlign: 'center', fontSize: 14, color: palette.secondaryText},
   actions: {flexDirection: 'row', gap: 10, marginTop: 6, width: '100%', maxWidth: 360},
   play: {
     flex: 1,
     minHeight: 48,
-    borderRadius: 10,
+    borderRadius: 24,
     paddingHorizontal: 8,
     alignItems: 'center',
     justifyContent: 'center',
@@ -438,7 +468,7 @@ const E = ReactNative.StyleSheet.create({
   secondary: {
     width: 48,
     minHeight: 48,
-    borderRadius: 10,
+    borderRadius: 24,
     alignItems: 'center',
     justifyContent: 'center',
     backgroundColor: palette.surface,

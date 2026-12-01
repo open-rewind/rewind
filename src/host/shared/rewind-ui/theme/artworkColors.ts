@@ -2,18 +2,18 @@
 // SPDX-License-Identifier: GPL-3.0-only
 const backgrounds = {
   dark: {
-    page: '#151816',
-    bar: '#202522',
-    secondaryText: '#b8c2b9',
-    accent: '#cee7cf',
-    border: '#374039',
+    page: '#101012',
+    bar: '#1c1c1f',
+    secondaryText: '#bcbcc4',
+    accent: '#78b4ff',
+    border: '#39393e',
   },
   light: {
-    page: '#f8f9f5',
-    bar: '#edf1ea',
-    secondaryText: '#4c5b50',
-    accent: '#285735',
-    border: '#c9d3c7',
+    page: '#fcfcfd',
+    bar: '#f3f3f6',
+    secondaryText: '#52525a',
+    accent: '#005dc7',
+    border: '#d4d4da',
   },
 };
 export const displayColors = (light: boolean) => backgrounds[light ? 'light' : 'dark'];

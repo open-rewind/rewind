@@ -10,14 +10,14 @@ const color = (name: string, fallback: string) =>
     ? ReactNative.PlatformColor(`@color/rewind_${name}`)
     : fallback;
 export const palette = {
-  background: color('background', '#151816'),
-  surface: color('surface', '#202522'),
-  elevated: color('elevated', '#2a322c'),
-  border: color('border', '#374039'),
-  text: color('text', '#f4f3ee'),
-  secondaryText: color('secondary', '#b8c2b9'),
-  accent: color('accent', '#cee7cf'),
-  onAccent: color('on_accent', '#18291d'),
+  background: color('background', '#101012'),
+  surface: color('surface', '#1c1c1f'),
+  elevated: color('elevated', '#2c2c30'),
+  border: color('border', '#39393e'),
+  text: color('text', '#f5f5f7'),
+  secondaryText: color('secondary', '#bcbcc4'),
+  accent: color('accent', '#78b4ff'),
+  onAccent: color('on_accent', '#06182f'),
   danger: color('danger', '#ffb5a9'),
 };
 export const COLORS = {
