@@ -44,7 +44,7 @@ export interface Queue {
   restore(queue: QueueRestore): void;
   select(entryId: string): void;
   remove(entryId: string): void;
-  moveUpcoming(entryId: string, direction: 'earlier' | 'later'): void;
+  moveUpcoming(entryId: string, target: 'earlier' | 'later' | {toEntryId: string}): void;
   next(): boolean;
   previous(): boolean;
 }
@@ -81,6 +81,7 @@ export interface AndroidPlaybackBridge {
   release(id: string): Promise<void>;
 }
 export interface MusicSource {
+  readonly supportsQuality?: boolean;
   readonly id: string;
   readonly name: string;
   readonly trackActions?: readonly SourceTrackAction[];
@@ -92,7 +93,10 @@ export interface MusicSource {
     tracks: readonly Track[];
     cursor?: string;
   }>;
-  resolve(trackId: string, options: {signal: AbortSignal}): Promise<PlaybackResource>;
+  resolve(
+    trackId: string,
+    options: {signal: AbortSignal; quality?: 'standard' | 'high'},
+  ): Promise<PlaybackResource>;
   lyrics?(trackId: string, options: {signal: AbortSignal}): Promise<TrackLyrics>;
 }
 export interface SourcePlaylist {

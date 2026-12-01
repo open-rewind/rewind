@@ -216,9 +216,15 @@ class PlaybackCoordinator extends Service implements Playback {
       await this.state.release;
       if (!this.isCurrent(request)) return;
       if (this.state.releaseError) throw this.state.releaseError;
-      const resource = await request.source.resolve(request.entry.track.ref.trackId, {
-        signal: request.abort.signal,
-      });
+      const localUri = this.ctx.get('offlineMusic')?.uri(request.entry.track.ref);
+      const resource = localUri
+        ? {kind: 'media.uri', payload: {uri: localUri}}
+        : await request.source.resolve(request.entry.track.ref.trackId, {
+            signal: request.abort.signal,
+            quality: request.source.supportsQuality
+              ? await this.ctx.get('rewindUi')?.audioQuality?.('stream')
+              : undefined,
+          });
       if (!this.isCurrent(request)) return;
       const backend = this.services.backends
         .list()
