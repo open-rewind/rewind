@@ -7,16 +7,15 @@ import stopTimer from '../../shared/rewind-ui/utils/stopTimer';
 import {toast} from '../../shared/rewind-ui/native/toast';
 import {getLyricIndex} from './lyricPosition';
 import React from 'react';
-import {Modal, StyleSheet, View} from 'react-native';
-import {SafeAreaProvider, SafeAreaView} from 'react-native-safe-area-context';
+import PlayerSheet from './PlayerSheet';
 import {MenuProvider, type MenuContext} from 'react-native-popup-menu';
-import {Background} from '../../shared/rewind-ui/components';
-import {palette} from '../../shared/rewind-ui/theme/constants';
 import PlayerView, {MiniPlayerView} from './PlayerView';
 import PlayerController from './PlayerController';
 import {isActiveQueue} from '../../shared/rewind-ui/player/types';
 import {getPlayerQueue} from '../../shared/catalog-ui/services/cordisTracks';
 import {officialCatalog} from '../../shared/catalog-ui/services/officialCatalog';
+import {errorMessage} from '../../shared/rewind-ui/utils/types';
+import {readSettings} from '../../shared/rewind-ui/settings/preferences';
 
 export default class Player extends PlayerController {
   private stopWatchingComment?: () => void;
@@ -31,22 +30,26 @@ export default class Player extends PlayerController {
       void menu.closeMenu();
       return;
     }
-    this.presentation.onBackPress();
+    if (this.props.displayNowPlaying) this.props.onQueueBack();
+    else this.presentation.onBackPress();
   };
 
   likeRequest: number | null = null;
   onLike = async () => {
     const request = this.playbackRequest;
     if (this.likeRequest === request) return;
+    const queue = this.services.queue.snapshot();
+    const track = queue.entries.find((entry) => entry.entryId === queue.currentId)?.track;
+    const library = this.services.get('musicLibrary');
+    if (!track || !library) return;
     this.likeRequest = request;
     this.setState({likePending: true});
     try {
-      await this.resources.toggleLike(
-        this.activeQueue.songItem,
-        this.activeQueue.api,
-        this.state.isLike,
-        request,
-      );
+      const liked = !library.entry(track.ref)?.liked;
+      await library.setLiked(track, liked, (await readSettings()).addFavoritesToLibrary.on);
+    } catch (error) {
+      if (this.mounted && this.playbackRequest === request)
+        toast('更新喜爱失败：' + errorMessage(error));
     } finally {
       if (this.likeRequest === request) this.likeRequest = null;
       if (this.mounted && this.playbackRequest === request) this.setState({likePending: false});
@@ -64,7 +67,21 @@ export default class Player extends PlayerController {
       index: this.activeQueue.playingIndex,
     });
   onChangePlaylist = () => choosePlaylist();
-  onNowPlaying = () => this.props.setDisplayNowPlaying(true);
+  onNowPlaying = () => {
+    if (!this.state.expanded || this.state.commentPageKey) this.openPlayer();
+    this.props.setDisplayNowPlaying(!this.props.displayNowPlaying);
+  };
+  closePlayer = () => {
+    this.props.setDisplayNowPlaying(false);
+    this.presentation.close();
+  };
+  toggleLyrics = () => {
+    if (this.props.displayNowPlaying) {
+      this.props.setDisplayNowPlaying(false);
+      if (this.state.showLyric) return;
+    }
+    this.presentation.toggleLyric();
+  };
   openPlayer = () => {
     if (this.state.commentPageKey) {
       this.stopWatchingComment?.();
@@ -108,17 +125,15 @@ export default class Player extends PlayerController {
   actions = {
     changeSong: this.changeSong,
     open: this.openPlayer,
-    close: this.presentation.close,
+    close: this.closePlayer,
     detail: this.onDetail,
     togglePlay: this.togglePlay,
     showQueue: this.onNowPlaying,
-    changePlayMode: this.queue.changeMode,
-    toggleLyric: this.presentation.toggleLyric,
+    toggleLyric: this.toggleLyrics,
     seek: this.seekTo,
     toggleTranslation: this.presentation.toggleTranslation,
     changeFontSize: this.presentation.changeFontSize,
     getLyricIndex,
-    toggleTools: this.presentation.toggleTools,
     like: this.onLike,
     comment: this.onComment,
     toggleFM: () => this.services.get('personalRadio')?.toggle(),
@@ -134,10 +149,8 @@ export default class Player extends PlayerController {
     const fullscreen = expanded && !commentPageKey;
     if (hidePlayer || !isActiveQueue(getPlayerQueue(this.services))) return null;
     const {
-      settings,
-      bottomPaddingValue = 0,
+      bottomInset = 0,
       showMiniPlayer = true,
-      light,
       tracks,
       songItemInfo,
       playingIndex,
@@ -150,71 +163,42 @@ export default class Player extends PlayerController {
     const statistics = this.services.get('playbackStatistics');
     const capabilities = {
       social: !!officialCatalog(source),
-      record: !!statistics && statistics.sourceId === current,
+      record:
+        this.props.settings.recordPlayCount && !!statistics && statistics.sourceId === current,
       radio: !!this.services.get('personalRadio'),
+      like: !!this.services.get('musicLibrary'),
     };
     return (
-      <>
-        {showMiniPlayer && (
-          <View
-            key={`mini:${light}`}
-            pointerEvents={fullscreen ? 'none' : 'auto'}
-            importantForAccessibility={fullscreen ? 'no-hide-descendants' : 'auto'}
-            style={[styles.miniPlayer, {marginBottom: 4 + bottomPaddingValue}]}
-          >
-            <Background blur={settings.bottomBlur} bgStyle={styles.miniBackground} />
-            <MiniPlayerView
+      <PlayerSheet
+        expanded={fullscreen}
+        showMini={showMiniPlayer}
+        bottomInset={bottomInset}
+        onMiniHeightChange={this.props.onMiniHeightChange}
+        onExpandedChange={this.props.onExpandedChange}
+        onOpen={this.openPlayer}
+        onClose={this.closePlayer}
+        onBack={this.onRequestClose}
+        mini={<MiniPlayerView playback={this.state} queue={queue} actions={this.actions} />}
+      >
+        {(progress, drag) => (
+          <MenuProvider ref={this.modalMenu} skipInstanceCheck>
+            <PlayerView
               playback={this.state}
               queue={queue}
-              settings={settings}
               actions={this.actions}
+              highContrast={this.props.settings.increasePlayerContrast}
+              capabilities={capabilities}
+              queueOpen={this.props.displayNowPlaying}
+              queueView={this.props.queueView}
+              progress={progress}
+              drag={drag}
+              lyricProgress={this.presentation.lyricProgress}
+              lyric={lyric}
+              hasTrans={hasTrans}
             />
-          </View>
+          </MenuProvider>
         )}
-        <Modal
-          visible={fullscreen}
-          onRequestClose={this.onRequestClose}
-          animationType={this.context ? 'none' : 'slide'}
-          statusBarTranslucent
-          navigationBarTranslucent
-        >
-          <SafeAreaProvider key={String(light)} style={styles.fullscreen}>
-            <SafeAreaView style={styles.fullscreen}>
-              <MenuProvider ref={this.modalMenu} skipInstanceCheck>
-                <PlayerView
-                  sourceName={source?.name}
-                  capabilities={capabilities}
-                  playback={this.state}
-                  queue={queue}
-                  settings={settings}
-                  actions={this.actions}
-                  lyricProgress={this.presentation.lyricProgress}
-                  lyric={lyric}
-                  hasTrans={hasTrans}
-                  gesture={{
-                    slider: this.presentation.sliderPanResponder,
-                    volume: this.presentation.volumePanResponder,
-                    sliding: this.presentation.sliding,
-                  }}
-                />
-              </MenuProvider>
-            </SafeAreaView>
-          </SafeAreaProvider>
-        </Modal>
-      </>
+      </PlayerSheet>
     );
   }
 }
-
-const styles = StyleSheet.create({
-  miniPlayer: {
-    height: 60,
-    borderRadius: 16,
-    marginHorizontal: 12,
-    marginTop: 4,
-    overflow: 'hidden',
-    backgroundColor: palette.surface,
-  },
-  miniBackground: {height: '100%', backgroundColor: 'transparent'},
-  fullscreen: {flex: 1, backgroundColor: palette.background},
-});

@@ -1,7 +1,7 @@
 import React from 'react';
 import {AccessibilityInfo, AppState} from 'react-native';
 import type {AppStateStatus} from 'react-native';
-import type {Dispose} from '@openrewind/music';
+import type {Dispose, QueueSnapshot} from '@openrewind/music';
 import {fromTrack, getPlayerQueue} from '../../shared/catalog-ui/services/cordisTracks';
 import {extractFullInfo} from '../../shared/catalog-ui/services/trackInfo';
 import {toast} from '../../shared/rewind-ui/native/toast';
@@ -12,7 +12,6 @@ import locales from '../../shared/rewind-ui/locales';
 import {ReducedMotionContext} from '../../shared/rewind-ui/theme/motion';
 import TrackResources from './TrackResources';
 import PlayerPresentation from './PlayerPresentation';
-import {getMiniLyric} from './lyricPosition';
 import lyricPreferences from './lyricPreferences';
 import {subscribePlaybackEvent} from '../../shared/rewind-ui/player/commands';
 import type {PlayerProps, PlayerState} from '../../shared/rewind-ui/player/types';
@@ -20,12 +19,16 @@ import type {Subscription} from '../../shared/rewind-ui/events/Emitter';
 import AudioControls from '../../shared/rewind-ui/native/audioPlayer';
 import {storage} from '../../shared/rewind-ui/storage';
 import keys from '../../shared/rewind-ui/storage/keys';
+import names from '../../shared/rewind-ui/events/names';
+import {emitter} from '../../shared/rewind-ui/events';
+import {defaultLyricFontSize} from '../../shared/rewind-ui/settings/preferences';
 import notification from '../../shared/rewind-ui/settings/notification';
 
 export default class PlayerController extends React.PureComponent<PlayerProps, PlayerState> {
   static contextType = ReducedMotionContext;
   context = false;
   private selectedId?: string | null;
+  private orderedQueue?: QueueSnapshot;
   private readonly disposers: Dispose[] = [];
   private readonly failedEntries = new Set<string>();
   private queueFeedbackTimer?: ReturnType<typeof setTimeout>;
@@ -36,18 +39,9 @@ export default class PlayerController extends React.PureComponent<PlayerProps, P
   get services() {
     return this.props.ctx;
   }
-  queue = {
-    changeMode: () => {
-      const current = this.services.queue.snapshot().mode;
-      this.services.queue.setMode(
-        ({list: 'random', random: 'circulate', circulate: 'list'} as const)[current],
-      );
-    },
-  };
   resources = new TrackResources({
     isCurrent: (request) => this.mounted && request === this.playbackRequest,
     setLyric: (lyric, translated) => this.props.setLyric(lyric, translated),
-    setLiked: (isLike) => this.setState({isLike}),
     setArtwork: (url) => this.setState({url}),
   });
   presentation = new PlayerPresentation({
@@ -59,9 +53,7 @@ export default class PlayerController extends React.PureComponent<PlayerProps, P
         (state) => ({...state, ...(typeof update === 'function' ? update(state) : update)}),
         done,
       ),
-    togglePlay: () => this.togglePlay(),
     seek: (seconds) => this.seekTo(seconds),
-    refreshTime: () => this.synchronize(),
   });
   get activeQueue() {
     const queue = getPlayerQueue(this.services);
@@ -84,19 +76,11 @@ export default class PlayerController extends React.PureComponent<PlayerProps, P
     playMode: 'list',
     showLyric: false,
     loadState: 'loading',
-    showTool: true,
     isLike: false,
-    volume: 1,
-    color: '#fff',
-    showSlider: false,
     showTrans: true,
-    showCoverElevation: true,
     randomArray: [],
     isFM: false,
-    lyricFontSize: 19,
-    retriedTimes: 0,
-    currentMiniLyric: '',
-    lastPlayedTracksLoaded: false,
+    lyricFontSize: defaultLyricFontSize,
     isBackground: false,
   };
   private run(action: () => void | Promise<void>) {
@@ -113,6 +97,11 @@ export default class PlayerController extends React.PureComponent<PlayerProps, P
       this.services.playback.subscribe(this.synchronize),
       this.services.sources.subscribe(this.synchronize),
     );
+    const libraryScope = this.services.inject(['musicLibrary'], (ctx) => {
+      this.synchronize();
+      return ctx.musicLibrary.subscribe(this.synchronize);
+    });
+    this.disposers.push(() => libraryScope.dispose());
     const watch = this.services.on('internal/service', (name) => {
       if (name === 'personalRadio' || name === 'playbackStatistics') this.forceUpdate();
     });
@@ -120,9 +109,13 @@ export default class PlayerController extends React.PureComponent<PlayerProps, P
       watch();
     });
     this.subscriptions = [
+      emitter.addListener(names.LyricFontSizeChanged, (lyricFontSize) =>
+        this.setState({lyricFontSize}),
+      ),
       AppState.addEventListener('change', this.handleAppStateChange),
       subscribePlaybackEvent('HidePlayer', (event) => this.setState({hidePlayer: !!event?.hide})),
       subscribePlaybackEvent('PlayerClose', () => {
+        this.props.setDisplayNowPlaying(false);
         if (this.state.expanded) this.presentation.close();
       }),
       subscribePlaybackEvent('Player', (command) => {
@@ -131,7 +124,6 @@ export default class PlayerController extends React.PureComponent<PlayerProps, P
       subscribePlaybackEvent('CloseTimerEvent', this.setCloseTimer),
       subscribePlaybackEvent('QueueInserted', this.showQueueFeedback),
     ];
-    this.presentation.initialize();
     this.synchronize();
     AudioControls.setHandleAudioFocus(!this.props.settings.playWithOthers);
     storage
@@ -173,7 +165,8 @@ export default class PlayerController extends React.PureComponent<PlayerProps, P
     if (!this.mounted) return;
     const queue = this.services.queue.snapshot();
     const playback = this.services.playback.snapshot();
-    const entry = queue.entries.find(({entryId}) => entryId === queue.currentId);
+    const currentIndex = getPlayerQueue(this.services).playingIndex;
+    const entry = currentIndex == null ? undefined : queue.entries[currentIndex];
     const changed = this.selectedId !== queue.currentId;
     if (changed) {
       this.selectedId = queue.currentId;
@@ -184,10 +177,7 @@ export default class PlayerController extends React.PureComponent<PlayerProps, P
       else {
         const song = fromTrack(entry.track);
         const info = extractFullInfo(song);
-        if (song.api === 'netEase' || song.api === 'qqMusic' || song.api === 'local') {
-          void this.resources.loadLikes(song, song.api, this.playbackRequest);
-          void this.resources.loadLyrics(song.api, info, song);
-        }
+        void this.resources.loadLyrics(info.api, info, song);
       }
     }
     const position = playback.positionMs / 1000;
@@ -198,7 +188,12 @@ export default class PlayerController extends React.PureComponent<PlayerProps, P
         : playback.error?.replace(/Network Error|Network request failed/g, '网络连接失败') ||
           '播放失败'
       : undefined;
-    const indices = new Map(queue.entries.map(({entryId}, index) => [entryId, index]));
+    let randomArray: number[] | undefined;
+    if (this.orderedQueue !== queue) {
+      this.orderedQueue = queue;
+      const indices = new Map(queue.entries.map(({entryId}, index) => [entryId, index]));
+      randomArray = queue.order.map((id) => indices.get(id)!);
+    }
     this.setState((state) => ({
       ...state,
       playState: playback.status === 'playing' ? 'playing' : 'paused',
@@ -207,22 +202,16 @@ export default class PlayerController extends React.PureComponent<PlayerProps, P
       currentTime: this.presentation.sliding ? this.state.currentTime : position,
       duration: (playback.durationMs ?? entry?.track.durationMs ?? 0) / 1000,
       playMode: queue.mode,
-      randomArray: queue.order.map((id) => indices.get(id)!),
+      randomArray: randomArray ?? state.randomArray,
       isFM: !!entry?.track.catalogTrack?.isFM,
+      isLike: !!(entry && this.services.get('musicLibrary')?.entry(entry.track.ref)?.liked),
       ...(changed
         ? {
-            url: entry ? extractFullInfo(fromTrack(entry.track)).img : '',
-            currentMiniLyric: '',
+            url: entry
+              ? extractFullInfo(fromTrack(entry.track), state.expanded ? 'big' : 'small').img
+              : '',
             likePending: false,
-            isLike: false,
-            ...(entry ? {} : {expanded: false, showLyric: false, showSlider: false}),
-          }
-        : {}),
-      ...(!this.props.settings.hideMiniLyric
-        ? {
-            currentMiniLyric:
-              getMiniLyric(this.props.lyric, position, !this.props.settings.hideMiniLyricTrans) ??
-              '',
+            ...(entry ? {} : {expanded: false, showLyric: false}),
           }
         : {}),
     }));

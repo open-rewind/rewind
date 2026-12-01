@@ -28,7 +28,6 @@ test('歌词说明行不发送无效跳转，带时间行定位到当前行起�
     seekTo,
     onTap() {},
     playState: 'paused',
-    showTool: false,
   });
   const credit = view._renderItem({item: {txt: '翻译贡献者'}, index: 0});
   expect(credit.props.onPress).toBeUndefined();
@@ -54,7 +53,6 @@ test('暂停时首次打开歌词，以播放位置高亮并定位当前行', ()
     seekTo() {},
     onTap() {},
     playState: 'paused',
-    showTool: true,
   });
   const list = new VirtualLyricList({
     dataSource: new LyricDataSource(lyric),

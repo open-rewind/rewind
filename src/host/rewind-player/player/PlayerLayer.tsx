@@ -1,4 +1,4 @@
-import {useCallback, useEffect, useState, useSyncExternalStore} from 'react';
+import {useCallback, useEffect, useRef, useState, useSyncExternalStore} from 'react';
 import type {Context} from '@openrewind/core';
 import {z} from 'zod';
 import Player from './index';
@@ -12,13 +12,21 @@ import {errorMessage} from '../../shared/rewind-ui/utils/types';
 
 const parameters = z.object({
   settings: z.custom<Settings>((value) => !!value && typeof value === 'object'),
-  bottomPaddingValue: z.number(),
+  bottomInset: z.number().default(0),
+  onMiniHeightChange: z
+    .custom<(height: number) => void>((value) => typeof value === 'function')
+    .optional(),
+  onExpandedChange: z
+    .custom<(expanded: boolean) => void>((value) => typeof value === 'function')
+    .optional(),
   showMiniPlayer: z.boolean().default(true),
   light: z.boolean().default(false),
 });
 
 export default function PlayerLayer({ctx, params}: {ctx: Context; params?: unknown}) {
-  const {settings, bottomPaddingValue, showMiniPlayer, light} = parameters.parse(params);
+  const layout = parameters.parse(params);
+  const {settings} = layout;
+  const queueView = useRef<NowPlayingModal>(null);
   const queue = useSyncExternalStore(
     useCallback(
       (listener) => {
@@ -65,26 +73,37 @@ export default function PlayerLayer({ctx, params}: {ctx: Context; params?: unkno
         ctx={ctx}
         {...projection}
         {...lyrics}
-        settings={settings}
-        bottomPaddingValue={bottomPaddingValue}
-        showMiniPlayer={showMiniPlayer}
-        light={light}
+        {...layout}
+        displayNowPlaying={displayNowPlaying}
+        onQueueBack={() => queueView.current?.onClose()}
+        queueView={
+          displayNowPlaying &&
+          projection.api !== null &&
+          projection.playingIndex !== null && (
+            <NowPlayingModal
+              ref={queueView}
+              api={projection.api}
+              data={projection.tracks}
+              songItem={projection.songItem}
+              index={projection.playingIndex}
+              setDisplayNowPlaying={setDisplayNowPlaying}
+              show={displayNowPlaying}
+              order={queue.order}
+              playMode={queue.mode}
+              onSetMode={(mode) => ctx.queue.setMode(mode)}
+              history={ctx.get('history')}
+              playHistory={(track) => {
+                ctx.queue.insertNext([track]);
+                void ctx.playback
+                  .next()
+                  .catch((error) => toast('播放失败：' + errorMessage(error)));
+              }}
+            />
+          )
+        }
         setLyric={(lyric, hasTrans) => setLyrics({lyric, hasTrans})}
         setDisplayNowPlaying={setDisplayNowPlaying}
       />
-      {projection.api !== null && projection.playingIndex !== null && (
-        <NowPlayingModal
-          key={String(light)}
-          api={projection.api}
-          data={projection.tracks}
-          songItem={projection.songItem}
-          index={projection.playingIndex}
-          setDisplayNowPlaying={setDisplayNowPlaying}
-          show={displayNowPlaying}
-          order={queue.order}
-          playMode={queue.mode}
-        />
-      )}
       <ChangePlaylistModal songItem={projection.songItem} />
     </>
   );

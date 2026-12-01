@@ -10,14 +10,3 @@ export function getLyricIndex(lines: readonly LyricRow[] | null, seconds: number
   }
   return selected;
 }
-
-export function getMiniLyric(
-  lines: readonly LyricRow[] | null,
-  seconds: number,
-  showTranslation: boolean,
-) {
-  const index = getLyricIndex(lines, seconds + 0.2);
-  const line = index == null ? undefined : lines?.[index];
-  if (!line || /词|曲|音|：|:/.test(line.txt)) return;
-  return showTranslation && line.trans ? line.trans.txt + ' / ' + line.txt : line.txt;
-}

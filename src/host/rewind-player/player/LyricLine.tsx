@@ -18,8 +18,8 @@ export interface LyricLineProps {
   onTap(): void;
   viewStyle?: ReactNative.StyleProp<ReactNative.ViewStyle>;
   playState: PlayState;
-  showTool: boolean;
-  lrcText?: string | null;
+  highContrast?: boolean;
+  reducedMotion?: boolean;
 }
 class LyricLine extends React.PureComponent<LyricLineProps, {index: number | null}> {
   _list: VirtualLyricList<LyricRow> | null = null;
@@ -35,7 +35,10 @@ class LyricLine extends React.PureComponent<LyricLineProps, {index: number | nul
     const changed = index !== this.state.index;
     if (changed) this.setState({index});
     if ((force || changed) && index !== null && !this.dragged)
-      this._list?.scrollToIndex({index, animated: !force && playState === 'playing'});
+      this._list?.scrollToIndex({
+        index,
+        animated: !force && !this.props.reducedMotion && playState === 'playing',
+      });
   };
   getTrans = (e: LyricRow) => {
     if (this.props.showTrans === false) {
@@ -52,6 +55,7 @@ class LyricLine extends React.PureComponent<LyricLineProps, {index: number | nul
   scrollEndDrag = () => {
     this.timer = setTimeout(() => {
       this.dragged = false;
+      this.locate(true);
     }, 2000);
   };
   emptyComp = function () {
@@ -63,6 +67,7 @@ class LyricLine extends React.PureComponent<LyricLineProps, {index: number | nul
     const seconds = item.total;
     return React.createElement(LyricLineScreen, {
       highlight: this.state.index === index,
+      highContrast: this.props.highContrast,
       lyric: !a && this.renderTxt(item.txt),
       trans: l && this.renderTxt(l.txt),
       onPress: seconds == null ? undefined : () => this.seekTo(seconds),
@@ -140,6 +145,7 @@ interface LineProps {
   lyric?: string | false;
   trans?: string | null;
   highlight: boolean;
+  highContrast?: boolean;
   onPress?: () => void;
   style?: ReactNative.StyleProp<ReactNative.ViewStyle>;
   fontSize: number;
@@ -154,13 +160,14 @@ class LyricLineScreen extends React.PureComponent<LineProps> {
         activeOpacity={0.6}
         accessibilityState={{selected: highlight}}
       >
-        <ReactNative.View style={[h.textCon, highlight && h.active, style]}>
+        <ReactNative.View style={[h.textCon, style]}>
           <Text
             style={[
               h.text,
               {
-                opacity: highlight ? 1 : 0.65,
-                fontWeight: highlight ? '700' : '500',
+                color: highlight || this.props.highContrast ? '#fff' : '#d7d3d8',
+                fontWeight: highlight ? '800' : '600',
+                textDecorationLine: highlight && this.props.highContrast ? 'underline' : 'none',
                 fontSize,
               },
             ]}
@@ -191,9 +198,8 @@ const h = ReactNative.StyleSheet.create({
     paddingVertical: 12,
     borderRadius: 8,
   },
-  active: {backgroundColor: 'rgba(255,255,255,0.07)'},
-  text: {textAlign: 'left'},
-  translation: {opacity: 0.65},
+  text: {textAlign: 'left', color: '#fff'},
+  translation: {color: '#e8e5e9'},
   empty: {
     flex: 1,
     justifyContent: 'center',

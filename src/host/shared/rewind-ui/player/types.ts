@@ -28,13 +28,18 @@ export function isActiveQueue<
 export interface PlayerProps extends QueueSnapshot {
   ctx: Context;
   settings: Settings;
-  bottomPaddingValue?: number;
+  bottomInset?: number;
+  onMiniHeightChange?(height: number): void;
+  onExpandedChange?(expanded: boolean): void;
   showMiniPlayer?: boolean;
   light?: boolean;
   lyric: LyricRow[] | null;
   hasTrans: boolean;
   setLyric(lyric: LyricRow[] | null, hasTrans: boolean): void;
   setDisplayNowPlaying(show: boolean): void;
+  displayNowPlaying: boolean;
+  queueView: React.ReactNode;
+  onQueueBack(): void;
 }
 export interface PlayerState {
   url: string;
@@ -48,24 +53,14 @@ export interface PlayerState {
   showLyric: boolean;
   loadState: 'loading' | 'ready' | 'failed';
   playbackError?: string;
-  showTool: boolean;
   isLike: boolean;
   likePending?: boolean;
-  volume: number;
-  color: string;
-  showSlider: boolean;
   showTrans: boolean;
-  showCoverElevation: boolean;
   randomArray: number[];
   isFM: boolean;
   lyricFontSize: number;
-  retriedTimes: number;
-  currentMiniLyric: string;
-  playingSongUID?: TrackId;
-  lastPlayedTracksLoaded: boolean;
   isBackground: boolean;
   hidePlayer?: boolean;
-  lrcText?: string;
 }
 
 export type PlayMode = 'list' | 'random' | 'circulate';

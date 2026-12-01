@@ -67,15 +67,11 @@ function createPresentation(reducedMotion = false) {
     expanded: false,
     url: '',
     showLyric: false,
-    showSlider: false,
-    showCoverElevation: true,
-    showTool: true,
     currentTime: 10,
     duration: 100,
     lyricFontSize: 15,
     showTrans: true,
   };
-  const togglePlay = jest.fn();
   const seek = jest.fn();
   const presentation = new Presentation({
     reduceMotion: () => reducedMotion,
@@ -85,11 +81,9 @@ function createPresentation(reducedMotion = false) {
       state = {...state, ...(typeof update === 'function' ? update(state) : update)};
       onCommitted?.();
     },
-    togglePlay,
     seek,
-    refreshTime() {},
   });
-  return {presentation, togglePlay, seek, getState: () => state};
+  return {presentation, seek, getState: () => state};
 }
 beforeEach(() => {
   tasks.clear();
@@ -102,13 +96,12 @@ beforeEach(() => {
 
 test('展开即显示进度条，收起后释放亮屏锁，无延迟显示任务', () => {
   const {presentation, getState} = createPresentation();
-  presentation.initialize();
   presentation.open();
-  expect(getState()).toMatchObject({expanded: true, showSlider: true});
+  expect(getState().expanded).toBe(true);
   expect(activate).toHaveBeenCalledTimes(1);
   expect(tasks.size).toBe(0);
   expect(presentation.onBackPress()).toBe(true);
-  expect(getState()).toMatchObject({expanded: false, showSlider: false});
+  expect(getState().expanded).toBe(false);
   expect(tasks.size).toBe(0);
   expect(deactivate).toHaveBeenCalledTimes(1);
   expect(presentation.onBackPress()).toBe(false);
@@ -121,10 +114,10 @@ test('收起取消歌词过渡，再次展开显示封面和进度条', () => {
   presentation.toggleLyric();
   presentation.close();
   presentation.open();
-  expect(getState()).toMatchObject({expanded: true, showLyric: false, showSlider: true});
+  expect(getState()).toMatchObject({expanded: true, showLyric: false});
   presentation.toggleLyric();
   presentation.toggleLyric();
-  expect(getState()).toMatchObject({showLyric: false, showSlider: true});
+  expect(getState().showLyric).toBe(false);
   presentation.dispose();
   expect(tasks.size).toBe(0);
 });
@@ -134,9 +127,9 @@ test('减少动态效果时展开、歌词和收起立即完成', () => {
   const {presentation, getState} = createPresentation(true);
   presentation.open();
   presentation.toggleLyric();
-  expect(getState()).toMatchObject({expanded: true, showLyric: true, showSlider: true});
+  expect(getState()).toMatchObject({expanded: true, showLyric: true});
   presentation.close();
-  expect(getState()).toMatchObject({expanded: false, showLyric: false, showSlider: false});
+  expect(getState()).toMatchObject({expanded: false, showLyric: false});
   expect(pending).toHaveLength(0);
 });
 
@@ -155,13 +148,11 @@ test('返回优先关闭歌词，显示偏好在状态提交后保存', () => {
   expect(tasks.size).toBe(0);
 });
 
-test('精简模式短距离拖动进度条保持播放状态，新一轮拖动取消旧计时', () => {
-  const {presentation, togglePlay, seek} = createPresentation();
-  presentation.toggleTools();
+test('短距离拖动进度条发送定位，新一轮拖动取消旧计时', () => {
+  const {presentation, seek} = createPresentation();
   presentation.slidingStart();
   presentation.slide(32);
   presentation.slidingEnd(32);
-  expect(togglePlay).not.toHaveBeenCalled();
   expect(seek).toHaveBeenCalledWith(32);
   expect(tasks.size).toBe(1);
   presentation.slidingStart();

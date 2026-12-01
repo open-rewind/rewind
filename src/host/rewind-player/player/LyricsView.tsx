@@ -14,14 +14,13 @@ class LyricsView extends React.PureComponent<Props> {
   render() {
     const props = this.props;
     const {
-      showTool,
+      highContrast,
       animatedOpacity,
       lyric,
       hasTrans,
       currentTime,
       onTap,
       seekTo,
-      lrcText,
       showTrans,
       changeShowTrans,
       changeFontSize,
@@ -38,7 +37,7 @@ class LyricsView extends React.PureComponent<Props> {
               accessibilityRole="button"
               customStyles={{triggerWrapper: {minHeight: 48, justifyContent: 'center'}}}
             >
-              <Text style={{fontSize: 13}}>歌词设置</Text>
+              <Text style={{fontSize: 13, color: '#fff'}}>歌词设置</Text>
             </MenuTrigger>
             <MenuOptions
               customStyles={{
@@ -48,20 +47,20 @@ class LyricsView extends React.PureComponent<Props> {
             >
               {hasTrans && (
                 <MenuOption onSelect={changeShowTrans}>
-                  <Text>{showTrans ? '隐藏翻译' : '显示翻译'}</Text>
+                  <Text style={{color: '#fff'}}>{showTrans ? '隐藏翻译' : '显示翻译'}</Text>
                 </MenuOption>
               )}
               <MenuOption
                 disabled={lyricFontSize <= 1}
                 onSelect={() => changeFontSize(lyricFontSize - 1)}
               >
-                <Text>缩小字号</Text>
+                <Text style={{color: '#fff'}}>缩小字号</Text>
               </MenuOption>
               <MenuOption
-                disabled={lyricFontSize >= 25}
+                disabled={lyricFontSize >= 36}
                 onSelect={() => changeFontSize(lyricFontSize + 1)}
               >
-                <Text>放大字号</Text>
+                <Text style={{color: '#fff'}}>放大字号</Text>
               </MenuOption>
             </MenuOptions>
           </Menu>
@@ -74,8 +73,8 @@ class LyricsView extends React.PureComponent<Props> {
             currentTime={currentTime}
             onTap={onTap}
             seekTo={seekTo}
-            lrcText={lrcText}
-            showTool={showTool}
+            highContrast={highContrast}
+            reducedMotion={props.reducedMotion}
             showTrans={showTrans}
             changeShowTrans={changeShowTrans}
             changeFontSize={function (e) {

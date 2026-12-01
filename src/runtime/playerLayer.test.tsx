@@ -26,7 +26,7 @@ jest.unstable_mockModule('../host/rewind-player/player/index', () => ({
         events.push('player unmounted');
       };
     }, []);
-    return createElement('Player');
+    return createElement('Player', {}, props.queueView);
   },
 }));
 jest.unstable_mockModule('../host/rewind-player/modals/NowPlayingModal', () => ({

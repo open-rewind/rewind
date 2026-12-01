@@ -1,21 +1,14 @@
 import {jest} from '@jest/globals';
 import type {LyricRow} from '../../shared/rewind-ui/utils/parseLyric';
-import type {TrackId} from '../../shared/catalog-ui/services/track';
 import {extractFullInfo} from '../../shared/catalog-ui/services/trackInfo';
-import {getLyricIndex, getMiniLyric} from './lyricPosition';
+import {getLyricIndex} from './lyricPosition';
 
 type Lyrics = {lyric: LyricRow[]; hasTrans: boolean};
 const getLyric = jest.fn<() => Promise<Lyrics>>();
-const load = jest.fn<() => Promise<TrackId[]>>();
 const getArtWork = jest.fn<() => Promise<string>>();
-const like = jest.fn<() => Promise<void>>();
 const updatePlayback = jest.fn();
 const toast = jest.fn();
 jest.unstable_mockModule('./lyrics', () => ({default: {getLyric}}));
-jest.unstable_mockModule('./playMode', () => ({default: {onLike: like}}));
-jest.unstable_mockModule('../../shared/catalog-ui/storage/users', () => ({
-  default: {getUserLikes: load},
-}));
 jest.unstable_mockModule('../../shared/rewind-ui/native/mediaStore', () => ({
   default: {getArtWork},
 }));
@@ -29,18 +22,15 @@ const song = {id: 1, name: '歌曲'};
 function createResources() {
   let current = 1;
   const setLyric = jest.fn();
-  const setLiked = jest.fn();
   const setArtwork = jest.fn();
   const resources = new Resources({
     isCurrent: (request) => request === current,
     setLyric,
-    setLiked,
     setArtwork,
   });
   return {
     resources,
     setLyric,
-    setLiked,
     setArtwork,
     switchSong: () => {
       current++;
@@ -51,9 +41,7 @@ function createResources() {
 beforeEach(() => {
   jest.clearAllMocks();
   getLyric.mockReset();
-  load.mockReset();
   getArtWork.mockReset();
-  like.mockReset();
 });
 
 test('切歌和取消后，旧歌词成功与失败均不能覆盖新歌词或显示旧错误', async () => {
@@ -84,60 +72,28 @@ test('切歌和取消后，旧歌词成功与失败均不能覆盖新歌词或�
   expect(toast).not.toHaveBeenCalled();
 });
 
-test('旧收藏和封面响应不能更新新歌曲，也不能改写系统媒体信息', async () => {
-  let completeLikes!: (likes: TrackId[]) => void;
+test('封面响应不能更新新歌曲或改写系统媒体信息', async () => {
   let completeArtwork!: (image: string) => void;
-  load.mockImplementationOnce(
-    () =>
-      new Promise((resolve) => {
-        completeLikes = resolve;
-      }),
-  );
   getArtWork.mockImplementationOnce(
     () =>
       new Promise((resolve) => {
         completeArtwork = resolve;
       }),
   );
-  const {resources, setLiked, setArtwork, switchSong} = createResources();
-  const likes = resources.loadLikes(song, 'netEase', 1);
+  const {resources, setArtwork, switchSong} = createResources();
   const artwork = resources.loadArtwork(1, song, 1);
   switchSong();
-  completeLikes([1]);
   completeArtwork('file:///old.jpg');
-  await Promise.all([likes, artwork]);
-  expect(setLiked).not.toHaveBeenCalled();
+  await artwork;
   expect(setArtwork).not.toHaveBeenCalled();
   expect(updatePlayback).not.toHaveBeenCalled();
 });
 
-test('收藏写入期间切歌，写入完成后不把旧歌曲收藏状态应用到新歌曲', async () => {
-  let finish!: () => void;
-  like.mockImplementationOnce(
-    () =>
-      new Promise((resolve) => {
-        finish = resolve;
-      }),
-  );
-  load.mockResolvedValue([1]);
-  const {resources, setLiked, switchSong} = createResources();
-  const pending = resources.toggleLike(song, 'netEase', false, 1);
-  switchSong();
-  finish();
-  await pending;
-  expect(setLiked).not.toHaveBeenCalled();
-  await resources.loadLikes(song, 'netEase', 2);
-  expect(setLiked).toHaveBeenCalledWith(true);
-});
-
-test('歌词定位保留时间容差，迷你歌词按设置组合翻译并跳过署名', () => {
+test('歌词定位保留时间容差，支持空歌词', () => {
   const lines = [
     {txt: '词：署名', total: 0},
     {txt: '原文', total: 5, trans: {txt: '翻译', total: 5}},
   ];
   expect(getLyricIndex(lines, 4.7)).toBe(1);
-  expect(getMiniLyric(lines, 0, true)).toBeUndefined();
-  expect(getMiniLyric(lines, 5, true)).toBe('翻译 / 原文');
-  expect(getMiniLyric(lines, 5, false)).toBe('原文');
   expect(getLyricIndex([], 0)).toBeNull();
 });
