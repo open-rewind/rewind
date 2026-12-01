@@ -2,7 +2,8 @@ import React from 'react';
 import {View, TouchableOpacity} from 'react-native';
 import createIconSet from 'react-native-vector-icons/lib/create-icon-set';
 import glyphs from '../theme/iconGlyphs';
-import {palette} from '../theme/constants';
+import {palette, resolvePaletteColor} from '../theme/constants';
+import {useDisplayColors} from '../theme/useDisplayColors';
 import type {
   ColorValue,
   StyleProp,
@@ -44,6 +45,8 @@ export default function Icon({
   ...props
 }: IconProps) {
   const Container = component || (onPress ? TouchableOpacity : View);
+  const colors = useDisplayColors();
+  const foreground = resolvePaletteColor(color, colors);
   return (
     <Container
       {...props}
@@ -52,7 +55,7 @@ export default function Icon({
         (reverse || raised) && {borderRadius: size + 4, height: size * 2 + 4, width: size * 2 + 4},
         raised && {elevation: 2},
         {
-          backgroundColor: reverse ? color : raised ? '#fff' : 'transparent',
+          backgroundColor: reverse ? foreground : raised ? colors.elevated : 'transparent',
           alignItems: 'center',
           justifyContent: 'center',
         },
@@ -63,7 +66,7 @@ export default function Icon({
       <Glyph
         name={name}
         size={size}
-        color={reverse ? reverseColor : color}
+        color={reverse ? resolvePaletteColor(reverseColor, colors) : foreground}
         style={[{backgroundColor: 'transparent'}, iconStyle]}
       />
     </Container>

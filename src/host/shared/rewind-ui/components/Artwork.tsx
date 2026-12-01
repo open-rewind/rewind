@@ -3,7 +3,7 @@
 import React, {useState} from 'react';
 import {Image, StyleSheet, View, type StyleProp, type ViewStyle} from 'react-native';
 import Icon from './Icon';
-import {palette} from '../theme/constants';
+import {useDisplayColors} from '../theme/useDisplayColors';
 
 export default function Artwork({
   uri,
@@ -17,8 +17,12 @@ export default function Artwork({
   onLoad?(uri: string): void;
 }) {
   const [failedUri, setFailedUri] = useState<string>();
+  const colors = useDisplayColors();
   return (
-    <View style={[styles.surface, style]} importantForAccessibility="no-hide-descendants">
+    <View
+      style={[styles.surface, {backgroundColor: colors.elevated}, style]}
+      importantForAccessibility="no-hide-descendants"
+    >
       {uri && uri !== failedUri ? (
         <Image
           source={{uri}}
@@ -27,7 +31,7 @@ export default function Artwork({
           onLoad={onLoad ? () => onLoad(uri) : undefined}
         />
       ) : (
-        <Icon name="music-note" size={iconSize} color={palette.secondaryText} />
+        <Icon name="music-note" size={iconSize} color={colors.secondaryText} />
       )}
     </View>
   );
@@ -38,6 +42,5 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     overflow: 'hidden',
-    backgroundColor: palette.elevated,
   },
 });

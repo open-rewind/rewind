@@ -4,15 +4,23 @@ const backgrounds = {
   dark: {
     page: '#101012',
     bar: '#1c1c1f',
+    elevated: '#2c2c30',
+    text: '#f5f5f7',
     secondaryText: '#bcbcc4',
     accent: '#78b4ff',
+    onAccent: '#06182f',
+    danger: '#ffb5a9',
     border: '#39393e',
   },
   light: {
     page: '#fcfcfd',
     bar: '#f3f3f6',
+    elevated: '#e9e9ee',
+    text: '#17171b',
     secondaryText: '#52525a',
     accent: '#005dc7',
+    onAccent: '#ffffff',
+    danger: '#a63329',
     border: '#d4d4da',
   },
 };

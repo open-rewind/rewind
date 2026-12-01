@@ -2,6 +2,7 @@ import * as appStorage from '../storage/index';
 import * as React from 'react';
 import * as ReactNative from 'react-native';
 import * as constants from '../theme/constants';
+import {useDisplayColors} from '../theme/useDisplayColors';
 import names from '../events/names';
 import keys from '../storage/keys';
 import * as events from '../events/index';
@@ -21,7 +22,7 @@ interface State {
   error: boolean;
   blur: boolean;
 }
-class Background extends React.PureComponent<Props, State> {
+class Background extends React.PureComponent<Props & {backgroundColor: string}, State> {
   sub!: Subscription;
   state: State = {
     url: null,
@@ -64,7 +65,7 @@ class Background extends React.PureComponent<Props, State> {
     const uri = coverUrl || url;
     const h = this.props.blur ?? blur;
     return (
-      <ReactNative.View style={[p.background, bgStyle]}>
+      <ReactNative.View style={[p.background, {backgroundColor: props.backgroundColor}, bgStyle]}>
         {uri && (!error || coverUrl) && (
           <ReactNative.Image
             style={[
@@ -104,7 +105,6 @@ const p = ReactNative.StyleSheet.create({
     right: 0,
     width: '100%',
     height: constants.DEVICE_HEIGHT,
-    backgroundColor: constants.palette.background,
   },
   msk: {
     position: 'absolute',
@@ -113,4 +113,7 @@ const p = ReactNative.StyleSheet.create({
     backgroundColor: 'rgba(0,0,0,1)',
   },
 });
-export default Background;
+export default function ThemedBackground(props: Props) {
+  const colors = useDisplayColors();
+  return <Background {...props} backgroundColor={colors.page} />;
+}
