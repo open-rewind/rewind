@@ -26,6 +26,7 @@
   },
   "dependencies": {
     "@babel/runtime": "7.28.4",
+    "@nodable/entities": "3.1.0",
     "@openrewind/core": "workspace:*",
     "@openrewind/music": "workspace:*",
     "@react-native-async-storage/async-storage": "3.1.1",
