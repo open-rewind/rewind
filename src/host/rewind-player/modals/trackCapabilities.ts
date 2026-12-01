@@ -45,5 +45,11 @@ export function trackActions(
 ): readonly TrackAction[] {
   const api = getApi(track, fallback);
   const id = track.sourceRef?.sourceId ?? sourceIds[api as keyof typeof sourceIds] ?? api;
-  return ['queue', 'collect', ...(sources?.get(id)?.trackActions ?? [])];
+  const source = sources?.get(id);
+  const supportsExport = onlineProvider(track, fallback) !== undefined && !!officialCatalog(source);
+  return [
+    'queue',
+    'collect',
+    ...(source?.trackActions?.filter((action) => action !== 'download' || supportsExport) ?? []),
+  ];
 }

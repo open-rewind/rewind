@@ -97,7 +97,7 @@ test('平台操作在执行时读取当前注册表，停用后的旧菜单得�
         id: 'org.openrewind.netease',
         name: '网易云音乐',
         catalog: {kind: 'netease', api: {} as NeteaseCatalog},
-        trackActions: ['comment'],
+        trackActions: ['comment', 'download'],
         async search() {
           return {tracks: []};
         },
@@ -105,12 +105,25 @@ test('平台操作在执行时读取当前注册表，停用后的旧菜单得�
           throw new Error('此回归不播放');
         },
       });
+      pluginContext.sources.register({
+        id: 'test.apple',
+        name: '第三方音源',
+        trackActions: ['download'],
+        search: async () => ({tracks: []}),
+        resolve: async () => ({kind: 'test', payload: null}),
+      });
     },
   });
   await fiber.await();
   const song = {sourceRef: {sourceId: 'org.openrewind.netease', trackId: '42'}, id: 42};
   expect(requireOnlineTrack(song)).toBe('netEase');
-  expect(trackActions(song, undefined, ctx.sources)).toEqual(['queue', 'collect', 'comment']);
+  expect(trackActions(song, undefined, ctx.sources)).toEqual([
+    'queue',
+    'collect',
+    'comment',
+    'download',
+  ]);
+  expect(trackActions(thirdParty, undefined, ctx.sources)).toEqual(['queue', 'collect']);
   await fiber.dispose();
   expect(() => requireOnlineTrack(song)).toThrow('网易云音源未启用');
   expect(trackActions(song, undefined, ctx.sources)).toEqual(['queue', 'collect']);
