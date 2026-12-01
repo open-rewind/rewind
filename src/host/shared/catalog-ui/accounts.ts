@@ -63,6 +63,7 @@ export function preservePlaylistOrder(
 
 export interface CatalogAccount extends CatalogAccountOptions {
   readonly id: string;
+  subscribe(listener: () => void): () => void;
   snapshot(): Readonly<CatalogAccountState>;
   update(change: (current: Readonly<CatalogAccountState>) => CatalogAccountState): Promise<void>;
 }
@@ -98,10 +99,17 @@ export async function openCatalogAccount(ctx: Context, options: CatalogAccountOp
     if (!active) throw new Error('音源账号存储已停止');
   };
   let state = await storage.get<CatalogAccountState>(accountKey, {});
+  const listeners = new Set<() => void>();
   check();
   return {
     ...options,
     id: ctx.pluginId,
+    subscribe(listener) {
+      listeners.add(listener);
+      return () => {
+        listeners.delete(listener);
+      };
+    },
     snapshot: () => state,
     update(change) {
       const result = pending.then(async () => {
@@ -110,6 +118,7 @@ export async function openCatalogAccount(ctx: Context, options: CatalogAccountOp
         if (next === state) return;
         await storage.set(accountKey, next);
         state = next;
+        for (const listener of listeners) listener();
       });
       pending = result.catch(() => {});
       return result;
