@@ -8,7 +8,7 @@ import {createRequestScope} from '../../src/host/shared/requests';
 export const manifest = {
   id: 'org.openrewind.local',
   name: '本地音乐',
-  version: '1.0.2',
+  version: '1.0.0',
   apiVersion: 1,
 } as const;
 export const name = manifest.id;

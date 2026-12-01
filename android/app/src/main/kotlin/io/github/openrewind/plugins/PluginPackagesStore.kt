@@ -131,6 +131,28 @@ internal class PluginPackagesStore(
         }
     }
 
+    fun refreshBundled(revisions: JSONObject, load: (String) -> PluginPackage) {
+        initialize()
+        val marker = AtomicFile(File(directory, "bundled-revisions"))
+        val previous = try {
+            marker.openRead().bufferedReader().use { JSONObject(it.readText()) }
+        } catch (_: java.io.FileNotFoundException) {
+            JSONObject()
+        }
+        if (revisions.toString() == previous.toString()) return
+        for (id in revisions.keys()) {
+            if (revisions.getString(id) == previous.optString(id) || !exists(id)) continue
+            val candidate = load(id)
+            val installed = read(id)
+            if (candidate.signer == installed.getString("signer") &&
+                (candidate.code != installed.getString("code") ||
+                    candidate.manifest.toString() != installed.getJSONObject("manifest").toString())) {
+                install(candidate)
+            }
+        }
+        write(marker, revisions.toString())
+    }
+
     fun install(candidate: PluginPackage): JSONObject {
         val previous = if (exists(candidate.id)) read(candidate.id) else null
         require(previous == null || previous.getString("signer") == candidate.signer) { "更新包签名与已安装插件不一致" }

@@ -9,7 +9,7 @@ import {createNeteaseCatalog} from './catalog';
 export const manifest = {
   id: 'org.openrewind.netease',
   name: '网易云音乐',
-  version: '1.0.2',
+  version: '1.0.0',
   apiVersion: 1,
 } as const;
 export const name = manifest.id;

@@ -11,6 +11,7 @@ import com.facebook.react.bridge.ReactApplicationContext
 import com.facebook.react.bridge.ReactContextBaseJavaModule
 import com.facebook.react.bridge.ReactMethod
 import com.facebook.react.bridge.UiThreadUtil
+import io.github.openrewind.BuildConfig
 import org.json.JSONArray
 import java.io.File
 import java.util.concurrent.ArrayBlockingQueue
@@ -22,6 +23,7 @@ internal class PluginPackagesModule(private val context: ReactApplicationContext
     override fun getName() = "RewindPluginPackages"
     private val worker = ThreadPoolExecutor(1, 1, 0, TimeUnit.SECONDS, ArrayBlockingQueue<Runnable>(16))
     private val store = PluginPackagesStore(File(context.filesDir, "plugins-v1"), ::bundled)
+    private var checkedBundled = false
     private var picker: Promise? = null
     private val listener = object : BaseActivityEventListener() {
         override fun onActivityResult(activity: Activity, requestCode: Int, resultCode: Int, data: Intent?) {
@@ -60,24 +62,32 @@ internal class PluginPackagesModule(private val context: ReactApplicationContext
         val defaults = context.assets.open("plugins-v1/defaults.json").bufferedReader().use { JSONArray(it.readText()) }
         val ids = (0 until defaults.length()).map(defaults::getString)
         require(ids.distinct().size == ids.size) { "默认插件标识重复" }
-        return ids.map { id ->
-            val manifest = requireNotNull(manifests[id]) { "默认插件不在目录中：$id" }
-            val candidate = context.assets.open("plugins-v1/$id.orp").bufferedReader().use { PluginPackage.signed(it.readText()) }
-            require(manifest.keys().asSequence().all { candidate.manifest.get(it) == manifest.get(it) }) {
-                "默认插件包与目录不一致：$id"
-            }
-            candidate
-        }
+        return ids.map { id -> loadBundled(requireNotNull(manifests[id]) { "默认插件不在目录中：$id" }) }
     }
 
-    @ReactMethod fun list(promise: Promise) = run(promise) { store.list().toString() }
+    private fun loadBundled(manifest: org.json.JSONObject): PluginPackage {
+        val id = manifest.getString("id")
+        val candidate = context.assets.open("plugins-v1/$id.orp").bufferedReader().use { PluginPackage.signed(it.readText()) }
+        require(manifest.keys().asSequence().all { candidate.manifest.get(it) == manifest.get(it) }) { "随附插件包与目录不一致：$id" }
+        return candidate
+    }
+
+    @ReactMethod fun list(promise: Promise) = run(promise) {
+        if (!checkedBundled && BuildConfig.BUILD_TYPE in setOf("debug", "standalone")) {
+            val revisions = context.assets.open("plugins-v1/revisions.json").bufferedReader().use { org.json.JSONObject(it.readText()) }
+            val entries by lazy { catalogEntries() }
+            store.refreshBundled(revisions) { id ->
+                loadBundled((0 until entries.length()).map(entries::getJSONObject).single { it.getString("id") == id })
+            }
+            checkedBundled = true
+        }
+        store.list().toString()
+    }
     @ReactMethod fun catalog(promise: Promise) = run(promise) { catalogEntries().toString() }
     @ReactMethod fun installBundled(id: String, promise: Promise) = run(promise) {
         val catalog = catalogEntries()
         val manifest = (0 until catalog.length()).map(catalog::getJSONObject).single { it.getString("id") == id }
-        val candidate = context.assets.open("plugins-v1/$id.orp").bufferedReader().use { PluginPackage.signed(it.readText()) }
-        require(manifest.keys().asSequence().all { candidate.manifest.get(it) == manifest.get(it) }) { "随附插件包与目录不一致" }
-        store.install(candidate)
+        store.install(loadBundled(manifest))
         null
     }
     @ReactMethod fun restoreDefaults(promise: Promise) = run(promise) { store.restoreDefaults(); null }

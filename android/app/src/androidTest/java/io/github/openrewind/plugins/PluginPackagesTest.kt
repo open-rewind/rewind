@@ -82,4 +82,29 @@ class PluginPackagesTest {
         val record = PluginPackagesStore(directory) { emptyList() }.list().getJSONObject(0)
         assertEquals("1.0.0", record.getJSONObject("manifest").getString("version"))
     }
+
+    @Test fun developmentRefreshReplacesChangedBundledCodeOnceAndRespectsUninstall() = withStore { store, directory ->
+        val original = PluginPackage.signed(envelope())
+        val bundled = PluginPackage.signed(envelope(code = "exports.changed = true;"))
+        val id = original.id
+        store.install(original)
+        store.setConfig(id, """{"volume":0.3}""")
+        store.setEnabled(id, false)
+        val revisions = JSONObject().put(id, "build-a")
+        store.refreshBundled(revisions) { bundled }
+        val record = store.list().getJSONObject(0)
+        assertEquals(bundled.code, record.getString("code"))
+        assertEquals(false, record.getBoolean("enabled"))
+        assertEquals(0.3, record.getJSONObject("config").getDouble("volume"), 0.0)
+        store.install(original)
+        val reopened = PluginPackagesStore(directory) { emptyList() }
+        reopened.refreshBundled(revisions) { error("同一随附包不应重复读取") }
+        assertEquals(original.code, reopened.list().getJSONObject(0).getString("code"))
+        val other = KeyPairGenerator.getInstance("RSA").apply { initialize(2048) }.generateKeyPair()
+        reopened.refreshBundled(JSONObject().put(id, "build-b")) { PluginPackage.signed(envelope(key = other)) }
+        assertEquals(original.code, reopened.list().getJSONObject(0).getString("code"))
+        reopened.uninstall(id)
+        reopened.refreshBundled(JSONObject().put(id, "build-c")) { error("不应恢复已卸载的插件") }
+        assertEquals(0, reopened.list().length())
+    }
 }
