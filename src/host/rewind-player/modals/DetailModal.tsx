@@ -11,6 +11,8 @@ import * as ReactNative from 'react-native';
 import {SafeAreaView} from 'react-native-safe-area-context';
 import * as Index from '../../shared/rewind-ui/components/index';
 import Text from '../../shared/rewind-ui/components/Text';
+import LibraryTrackActions from '../../rewind-library/LibraryTrackActions';
+import {ReducedMotionContext} from '../../shared/rewind-ui/theme/motion';
 import providers from '../../shared/catalog-ui/services/providers';
 import * as constants from '../../shared/rewind-ui/theme/constants';
 import TrackActions from './trackActions';
@@ -62,10 +64,9 @@ const D = {
     color: constants.COLORS.secondary,
   },
 };
-class DetailModal extends React.PureComponent<
-  {isRound: boolean; cloneThroughLinking: boolean},
-  State
-> {
+class DetailModal extends React.PureComponent<Record<string, never>, State> {
+  static contextType = ReducedMotionContext;
+  context = false;
   private inserting = false;
   sub?: Subscription;
   state: State = {
@@ -364,23 +365,16 @@ class DetailModal extends React.PureComponent<
     const {songItem} = state;
     const api = this.onlineApi();
     if (!songItem || !api) return;
-    const cloneThroughLinking = this.props.cloneThroughLinking;
     const o = trackInfo.extractFullInfo(songItem);
     const i = this.songName(o.song, o.singer);
     const o_uid = o.uid;
     if (o_uid == null) return;
-    downloadModule.download(
-      i,
-      o_uid,
-      api,
-      {
-        song: o.song,
-        singer: o.singer,
-        album: o.album,
-        img: o.img,
-      },
-      cloneThroughLinking,
-    );
+    downloadModule.download(i, o_uid, api, {
+      song: o.song,
+      singer: o.singer,
+      album: o.album,
+      img: o.img,
+    });
   };
   saveCover = () => {
     const state = this.state;
@@ -410,7 +404,7 @@ class DetailModal extends React.PureComponent<
     const {song, playlistId, mvid, mainModalShow, sonModalShow, tools, artists} = state;
     return (
       <ReactNative.Modal
-        animationType={'slide'}
+        animationType={this.context ? 'none' : 'slide'}
         transparent
         onRequestClose={this.onClose}
         visible={mainModalShow}
@@ -482,6 +476,13 @@ class DetailModal extends React.PureComponent<
                 </ReactNative.View>
               ) : null}
               <ReactNative.View style={w.tool}>
+                {state.songItem && state.api && (
+                  <LibraryTrackActions
+                    song={state.songItem}
+                    api={state.api}
+                    onClose={this.onClose}
+                  />
+                )}
                 {this.renderTools(tools)}
                 {playlistId && (
                   <ReactNative.View
@@ -489,7 +490,7 @@ class DetailModal extends React.PureComponent<
                       width: '100%',
                       marginTop: 8,
                       borderTopWidth: ReactNative.StyleSheet.hairlineWidth,
-                      borderTopColor: '#444',
+                      borderTopColor: constants.palette.border,
                     }}
                   >
                     <ActionRow destructive title={D.title} onPress={this.alertDeleteFromPlaylist} />
@@ -506,7 +507,7 @@ class DetailModal extends React.PureComponent<
             </ReactNative.TouchableOpacity>
           </SafeAreaView>
           <ReactNative.Modal
-            animationType={'fade'}
+            animationType={this.context ? 'none' : 'fade'}
             transparent={true}
             onRequestClose={() => {
               return this.setState({
@@ -515,35 +516,29 @@ class DetailModal extends React.PureComponent<
             }}
             visible={sonModalShow}
           >
-            <ReactNative.View
-              style={[
-                w.container,
-                {
-                  paddingTop: '80%',
-                },
-              ]}
-            >
-              <ReactNative.TouchableWithoutFeedback
-                onPress={() => {
-                  return this.setState({
-                    sonModalShow: false,
-                  });
-                }}
-              >
-                <ReactNative.View style={[ReactNative.StyleSheet.absoluteFill]} />
-              </ReactNative.TouchableWithoutFeedback>
-              {artists?.map((t, a) => {
-                return (
-                  <ActionRow
-                    key={a}
-                    value={t.name}
-                    title={String(a + 1)}
-                    onPress={() => {
-                      return this.onSingleArtist(t);
-                    }}
-                  />
-                );
-              })}
+            <ReactNative.View style={w.container}>
+              <ReactNative.Pressable
+                accessibilityRole="button"
+                accessibilityLabel="关闭艺人列表"
+                style={ReactNative.StyleSheet.absoluteFill}
+                onPress={() => this.setState({sonModalShow: false})}
+              />
+              <SafeAreaView edges={['bottom']} style={w.sheet}>
+                <ReactNative.ScrollView>
+                  {artists?.map((t, a) => {
+                    return (
+                      <ActionRow
+                        key={a}
+                        value={t.name}
+                        title={String(a + 1)}
+                        onPress={() => {
+                          return this.onSingleArtist(t);
+                        }}
+                      />
+                    );
+                  })}
+                </ReactNative.ScrollView>
+              </SafeAreaView>
             </ReactNative.View>
           </ReactNative.Modal>
         </ReactNative.View>
@@ -561,7 +556,7 @@ const w = ReactNative.StyleSheet.create({
   sheet: {
     maxHeight: '85%',
     paddingTop: 16,
-    backgroundColor: '#161616',
+    backgroundColor: constants.palette.surface,
     borderTopLeftRadius: 20,
     borderTopRightRadius: 20,
   },
