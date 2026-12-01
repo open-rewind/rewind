@@ -77,9 +77,7 @@ class LyricsView extends React.PureComponent<Props> {
             reducedMotion={props.reducedMotion}
             showTrans={showTrans}
             changeShowTrans={changeShowTrans}
-            changeFontSize={function (e) {
-              return changeFontSize(e);
-            }}
+            changeFontSize={changeFontSize}
             fontSize={lyricFontSize}
             getIndex={getLyricIndex}
           />

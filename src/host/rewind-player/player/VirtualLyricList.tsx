@@ -11,7 +11,7 @@ interface Props<T> extends Omit<FlatListProps<T>, 'data' | 'renderItem' | 'keyEx
   onVisibleItemsChange?: (indices: {firstIndex: number; lastIndex: number}) => void;
 }
 
-export default class LyricList<T> extends React.Component<Props<T>, {revision: number}> {
+export default class LyricList<T> extends React.PureComponent<Props<T>, {revision: number}> {
   list: FlatList<T> | null = null;
   private target?: {index: number; animated: boolean};
   private estimatedThrough = -1;
@@ -84,15 +84,14 @@ export default class LyricList<T> extends React.Component<Props<T>, {revision: n
       onVisibleItemsChange,
       ...props
     } = this.props;
-    const data = Array.from({length: dataSource.size()}, (_, index) => dataSource.get(index));
     return (
       <FlatList<T>
         {...props}
         ref={(list) => {
           this.list = list;
         }}
-        data={data}
-        extraData={this.state.revision}
+        data={dataSource.data}
+        extraData={[props.extraData, this.state.revision]}
         renderItem={({item, index}) => renderItem({item, index})}
         keyExtractor={(item, index) => dataSource.getKey(item, index)}
         showsVerticalScrollIndicator={showVerticalScrollBar}

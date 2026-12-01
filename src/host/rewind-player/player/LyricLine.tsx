@@ -23,6 +23,9 @@ export interface LyricLineProps {
 }
 class LyricLine extends React.PureComponent<LyricLineProps, {index: number | null}> {
   _list: VirtualLyricList<LyricRow> | null = null;
+  private setList = (list: VirtualLyricList<LyricRow> | null) => {
+    this._list = list;
+  };
   private dataSource?: LyricDataSource<LyricRow>;
   timer?: ReturnType<typeof setTimeout>;
   dragged = false;
@@ -109,16 +112,11 @@ class LyricLine extends React.PureComponent<LyricLineProps, {index: number | nul
         />
         {lyric?.length && this.dataSource ? (
           <VirtualLyricList
-            style={{
-              flex: 1,
-              width: '100%',
-              height: '100%',
-            }}
+            style={h.list}
             dataSource={this.dataSource}
             renderItem={this._renderItem}
-            ref={(t) => {
-              this._list = t;
-            }}
+            extraData={`${this.state.index}/${this.props.fontSize}/${this.props.showTrans}/${this.props.highContrast}`}
+            ref={this.setList}
             showVerticalScrollBar={false}
             fadingEdgeLength={128}
             isScrollOverMode={false}
@@ -183,6 +181,7 @@ class LyricLineScreen extends React.PureComponent<LineProps> {
   }
 }
 const h = ReactNative.StyleSheet.create({
+  list: {flex: 1, width: '100%', height: '100%'},
   container: {
     height: '100%',
     width: '100%',

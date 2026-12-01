@@ -1,10 +1,13 @@
 import {jest} from '@jest/globals';
+import React from 'react';
+import renderer, {act} from 'react-test-renderer';
 import LyricDataSource from './LyricDataSource';
 import {getLyricIndex} from './lyricPosition';
 import type {LyricRow} from '../../shared/rewind-ui/utils/parseLyric';
 jest.unstable_mockModule('react-native', () => ({
   StyleSheet: {create: <T>(value: T) => value},
   FlatList: () => null,
+  View: 'View',
 }));
 jest.unstable_mockModule('../../shared/rewind-ui/components/Text', () => ({default: () => null}));
 jest.unstable_mockModule('../../shared/rewind-ui/theme/constants', () => ({
@@ -14,6 +17,46 @@ jest.unstable_mockModule('../../shared/rewind-ui/theme/constants', () => ({
 jest.unstable_mockModule('../../shared/rewind-ui/locales/index', () => ({default: {}}));
 const {default: LyricLine} = await import('./LyricLine');
 const {default: VirtualLyricList} = await import('./VirtualLyricList');
+Object.assign(globalThis, {IS_REACT_ACT_ENVIRONMENT: true});
+
+test('播放时钟在同一行内推进时不刷新列表，切换高亮行时刷新', async () => {
+  const renders = jest.spyOn(VirtualLyricList.prototype, 'render');
+  const props: React.ComponentProps<typeof LyricLine> = {
+    lyric: [
+      {txt: '第一行', total: 0},
+      {txt: '第二行', total: 5},
+    ],
+    currentTime: 0,
+    getIndex: getLyricIndex,
+    showTrans: false,
+    hasTrans: false,
+    changeShowTrans() {},
+    changeFontSize() {},
+    fontSize: 26,
+    seekTo() {},
+    onTap() {},
+    playState: 'playing',
+  };
+  let tree!: renderer.ReactTestRenderer;
+  try {
+    await act(async () => {
+      tree = renderer.create(React.createElement(LyricLine, props));
+    });
+    const initial = renders.mock.calls.length;
+    await act(async () => {
+      tree.update(React.createElement(LyricLine, {...props, currentTime: 1}));
+    });
+    expect(renders).toHaveBeenCalledTimes(initial);
+    await act(async () => {
+      tree.update(React.createElement(LyricLine, {...props, currentTime: 5}));
+    });
+    expect(renders).toHaveBeenCalledTimes(initial + 1);
+  } finally {
+    await act(async () => tree?.unmount());
+    renders.mockRestore();
+  }
+});
+
 test('歌词说明行不发送无效跳转，带时间行定位到当前行起点', () => {
   const seekTo = jest.fn();
   const view = new LyricLine({
