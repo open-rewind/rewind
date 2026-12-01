@@ -245,7 +245,10 @@ test('网易播放解析携带会话和配置音质，拒绝试听并每次重�
       data: [{id: 123, code: 200, url: 'https://audio.example/first', freeTrialInfo: {start: 0}}],
     },
   });
-  await expect(source.resolve('123', {signal: signal()})).rejects.toThrow('仅提供试听');
+  await expect(source.resolve('123', {signal: signal(), quality: 'standard'})).rejects.toThrow(
+    '仅提供试听',
+  );
+  expect(JSON.parse(eapi.mock.calls[0][1])).toMatchObject({level: 'standard'});
   httpPost.mockResolvedValueOnce({
     data: {
       code: 200,
@@ -436,7 +439,7 @@ test('停用网易插件后晚到的原生加密结果不能继续发出网络�
 test('QQ 播放在插件账号作用域内携带音乐授权，退出清除平台会话', async () => {
   const fetch = jest.spyOn(globalThis, 'fetch');
   const ctx = await runtime();
-  await ctx.use(qqmusic, {highQuality: true}).await();
+  await ctx.use(qqmusic, {highQuality: false}).await();
   const source = ctx.sources.get(qqmusic.manifest.id)!;
   const catalog = officialCatalog(source);
   if (catalog?.kind !== 'qqmusic') throw new Error('QQ 目录未注册');
@@ -454,7 +457,7 @@ test('QQ 播放在插件账号作用域内携带音乐授权，退出清除平�
       midurlinfo: [{result: 0, purl: 'authorized.mp3'}],
     }),
   );
-  expect(await source.resolve('track-mid', {signal: signal()})).toEqual({
+  expect(await source.resolve('track-mid', {signal: signal(), quality: 'high'})).toEqual({
     kind: 'media.uri',
     payload: {uri: 'https://audio.example/authorized.mp3'},
   });

@@ -6,10 +6,8 @@ import Text from '../../shared/rewind-ui/components/Text';
 import FadingEdge from '../../shared/rewind-ui/components/FadingEdge';
 import {LargeList} from '../../shared/rewind-ui/components/Scrolling';
 import {Background, HeaderBar, Icon, Title} from '../../shared/rewind-ui/components';
-import {storage} from '../../shared/rewind-ui/storage';
-import keys from '../../shared/rewind-ui/storage/keys';
+import {SafeAreaView} from 'react-native-safe-area-context';
 import {ITEM_HEIGHT, STATUS_BAR_HEIGHT} from '../../shared/rewind-ui/theme/constants';
-import dimensions from '../../shared/rewind-ui/native/dimensions';
 import icons from '../../shared/rewind-ui/theme/icons';
 import locales from '../../shared/rewind-ui/locales';
 import {insertTracks} from '../../shared/rewind-ui/player/commands';
@@ -31,18 +29,13 @@ type Props = {
 interface State {
   checkedList: ReadonlySet<string>;
   selectedAll: boolean;
-  needBottomPadding: boolean;
 }
 const empty = (): ReadonlySet<string> => new Set();
 export default class HistorySelection extends React.Component<Props, State> {
-  state: State = {checkedList: empty(), selectedAll: false, needBottomPadding: false};
+  state: State = {checkedList: empty(), selectedAll: false};
   list: LargeList<TrackFields> | null = null;
   get sections() {
     return Object.keys(this.props.tracks);
-  }
-  async componentDidMount() {
-    const settings = await storage.load<{navbarPadding: {on: boolean}}>({key: keys.settings});
-    this.setState({needBottomPadding: settings.navbarPadding.on});
   }
   clean = () => this.setState({checkedList: empty(), selectedAll: false});
   onChecked = (index: number, api: Provider) =>
@@ -98,7 +91,7 @@ export default class HistorySelection extends React.Component<Props, State> {
     );
   };
   render() {
-    const {selectedAll, needBottomPadding} = this.state;
+    const {selectedAll} = this.state;
     const sections = this.sections;
     const count = this.selectedTracks().length;
     return (
@@ -110,12 +103,7 @@ export default class HistorySelection extends React.Component<Props, State> {
           this.props.onClosed();
         }}
       >
-        <View
-          style={[
-            styles.container,
-            {paddingBottom: needBottomPadding ? 5 + dimensions.get('SOFT_MENU_BAR_HEIGHT') : 5},
-          ]}
-        >
+        <SafeAreaView edges={['bottom', 'left', 'right']} style={styles.container}>
           <Background />
           <HeaderBar
             headerStyle={styles.header}
@@ -154,7 +142,7 @@ export default class HistorySelection extends React.Component<Props, State> {
             />
             <Action text={locales.DELETE} name={icons.DELETE} onPress={this.onDelete} />
           </View>
-        </View>
+        </SafeAreaView>
       </Modal>
     );
   }

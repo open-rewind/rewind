@@ -1,79 +1,66 @@
-import * as React from 'react';
-import * as reactNativeSpringScrollview from '../../../shared/rewind-ui/components/Scrolling';
-import * as components from '../../../shared/rewind-ui/components/index';
-import locales from '../../../shared/rewind-ui/locales/index';
-import audioPlayer from '../../../shared/rewind-ui/native/audioPlayer';
-import languageModule, {languageNames} from '../../../shared/rewind-ui/native/language';
-import type {ScreenProps} from '../../../shared/rewind-ui/navigation/types';
-import {toast} from '../../../shared/rewind-ui/native/toast';
-import {errorMessage} from '../../../shared/rewind-ui/utils/types';
+import {useSyncExternalStore} from 'react';
+import type {PageEntry} from '@openrewind/core';
+import {Group, Row, SettingsList} from '../features/settings/SettingsList';
 import {getContext} from '../../../shared/rewind-ui/runtime';
-class FeaturePage extends React.PureComponent<ScreenProps<'FeaturePage'>> {
-  openEqualizer = async () => {
-    try {
-      await audioPlayer.openEqualizer();
-    } catch (error) {
-      toast(errorMessage(error));
-    }
-  };
-  render() {
-    const t = [
-      {
-        title: locales.LANGUAGE,
-        subtitle: languageNames[languageModule.language],
-        onPress: () => this.props.navigation.navigate('LanguagePage'),
-      },
-      {
-        title: locales.BACKGROUND,
-        subtitle: locales.BACKGROUND_SUB,
-        onPress: () => this.props.navigation.navigate('Skin'),
-      },
-      {
-        title: '歌单来源顺序',
-        visible: getContext()
-          .ui.pages()
-          .some(({id}) => id === 'OrderPage'),
-        onPress: () => getContext().rewindUi.navigate('OrderPage'),
-      },
-      {
-        title: locales.CACHE,
-        onPress: () => this.props.navigation.navigate('CachePage'),
-      },
-      {
-        title: locales.MUSIC_NOTIFICATION,
-        subtitle: locales.MUSIC_NOTIFICATION_SUB,
-        onPress: () => this.props.navigation.navigate('MusicNotificationPage'),
-      },
-      {
-        title: locales.EQUALIZER,
-        subtitle: locales.EQUALIZER_SUB,
-        onPress: this.openEqualizer,
-      },
-    ].filter((item) => item.visible !== false);
-    return (
-      <components.PageContainer
-        title={locales.FEATURE}
-        goBack={() => {
-          return this.props.navigation.goBack();
-        }}
-      >
-        <reactNativeSpringScrollview.SpringScrollView
-          style={{
-            padding: 10,
-            paddingHorizontal: 15,
-          }}
-        >
-          {t.map((t, key) => (
-            <components.SettingItem
-              key={key}
-              title={t.title}
-              subtitle={t.subtitle}
-              onPress={t.onPress}
+import locales from '../../../shared/rewind-ui/locales';
+import type {Navigation} from '../../../shared/rewind-ui/navigation/types';
+
+export default function FeaturePage({navigation}: {navigation: Pick<Navigation, 'goBack'>}) {
+  const ctx = getContext();
+  useSyncExternalStore(
+    (listener) => ctx.ui.subscribe(listener),
+    () => ctx.ui.getRevision(),
+  );
+  const sources = useSyncExternalStore(
+    (listener) => {
+      const stop = ctx.sources.subscribe(listener);
+      return () => {
+        void stop();
+      };
+    },
+    () => ctx.sources.list(),
+  );
+  const accounts = useSyncExternalStore(
+    (listener) => {
+      const stop = ctx.catalogAccounts.subscribe(listener);
+      return () => {
+        void stop();
+      };
+    },
+    () => ctx.catalogAccounts.list(),
+  );
+  const pages = ctx.ui.pages('source');
+  const extensions = ctx.ui.pages('extension');
+  const settings = ctx.ui.pages('settings');
+  const pageRow = (page: PageEntry) => (
+    <Row key={page.id} title={page.title} onPress={() => ctx.ui.navigate(page.id)} />
+  );
+  return (
+    <SettingsList title={locales.SOURCES_AND_PLUGINS} goBack={navigation.goBack}>
+      {accounts.length > 0 && (
+        <Group title={locales.MANAGE_ACCOUNTS}>
+          {accounts.map((account) => (
+            <Row
+              key={account.id}
+              title={sources.find(({id}) => id === account.id)?.name ?? account.id}
+              onPress={() => ctx.ui.navigate(account.page)}
             />
           ))}
-        </reactNativeSpringScrollview.SpringScrollView>
-      </components.PageContainer>
-    );
-  }
+        </Group>
+      )}
+      <Group title={locales.SOURCES}>
+        {pages.map(pageRow)}
+        {sources
+          .filter(({id}) => !pages.some(({ctx: owner}) => owner.pluginId === id))
+          .map(({id, name}) => (
+            <Row key={id} title={name} />
+          ))}
+        {sources.length === 0 && pages.length === 0 && <Row title={locales.NO_SOURCES} />}
+      </Group>
+      {extensions.length > 0 && (
+        <Group title={locales.COMMUNITY_EXTENSIONS}>{extensions.map(pageRow)}</Group>
+      )}
+      {settings.length > 0 && <Group>{settings.map(pageRow)}</Group>}
+    </SettingsList>
+  );
 }
-export default FeaturePage;

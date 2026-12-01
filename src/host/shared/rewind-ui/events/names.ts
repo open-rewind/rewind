@@ -5,7 +5,7 @@ const names = {
   AlbumCollectionChanged: 'AlbumCollectionChanged',
   PlaylistUserChanged: 'PlaylistUserChanged',
   SettingsChanged: 'SettingsChanged',
-  BottomPaddingChange: 'BottomPaddingChange',
+  LyricFontSizeChanged: 'LyricFontSizeChanged',
   ChangeBackground: 'ChangeBackground',
   PlaylistSetOrder: 'PlaylistSetOrder',
   SelectedUser: 'SelectedUser',

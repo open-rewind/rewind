@@ -23,6 +23,7 @@ export function apply(ctx: Context, config: Config) {
   ctx.sources.register({
     id: manifest.id,
     name: manifest.name,
+    supportsQuality: true,
     catalog: {kind: 'netease', api: catalog},
     trackActions: ['artist', 'album', 'comment', 'share', 'lyric', 'download'],
     async search(query, {signal, cursor}) {
@@ -62,11 +63,12 @@ export function apply(ctx: Context, config: Config) {
         cursor: tracks.length && next < (data.result.songCount ?? next) ? String(next) : undefined,
       };
     },
-    async resolve(trackId, {signal}) {
+    async resolve(trackId, {signal, quality}) {
       if (!/^\d+$/.test(trackId)) throw new Error('网易云曲目标识无效');
+      const highQuality = quality ? quality === 'high' : config.highQuality;
       const result = await createNeteaseCatalog(scope, signal).musicUrl({
         id: trackId,
-        br: config.highQuality ? 320000 : 128000,
+        br: highQuality ? 320000 : 128000,
       });
       const item = result.data?.[0];
       if (item?.freeTrialInfo) throw new Error('网易云歌曲仅提供试听');

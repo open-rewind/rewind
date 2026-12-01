@@ -3,7 +3,6 @@
 import type {Context, PluginViewProps} from '@openrewind/core';
 import {registerRewindViews} from '../shared/rewind-ui/navigation/contributions';
 import {MotionProvider} from '../shared/rewind-ui/theme/motion';
-import type {Settings} from '../shared/rewind-ui/settings/defaults';
 import {initializeTimers} from './player/timer';
 import PlayerLayer from './player/PlayerLayer';
 import LongPressModal from './modals/LongPressModal';
@@ -22,12 +21,11 @@ function PlaybackView(props: PluginViewProps) {
   );
 }
 
-function TrackMenus({params}: PluginViewProps) {
-  const {settings} = params as {settings: Settings};
+function TrackMenus() {
   return (
     <MotionProvider>
       <LongPressModal />
-      <DetailModal cloneThroughLinking={settings.cloneThroughLinking} isRound={settings.isRound} />
+      <DetailModal />
       <CollectModal />
       <SavePicModal />
     </MotionProvider>

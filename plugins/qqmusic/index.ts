@@ -29,6 +29,7 @@ export function apply(ctx: Context, config: Config) {
   ctx.sources.register({
     id: manifest.id,
     name: manifest.name,
+    supportsQuality: true,
     catalog: {kind: 'qqmusic', api: catalog},
     trackActions: ['artist', 'album', 'comment', 'share', 'lyric', 'download'],
     async search(query, {signal, cursor}) {
@@ -55,11 +56,11 @@ export function apply(ctx: Context, config: Config) {
         cursor: result.cursor ? JSON.stringify(result.cursor) : undefined,
       };
     },
-    async resolve(trackId, {signal}) {
+    async resolve(trackId, {signal, quality}) {
       if (!trackId) throw new Error('QQ 音乐曲目标识无效');
       const uri = await createQQCatalog(scope, sessions, signal).getMusicUrl(
         trackId,
-        config.highQuality,
+        quality ? quality === 'high' : config.highQuality,
       );
       return {kind: 'media.uri', payload: {uri}};
     },

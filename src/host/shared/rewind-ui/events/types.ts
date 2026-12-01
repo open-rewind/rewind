@@ -7,7 +7,7 @@ export interface AppEvents {
   AlbumCollectionChanged: OnlineProvider;
   PlaylistUserChanged: OnlineProvider;
   SettingsChanged: undefined;
-  BottomPaddingChange: number;
+  LyricFontSizeChanged: number;
   ChangeBackground: {path: string; opacity: number; blur: boolean};
   PlaylistSetOrder: {api: Provider; index: number};
   SelectedUser: {userId: TrackId; nickname?: string; avatarUrl?: string};

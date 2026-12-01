@@ -7,21 +7,33 @@ const Host = ({children}: {children?: React.ReactNode}) =>
   React.createElement('View', {}, children);
 const load = jest.fn<() => Promise<unknown>>();
 const save = jest.fn<(value: {key: string; data: unknown}) => Promise<void>>();
+const network = jest.fn<() => Promise<{type: string}>>();
+jest.unstable_mockModule('@react-native-community/netinfo', () => ({default: {fetch: network}}));
 jest.unstable_mockModule('../../../shared/rewind-ui/storage/index', () => ({
   storage: {load, save},
 }));
 jest.unstable_mockModule('../../../shared/rewind-ui/native/toast', () => ({toast() {}}));
+jest.unstable_mockModule('../../../shared/rewind-ui/native/language', () => ({
+  default: {language: 'zh_CN'},
+  languageNames: {zh_CN: '简体中文'},
+}));
 jest.unstable_mockModule('../../../shared/rewind-ui/native/restart', () => ({
   default: {restart() {}},
 }));
 jest.unstable_mockModule('../../../shared/rewind-ui/locales/index', () => ({default: zhCN}));
 jest.unstable_mockModule('../../../shared/rewind-ui/events/index', () => ({emitter: {emit() {}}}));
+const sources: never[] = [];
 jest.unstable_mockModule('../../../shared/rewind-ui/runtime', () => ({
-  getContext: () => ({ui: {pages: () => []}}),
+  getContext: () => ({
+    rewindUi: {navigate() {}},
+    sources: {subscribe: () => () => {}, list: () => sources},
+    ui: {pages: () => [], subscribe: () => () => {}, getRevision: () => 0},
+  }),
 }));
 jest.unstable_mockModule('../../../shared/rewind-ui/components/Text', () => ({default: Host}));
 jest.unstable_mockModule('../../../shared/rewind-ui/theme/constants', () => ({
   DEVICE_HEIGHT: 800,
+  palette: {},
   COLORS: {primary: '#fff', primaryAlpha70: '#aaa', primaryAlpha10: '#333'},
 }));
 jest.unstable_mockModule('../../../shared/rewind-ui/components/Slider', () => ({default: Host}));
@@ -39,6 +51,12 @@ jest.unstable_mockModule('../features/settings/NotificationOption', () => ({defa
 jest.unstable_mockModule('react-native', () => ({
   StyleSheet: {create: <T,>(value: T) => value},
   View: Host,
+  ActivityIndicator: Host,
+  ScrollView: Host,
+  Text: Host,
+  Switch: Host,
+  Pressable: Host,
+  NativeModules: {},
   Modal: Host,
   TouchableOpacity: Host,
   TouchableNativeFeedback: Host,
@@ -48,20 +66,50 @@ const {default: Settings} = await import('./Settings');
 const {default: NotificationSettings} = await import('./MusicNotificationPage');
 const {defaultSettings} = await import('../../../shared/rewind-ui/settings/defaults');
 const {default: notification} = await import('../../../shared/rewind-ui/settings/notification');
+const {audioQuality} = await import('../../../shared/rewind-ui/settings/audioQuality');
 
-test('设置滑块创建新配置，保存前不会修改原配置对象', async () => {
+test('选择音质时区分下载、无线和移动数据，默认沿用音源配置', async () => {
+  load.mockResolvedValue({wifi: 'high', cellular: 'standard', download: 'source'});
+  network.mockResolvedValueOnce({type: 'wifi'}).mockResolvedValueOnce({type: 'cellular'});
+  expect(await audioQuality('stream')).toBe('high');
+  expect(await audioQuality('stream')).toBe('standard');
+  expect(await audioQuality('download')).toBeUndefined();
+  load.mockResolvedValue({wifi: 'source', cellular: 'source', download: 'high'});
+  expect(await audioQuality('download')).toBe('high');
+  expect(await audioQuality('stream')).toBeUndefined();
+  expect(network).toHaveBeenCalledTimes(2);
+});
+
+test('资料库偏好落盘后更新，停用在线音源后隐藏音质入口', async () => {
   load.mockResolvedValue(defaultSettings);
   let tree!: renderer.ReactTestRenderer;
   await act(async () => {
     tree = renderer.create(<Settings navigation={{goBack() {}}} />);
   });
-  const page = tree.root.findByType(Settings).instance as InstanceType<typeof Settings>;
-  const original = page.state.settings;
-  const bottomPadding = Object.freeze(original.bottomPadding);
-  await act(async () => page.onValueChange(24));
-  expect(page.state.settings.bottomPadding.subtitle).toBe(24);
-  expect(bottomPadding.subtitle).toBe(0);
-  expect(page.state.settings).not.toBe(original);
+  expect(tree.root.findAllByProps({title: zhCN.AUDIO_QUALITY})).toHaveLength(0);
+  const row = () => tree.root.findByProps({title: zhCN.ADD_FAVORITES_TO_LIBRARY});
+  expect(row().props.checked).toBe(false);
+  await act(async () => row().props.onPress());
+  expect(save).toHaveBeenLastCalledWith({
+    key: 'settings',
+    data: {
+      ...defaultSettings,
+      addFavoritesToLibrary: {...defaultSettings.addFavoritesToLibrary, on: true},
+    },
+  });
+  expect(row().props.checked).toBe(true);
+  await act(async () => tree.unmount());
+});
+
+test('设置页调整歌词字号后按播放器共用键保存', async () => {
+  load.mockResolvedValueOnce(defaultSettings).mockResolvedValueOnce(26);
+  let tree!: renderer.ReactTestRenderer;
+  await act(async () => {
+    tree = renderer.create(<Settings navigation={{goBack() {}}} />);
+  });
+  const slider = tree.root.findByProps({minimumValue: 1, maximumValue: 36});
+  await act(async () => slider.props.onSlidingComplete(31));
+  expect(save).toHaveBeenLastCalledWith({key: 'lyricFontSize', data: 31});
   await act(async () => tree.unmount());
 });
 

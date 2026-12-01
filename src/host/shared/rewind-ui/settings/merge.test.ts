@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import {mergeSettings} from './merge';
-test('新增设置时保留旧开关、零值和未知字段，不修改原配置', () => {
+test('保留当前开关与零值，丢弃已删除的设置', () => {
   const stored = {
     volume: {
       on: false,
@@ -29,9 +29,6 @@ test('新增设置时保留旧开关、零值和未知字段，不修改原配�
     },
     added: {
       on: true,
-    },
-    custom: {
-      value: '保留',
     },
   });
   merged.volume.on = true;
