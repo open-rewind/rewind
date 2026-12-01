@@ -21,7 +21,8 @@ class UiService extends Service {
     listeners: new Set<() => void>(),
     mounted: new Map<ViewEntry, number>(),
     released: new Map<ViewEntry, {promise: Promise<void>; resolve(): void}>(),
-    history: [] as readonly PageInstance[],
+    histories: new Map<string, readonly PageInstance[]>(),
+    selected: 'home',
     initial: [] as readonly PageInstance[],
     sequence: 0,
   };
@@ -53,7 +54,11 @@ class UiService extends Service {
       this.changed();
       return async () => {
         this.state.pages.delete(entry.id);
-        this.state.history = this.state.history.filter(({page}) => page !== entry);
+        for (const [name, stack] of this.state.histories)
+          this.state.histories.set(
+            name,
+            stack.filter(({page}) => page !== entry),
+          );
         this.state.initial = this.state.initial.filter(({page}) => page !== entry);
         await this.removed(entry);
       };
@@ -98,15 +103,21 @@ class UiService extends Service {
   private instance(page: PageEntry, params?: unknown): PageInstance {
     return {key: page.id + ':' + ++this.state.sequence, page, params};
   }
-  stack() {
-    if (this.state.history.length) return this.state.history;
+  selectStack(name: string) {
+    if (this.state.selected === name) return;
+    this.state.selected = name;
+    this.changed();
+  }
+  stack(name = this.state.selected) {
+    const history = this.state.histories.get(name);
+    if (history?.length) return history;
     const page = this.pages('menu')[0];
     if (this.state.initial[0]?.page !== page)
       this.state.initial = page ? [this.instance(page)] : [];
     return this.state.initial;
   }
-  syncStack(keys: readonly string[]) {
-    const stack = this.stack();
+  syncStack(keys: readonly string[], name = this.state.selected) {
+    const stack = this.stack(name);
     if (
       (!keys.length && stack.length > 0) ||
       keys.length > stack.length ||
@@ -114,7 +125,7 @@ class UiService extends Service {
     )
       return false;
     if (keys.length !== stack.length) {
-      this.state.history = stack.slice(0, keys.length);
+      this.state.histories.set(name, stack.slice(0, keys.length));
       this.changed();
     }
     return true;
@@ -139,13 +150,13 @@ class UiService extends Service {
     if (!page) throw new Error('页面不可用：' + id);
     const stack = this.stack();
     if (stack.at(-1)?.page === page && params === undefined) return;
-    this.state.history = [...stack, this.instance(page, params)];
+    this.state.histories.set(this.state.selected, [...stack, this.instance(page, params)]);
     this.changed();
   }
   back() {
     const stack = this.stack();
     if (stack.length < 2) return false;
-    this.state.history = stack.slice(0, -1);
+    this.state.histories.set(this.state.selected, stack.slice(0, -1));
     this.changed();
     return true;
   }

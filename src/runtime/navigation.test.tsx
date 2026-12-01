@@ -78,6 +78,34 @@ test('原生返回同步现有实例，过期导航事件不能恢复弹出的�
   }
 });
 
+test('标签分别保留详情参数，停用音源后撤回前后台全部实例', async () => {
+  const ctx = new Context();
+  await ctx.use(uiPlugin);
+  await ctx.inject(['ui'], (owner) => {
+    owner.ui.registerPage({id: 'home', title: '首页', component: () => null});
+  });
+  const source = ctx.inject(['ui'], (owner) => {
+    owner.ui.registerPage({id: 'detail', title: '专辑', location: 'hidden', component: () => null});
+  });
+  await source;
+  try {
+    ctx.ui.navigate('detail', {album: 1});
+    const home = ctx.ui.stack();
+    ctx.ui.selectStack('library');
+    expect(ctx.ui.currentPage).toBe('home');
+    ctx.ui.navigate('detail', {album: 2});
+    expect(ctx.ui.stack().at(-1)?.params).toEqual({album: 2});
+    expect(ctx.ui.syncStack(home.map(({key}) => key))).toBe(false);
+    ctx.ui.selectStack('home');
+    expect(ctx.ui.stack()).toBe(home);
+    await source.dispose();
+    expect(ctx.ui.stack('library').map(({page}) => page.id)).toEqual(['home']);
+    expect(ctx.ui.stack('home').map(({page}) => page.id)).toEqual(['home']);
+  } finally {
+    await ctx.fiber.dispose();
+  }
+});
+
 test('撤回路由会清空它的整个实例栈，并等待前后台组件全部卸载', async () => {
   const ctx = new Context();
   await ctx.use(uiPlugin);
