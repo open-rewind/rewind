@@ -29,15 +29,20 @@ export interface PlaylistParams {
   userId?: TrackId;
 }
 export type AppRoutes = {
-  PluginPage: {instance: string};
+  PluginPage: {instance: string; tab: string};
   Home: undefined;
   Skin: undefined;
   About: undefined;
   SearchPage: {text?: string} | undefined;
   Settings: undefined;
+  AudioQuality: undefined;
   MusicHistory: undefined;
   LibraryAlbums: {source?: OnlineProvider} | undefined;
   LibraryPlaylists: undefined;
+  LibrarySongs: {
+    category: import('../../../rewind-library/LibrarySongs').LibraryCategory;
+    group?: string;
+  };
   CustomPlaylist: {playlist: CustomPlaylist; index: number};
   NeteaseLogin: undefined;
   QQMusicLogin: undefined;
@@ -51,7 +56,7 @@ export type AppRoutes = {
   Radio: undefined;
   RadioDetail: {item: {id: TrackId; name?: string; picUrl?: string; category?: string}};
   Charts: undefined;
-  HotPlaylist: undefined;
+  HotPlaylist: {category?: string} | undefined;
   Favs: undefined;
   CachePage: undefined;
   WebViewPage: {url: string};

@@ -6,11 +6,12 @@ import {
   Keyboard,
   Pressable,
   StatusBar,
+  StyleSheet,
   Text,
   View,
   useColorScheme,
 } from 'react-native';
-import {SafeAreaProvider, SafeAreaView} from 'react-native-safe-area-context';
+import {SafeAreaProvider} from 'react-native-safe-area-context';
 import {MenuProvider} from 'react-native-popup-menu';
 import {PluginView, type Context} from '@openrewind/core';
 import {mergeSettings} from '../../shared/rewind-ui/settings/merge';
@@ -23,7 +24,6 @@ import {extractKeyValue} from '../../shared/rewind-ui/utils';
 import {errorMessage} from '../../shared/rewind-ui/utils/types';
 import Navigation from './navigation';
 import {MotionProvider} from '../../shared/rewind-ui/theme/motion';
-import {HomeTabBar, type HomeTab} from './screens/Home';
 import {palette} from '../../shared/rewind-ui/theme/constants';
 import {displayColors} from '../../shared/rewind-ui/theme/artworkColors';
 
@@ -31,12 +31,12 @@ export default function App({ctx}: {ctx: Context}) {
   const light = useColorScheme() === 'light';
   const backgroundColor = displayColors(light).page;
   const [settings, setSettings] = useState(defaultSettings);
-  const [bottomPadding, setBottomPadding] = useState(0);
+  const [bottomInset, setBottomInset] = useState(0);
+  const [miniHeight, setMiniHeight] = useState(0);
+  const [expanded, setExpanded] = useState(false);
   const [ready, setReady] = useState(false);
   const [failure, setFailure] = useState<string>();
   const [attempt, setAttempt] = useState(0);
-  const [tab, setTab] = useState<HomeTab>('library');
-  const [isHome, setIsHome] = useState(true);
   const [keyboardVisible, setKeyboardVisible] = useState(false);
   useEffect(() => {
     const show = Keyboard.addListener('keyboardDidShow', () => setKeyboardVisible(true));
@@ -66,7 +66,6 @@ export default function App({ctx}: {ctx: Context}) {
         const next = mergeSettings(saved, defaultSettings);
         if (!active) return;
         setSettings(next);
-        setBottomPadding(next.bottomPadding.subtitle);
         setReady(true);
         emitter.emit(names.SetHomeState, {autoSetPlaylistOrder: next.autoSetPlaylistOrder.on});
       } catch (error) {
@@ -75,15 +74,12 @@ export default function App({ctx}: {ctx: Context}) {
     };
     void load();
     const settingsSubscription = emitter.addListener(names.SettingsChanged, load);
-    const paddingSubscription = emitter.addListener(names.BottomPaddingChange, setBottomPadding);
     return () => {
       active = false;
       settingsSubscription.remove();
-      paddingSubscription.remove();
     };
   }, [attempt]);
   const values = extractKeyValue(settings, 'on');
-  const showTabs = isHome && !keyboardVisible;
   if (!ready || failure)
     return (
       <View
@@ -111,36 +107,35 @@ export default function App({ctx}: {ctx: Context}) {
     <MotionProvider>
       <MenuProvider backHandler>
         <SafeAreaProvider style={{flex: 1, backgroundColor}}>
-          <StatusBar
-            hidden={values.hideStatusBar}
-            barStyle={light ? 'dark-content' : 'light-content'}
-          />
-          <Navigation
-            ctx={ctx}
-            tab={tab}
-            onHomeChange={setIsHome}
-            animationEnabled={!values.disabledRouterTransition}
-            statusBarHidden={values.hideStatusBar}
-            light={light}
-          />
-          <SafeAreaView
-            edges={keyboardVisible ? [] : ['bottom', 'left', 'right']}
-            style={{backgroundColor}}
+          <StatusBar barStyle={light ? 'dark-content' : 'light-content'} />
+          <View
+            style={{flex: 1}}
+            importantForAccessibility={expanded ? 'no-hide-descendants' : 'auto'}
           >
+            <Navigation
+              ctx={ctx}
+              light={light}
+              miniHeight={miniHeight}
+              showBottomBar={!keyboardVisible}
+              onBottomInset={setBottomInset}
+            />
+          </View>
+          <View pointerEvents="box-none" style={StyleSheet.absoluteFill}>
             {ctx.ui.entries('rewind.player').map((entry) => (
               <PluginView
                 key={entry.id}
                 entry={entry}
                 params={{
                   settings: values,
-                  bottomPaddingValue: bottomPadding,
+                  bottomInset,
+                  onMiniHeightChange: setMiniHeight,
+                  onExpandedChange: setExpanded,
                   showMiniPlayer: !keyboardVisible,
                   light,
                 }}
               />
             ))}
-            {showTabs && <HomeTabBar key={String(light)} current={tab} onChange={setTab} />}
-          </SafeAreaView>
+          </View>
           {ctx.ui.entries('rewind.track-menus').map((entry) => (
             <PluginView key={`${entry.id}:${light}`} entry={entry} params={{settings: values}} />
           ))}

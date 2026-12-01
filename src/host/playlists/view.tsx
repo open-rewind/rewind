@@ -50,7 +50,7 @@ function useOperation() {
   return {run, pending, error};
 }
 
-export function PlaylistsPage({ctx}: {ctx: Context}) {
+export function PlaylistsPage({ctx, params}: {ctx: Context; params?: unknown}) {
   const playlists = usePlaylists(ctx);
   const canPlay = useSyncExternalStore(
     useCallback((listener) => ctx.playlists.subscribe(listener), [ctx]),
@@ -109,6 +109,7 @@ export function PlaylistsPage({ctx}: {ctx: Context}) {
         <View style={styles.create}>
           <TextInput
             style={styles.input}
+            autoFocus={params === 'create'}
             accessibilityLabel="歌单名称"
             placeholder="歌单名称"
             placeholderTextColor="#90909b"

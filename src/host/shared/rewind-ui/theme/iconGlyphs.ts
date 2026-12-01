@@ -1,4 +1,7 @@
 export default {
+  headphones: 983755,
+  'view-grid': 984432,
+  'music-box-multiple': 983859,
   account: 983044,
   'account-music': 985091,
   disc: 984558,

@@ -54,7 +54,7 @@ export interface ExtensionPage {
   id: string;
   title: string;
   component: PluginComponent;
-  /** 默认列在「音源 → 社区扩展」，详情页可关闭此入口。 */
+  /** 默认列在设置的「音源与插件」页面，详情页可关闭此入口。 */
   entry?: boolean;
 }
 export interface ExtensionPages {

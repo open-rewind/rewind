@@ -4,6 +4,7 @@ import {Component, useEffect, useSyncExternalStore, type ReactNode} from 'react'
 import {Text} from 'react-native';
 import {PluginView, type Context} from '@openrewind/core';
 import {navigationRef} from '../../../shared/rewind-ui/utils/universalNavigator';
+import type {NavigationState} from '@react-navigation/native';
 import Home from '../screens/Home';
 import {getContext} from '../../../shared/rewind-ui/runtime';
 import type {AppRoutes, ScreenProps} from '../../../shared/rewind-ui/navigation/types';
@@ -12,7 +13,7 @@ import PageContainer from '../../../shared/rewind-ui/components/PageContainer';
 export const homePageId = 'rewind.home';
 
 export function HomePage() {
-  return <Home tab="library" />;
+  return <Home tab="home" />;
 }
 
 class PageBoundary extends Component<
@@ -43,7 +44,7 @@ export function PluginPage({route, navigation}: ScreenProps<'PluginPage'>) {
     (listener) => ctx.ui.subscribe(listener),
     () => ctx.ui.getRevision(),
   );
-  const instance = ctx.ui.stack().find(({key}) => key === route.params.instance);
+  const instance = ctx.ui.stack(route.params.tab).find(({key}) => key === route.params.instance);
   if (!instance) return null;
   const page = <PluginView entry={instance.page} params={instance.params} />;
   const view = instance.page.fullScreen ? (
@@ -60,23 +61,31 @@ export function PluginPage({route, navigation}: ScreenProps<'PluginPage'>) {
   );
 }
 
-export function synchronizePluginStack(ctx: Context) {
-  if (!navigationRef.isReady()) return;
-  const stack = ctx.ui.stack();
-  const home = stack.find(({page}) => page.id === homePageId);
-  if (!home) return;
-  const state = navigationRef.getRootState();
-  if (!state) return;
-  const routes = state.routes;
-  const keys = [
-    home.key,
-    ...routes.flatMap((route) => {
-      if (route.name !== 'PluginPage') return [];
-      const params = route.params as AppRoutes['PluginPage'];
-      return [params.instance];
-    }),
-  ];
-  ctx.ui.syncStack(keys);
+function instances(routes: readonly {name: string; params?: object}[]) {
+  return routes.flatMap((route) =>
+    route.name === 'PluginPage' ? [(route.params as AppRoutes['PluginPage']).instance] : [],
+  );
+}
+
+export function synchronizePluginStack(
+  ctx: Context,
+  state: NavigationState,
+  previous?: NavigationState,
+) {
+  ctx.ui.selectStack(state.routes[state.index].name);
+  for (const tab of state.routes) {
+    const before = previous?.routes.find(({key}) => key === tab.key)?.state;
+    if (!before || !tab.state || before === tab.state) continue;
+    const old = instances(before.routes);
+    const next = instances(tab.state.routes);
+    const stack = ctx.ui.stack(tab.name);
+    if (
+      next.length < old.length &&
+      old.length === stack.length - 1 &&
+      old.every((key, index) => key === stack[index + 1].key)
+    )
+      ctx.ui.syncStack([stack[0].key, ...next], tab.name);
+  }
 }
 
 export function usePluginNavigation(ctx: Context, ready: boolean) {
@@ -86,31 +95,31 @@ export function usePluginNavigation(ctx: Context, ready: boolean) {
   );
   useEffect(() => {
     if (!ready || !navigationRef.isReady()) return;
-    const stack = ctx.ui.stack();
-    const keys = new Set(stack.map(({key}) => key));
     const state = navigationRef.getRootState();
     if (!state) return;
-    const routes = state.routes.filter(
-      (route) =>
-        route.name !== 'PluginPage' || keys.has((route.params as AppRoutes['PluginPage']).instance),
-    );
-    const desired = stack.at(-1);
-    if (
-      desired &&
-      desired.page.id !== homePageId &&
-      !routes.some(
+    const tabs = state.routes.map((tab) => {
+      const screen = tab.state;
+      if (!screen || screen.stale !== false) return tab;
+      const desired = ctx.ui.stack(tab.name).filter(({page}) => page.id !== homePageId);
+      const keys = new Set(desired.map(({key}) => key));
+      const routes = screen.routes.filter(
         (route) =>
-          route.name === 'PluginPage' &&
-          (route.params as AppRoutes['PluginPage']).instance === desired.key,
+          route.name !== 'PluginPage' ||
+          keys.has((route.params as AppRoutes['PluginPage']).instance),
+      );
+      const present = new Set(instances(routes));
+      for (const {key} of desired) {
+        if (!present.has(key))
+          routes.push({key, name: 'PluginPage', params: {instance: key, tab: tab.name}});
+      }
+      if (
+        routes.length === screen.routes.length &&
+        routes.every((route, i) => route === screen.routes[i])
       )
-    ) {
-      routes.push({key: desired.key, name: 'PluginPage', params: {instance: desired.key}});
-    }
-    if (
-      routes.length !== state.routes.length ||
-      routes.some((route, index) => route !== state.routes[index])
-    ) {
-      navigationRef.resetRoot({...state, routes, index: routes.length - 1});
-    }
+        return tab;
+      return {...tab, state: {...screen, index: routes.length - 1, routes}};
+    });
+    if (tabs.some((tab, i) => tab !== state.routes[i]))
+      navigationRef.resetRoot({...state, routes: tabs});
   }, [ctx, ready, revision]);
 }

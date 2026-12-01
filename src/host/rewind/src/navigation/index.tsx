@@ -1,12 +1,21 @@
 import React from 'react';
+import {View} from 'react-native';
+import {SafeAreaView} from 'react-native-safe-area-context';
 import type {Context} from '@openrewind/core';
-import {NavigationContainer, DarkTheme, DefaultTheme} from '@react-navigation/native';
+import {
+  NavigationContainer,
+  DarkTheme,
+  DefaultTheme,
+  type NavigationState,
+} from '@react-navigation/native';
+import {createBottomTabNavigator} from '@react-navigation/bottom-tabs';
 import {createNativeStackNavigator} from '@react-navigation/native-stack';
 import {navigationRef} from '../../../shared/rewind-ui/utils/universalNavigator';
-import Home, {type HomeTab} from '../screens/Home';
+import Home, {HomeTabBar, tabs, type HomeTab} from '../screens/Home';
 import Skin from '../screens/Skin';
 import About from '../screens/About';
 import Settings from '../screens/Settings';
+import AudioQuality from '../screens/AudioQuality';
 import CachePage from '../screens/CachePage';
 import WebViewPage from '../screens/WebViewPage';
 import Tip from '../screens/Tip';
@@ -19,69 +28,111 @@ import {ReducedMotionContext} from '../../../shared/rewind-ui/theme/motion';
 import {displayColors} from '../../../shared/rewind-ui/theme/artworkColors';
 import {PluginPage, synchronizePluginStack, usePluginNavigation} from './PluginPages';
 const Stack = createNativeStackNavigator<AppRoutes>();
+const Tabs = createBottomTabNavigator<Record<HomeTab, undefined>>();
 
 export default function Navigation({
   ctx,
-  tab,
-  onHomeChange,
-  animationEnabled = true,
-  statusBarHidden = false,
+  onBottomInset,
+  showBottomBar,
+  miniHeight,
   light,
 }: {
   ctx: Context;
-  tab: HomeTab;
-  onHomeChange(isHome: boolean): void;
-  animationEnabled?: boolean;
-  statusBarHidden?: boolean;
+  onBottomInset(height: number): void;
+  showBottomBar: boolean;
+  miniHeight: number;
   light: boolean;
 }) {
-  const reducedMotion = React.useContext(ReducedMotionContext);
   const [ready, setReady] = React.useState(false);
+  const previous = React.useRef<NavigationState>(undefined);
   usePluginNavigation(ctx, ready);
   return (
     <NavigationContainer
       ref={navigationRef}
       theme={light ? DefaultTheme : DarkTheme}
-      onReady={() => setReady(true)}
-      onStateChange={() => {
-        synchronizePluginStack(ctx);
-        onHomeChange(navigationRef.getCurrentRoute()?.name === 'Home');
+      onReady={() => {
+        previous.current = navigationRef.getRootState();
+        setReady(true);
+      }}
+      onStateChange={(state) => {
+        if (!state) return;
+        synchronizePluginStack(ctx, state, previous.current);
+        previous.current = state;
       }}
     >
-      <Stack.Navigator
-        screenLayout={({children}) => (
-          <React.Fragment key={String(light)}>{children}</React.Fragment>
+      <Tabs.Navigator
+        initialRouteName="home"
+        backBehavior="history"
+        screenOptions={{headerShown: false}}
+        tabBar={({state, navigation}) => (
+          <View style={{backgroundColor: displayColors(light).page}}>
+            {showBottomBar && <View style={{height: miniHeight}} />}
+            <SafeAreaView
+              edges={showBottomBar ? ['bottom', 'left', 'right'] : []}
+              onLayout={({nativeEvent}) => onBottomInset(nativeEvent.layout.height)}
+            >
+              {showBottomBar && (
+                <HomeTabBar
+                  current={state.routes[state.index].name as HomeTab}
+                  onChange={(next) => {
+                    const route = state.routes.find(({name}) => name === next)!;
+                    const event = navigation.emit({
+                      type: 'tabPress',
+                      target: route.key,
+                      canPreventDefault: true,
+                    });
+                    if (!event.defaultPrevented && state.routes[state.index] !== route)
+                      navigation.navigate(next);
+                  }}
+                />
+              )}
+            </SafeAreaView>
+          </View>
         )}
-        screenOptions={{
-          headerShown: false,
-          statusBarStyle: light ? 'dark' : 'light',
-          statusBarHidden,
-          contentStyle: {backgroundColor: displayColors(light).page},
-          animation: animationEnabled && !reducedMotion ? 'slide_from_right' : 'none',
-        }}
       >
-        <Stack.Screen name="Home">{() => <Home tab={tab} />}</Stack.Screen>
-        <Stack.Screen
-          name="PluginPage"
-          component={PluginPage}
-          getId={({params}) => params.instance}
-        />
-        <Stack.Screen name="Skin" component={Skin} />
-        <Stack.Screen name="About" component={About} />
-        <Stack.Screen name="Settings">
-          {({navigation}) => <Settings navigation={navigation} />}
-        </Stack.Screen>
-        <Stack.Screen name="CachePage">
-          {({navigation}) => <CachePage navigation={navigation} />}
-        </Stack.Screen>
-        <Stack.Screen name="WebViewPage" component={WebViewPage} />
-        <Stack.Screen name="Tip" component={Tip} />
-        <Stack.Screen name="LanguagePage" component={LanguagePage} />
-        <Stack.Screen name="FeaturePage" component={FeaturePage} />
-        <Stack.Screen name="MusicNotificationPage">
-          {({navigation}) => <MusicNotificationPage navigation={navigation} />}
-        </Stack.Screen>
-      </Stack.Navigator>
+        {tabs.map(({id}) => (
+          <Tabs.Screen key={id} name={id}>
+            {() => <TabStack tab={id} light={light} />}
+          </Tabs.Screen>
+        ))}
+      </Tabs.Navigator>
     </NavigationContainer>
+  );
+}
+
+function TabStack({tab, light}: {tab: HomeTab; light: boolean}) {
+  const reducedMotion = React.useContext(ReducedMotionContext);
+  return (
+    <Stack.Navigator
+      screenOptions={{
+        headerShown: false,
+        statusBarStyle: light ? 'dark' : 'light',
+        contentStyle: {backgroundColor: displayColors(light).page},
+        animation: reducedMotion ? 'none' : 'slide_from_right',
+      }}
+    >
+      <Stack.Screen name="Home">{() => <Home tab={tab} />}</Stack.Screen>
+      <Stack.Screen
+        name="PluginPage"
+        component={PluginPage}
+        getId={({params}) => params.instance}
+      />
+      <Stack.Screen name="Skin" component={Skin} />
+      <Stack.Screen name="AudioQuality" component={AudioQuality} />
+      <Stack.Screen name="About" component={About} />
+      <Stack.Screen name="Settings">
+        {({navigation}) => <Settings navigation={navigation} />}
+      </Stack.Screen>
+      <Stack.Screen name="CachePage">
+        {({navigation}) => <CachePage navigation={navigation} />}
+      </Stack.Screen>
+      <Stack.Screen name="WebViewPage" component={WebViewPage} />
+      <Stack.Screen name="Tip" component={Tip} />
+      <Stack.Screen name="LanguagePage" component={LanguagePage} />
+      <Stack.Screen name="FeaturePage" component={FeaturePage} />
+      <Stack.Screen name="MusicNotificationPage">
+        {({navigation}) => <MusicNotificationPage navigation={navigation} />}
+      </Stack.Screen>
+    </Stack.Navigator>
   );
 }

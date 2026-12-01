@@ -12,12 +12,14 @@ import {bindNavigator, navigationRef} from '../utils/universalNavigator';
 import {toast} from '../native/toast';
 import {errorMessage} from '../utils/types';
 import type {AppRoutes, NavigateArgs, ScreenProps} from './types';
+import {audioQuality} from '../settings/audioQuality';
 
 interface RewindUi {
   readonly storage: typeof storage;
   readonly events: typeof emitter;
   readonly modals: typeof modalEvents;
   readonly playbackCommands: typeof commands;
+  readonly audioQuality: typeof audioQuality;
   reportError(error: unknown): void;
   navigate(...args: NavigateArgs): void;
 }
@@ -38,8 +40,11 @@ export function provideRewindUi(ctx: Context) {
       );
     if (page) {
       ctx.ui.navigate(page.id, params);
-    } else if (navigationRef.isReady() && navigationRef.getRootState()?.routeNames.includes(id)) {
-      navigationRef.navigate(...args);
+    } else if (navigationRef.isReady()) {
+      const state = navigationRef.getRootState();
+      const active = state?.routes[state.index]?.state;
+      if (active?.routeNames?.includes(id))
+        navigationRef.dispatch({type: 'NAVIGATE', payload: {name: id, params}, target: active.key});
     }
   }
   ctx.provide('rewindUi', {
@@ -47,6 +52,7 @@ export function provideRewindUi(ctx: Context) {
     events: emitter,
     modals: modalEvents,
     playbackCommands: commands,
+    audioQuality,
     reportError: (error) => toast(errorMessage(error)),
     navigate,
   });
