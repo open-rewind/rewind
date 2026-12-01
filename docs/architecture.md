@@ -92,6 +92,8 @@
 
 宿主按原始曲目引用分别保存入库时间、喜爱状态和离线文件索引。资料库「最近添加」按入库时间排序。离线下载写入应用专用目录，完成写入后登记索引。播放时优先使用该文件，仍检查来源是否启用。清理播放缓存、移除应用下载和删除设备媒体是三个独立操作。[资料库](../src/host/music-library/index.ts) · [离线下载](../src/host/music-library/offline.ts)
 
+专辑下载按曲序逐首保存，跳过已有离线副本。遇到正在下载的单曲时，等待该任务完成。取消整张下载会停止本批发起的当前下载，保留已完成的曲目和其它页面先前发起的任务。单曲失败时本批停止，再次下载从缺少的曲目继续。专辑页按离线索引显示已完成首数和总曲数。[专辑下载按钮](../src/host/shared/catalog-ui/album/AlbumDownload.tsx) · [顺序下载与取消回归](../src/host/music-library/offline.test.ts)
+
 网易云与 QQ 音源在空查询时不联网。两家音源各自管理授权会话和目录请求，并注册账号、目录详情与搜索分类。停用音源会撤回其页面和分类。网易云使用扫码登录，QQ 音乐使用网页授权。界面等对应音源的 `acceptWebSession()` 成功后保存头像、昵称等展示资料。[网易云界面](../plugins/netease/ui/views.tsx) · [QQ 音乐界面](../plugins/qqmusic/ui/views.ts)
 
 宿主与内置音源共用应用语言偏好。首次启动使用简体中文。语言设置保存成功后重启进程，独立加载的音源包在启动时读取同一个原生语言值。[语言桥接](../android/app/src/main/kotlin/io/github/openrewind/RewindDeviceModule.kt)
@@ -120,13 +122,19 @@
 
 网易云和 QQ 音乐分别在各自的命名空间保存账号展示资料、歌单和收藏。停用音源会等待已开始的写入结束，并拒绝排队中的写入。[账号存储](../src/host/shared/catalog-ui/accounts.ts) · [停用回归](../src/runtime/rewindStorage.test.ts)
 
-歌单编辑串行执行，写入成功后才发布新的内存快照；写入失败保留旧快照并向调用方报告，后续编辑可以重试。插件停止后拒绝新编辑，并等待已经接受的写入完成。完成的写入不会因插件停止而回滚。[歌单持久化](../src/host/playlists/index.ts) · [写入失败与停用回归](../src/runtime/ui.test.tsx)
+本地歌单服务串行执行编辑。界面用歌单 ID 指定目标，用曲目引用指定要增删的歌曲。每次编辑都基于上一次成功写入的快照，目标歌单已删除时收藏操作报错。批量收藏按所选顺序移到歌单开头，同一来源的同一首歌保留一项。筛选后的删除只提交选中曲目。[歌单服务](../src/host/playlists/index.ts) · [筛选删除回归](../src/host/playlists/rewind/CustomPlaylist.test.ts)
+
+歌单写入成功后服务才发布新快照，失败时保留原快照并报告错误。启用「加入本地歌单时加入资料库」后，先保存歌单，再更新资料库。如果后一步失败，界面说明歌单已保存，可重试加入资料库。插件停止时拒绝新编辑，等待已接受的歌单写入完成。[并发、失败与停用回归](../src/runtime/ui.test.tsx)
 
 ## 界面反馈与验收边界
 
 界面通过数据和命令连接服务，React 组件管理输入、展开状态等本地交互。异步操作在所属控件反馈等待与失败，避免重复提交。页面离开或当前歌曲切换后，旧请求不能覆盖当前反馈。动画必须可中断，遵循系统减少动态效果设置；动画完成不代表网络、播放或持久化已经完成。
 
 专辑、歌单和电台详情共用封面、标题与元数据布局，播放及排序命令由各页提供。媒体行使用方形封面，歌手和用户头像使用圆形。共用封面组件在图片缺失或加载失败时显示占位图。[详情头部](../src/host/shared/catalog-ui/CollectionHeader.tsx) · [媒体行](../src/host/shared/rewind-ui/components/MediaRow.tsx) · [封面组件](../src/host/shared/rewind-ui/components/Artwork.tsx)
+
+专辑导航栏与封面区顶部共用封面取色，封面区向下渐变至主题底色。发行日期、发行公司和简介随音源数据展示在曲目列表之后。简介在当前宽度与字号下超过四行时可展开和收起。[专辑布局](../src/host/shared/catalog-ui/AlbumPage.tsx) · [专辑资料](../src/host/shared/catalog-ui/album/AlbumCredits.tsx)
+
+在线专辑、歌手歌曲及平台歌单的曲目行支持左滑，同一列表同时展开一行。资料库操作根据入库状态显示加入或移除。下载操作根据音源能力、下载任务和离线副本显示下载、取消或移除。[曲目侧滑](../src/host/shared/rewind-ui/features/tracks/SwipeTrackRow.tsx) · [资料库与下载操作](../src/host/shared/rewind-ui/features/tracks/useLibraryActions.ts)
 
 界面配色跟随 Android 明暗主题。切换主题时重绘界面，当前页面与播放会话保留。全屏播放器、迷你播放条和专辑详情在封面加载后通过图片管线取色，在线封面复用图片缓存。背景色与副标题文本的对比度至少为 4.5:1，封面缺失时使用主题底色。[封面取色桥](../android/app/src/main/kotlin/io/github/openrewind/RewindArtworkModule.kt) · [配色与对比度回归](../src/host/shared/rewind-ui/theme/artworkColors.test.ts)
 
