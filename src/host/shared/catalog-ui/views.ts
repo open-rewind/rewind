@@ -10,17 +10,35 @@ import LyricPage from './LyricPage';
 import Playlist from './Playlist';
 import Video from './Video';
 import {registerCatalogSearch} from './search';
+import {withSwipeTrackList} from '../rewind-ui/features/tracks/SwipeTrackRow';
 
 export function registerCatalogViews(ctx: Context, api: OnlineProvider) {
   const accepts = (params: unknown) =>
     typeof params === 'object' && params !== null && 'api' in params && params.api === api;
   return [
     ...registerCatalogSearch(ctx, api),
-    registerRewindScreen(ctx, 'AlbumPage', {title: '专辑', accepts}, AlbumPage),
-    registerRewindScreen(ctx, 'ArtistPage', {title: '歌手', accepts}, ArtistPage),
+    ctx.inject(['ui', 'rewindUi', 'sources', 'musicLibrary', 'offlineMusic'], (scope) => {
+      registerRewindScreen(
+        scope,
+        'AlbumPage',
+        {title: '专辑', accepts},
+        withSwipeTrackList(scope, AlbumPage),
+      );
+      registerRewindScreen(
+        scope,
+        'ArtistPage',
+        {title: '歌手', accepts},
+        withSwipeTrackList(scope, ArtistPage),
+      );
+      registerRewindScreen(
+        scope,
+        'Playlist',
+        {title: '歌单', accepts},
+        withSwipeTrackList(scope, Playlist),
+      );
+    }).dispose,
     registerRewindScreen(ctx, 'CommentPage', {title: '评论', accepts}, CommentPage),
     registerRewindScreen(ctx, 'LyricPage', {title: '歌词', accepts}, LyricPage),
-    registerRewindScreen(ctx, 'Playlist', {title: '歌单', accepts}, Playlist),
     registerRewindScreen(ctx, 'Video', {title: 'MV', accepts}, Video),
   ];
 }

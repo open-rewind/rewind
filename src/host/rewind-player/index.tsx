@@ -21,11 +21,11 @@ function PlaybackView(props: PluginViewProps) {
   );
 }
 
-function TrackMenus() {
+function TrackMenus({ctx}: PluginViewProps) {
   return (
     <MotionProvider>
       <LongPressModal />
-      <DetailModal />
+      <DetailModal ctx={ctx} />
       <CollectModal />
       <SavePicModal />
     </MotionProvider>
@@ -35,15 +35,20 @@ function TrackMenus() {
 export function apply(ctx: Context) {
   registerRewindViews(ctx, () => {
     const timers = initializeTimers(ctx);
-    const menus = ctx.ui.registerSlot('rewind.track-menus', {
-      id: 'rewind.track-menus',
-      component: TrackMenus,
-    });
+    const menus = ctx.inject(
+      ['ui', 'rewindUi', 'sources', 'musicLibrary', 'offlineMusic', 'queue'],
+      (scope) => {
+        scope.ui.registerSlot('rewind.track-menus', {
+          id: 'rewind.track-menus',
+          component: TrackMenus,
+        });
+      },
+    );
     const player = ctx.inject(['queue', 'playback'], (scope) => {
       scope.ui.registerSlot('rewind.player', {id: 'rewind.player', component: PlaybackView});
     });
     return [
-      menus,
+      menus.dispose,
       async () => {
         await player.dispose();
         await timers();

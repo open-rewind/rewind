@@ -147,7 +147,7 @@ const third: TrackFields = {
 };
 
 test('第三方详情不提供平台入口，直接触发旧处理器也不会导航或下载，队列和本地收藏保留引用', async () => {
-  const detail = prepare(new Detail({}));
+  const detail = prepare(new Detail({ctx}));
   detail.getData({song: third, api: 'netEase', playlistId: 42});
   expect(detail.state.tools.map((tool) => tool.action)).toEqual(['queue', 'collect']);
   expect(detail.state.mvid).toBeNull();
@@ -211,7 +211,7 @@ test('音源停用后已打开的详情提示对应平台错误，收藏弹层�
     },
   });
   await source.await();
-  const detail = prepare(new Detail({}));
+  const detail = prepare(new Detail({ctx}));
   detail.getData({song: {id: 42, api: 'netEase'}, api: 'netEase'});
   await source.dispose();
   detail.onComment();

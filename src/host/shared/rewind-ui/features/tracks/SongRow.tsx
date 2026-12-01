@@ -8,6 +8,7 @@ import Icon from '../../components/Icon';
 import Artwork from '../../components/Artwork';
 import * as constants from '../../theme/constants';
 import icons from '../../theme/icons';
+import locales from '../../locales';
 import * as utils from '../../utils/index';
 import type {Artist, TrackFields} from '../../../catalog-ui/services/track';
 const {palette} = constants;
@@ -89,6 +90,12 @@ class SongRow extends React.PureComponent<SongRowProps> {
         disabled={disabled}
         onPress={this.handleOnPress}
         onLongPress={this.onLongPress}
+        accessibilityRole="button"
+        accessibilityLabel={[song, singers, album].filter(Boolean).join(' · ')}
+        accessibilityActions={detail ? [{name: 'more', label: locales.MORE_ACTIONS}] : undefined}
+        onAccessibilityAction={({nativeEvent}) => {
+          if (nativeEvent.actionName === 'more') detail?.();
+        }}
       >
         <ReactNative.View style={[T.container, containerStyle]}>
           {isChecked === true && (
@@ -134,6 +141,7 @@ class SongRow extends React.PureComponent<SongRowProps> {
             ? React.createElement(h, {
                 onPress: detail,
                 style: T.next,
+                label: [song, locales.MORE_ACTIONS].filter(Boolean).join(' · '),
               })
             : null}
           {deleteBtn
@@ -169,18 +177,22 @@ const h = function ({
   onPress,
   name,
   size,
+  label,
 }: {
   style?: ReactNative.StyleProp<ReactNative.ViewStyle>;
   onPress?: () => void;
   name?: string;
   size?: number;
+  label?: string;
 }) {
   return (
     <TouchableScale
       onPress={onPress}
       activeScale={0.7}
       accessibilityRole="button"
-      accessibilityLabel={name === icons.WINDOW_CLOSE ? '移除歌曲' : '歌曲更多操作'}
+      accessibilityLabel={
+        label ?? (name === icons.WINDOW_CLOSE ? '移除歌曲' : locales.MORE_ACTIONS)
+      }
     >
       <ReactNative.View style={style}>
         <Icon name={name || icons.DOTS_VERTICAL} size={size || 20} />

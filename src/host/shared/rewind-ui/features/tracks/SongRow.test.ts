@@ -1,5 +1,6 @@
 import {jest} from '@jest/globals';
 const open = jest.fn();
+jest.unstable_mockModule('../../locales', () => ({default: {MORE_ACTIONS: '更多操作'}}));
 jest.unstable_mockModule('../../modals/commands', () => ({showTrackActions: open}));
 jest.unstable_mockModule('../../components/Text', () => ({default: undefined}));
 jest.unstable_mockModule('../../components/TouchableScale', () => ({default: undefined}));

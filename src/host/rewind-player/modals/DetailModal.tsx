@@ -33,7 +33,7 @@ import type {Subscription} from '../../shared/rewind-ui/events/Emitter';
 import type {NavigateArgs} from '../../shared/rewind-ui/navigation/types';
 import {errorMessage} from '../../shared/rewind-ui/utils/types';
 import {getApi} from '../../shared/catalog-ui/services/trackFields';
-import {getContext} from '../../shared/rewind-ui/runtime';
+import type {Context} from '@openrewind/core';
 import {
   onlineProvider,
   requireOnlineTrack,
@@ -64,7 +64,7 @@ const D = {
     color: constants.COLORS.secondary,
   },
 };
-class DetailModal extends React.PureComponent<Record<string, never>, State> {
+class DetailModal extends React.PureComponent<{ctx: Context}, State> {
   static contextType = ReducedMotionContext;
   context = false;
   private inserting = false;
@@ -83,7 +83,7 @@ class DetailModal extends React.PureComponent<Record<string, never>, State> {
     const api = getApi(e.song, e.api);
     const songItem = {...e.song, api};
     const online = onlineProvider(songItem);
-    const tools: Tool[] = trackActions(songItem, api, getContext().sources).map((action) => ({
+    const tools: Tool[] = trackActions(songItem, api, this.props.ctx.sources).map((action) => ({
       ...TrackActions[action],
       action,
       value:
@@ -478,6 +478,7 @@ class DetailModal extends React.PureComponent<Record<string, never>, State> {
               <ReactNative.View style={w.tool}>
                 {state.songItem && state.api && (
                   <LibraryTrackActions
+                    ctx={this.props.ctx}
                     song={state.songItem}
                     api={state.api}
                     onClose={this.onClose}

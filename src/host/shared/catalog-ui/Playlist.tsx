@@ -1,5 +1,5 @@
 import {subscribePlaybackEvent} from '../rewind-ui/player/commands';
-import SongRow from '../rewind-ui/features/tracks/SongRow';
+import {SwipeTrackRow} from '../rewind-ui/features/tracks/SwipeTrackRow';
 import type {ScreenProps, PlaylistParams, Navigation} from '../rewind-ui/navigation/types';
 import type {TrackFields, TrackId} from './services/track';
 import type {Provider} from './services/providers';
@@ -459,7 +459,8 @@ class Playlist extends React.PureComponent<
     const {api, playingIndex, isTopList} = state;
     const d = actions.formatItemData(item, api);
     return (
-      <SongRow
+      <SwipeTrackRow
+        api={api}
         lastRank={item.lastRank}
         showRank={isTopList}
         songItem={item}

@@ -1,0 +1,73 @@
+// Copyright 2026 Sanjeever
+// SPDX-License-Identifier: GPL-3.0-only
+import {jest} from '@jest/globals';
+import {createContext, useContext} from 'react';
+import {Context} from '@openrewind/core';
+import renderer, {act} from 'react-test-renderer';
+
+Object.assign(globalThis, {IS_REACT_ACT_ENVIRONMENT: true});
+const save = jest.fn(),
+  add = jest.fn();
+const provided = createContext<Context | null>(null);
+jest.unstable_mockModule('react-native', () => ({
+  View: 'View',
+  Pressable: 'Pressable',
+  ScrollView: 'ScrollView',
+  StyleSheet: {create: (styles: object) => styles},
+  useWindowDimensions: () => ({width: 400}),
+}));
+jest.unstable_mockModule('../../components/Icon', () => ({default: 'Icon'}));
+jest.unstable_mockModule('./SongRow', () => ({default: 'SongRow'}));
+jest.unstable_mockModule('../../theme/motion', () => ({ReducedMotionContext: createContext(true)}));
+jest.unstable_mockModule('./useLibraryActions', () => ({
+  CatalogTrackContext: provided,
+  useCatalogTrackContext: () => useContext(provided),
+  useLibraryActions: () => ({
+    libraryAction: {title: '加入资料库', run: add},
+    downloadAction: {title: '下载到应用', run: save},
+  }),
+}));
+const {SwipeTrackRow, withSwipeTrackList} = await import('./SwipeTrackRow');
+test('左滑露出可访问操作，切换到另一行会收起前一行', async () => {
+  const scrolls: ReturnType<typeof jest.fn>[] = [];
+  const List = withSwipeTrackList(new Context(), () => (
+    <>
+      <SwipeTrackRow api="netEase" songItem={{id: 1}} />
+      <SwipeTrackRow api="netEase" songItem={{id: 2}} />
+    </>
+  ));
+  let tree!: renderer.ReactTestRenderer;
+  await act(async () => {
+    tree = renderer.create(<List />, {
+      createNodeMock: ({type}) => {
+        if (type !== 'ScrollView') return null;
+        const scrollTo = jest.fn();
+        scrolls.push(scrollTo);
+        return {scrollTo};
+      },
+    });
+  });
+  try {
+    const [first, second] = tree.root.findAllByProps({horizontal: true});
+    expect(
+      tree.root.findAllByProps({importantForAccessibility: 'no-hide-descendants'}),
+    ).toHaveLength(2);
+    await act(async () => {
+      first.props.onScrollBeginDrag();
+      first.props.onScroll({nativeEvent: {contentOffset: {x: 128}}});
+    });
+    expect(tree.root.findAllByProps({importantForAccessibility: 'auto'})).toHaveLength(1);
+    await act(async () => {
+      second.props.onScrollBeginDrag();
+    });
+    expect(scrolls[0]).toHaveBeenCalledWith({x: 0, animated: false});
+    await act(async () => {
+      second.findByProps({accessibilityLabel: '下载到应用'}).props.onPress();
+    });
+    expect(save).toHaveBeenCalledTimes(1);
+    expect(add).not.toHaveBeenCalled();
+    expect(scrolls[1]).toHaveBeenCalledWith({x: 0, animated: false});
+  } finally {
+    await act(async () => tree.unmount());
+  }
+});

@@ -13,7 +13,9 @@ jest.unstable_mockModule('../rewind-ui/player/commands', () => ({
 }));
 jest.unstable_mockModule('../rewind-ui/components/index', () => ({}));
 jest.unstable_mockModule('../rewind-ui/components/Scrolling', () => ({}));
-jest.unstable_mockModule('../rewind-ui/features/tracks/SongRow', () => ({default: undefined}));
+jest.unstable_mockModule('../rewind-ui/features/tracks/SwipeTrackRow', () => ({
+  SwipeTrackRow: undefined,
+}));
 jest.unstable_mockModule('./playlists/PlaylistForeground', () => ({
   default: undefined,
 }));
