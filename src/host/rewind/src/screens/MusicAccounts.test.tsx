@@ -1,0 +1,136 @@
+// Copyright 2026 Sanjeever
+// SPDX-License-Identifier: GPL-3.0-only
+import {expect, jest, test} from '@jest/globals';
+import React from 'react';
+import renderer, {act} from 'react-test-renderer';
+import {Context} from '@openrewind/core';
+import type {MusicAccountState} from '@openrewind/music';
+import type {DiscoveryCard} from '@openrewind/music/discovery';
+import * as music from '../../../music-services';
+import * as ui from '../../../ui';
+import {bindContext} from '../../../shared/rewind-ui/runtime';
+import locales from '../../../shared/rewind-ui/locales/zh_CN';
+
+Object.assign(globalThis, {IS_REACT_ACT_ENVIRONMENT: true});
+const Host = ({children}: {children?: React.ReactNode}) =>
+  React.createElement('View', {}, children);
+const Row = (_props: {title: string; value?: string; onPress?: () => void}) => null;
+jest.unstable_mockModule('@react-navigation/native', () => ({useScrollToTop() {}}));
+jest.unstable_mockModule('react-native', () => ({
+  View: Host,
+  Text: Host,
+  Pressable: Host,
+  ScrollView: Host,
+  ActivityIndicator: Host,
+  StyleSheet: {create: <T,>(value: T) => value},
+}));
+jest.unstable_mockModule('../../../rewind-library/ArtworkShelf', () => ({
+  default: Host,
+  ShelfHeading: Host,
+  ShelfTile: Host,
+}));
+jest.unstable_mockModule('../../../shared/rewind-ui/theme/constants', () => ({palette: {}}));
+jest.unstable_mockModule('../../../shared/rewind-ui/components', () => ({Icon: Host}));
+jest.unstable_mockModule('../../../shared/rewind-ui/locales/index', () => ({default: locales}));
+jest.unstable_mockModule('../features/settings/SettingsList', () => ({
+  Group: Host,
+  SettingsList: Host,
+  Row,
+}));
+const {default: MusicAccounts} = await import('./MusicAccounts');
+const {default: DiscoveryFeed} = await import('./DiscoveryFeed');
+
+test('社区账号注册到账号页，个人发现随登录变化，停用音源后移除入口', async () => {
+  const ctx = new Context();
+  await ctx.use(music);
+  await ctx.use(ui);
+  const release = bindContext(ctx);
+  const id = 'test.community';
+  let state: MusicAccountState = {};
+  let finish!: (items: readonly DiscoveryCard[]) => void;
+  const load = jest.fn(
+    (_signal: AbortSignal) =>
+      new Promise<readonly DiscoveryCard[]>((resolve) => {
+        finish = resolve;
+      }),
+  );
+  const listeners = new Set<() => void>();
+  const plugin = ctx.extend({pluginId: id}).use({
+    inject: ['sources', 'catalogAccounts', 'discovery', 'pages'],
+    apply(ctx: Context) {
+      ctx.sources.register({
+        id,
+        name: '社区音乐',
+        search: async () => ({tracks: []}),
+        resolve: async () => {
+          throw new Error('未使用');
+        },
+      });
+      ctx.pages.register({id: 'login', title: '账号', component: () => null, entry: false});
+      ctx.catalogAccounts.register({
+        id,
+        page: id + '/login',
+        snapshot: () => state,
+        subscribe(listener) {
+          listeners.add(listener);
+          return () => {
+            listeners.delete(listener);
+          };
+        },
+      });
+      ctx.discovery.register({
+        id: id + '/daily',
+        sourceId: id,
+        title: '账号推荐',
+        tab: 'discover',
+        requiresAccount: true,
+        order: 1,
+        load,
+        open() {},
+      });
+    },
+  });
+  let view!: renderer.ReactTestRenderer;
+  try {
+    await plugin.await();
+    await act(async () => {
+      view = renderer.create(
+        <>
+          <MusicAccounts navigation={{goBack() {}}} />
+          <DiscoveryFeed ctx={ctx} tab="discover" />
+        </>,
+      );
+    });
+    const account = () => view.root.findByType(Row);
+    const hasSection = () => view.root.findAllByProps({title: '账号推荐'}).length > 0;
+    expect(account().props).toMatchObject({title: '社区音乐', value: locales.SIGNED_OUT});
+    expect(hasSection()).toBe(false);
+    account().props.onPress?.();
+    expect(ctx.ui.currentPage).toBe(id + '/login');
+    await act(async () => {
+      state = {loginProfile: {userId: 7, nickname: '听众'}};
+      for (const update of listeners) update();
+    });
+    expect(account().props.value).toBe('听众');
+    expect(hasSection()).toBe(true);
+    const signal = load.mock.calls[0][0];
+    await act(async () => {
+      state = {};
+      for (const update of listeners) update();
+    });
+    expect(hasSection()).toBe(false);
+    expect(signal.aborted).toBe(true);
+    await act(async () => finish([{id: 'old', title: '旧账号的歌单', open() {}}]));
+    expect(view.root.findAllByProps({title: '旧账号的歌单'})).toHaveLength(0);
+    await act(async () => {
+      await plugin.dispose();
+    });
+    expect(account().props.title).toBe(locales.NO_ACCOUNT_SOURCES);
+    expect(ctx.ui.currentPage).toBeUndefined();
+    expect(listeners.size).toBe(0);
+  } finally {
+    await act(async () => view?.unmount());
+    release();
+    await ctx.fiber.dispose();
+  }
+});

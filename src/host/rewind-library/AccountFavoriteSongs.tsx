@@ -3,8 +3,7 @@
 import React, {useSyncExternalStore} from 'react';
 import {ActivityIndicator, FlatList, Pressable, Text} from 'react-native';
 import type {Context} from '@openrewind/core';
-import type {SourceFavorites, Track} from '@openrewind/music';
-import type {CatalogAccount} from '../shared/catalog-ui/accounts';
+import type {MusicAccount, SourceFavorites, Track} from '@openrewind/music';
 import {emitter} from '../shared/rewind-ui/events';
 import {errorMessage} from '../shared/rewind-ui/utils/types';
 import {palette} from '../shared/rewind-ui/theme/constants';
@@ -15,12 +14,15 @@ import {trackKey} from '../music-library';
 
 interface Props {
   ctx: Context;
-  account: CatalogAccount;
+  account: MusicAccount;
   favorites: SourceFavorites;
 }
 export default function AccountFavoriteSongs(props: Props) {
   const {account, ctx} = props;
-  const profile = useSyncExternalStore(account.subscribe, account.snapshot).loginProfile;
+  const profile = useSyncExternalStore(
+    (listener) => account.subscribe(listener),
+    () => account.snapshot().loginProfile,
+  );
   if (profile?.userId == null)
     return (
       <Pressable accessibilityRole="button" onPress={() => ctx.ui.navigate(account.page)}>

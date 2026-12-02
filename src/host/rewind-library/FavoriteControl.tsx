@@ -2,8 +2,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 import {useEffect, useRef, useState, useSyncExternalStore} from 'react';
 import type {Context} from '@openrewind/core';
-import type {MusicSource, Track} from '@openrewind/music';
-import type {CatalogAccount} from '../shared/catalog-ui/accounts';
+import type {MusicAccount, MusicSource, Track} from '@openrewind/music';
 import {emitter} from '../shared/rewind-ui/events';
 import {readSettings} from '../shared/rewind-ui/settings/preferences';
 import ActionRow from '../shared/rewind-ui/modals/ActionRow';
@@ -32,7 +31,7 @@ export default function FavoriteControl(props: Props) {
     () => accounts?.get(id),
   );
   const userId = useSyncExternalStore(
-    account?.subscribe ?? noEvents,
+    (listener) => account?.subscribe(listener) ?? noEvents(),
     () => account?.snapshot().loginProfile?.userId,
   );
   const library = useOptionalService(ctx, 'musicLibrary');
@@ -60,7 +59,7 @@ function BoundFavorite({
   library,
 }: Props & {
   source: MusicSource;
-  account?: CatalogAccount;
+  account?: MusicAccount;
   userId?: string;
   library: MusicLibrary;
 }) {

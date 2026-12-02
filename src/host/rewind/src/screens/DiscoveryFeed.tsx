@@ -5,6 +5,7 @@ import {useScrollToTop} from '@react-navigation/native';
 import {ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, View} from 'react-native';
 import type {Context} from '@openrewind/core';
 import type {DiscoveryCard, DiscoverySection} from '@openrewind/music/discovery';
+import {isCatalogAccount} from '../../../shared/catalog-ui/accounts';
 import ArtworkShelf, {ShelfHeading, ShelfTile} from '../../../rewind-library/ArtworkShelf';
 import {useOptionalService} from '../../../shared/rewind-ui/useOptionalService';
 import {palette} from '../../../shared/rewind-ui/theme/constants';
@@ -149,9 +150,9 @@ export default function DiscoveryFeed({
         open(section.title, 'music-note', section.open, section.id)
       ),
     );
-  const homePlaylists = accounts.filter(
-    (account) => account.home && account.snapshot().playlists?.length,
-  );
+  const homePlaylists = accounts
+    .filter(isCatalogAccount)
+    .filter((account) => account.home && account.snapshot().playlists?.length);
   if (tab === 'home' && !visible.length && !recent.length && !homePlaylists.length) {
     const publicShelf = sections
       .filter((section) => section.tab === 'discover' && !section.requiresAccount && section.load)

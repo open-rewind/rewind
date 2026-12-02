@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 import React from 'react';
 import {Alert, FlatList, Pressable, StyleSheet, Text, View} from 'react-native';
-import type {Dispose, MusicSource, SourcePlaylist} from '@openrewind/music';
+import type {Dispose, MusicAccount, MusicSource, SourcePlaylist} from '@openrewind/music';
 import {ListItem} from '../shared/rewind-ui/components';
 import icons from '../shared/rewind-ui/theme/icons';
 import {palette} from '../shared/rewind-ui/theme/constants';
@@ -13,7 +13,7 @@ import {toast} from '../shared/rewind-ui/native/toast';
 import {errorMessage} from '../shared/rewind-ui/utils/types';
 import type {Navigation} from '../shared/rewind-ui/navigation/types';
 import type {CustomPlaylist} from '../shared/rewind-ui/storage/models';
-import type {CatalogAccount} from '../shared/catalog-ui/accounts';
+import {isCatalogAccount, type CatalogAccount} from '../shared/catalog-ui/accounts';
 import {getContext} from '../shared/rewind-ui/runtime';
 import {playlistDestination} from '../playlists/destinations';
 import {sourceIds} from '../shared/catalog-ui/services/sourceIds';
@@ -23,7 +23,7 @@ interface Props {
   create?: boolean;
   sourceId?: string;
   apisOrder: readonly string[];
-  accounts: readonly CatalogAccount[];
+  accounts: readonly MusicAccount[];
   navigation: Navigation;
   onRefresh(account: CatalogAccount): Promise<void>;
 }
@@ -62,16 +62,32 @@ export default class Playlists extends React.PureComponent<
   private sourceRequest?: AbortController;
   private lifetime = new AbortController();
   private changes?: {remove(): void};
+  private stopAccounts: (() => void)[] = [];
+
+  watchAccounts() {
+    for (const stop of this.stopAccounts) stop();
+    this.stopAccounts = this.props.accounts.map((account) => {
+      let userId = account.snapshot().loginProfile?.userId;
+      return account.subscribe(() => {
+        const next = account.snapshot().loginProfile?.userId;
+        if (next === userId) return;
+        userId = next;
+        if (!isCatalogAccount(account) || !account.home) void this.loadSourcePlaylists(true);
+        else this.forceUpdate();
+      });
+    });
+  }
 
   componentDidMount() {
     this.active = true;
     const ctx = getContext();
     this.unsubscribe = ctx.get('playlists')?.subscribe(this.loadLocalPlaylist);
-    this.unsubscribeSources = ctx.sources.subscribe(this.loadSourcePlaylists);
+    this.unsubscribeSources = ctx.sources.subscribe(() => void this.loadSourcePlaylists());
+    this.watchAccounts();
     this.changes = emitter.addListener('SourcePlaylistChanged', ({sourceId}) => {
       if (sourceId === sourceIds.local) return;
       const account = this.props.accounts.find((item) => item.id === sourceId);
-      if (account) void this.props.onRefresh(account);
+      if (account && isCatalogAccount(account) && account.home) void this.props.onRefresh(account);
       else void this.loadSourcePlaylists();
     });
     void this.loadLocalPlaylist();
@@ -79,6 +95,7 @@ export default class Playlists extends React.PureComponent<
   }
 
   componentWillUnmount() {
+    for (const stop of this.stopAccounts) stop();
     this.active = false;
     this.sourceRequest?.abort();
     this.lifetime.abort();
@@ -96,19 +113,32 @@ export default class Playlists extends React.PureComponent<
     }
   };
 
-  loadSourcePlaylists = async () => {
+  componentDidUpdate(previous: Readonly<Props>) {
+    if (previous.accounts !== this.props.accounts) {
+      this.watchAccounts();
+      void this.loadSourcePlaylists(true);
+    }
+  }
+
+  loadSourcePlaylists = async (reset = false) => {
     this.sourceRequest?.abort();
     const request = new AbortController();
     this.sourceRequest = request;
     const {signal} = request;
     const sources = getContext()
       .sources.list()
-      .filter(
-        ({id, playlists}) =>
-          playlists && !this.props.accounts.some((account) => account.id === id && account.home),
-      );
+      .filter(({id, playlists}) => {
+        if (!playlists) return false;
+        const account = this.props.accounts.find((item) => item.id === id);
+        return (
+          !account ||
+          ((!isCatalogAccount(account) || !account.home) && !!account.snapshot().loginProfile)
+        );
+      });
     this.setState(({remote}) => ({
-      remote: new Map([...remote].filter(([source]) => sources.includes(source))),
+      remote: reset
+        ? new Map()
+        : new Map([...remote].filter(([source]) => sources.includes(source))),
     }));
     await Promise.all(
       sources.map(async (source) => {
@@ -135,10 +165,9 @@ export default class Playlists extends React.PureComponent<
 
   destinations() {
     const ctx = getContext();
+    const builtins = this.props.accounts.filter(isCatalogAccount);
     const order = this.props.apisOrder.map((key) =>
-      key === 'custom'
-        ? sourceIds.local
-        : this.props.accounts.find((account) => account.key === key)?.id,
+      key === 'custom' ? sourceIds.local : builtins.find((account) => account.key === key)?.id,
     );
     const rank = (id: string) => (order.includes(id) ? order.indexOf(id) : order.length);
     return ctx.sources
@@ -165,7 +194,7 @@ export default class Playlists extends React.PureComponent<
       await Promise.all([
         this.loadLocalPlaylist(),
         this.loadSourcePlaylists(),
-        ...this.props.accounts.map(this.props.onRefresh),
+        ...this.props.accounts.filter(isCatalogAccount).map(this.props.onRefresh),
       ]);
     } finally {
       if (this.active) this.setState({refreshing: false});
@@ -191,10 +220,10 @@ export default class Playlists extends React.PureComponent<
           ]),
       }));
     const account = this.props.accounts.find((item) => item.id === sourceId);
-    if (account?.home) {
+    if (account && !account.snapshot().loginProfile) return [];
+    if (account && isCatalogAccount(account) && account.home) {
       const {home} = account;
       const {playlists = [], loginProfile: profile} = account.snapshot();
-      if (!profile) return [];
       return playlists.map((playlist, index) => {
         const item = home.displayPlaylist(playlist);
         return {

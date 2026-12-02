@@ -2,7 +2,7 @@ import React from 'react';
 import {StyleSheet, View} from 'react-native';
 import NetInfo from '@react-native-community/netinfo';
 import type {CatalogAccount} from '../shared/catalog-ui/accounts';
-import {readLegacy} from '../shared/catalog-ui/accounts';
+import {isCatalogAccount, readLegacy} from '../shared/catalog-ui/accounts';
 import FadingEdge from '../shared/rewind-ui/components/FadingEdge';
 import {getContext} from '../shared/rewind-ui/runtime';
 import {emitter} from '../shared/rewind-ui/events';
@@ -53,7 +53,7 @@ export default class HomeContent extends React.PureComponent<
   }
 
   syncAccounts = () => {
-    const accounts = getContext().catalogAccounts.list();
+    const accounts = getContext().catalogAccounts.list().filter(isCatalogAccount);
     for (const [account, request] of this.requests) {
       if (accounts.includes(account)) continue;
       request.abort();
@@ -104,6 +104,7 @@ export default class HomeContent extends React.PureComponent<
     if (!index || !this.state.autoSetPlaylistOrder) return;
     const account = getContext()
       .catalogAccounts.list()
+      .filter(isCatalogAccount)
       .find(({key}) => key === api);
     if (!account) return;
     try {
@@ -129,7 +130,10 @@ export default class HomeContent extends React.PureComponent<
       }),
       emitter.addListener(names.UserLogined, (api) => {
         this.forceUpdate();
-        const account = ctx.catalogAccounts.list().find((item) => item.key === api);
+        const account = ctx.catalogAccounts
+          .list()
+          .filter(isCatalogAccount)
+          .find((item) => item.key === api);
         if (account) void this.refresh(account);
       }).remove,
       emitter.addListener(names.PlaylistSetOrder, ({api, index}) => {
@@ -144,7 +148,8 @@ export default class HomeContent extends React.PureComponent<
         if (this.lifetime.signal.aborted) return;
         this.connected = isConnected === true;
         if (this.connected) {
-          for (const account of ctx.catalogAccounts.list()) void this.refresh(account);
+          for (const account of ctx.catalogAccounts.list().filter(isCatalogAccount))
+            void this.refresh(account);
         }
       })
       .catch((error) => {
@@ -162,6 +167,7 @@ export default class HomeContent extends React.PureComponent<
     const ctx = getContext();
     const accounts = ctx.catalogAccounts.list();
     const tabs = accounts
+      .filter(isCatalogAccount)
       .filter(({home}) => home !== undefined)
       .sort((a, b) => (a.home?.order ?? 0) - (b.home?.order ?? 0))
       .map(({key}) => key);

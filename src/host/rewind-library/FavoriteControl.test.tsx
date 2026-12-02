@@ -6,7 +6,7 @@ import renderer, {act} from 'react-test-renderer';
 import {Context} from '@openrewind/core';
 import {MusicLibrary} from '../music-library';
 import * as music from '../music-services';
-import type {CatalogAccountState} from '../shared/catalog-ui/accounts';
+import type {MusicAccountState} from '@openrewind/music';
 
 Object.assign(globalThis, {IS_REACT_ACT_ENVIRONMENT: true});
 const Row = (_props: {title: string; onPress(): void}) => null;
@@ -24,12 +24,11 @@ test('播放器和歌曲菜单共享平台确认状态，退出账号后收起�
   const library = new MusicLibrary([], async () => {});
   ctx.provide('musicLibrary', library);
   const listeners = new Set<() => void>();
-  let state: CatalogAccountState = {loginProfile: {userId: '42'}};
+  let state: MusicAccountState = {loginProfile: {userId: '42'}};
   const set = jest.fn(async () => {});
   const track = {ref: {sourceId: 'online', trackId: '9'}, title: '九', artists: []};
   ctx.catalogAccounts.register({
     id: 'online',
-    key: 'netEase',
     page: 'login',
     snapshot: () => state,
     subscribe: (listener) => {
@@ -37,10 +36,6 @@ test('播放器和歌曲菜单共享平台确认状态，退出账号后收起�
       return () => {
         listeners.delete(listener);
       };
-    },
-    async update(change) {
-      state = change(state);
-      for (const listener of listeners) listener();
     },
   });
   ctx.sources.register({
@@ -80,7 +75,8 @@ test('播放器和歌曲菜单共享平台确认状态，退出账号后收起�
     expect(view.root.findByType(Icon).props.accessibilityLabel).toContain('取消');
     expect(library.entry(track.ref)).toMatchObject({liked: false, addedAt: expect.any(Number)});
     await act(async () => {
-      await ctx.catalogAccounts.get('online')!.update(() => ({}));
+      state = {};
+      for (const listener of listeners) listener();
     });
     expect(view.root.findByType(Row).props.title).toBe('登录测试音源');
     expect(view.root.findByType(Icon).props.accessibilityLabel).toBe('登录测试音源');

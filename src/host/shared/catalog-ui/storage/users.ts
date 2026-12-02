@@ -1,7 +1,7 @@
 import {storage} from '../../rewind-ui/storage/index';
 import {getContext} from '../../rewind-ui/runtime';
 import keys from '../../rewind-ui/storage/keys';
-import {readLegacy, samePlaylistUser} from '../accounts';
+import {isCatalogAccount, readLegacy, samePlaylistUser} from '../accounts';
 import type {Provider} from '../services/providers';
 import type {TrackFields, TrackId} from '../services/track';
 import type {NeteaseAccount, Playlist, ProviderPlaylists} from '../../rewind-ui/storage/models';
@@ -9,7 +9,7 @@ import type {defaultSettings} from '../../rewind-ui/settings/defaults';
 import type {CatalogAccountState} from '../accounts';
 
 function accounts() {
-  return getContext().get('catalogAccounts')?.list() ?? [];
+  return getContext().get('catalogAccounts')?.list().filter(isCatalogAccount) ?? [];
 }
 
 function account(api: Provider) {
@@ -25,7 +25,8 @@ function update(
   return store.update(change);
 }
 
-function displayProfile({userId, avatarUrl, nickname, signature}: NeteaseAccount): NeteaseAccount {
+function displayProfile({userId, avatarUrl, nickname, signature}: NeteaseAccount) {
+  if (userId == null) throw new Error('登录账号缺少用户标识');
   return {userId, avatarUrl, nickname, signature};
 }
 

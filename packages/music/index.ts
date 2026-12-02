@@ -197,6 +197,20 @@ export interface Registry<T extends {readonly id: string}> {
   get(id: string): T | undefined;
   subscribe(listener: () => void): Dispose;
 }
+export interface MusicAccountProfile {
+  readonly userId: string | number;
+  readonly nickname?: string;
+  readonly avatarUrl?: string;
+}
+export interface MusicAccountState {
+  readonly loginProfile?: MusicAccountProfile;
+}
+export interface MusicAccount {
+  readonly id: string;
+  readonly page: string;
+  subscribe(listener: () => void): () => void;
+  snapshot(): Readonly<MusicAccountState>;
+}
 export interface PlaybackSnapshot {
   readonly status: 'idle' | 'loading' | 'playing' | 'paused' | 'ended' | 'unavailable' | 'error';
   readonly entry: QueueEntry | null;
@@ -257,6 +271,7 @@ export interface PlaylistCollection {
 }
 declare module 'cordis' {
   interface Context {
+    catalogAccounts: Registry<MusicAccount>;
     sources: Registry<MusicSource>;
     localMedia: LocalMediaLibrary;
     crossSource: CrossSourceMatching;

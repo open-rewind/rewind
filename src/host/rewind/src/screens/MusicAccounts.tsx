@@ -1,18 +1,25 @@
 // Copyright 2026 Sanjeever
 // SPDX-License-Identifier: GPL-3.0-only
 import {useSyncExternalStore} from 'react';
-import type {CatalogAccount} from '../../../shared/catalog-ui/accounts';
+import type {MusicAccount} from '@openrewind/music';
 import {getContext} from '../../../shared/rewind-ui/runtime';
 import type {Navigation} from '../../../shared/rewind-ui/navigation/types';
 import locales from '../../../shared/rewind-ui/locales';
 import {Group, Row, SettingsList} from '../features/settings/SettingsList';
 
-function AccountRow({account}: {account: CatalogAccount}) {
-  const state = useSyncExternalStore(account.subscribe, account.snapshot);
+function AccountRow({account}: {account: MusicAccount}) {
   const ctx = getContext();
+  const state = useSyncExternalStore(
+    (listener) => account.subscribe(listener),
+    () => account.snapshot(),
+  );
+  const title = useSyncExternalStore(
+    (listener) => ctx.sources.subscribe(listener),
+    () => ctx.sources.get(account.id)?.name ?? account.id,
+  );
   return (
     <Row
-      title={ctx.sources.get(account.id)?.name ?? account.id}
+      title={title}
       value={
         state.loginProfile
           ? state.loginProfile.nickname || locales.SIGNED_IN_ACCOUNT

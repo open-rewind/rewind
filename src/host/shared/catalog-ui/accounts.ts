@@ -1,14 +1,14 @@
 // Copyright 2026 Sanjeever
 // SPDX-License-Identifier: GPL-3.0-only
 import type {Context} from '@openrewind/core';
-import type {Registry} from '@openrewind/music';
+import type {MusicAccount, MusicAccountProfile, MusicAccountState} from '@openrewind/music';
 import type Storage from 'react-native-storage';
 import type {OnlineProvider} from './services/providers';
 import type {TrackId} from './services/track';
 import type {NeteaseAccount, Playlist, PlaylistCache} from '../rewind-ui/storage/models';
 
-export interface CatalogAccountState {
-  loginProfile?: NeteaseAccount;
+export interface CatalogAccountState extends MusicAccountState {
+  loginProfile?: MusicAccountProfile & {signature?: string};
   playlists?: Playlist[];
   likes?: TrackId[];
   playlistCache?: PlaylistCache[];
@@ -17,7 +17,7 @@ export interface CatalogAccountState {
 
 export interface CatalogAccountOptions {
   key: OnlineProvider;
-  page: string;
+  readonly page: string;
   home?: CatalogHome;
 }
 
@@ -59,17 +59,16 @@ export function preservePlaylistOrder(
   return ordered;
 }
 
-export interface CatalogAccount extends CatalogAccountOptions {
-  readonly id: string;
-  subscribe(listener: () => void): () => void;
+const catalogAccount = Symbol.for('org.openrewind.catalog-account');
+
+export interface CatalogAccount extends CatalogAccountOptions, MusicAccount {
+  readonly [catalogAccount]: true;
   snapshot(): Readonly<CatalogAccountState>;
   update(change: (current: Readonly<CatalogAccountState>) => CatalogAccountState): Promise<void>;
 }
 
-declare module 'cordis' {
-  interface Context {
-    catalogAccounts: Registry<CatalogAccount>;
-  }
+export function isCatalogAccount(account: MusicAccount): account is CatalogAccount {
+  return catalogAccount in account;
 }
 
 export async function readLegacy<T extends object>(storage: Storage, key: string) {
@@ -101,6 +100,7 @@ export async function openCatalogAccount(ctx: Context, options: CatalogAccountOp
   check();
   return {
     ...options,
+    [catalogAccount]: true,
     id: ctx.pluginId,
     subscribe(listener) {
       listeners.add(listener);

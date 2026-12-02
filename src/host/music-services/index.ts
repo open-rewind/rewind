@@ -1,9 +1,8 @@
 // Copyright 2026 Sanjeever
 // SPDX-License-Identifier: GPL-3.0-only
 import {Context, Service} from '@openrewind/core';
-import type {MusicSource, PlaybackBackend, Registry} from '@openrewind/music';
+import type {MusicAccount, MusicSource, PlaybackBackend, Registry} from '@openrewind/music';
 import type {DiscoverySection} from '@openrewind/music/discovery';
-import type {CatalogAccount} from '../shared/catalog-ui/accounts';
 import {scopeSource} from '../shared/source';
 
 class MusicRegistry<T extends {readonly id: string}> extends Service implements Registry<T> {
@@ -60,6 +59,6 @@ export const name = 'org.openrewind.music-services';
 export function apply(ctx: Context) {
   new MusicRegistry<MusicSource>(ctx, 'sources', scopeSource);
   new MusicRegistry<PlaybackBackend>(ctx, 'backends');
-  new MusicRegistry<CatalogAccount>(ctx, 'catalogAccounts');
+  new MusicRegistry<MusicAccount>(ctx, 'catalogAccounts');
   new MusicRegistry<DiscoverySection>(ctx, 'discovery');
 }
