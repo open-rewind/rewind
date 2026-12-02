@@ -42,6 +42,10 @@ export function scopeSource(source: MusicSource) {
         ((track, liked, options) =>
           run(options.signal, (signal) => {
             if (track.ref.sourceId !== source.id) throw new Error('歌曲不属于此音源');
+    savedCollections:
+      source.savedCollections &&
+      ((kind, options) =>
+        run(options.signal, (signal) => source.savedCollections!(kind, {...options, signal}))),
             return favorites.set!(track, liked, {...options, signal});
           })),
       list: (options) => run(options.signal, (signal) => favorites.list({...options, signal})),

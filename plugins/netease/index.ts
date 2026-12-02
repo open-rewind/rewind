@@ -5,6 +5,7 @@ import {createRequestScope} from '../../src/host/shared/requests';
 import {neteaseFavorites, neteasePlaylists, neteaseTrack} from './sourcePlaylists';
 import {createNeteaseCatalog} from './catalog';
 import {neteaseComments} from './sourceComments';
+import {neteaseSavedCollections} from './savedCollections';
 
 export const manifest = {
   id: 'org.openrewind.netease',
@@ -25,6 +26,7 @@ export function apply(ctx: Context) {
     name: manifest.name,
     supportsQuality: true,
     comments: neteaseComments(sessionCatalog),
+    savedCollections: neteaseSavedCollections(sessionCatalog),
     favorites: neteaseFavorites(manifest.id, sessionCatalog),
     playlists: neteasePlaylists(manifest.id, sessionCatalog),
     catalog: {kind: 'netease', api: catalog},

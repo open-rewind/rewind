@@ -7,6 +7,7 @@ import {createQQSession} from './catalog/session';
 import {createQQCatalog} from './catalog/api';
 import {qqFavorites, qqPlaylists, qqTrack} from './sourcePlaylists';
 import {qqComments} from './sourceComments';
+import {qqSavedCollections} from './savedCollections';
 
 export const manifest = {
   id: 'org.openrewind.qqmusic',
@@ -33,6 +34,7 @@ export function apply(ctx: Context) {
     name: manifest.name,
     supportsQuality: true,
     comments: qqComments(sessionCatalog),
+    savedCollections: qqSavedCollections(sessionCatalog),
     favorites: qqFavorites(manifest.id, sessionCatalog),
     playlists: qqPlaylists(manifest.id, sessionCatalog),
     catalog: {kind: 'qqmusic', api: catalog},

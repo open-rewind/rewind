@@ -6,6 +6,7 @@ import type {SourceFavorites} from './favorites';
 export type {FavoriteRequest, SourceFavorites} from './favorites';
 export type * from './catalog';
 export type * from './comments';
+export type * from './collections';
 export interface TrackRef {
   readonly sourceId: string;
   readonly trackId: string;
