@@ -15,15 +15,13 @@ export const manifest = {
 } as const;
 export const name = manifest.id;
 export const inject = ['sources', 'storage'];
-export const Config = z.object({highQuality: z.boolean().default(false)});
-export type Config = z.infer<typeof Config>;
 const cursorSchema = z.object({
   searchId: z.string(),
   page: z.number().int(),
   start: z.record(z.string(), z.unknown()),
 });
 
-export function apply(ctx: Context, config: Config) {
+export function apply(ctx: Context) {
   const scope = createRequestScope(ctx);
   const sessions = createQQSession(ctx, scope);
   const catalog = createQQCatalog(scope, sessions);
@@ -49,7 +47,7 @@ export function apply(ctx: Context, config: Config) {
       if (!trackId) throw new Error('QQ 音乐曲目标识无效');
       const uri = await createQQCatalog(scope, sessions, signal).getMusicUrl(
         trackId,
-        quality ? quality === 'high' : config.highQuality,
+        quality === 'high',
       );
       return {kind: 'media.uri', payload: {uri}};
     },

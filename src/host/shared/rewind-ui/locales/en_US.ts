@@ -31,7 +31,6 @@ export default {
   CELLULAR_STREAMING: 'Cellular Streaming',
   WIFI_STREAMING: 'Wi-Fi Streaming',
   DOWNLOAD_QUALITY: 'Downloads',
-  SOURCE_DEFAULT: 'Source Default',
   STANDARD_QUALITY: 'Standard',
   HIGH_QUALITY: 'High Quality',
   PLAYLIST_SOURCE_ORDER: 'Playlist Source Order',

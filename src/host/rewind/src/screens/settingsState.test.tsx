@@ -68,15 +68,16 @@ const {defaultSettings} = await import('../../../shared/rewind-ui/settings/defau
 const {default: notification} = await import('../../../shared/rewind-ui/settings/notification');
 const {audioQuality} = await import('../../../shared/rewind-ui/settings/audioQuality');
 
-test('选择音质时区分下载、无线和移动数据，默认沿用音源配置', async () => {
-  load.mockResolvedValue({wifi: 'high', cellular: 'standard', download: 'source'});
+test('播放与下载使用各自的宿主音质，默认标准音质', async () => {
+  load.mockResolvedValue({wifi: 'high', cellular: 'standard', download: 'standard'});
   network.mockResolvedValueOnce({type: 'wifi'}).mockResolvedValueOnce({type: 'cellular'});
   expect(await audioQuality('stream')).toBe('high');
   expect(await audioQuality('stream')).toBe('standard');
-  expect(await audioQuality('download')).toBeUndefined();
-  load.mockResolvedValue({wifi: 'source', cellular: 'source', download: 'high'});
+  expect(await audioQuality('download')).toBe('standard');
+  load.mockResolvedValue({wifi: 'standard', cellular: 'standard', download: 'high'});
   expect(await audioQuality('download')).toBe('high');
-  expect(await audioQuality('stream')).toBeUndefined();
+  load.mockRejectedValueOnce(Object.assign(new Error('缺少设置'), {name: 'NotFoundError'}));
+  expect(await audioQuality('stream')).toBe('standard');
   expect(network).toHaveBeenCalledTimes(2);
 });
 

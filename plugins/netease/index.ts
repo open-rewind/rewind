@@ -1,7 +1,6 @@
 // Copyright 2026 Sanjeever
 // SPDX-License-Identifier: GPL-3.0-only
 import type {Context} from '@openrewind/core';
-import * as z from 'zod';
 import {createRequestScope} from '../../src/host/shared/requests';
 import {neteasePlaylists, neteaseTrack} from './sourcePlaylists';
 import {createNeteaseCatalog} from './catalog';
@@ -14,10 +13,8 @@ export const manifest = {
 } as const;
 export const name = manifest.id;
 export const inject = ['sources'];
-export const Config = z.object({highQuality: z.boolean().default(false)});
-export type Config = z.infer<typeof Config>;
 
-export function apply(ctx: Context, config: Config) {
+export function apply(ctx: Context) {
   const scope = createRequestScope(ctx);
   const catalog = createNeteaseCatalog(scope);
   ctx.sources.register({
@@ -53,10 +50,9 @@ export function apply(ctx: Context, config: Config) {
     },
     async resolve(trackId, {signal, quality}) {
       if (!/^\d+$/.test(trackId)) throw new Error('网易云曲目标识无效');
-      const highQuality = quality ? quality === 'high' : config.highQuality;
       const result = await createNeteaseCatalog(scope, signal).musicUrl({
         id: trackId,
-        br: highQuality ? 320000 : 128000,
+        br: quality === 'high' ? 320000 : 128000,
       });
       const item = result.data?.[0];
       if (item?.freeTrialInfo) throw new Error('网易云歌曲仅提供试听');

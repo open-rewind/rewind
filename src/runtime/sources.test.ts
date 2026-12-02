@@ -113,7 +113,7 @@ const qq = (data: unknown) => response({code: 0, req_0: {code: 0, data}});
 
 test('网易云歌单使用平台返回的身份，拒绝跨源曲目与非本人歌单', async () => {
   const ctx = await runtime();
-  await ctx.use(netease, {highQuality: false}).await();
+  await ctx.use(netease).await();
   const lists = ctx.sources.get(netease.manifest.id)!.playlists!;
   const options = {signal: signal()};
   const login = {data: {code: 200, profile: {userId: 42}}};
@@ -138,7 +138,7 @@ test('网易云歌单使用平台返回的身份，拒绝跨源曲目与非本�
 
 test('QQ 创建校验两层业务码，加歌使用本人目录号，保留部分成功的数量', async () => {
   const ctx = await runtime();
-  await ctx.use(qqmusic, {highQuality: false}).await();
+  await ctx.use(qqmusic).await();
   const lists = ctx.sources.get(qqmusic.manifest.id)!.playlists!;
   const options = {signal: signal()};
   const fetch = jest.spyOn(globalThis, 'fetch');
@@ -282,7 +282,7 @@ test('最近添加使用独立媒体查询，未授权时不主动申请权限',
 
 test('网易云搜索携带专辑封面，空查询不联网并保留分页和平台错误', async () => {
   const ctx = await runtime();
-  await ctx.use(netease, {highQuality: false}).await();
+  await ctx.use(netease).await();
   const source = ctx.sources.get(netease.manifest.id)!;
   expect(await source.search('', {signal: signal()})).toEqual({tracks: []});
   expect(httpPost).not.toHaveBeenCalled();
@@ -327,7 +327,7 @@ test('网易云搜索携带专辑封面，空查询不联网并保留分页和�
 
 test('网易播放解析携带会话和配置音质，拒绝试听并每次重新获取资源', async () => {
   const ctx = await runtime();
-  await ctx.use(netease, {highQuality: true}).await();
+  await ctx.use(netease).await();
   const source = ctx.sources.get(netease.manifest.id)!;
   cookieGet.mockResolvedValue({MUSIC_U: {name: 'MUSIC_U', value: 'authorized-session'}});
   httpPost.mockResolvedValueOnce({
@@ -346,7 +346,7 @@ test('网易播放解析携带会话和配置音质，拒绝试听并每次重�
       data: [{id: 123, code: 200, url: 'http://audio.example/second', freeTrialInfo: null}],
     },
   });
-  expect(await source.resolve('123', {signal: signal()})).toEqual({
+  expect(await source.resolve('123', {signal: signal(), quality: 'high'})).toEqual({
     kind: 'media.uri',
     payload: {uri: 'https://audio.example/second'},
   });
@@ -359,7 +359,7 @@ test('网易播放解析携带会话和配置音质，拒绝试听并每次重�
 test('QQ 搜索沿用服务器会话和游标，缺失曲目不是空结果', async () => {
   const fetch = jest.spyOn(globalThis, 'fetch');
   const ctx = await runtime();
-  await ctx.use(qqmusic, {highQuality: false}).await();
+  await ctx.use(qqmusic).await();
   const source = ctx.sources.get(qqmusic.manifest.id)!;
   fetch.mockResolvedValueOnce(
     qq({
@@ -419,7 +419,7 @@ test('停用音源取消正在执行的请求，旧目录与音源引用不能�
       }),
   );
   const ctx = await runtime();
-  const fiber = ctx.use(netease, {highQuality: false});
+  const fiber = ctx.use(netease);
   await fiber.await();
   const source = ctx.sources.get(netease.manifest.id)!;
   const catalog = officialCatalog(source);
@@ -462,7 +462,7 @@ test('不可中断的媒体扫描完成后，也不能交付已停用音源的�
 
 test('网易扫码沿用 EAPI 加密、原生会话和业务状态，接受会话后退出清理平台 Cookie', async () => {
   const ctx = await runtime();
-  await ctx.use(netease, {highQuality: false}).await();
+  await ctx.use(netease).await();
   const catalog = officialCatalog(ctx.sources.get(netease.manifest.id));
   if (catalog?.kind !== 'netease') throw new Error('网易目录未注册');
   cookieGet.mockResolvedValue({
@@ -515,7 +515,7 @@ test('停用网易插件后晚到的原生加密结果不能继续发出网络�
     });
   });
   const ctx = await runtime();
-  const fiber = ctx.use(netease, {highQuality: false});
+  const fiber = ctx.use(netease);
   await fiber.await();
   const catalog = officialCatalog(ctx.sources.get(netease.manifest.id));
   if (catalog?.kind !== 'netease') throw new Error('网易目录未注册');
@@ -530,7 +530,7 @@ test('停用网易插件后晚到的原生加密结果不能继续发出网络�
 test('QQ 播放在插件账号作用域内携带音乐授权，退出清除平台会话', async () => {
   const fetch = jest.spyOn(globalThis, 'fetch');
   const ctx = await runtime();
-  await ctx.use(qqmusic, {highQuality: false}).await();
+  await ctx.use(qqmusic).await();
   const source = ctx.sources.get(qqmusic.manifest.id)!;
   const catalog = officialCatalog(source);
   if (catalog?.kind !== 'qqmusic') throw new Error('QQ 目录未注册');
@@ -578,7 +578,7 @@ test('QQ 播放在插件账号作用域内携带音乐授权，退出清除平�
 test('QQ 调度仅返回 HTTP 时沿用平台地址的协议与授权参数', async () => {
   const fetch = jest.spyOn(globalThis, 'fetch');
   const ctx = await runtime();
-  await ctx.use(qqmusic, {highQuality: false}).await();
+  await ctx.use(qqmusic).await();
   const source = ctx.sources.get(qqmusic.manifest.id)!;
   fetch.mockResolvedValueOnce(
     qq({track_info: {mid: 'track-mid', type: 0, file: {media_mid: 'media-mid'}}}),
@@ -594,7 +594,7 @@ test('QQ 调度仅返回 HTTP 时沿用平台地址的协议与授权参数', as
 test('QQ 切换账号取消旧账号目录请求，新账号仍可发起独立请求', async () => {
   const fetch = jest.spyOn(globalThis, 'fetch');
   const ctx = await runtime();
-  await ctx.use(qqmusic, {highQuality: false}).await();
+  await ctx.use(qqmusic).await();
   const catalog = officialCatalog(ctx.sources.get(qqmusic.manifest.id));
   if (catalog?.kind !== 'qqmusic') throw new Error('QQ 目录未注册');
   await catalog.api.acceptWebSession('qqmusic_uin=1; qm_keyst=first');
@@ -633,7 +633,7 @@ test.each(['netease', 'qqmusic'] as const)(
   async (platform) => {
     const ctx = await runtime();
     const plugin = platform === 'netease' ? netease : qqmusic;
-    await ctx.use(plugin, {highQuality: false}).await();
+    await ctx.use(plugin).await();
     const source = ctx.sources.get(plugin.manifest.id)!;
     const catalog = officialCatalog(source)!;
     const unbind = uiRuntime.bindContext(ctx);
@@ -701,7 +701,7 @@ test.each(['netease', 'qqmusic'] as const)(
 
 test('消费者在原生加密回调前取消时立即拒绝，晚到回调不能发出请求', async () => {
   const ctx = await runtime();
-  await ctx.use(netease, {highQuality: false}).await();
+  await ctx.use(netease).await();
   const catalog = officialCatalog(ctx.sources.get(netease.manifest.id));
   if (catalog?.kind !== 'netease') throw new Error('网易目录未注册');
   let complete!: (value: {params: string; encSecKey: string}) => void;
@@ -737,7 +737,7 @@ test('消费者在原生加密回调前取消时立即拒绝，晚到回调不�
 
 test('QQ 消费者退出后迟到的原生 Cookie 不能保存账号', async () => {
   const ctx = await runtime();
-  await ctx.use(qqmusic, {highQuality: false}).await();
+  await ctx.use(qqmusic).await();
   const catalog = officialCatalog(ctx.sources.get(qqmusic.manifest.id));
   if (catalog?.kind !== 'qqmusic') throw new Error('QQ 目录未注册');
   const consumer = new AbortController();

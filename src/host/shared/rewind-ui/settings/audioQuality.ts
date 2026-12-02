@@ -2,13 +2,13 @@
 // SPDX-License-Identifier: GPL-3.0-only
 import {storage} from '../storage';
 
-export type Quality = 'source' | 'standard' | 'high';
+export type Quality = 'standard' | 'high';
 export type NetworkQuality = Record<'wifi' | 'cellular' | 'download', Quality>;
-export const qualityKey = 'audioQuality';
+export const qualityKey = 'networkAudioQuality';
 export const defaultQuality: NetworkQuality = {
-  wifi: 'source',
-  cellular: 'source',
-  download: 'source',
+  wifi: 'standard',
+  cellular: 'standard',
+  download: 'standard',
 };
 
 export async function readQuality(): Promise<NetworkQuality> {
@@ -17,7 +17,7 @@ export async function readQuality(): Promise<NetworkQuality> {
     if (
       !value ||
       !Object.keys(defaultQuality).every((key) =>
-        ['source', 'standard', 'high'].includes(value[key as keyof NetworkQuality]),
+        ['standard', 'high'].includes(value[key as keyof NetworkQuality]),
       )
     )
       throw new Error('音质设置格式无效');
@@ -39,5 +39,5 @@ export async function audioQuality(purpose: 'stream' | 'download') {
       if (type === 'wifi' || type === 'ethernet') quality = values.wifi;
     }
   }
-  return quality === 'source' ? undefined : quality;
+  return quality;
 }

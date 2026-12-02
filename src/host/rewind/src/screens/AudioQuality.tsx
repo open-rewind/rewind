@@ -13,7 +13,6 @@ const purposes = [
   ['download', locales.DOWNLOAD_QUALITY],
 ] as const;
 const levels = [
-  ['source', locales.SOURCE_DEFAULT],
   ['standard', locales.STANDARD_QUALITY],
   ['high', locales.HIGH_QUALITY],
 ] as const;

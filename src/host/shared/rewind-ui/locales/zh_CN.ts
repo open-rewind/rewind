@@ -30,7 +30,6 @@ const zhCN = {
   CELLULAR_STREAMING: '移动数据播放',
   WIFI_STREAMING: '无线局域网播放',
   DOWNLOAD_QUALITY: '下载',
-  SOURCE_DEFAULT: '使用音源设置',
   STANDARD_QUALITY: '标准音质',
   HIGH_QUALITY: '高音质',
   PLAYLIST_SOURCE_ORDER: '歌单来源顺序',

@@ -31,7 +31,6 @@ export default {
   CELLULAR_STREAMING: '流動數據串流',
   WIFI_STREAMING: 'Wi-Fi 串流',
   DOWNLOAD_QUALITY: '下載',
-  SOURCE_DEFAULT: '使用音源設定',
   STANDARD_QUALITY: '標準音質',
   HIGH_QUALITY: '高音質',
   PLAYLIST_SOURCE_ORDER: '歌單來源順序',
