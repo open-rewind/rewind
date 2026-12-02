@@ -14,8 +14,8 @@ export function useCatalogTrackContext() {
   return ctx;
 }
 export function useLibraryActions(ctx: Context, song: TrackFields, api: Provider) {
-  const library = ctx.musicLibrary;
-  const offline = ctx.offlineMusic;
+  const library = ctx.get('musicLibrary')!;
+  const offline = ctx.get('offlineMusic')!;
   const track = useMemo(() => toTrack(song, api), [song, api]);
   const entry = useSyncExternalStore(library.subscribe, () => library.entry(track.ref));
   const pending = useSyncExternalStore(offline.subscribe, () => offline.pending(track.ref));
