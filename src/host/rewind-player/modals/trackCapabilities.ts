@@ -40,14 +40,16 @@ export function requireOnlineTrack(track: TrackFields, fallback?: Provider): Onl
 }
 
 export type TrackAction = 'queue' | 'collect' | SourceTrackAction;
+export function trackSourceId(track: TrackFields, fallback?: Provider) {
+  const api = getApi(track, fallback);
+  return track.sourceRef?.sourceId ?? sourceIds[api as keyof typeof sourceIds] ?? api;
+}
 export function trackActions(
   track: TrackFields,
   fallback?: Provider,
   ctx?: Context,
 ): readonly TrackAction[] {
-  const api = getApi(track, fallback);
-  const id = track.sourceRef?.sourceId ?? sourceIds[api as keyof typeof sourceIds] ?? api;
-  const source = ctx?.sources.get(id);
+  const source = ctx?.sources.get(trackSourceId(track, fallback));
   const supportsExport = onlineProvider(track, fallback) !== undefined && !!officialCatalog(source);
   return [
     'queue',

@@ -12,7 +12,7 @@ import HomeContent from './HomeContent';
 import MusicHistory from './MusicHistory';
 import OrderPage from './OrderPage';
 import locales from '../shared/rewind-ui/locales';
-import {SourcePlaylistPage} from './SourcePlaylistPage';
+import {SourceEntityPage, SourcePlaylistPage} from './SourceTracksPage';
 
 export const name = 'org.openrewind.rewind-library';
 export const inject = [
@@ -41,9 +41,17 @@ export function apply(ctx: Context) {
       history.dispose,
       ctx.ui.registerPage({
         id: 'source-playlist',
+        fullScreen: true,
         title: '歌单',
         location: 'hidden',
         component: SourcePlaylistPage,
+      }),
+      ctx.ui.registerPage({
+        id: 'source-entity',
+        title: '歌曲',
+        location: 'hidden',
+        fullScreen: true,
+        component: SourceEntityPage,
       }),
       registerRewindScreen(ctx, 'LibrarySongs', {title: '资料库'}, LibrarySongs),
       registerRewindScreen(

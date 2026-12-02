@@ -38,6 +38,7 @@ import {
   onlineProvider,
   requireOnlineTrack,
   trackActions,
+  trackSourceId,
   type TrackAction,
 } from './trackCapabilities';
 interface Tool {
@@ -57,6 +58,8 @@ interface State {
   sonModalShow: boolean;
   mvid: TrackId | null;
   player?: TrackDetails['player'];
+  entitySourceId?: string;
+  sourceAlbum?: {id: string; name: string};
 }
 const D = {
   title: locales.DELETE_FROM_PLAYLIST,
@@ -84,30 +87,52 @@ class DetailModal extends React.PureComponent<{ctx: Context; showLibraryActions?
     const api = getApi(e.song, e.api);
     const songItem = {...e.song, api};
     const online = onlineProvider(songItem);
+    const source = this.props.ctx.sources.get(trackSourceId(songItem));
+    const entitySourceId =
+      source?.entityTracks && this.props.ctx.ui.pages().some((page) => page.id === 'source-entity')
+        ? source.id
+        : undefined;
+    const artists = entitySourceId
+      ? (songItem.artists ?? []).filter(
+          ({id, name}) => id != null && id !== '' && !!name && name !== '<unknown>',
+        )
+      : online
+        ? (trackInfo.extractSingerItem(songItem, api) ?? [])
+        : [];
+    const albumId =
+      songItem.albumId ?? (typeof songItem.album === 'object' ? songItem.album.id : undefined);
+    const song = trackInfo.extractFullInfo(songItem, 'big');
+    const sourceAlbum =
+      entitySourceId &&
+      albumId != null &&
+      albumId !== '' &&
+      song.album &&
+      song.album !== '<unknown>'
+        ? {id: String(albumId), name: song.album}
+        : undefined;
+    const values: Partial<Record<TrackAction, string>> = {
+      artist: artists.map((item) => item.name).join('/'),
+      album: entitySourceId ? sourceAlbum?.name : trackInfo.extractAlbumName(songItem, api),
+    };
     const tools: Tool[] = trackActions(songItem, api, this.props.ctx).map((action) => ({
       ...TrackActions[action],
       action,
-      value:
-        action === 'artist'
-          ? trackInfo.extractSingerName(songItem, api)
-          : action === 'album'
-            ? trackInfo.extractAlbumName(songItem, api)
-            : undefined,
+      value: values[action],
     }));
-    const artists = online ? trackInfo.extractSingerItem(songItem, api) : [];
     const mvid = online
       ? (typeof e.song.mv === 'object' ? e.song.mv.vid : e.song.mv) ||
         e.song.vid ||
         e.song.mvid ||
         null
       : null;
-    const song = trackInfo.extractFullInfo(songItem, 'big');
     this.setState({
       song,
       songItem,
       api,
       tools,
-      artists: artists || [],
+      artists,
+      entitySourceId,
+      sourceAlbum,
       playlistId: online ? e.playlistId : null,
       mvid,
       player: e.player,
@@ -123,6 +148,8 @@ class DetailModal extends React.PureComponent<{ctx: Context; showLibraryActions?
       playlistId: null,
       mvid: null,
       player: undefined,
+      entitySourceId: undefined,
+      sourceAlbum: undefined,
       mainModalShow: false,
       sonModalShow: false,
     });
@@ -306,7 +333,7 @@ class DetailModal extends React.PureComponent<{ctx: Context; showLibraryActions?
     this.onClose();
   };
   onArtist = () => {
-    if (!this.onlineApi()) return;
+    if (!this.state.entitySourceId && !this.onlineApi()) return;
     const artists = this.state.artists;
     if (artists.length > 1) {
       this.setState({
@@ -317,6 +344,10 @@ class DetailModal extends React.PureComponent<{ctx: Context; showLibraryActions?
     }
   };
   onSingleArtist = (item: Artist) => {
+    if (this.state.entitySourceId && item.id != null && item.name) {
+      this.openSourceEntity('artist', String(item.id), item.name);
+      return;
+    }
     const api = this.onlineApi();
     if (item?.name && api) {
       this.navigateTo('ArtistPage', {
@@ -328,6 +359,11 @@ class DetailModal extends React.PureComponent<{ctx: Context; showLibraryActions?
   onAlbum = () => {
     const state = this.state;
     const {songItem} = state;
+    if (state.entitySourceId) {
+      if (state.sourceAlbum)
+        this.openSourceEntity('album', state.sourceAlbum.id, state.sourceAlbum.name);
+      return;
+    }
     const api = this.onlineApi();
     if (!songItem || !api) return;
     const item = trackInfo.extractAlbumItem(songItem, api);
@@ -336,6 +372,15 @@ class DetailModal extends React.PureComponent<{ctx: Context; showLibraryActions?
       item: {...item, name: 'name' in item ? (item.name ?? undefined) : undefined},
       api,
     });
+  };
+  openSourceEntity = (kind: 'artist' | 'album', id: string, title: string) => {
+    const {entitySourceId: sourceId} = this.state;
+    const {ctx} = this.props;
+    if (!sourceId || !ctx.sources.get(sourceId)?.entityTracks) return toast('音源不可用');
+    ctx.ui.navigate('source-entity', {sourceId, kind, id, title});
+    closePlayer();
+    closeNowPlaying();
+    this.onClose();
   };
   onComment = () => {
     const state = this.state;

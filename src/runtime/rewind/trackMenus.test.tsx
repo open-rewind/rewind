@@ -5,6 +5,7 @@ import React from 'react';
 import {Context} from '@openrewind/core';
 import type {NeteaseCatalog} from '@openrewind/music';
 import * as music from '../../host/music-services';
+import * as ui from '../../host/ui';
 import {bindContext} from '../../host/shared/rewind-ui/runtime';
 import type {TrackFields} from '../../host/shared/catalog-ui/services/track';
 
@@ -49,6 +50,7 @@ jest.unstable_mockModule('../../host/shared/rewind-ui/components/Text', () => ({
 jest.unstable_mockModule('../../host/shared/rewind-ui/modals/ActionRow', () => ({
   default: Host,
 }));
+jest.unstable_mockModule('../../host/rewind-library/LibraryTrackActions', () => ({default: Host}));
 jest.unstable_mockModule('../../host/shared/rewind-ui/theme/constants', () => ({
   COLORS: {secondary: 'gray'},
   palette: {surface: '#fff', border: '#ccc'},
@@ -115,6 +117,60 @@ const third: TrackFields = {
   album: {name: '专辑', mid: 'album'},
   mv: {vid: 'video'},
 };
+
+test('设备曲目从菜单按歌手与专辑的独立媒体 ID 打开，缺少身份时隐藏对应操作', async () => {
+  await ctx.use(ui).await();
+  const sourceId = 'org.openrewind.local';
+  await ctx
+    .use({
+      inject: ['ui', 'sources'],
+      apply(owner: Context) {
+        owner.ui.registerPage({
+          id: 'source-entity',
+          title: '歌曲',
+          location: 'hidden',
+          component: () => null,
+        });
+        owner.sources.register({
+          id: sourceId,
+          name: '本地音乐',
+          entityTracks: async () => [],
+          trackActions: ['artist', 'album'],
+          search: async () => ({tracks: []}),
+          resolve: async () => ({kind: 'media.uri', payload: null}),
+        });
+      },
+    })
+    .await();
+  const song = {
+    sourceRef: {sourceId, trackId: '22'},
+    artists: [{id: '4356072141892125364', name: '同名'}],
+    albumId: '8547201190000444321',
+    album: '同名',
+  };
+  const detail = prepare(new Detail({ctx}));
+  for (const kind of ['artist', 'album'] as const) {
+    detail.getData({song, api: 'local'});
+    expect(detail.state.tools.find(({action}) => action === kind)?.value).toBe('同名');
+    detail.onListItem(kind);
+    expect(ctx.ui.stack().at(-1)).toMatchObject({
+      page: {id: 'source-entity'},
+      params: {
+        kind,
+        id: kind === 'artist' ? song.artists[0].id : song.albumId,
+        title: '同名',
+        sourceId,
+      },
+    });
+  }
+  detail.getData({song: {...song, artists: [{name: '同名'}], albumId: undefined}, api: 'local'});
+  expect(
+    detail.renderTools(
+      detail.state.tools.filter(({action}) => action === 'artist' || action === 'album'),
+    ),
+  ).toEqual([null, null]);
+  expect(navigate).not.toHaveBeenCalled();
+});
 
 test('第三方曲目进入队列时保留来源引用，未声明的平台操作无法执行', async () => {
   const detail = prepare(new Detail({ctx}));
