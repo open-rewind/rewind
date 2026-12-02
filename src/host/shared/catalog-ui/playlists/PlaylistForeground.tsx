@@ -42,7 +42,12 @@ interface Props {
   onOpenUrl?(): void;
   onShare?(): void;
 }
-const I = function ({onWebview, onOpenUrl, onCopy, onShare}: Props) {
+const I = function ({
+  onWebview,
+  onOpenUrl,
+  onCopy,
+  onShare,
+}: Pick<Props, 'onWebview' | 'onOpenUrl' | 'onCopy' | 'onShare'>) {
   return (
     <reactNativePopupMenu.Menu>
       <reactNativePopupMenu.MenuTrigger
