@@ -13,7 +13,11 @@ function AccountRow({account}: {account: CatalogAccount}) {
   return (
     <Row
       title={ctx.sources.get(account.id)?.name ?? account.id}
-      value={state.loginProfile?.nickname}
+      value={
+        state.loginProfile
+          ? state.loginProfile.nickname || locales.SIGNED_IN_ACCOUNT
+          : locales.SIGNED_OUT
+      }
       onPress={() => ctx.ui.navigate(account.page)}
     />
   );

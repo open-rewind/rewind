@@ -117,7 +117,7 @@ test('按授权身份补全账号资料', async () => {
   expect(view.state.session).toEqual(account);
   expect(save).toHaveBeenLastCalledWith(account, 'qqMusic');
   expect(select).not.toHaveBeenCalled();
-  expect(emit).toHaveBeenCalledWith('UserLogined');
+  expect(emit).toHaveBeenCalledWith('UserLogined', 'qqMusic');
 });
 
 test('已匹配的完整资料从本地读取，授权后补全失败时保留授权并显示原因', async () => {
@@ -130,7 +130,7 @@ test('已匹配的完整资料从本地读取，授权后补全失败时保留�
   await view.onQQMusicMessage(loginMessage);
   expect(save).toHaveBeenCalledTimes(1);
   expect(view.state.session?.userId).toBe('123');
-  expect(emit).toHaveBeenCalledWith('UserLogined');
+  expect(emit).toHaveBeenCalledWith('UserLogined', 'qqMusic');
   expect(notice).toHaveBeenCalledWith('资料请求失败');
 });
 

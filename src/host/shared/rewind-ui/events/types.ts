@@ -3,7 +3,7 @@ import type {TrackId} from '../../catalog-ui/services/track';
 export interface AppEvents {
   DeleteFromLocal: {trackId: string};
   DeleteFromPlaylist: {api: Provider; trackid: TrackId} | undefined;
-  UserLogined: undefined;
+  UserLogined: OnlineProvider;
   AlbumCollectionChanged: OnlineProvider;
   SettingsChanged: undefined;
   LyricFontSizeChanged: number;

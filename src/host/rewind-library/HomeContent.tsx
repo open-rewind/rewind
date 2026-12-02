@@ -127,9 +127,10 @@ export default class HomeContent extends React.PureComponent<
       ctx.on('internal/service', (name) => {
         if (name === 'playlists') this.forceUpdate();
       }),
-      emitter.addListener(names.UserLogined, () => {
+      emitter.addListener(names.UserLogined, (api) => {
         this.forceUpdate();
-        for (const account of ctx.catalogAccounts.list()) void this.refresh(account);
+        const account = ctx.catalogAccounts.list().find((item) => item.key === api);
+        if (account) void this.refresh(account);
       }).remove,
       emitter.addListener(names.PlaylistSetOrder, ({api, index}) => {
         void this.collectOrder(api, index);

@@ -98,7 +98,7 @@
 
 宿主与内置音源共用应用语言偏好。首次启动使用简体中文。语言设置保存成功后重启进程，独立加载的音源包在启动时读取同一个原生语言值。[语言桥接](../android/app/src/main/kotlin/io/github/openrewind/RewindDeviceModule.kt)
 
-账号存储分别保存授权身份的展示资料、首页歌单用户和候选用户。切换歌单用户在目标列表读取成功后同时保存用户和列表。旧记录继续以原用户作为首页歌单用户，授权身份从所属音源确认。退出清理该平台的会话和歌单缓存，保留另行选中的公开用户。首页更新在同一次存储操作内确认用户仍有效，音源停用或会话变更会取消旧请求。QQ 音乐未授权时使用访客身份。[账号存储](../src/host/shared/catalog-ui/storage/users.ts) · [首页刷新](../src/host/rewind-library/HomeContent.tsx) · [请求作用域](../src/host/shared/requests.ts)
+每个在线音源管理一个授权账号。账号列表订阅音源的展示资料。登录与退出通知携带来源，歌单和平台收藏据此刷新对应账号。退出会清除该平台的会话、本人歌单、喜欢记录和歌单缓存。歌单刷新在保存结果前再次核对登录身份，避免旧请求覆盖新账号。[账号存储](../src/host/shared/catalog-ui/storage/users.ts) · [账号列表](../src/host/rewind/src/screens/MusicAccounts.tsx) · [歌单刷新](../src/host/rewind-library/HomeContent.tsx)
 
 音乐库的收藏按当前授权账号读取歌手和专辑。首页歌单使用同一账号。切换收藏音源或类别时取消原列表请求，由当前音源提供收藏条目和对应详情。[收藏列表](../src/host/rewind-library/Subscriptions.tsx)
 

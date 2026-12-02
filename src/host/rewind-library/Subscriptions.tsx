@@ -106,7 +106,9 @@ export default class Subscriptions extends React.PureComponent<Props, State> {
 
   componentDidMount() {
     this.subscriptions = [
-      emitter.addListener(names.UserLogined, this.load),
+      emitter.addListener(names.UserLogined, (api) => {
+        if (api === this.props.api) this.load();
+      }),
       emitter.addListener(names.AlbumCollectionChanged, (api) => {
         if (api === this.props.api && this.props.kind === 'album') this.load();
       }),

@@ -68,7 +68,7 @@ export default class QQMusicLogin extends React.PureComponent<ScreenProps<'QQMus
       if (!session.musicKey) {
         if (loginProfile) {
           await users.clearLoginProfile(api);
-          emitter.emit(names.UserLogined);
+          emitter.emit(names.UserLogined, api);
         }
         if (this.active) this.setState({session: null});
         return;
@@ -78,7 +78,7 @@ export default class QQMusicLogin extends React.PureComponent<ScreenProps<'QQMus
       if (this.active) this.setState({session: saved ?? identity});
       if (!saved?.avatarUrl || !saved.nickname || saved.nickname === session.musicId) {
         await this.loadProfile(identity);
-        emitter.emit(names.UserLogined);
+        emitter.emit(names.UserLogined, api);
       }
     } catch (error) {
       if (!this.active) return;
@@ -107,7 +107,7 @@ export default class QQMusicLogin extends React.PureComponent<ScreenProps<'QQMus
     this.setState({activity, dialog: undefined});
     try {
       await action();
-      emitter.emit(names.UserLogined);
+      emitter.emit(names.UserLogined, api);
     } catch (error) {
       if (this.active) toast(errorMessage(error));
     } finally {
@@ -140,7 +140,7 @@ export default class QQMusicLogin extends React.PureComponent<ScreenProps<'QQMus
       try {
         await this.loadProfile(profile);
       } finally {
-        emitter.emit(names.UserLogined);
+        emitter.emit(names.UserLogined, api);
         if (this.active) this.setState({activity: undefined});
       }
     } catch (error) {

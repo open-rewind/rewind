@@ -57,10 +57,10 @@ export default class NeteaseLogin extends React.PureComponent<
       const previous = users.snapshot(api).loginProfile;
       if (session && !samePlaylistUser(previous, session)) {
         await users.saveLoginProfile(session, api);
-        emitter.emit(names.UserLogined);
+        emitter.emit(names.UserLogined, api);
       } else if (!session && previous) {
         await users.clearLoginProfile(api);
-        emitter.emit(names.UserLogined);
+        emitter.emit(names.UserLogined, api);
       }
       if (this.active) this.setState({session});
     } catch (error) {
@@ -73,7 +73,7 @@ export default class NeteaseLogin extends React.PureComponent<
     this.setState({activity, dialog: undefined});
     try {
       await action();
-      emitter.emit(names.UserLogined);
+      emitter.emit(names.UserLogined, api);
     } catch (error) {
       if (this.active) toast(errorMessage(error));
     } finally {
@@ -84,7 +84,7 @@ export default class NeteaseLogin extends React.PureComponent<
   onLoggedIn = async (profile: UserProfile) => {
     await users.saveLoginProfile(profile, api);
     if (this.active) this.setState({session: profile, dialog: undefined});
-    emitter.emit(names.UserLogined);
+    emitter.emit(names.UserLogined, api);
   };
 
   logout = () =>
