@@ -87,6 +87,26 @@ export function createQQCatalog(
         headers: response.headers,
       });
     });
+  async function playlistSongsPage(key: {disstid: TrackId; dirid?: number}, offset: number) {
+    const {req_0: result} = await qqHttp.call(
+      'music.srfDissInfo.DissInfo',
+      'CgiGetDiss',
+      {...key, song_begin: offset, song_num: 50, tag: true, userinfo: true, orderlist: true},
+      '歌单歌曲',
+      QQMusicResponses.playlistSongsResponse,
+    );
+    if (result.code !== 0 || !result.data)
+      throw new Error(result.message || result.msg || 'QQ 音乐歌单读取失败（' + result.code + '）');
+    const data = result.data;
+    if (data.code !== 0 || data.subcode)
+      throw new Error(data.msg || 'QQ 音乐歌单读取失败（' + (data.code || data.subcode) + '）');
+    const end = offset + data.songlist.length;
+    return {
+      title: data.dirinfo?.title,
+      songs: data.songlist,
+      next: data.songlist.length && end < data.total_song_num ? end : undefined,
+    };
+  }
   class QQMusicService {
     async favoriteStatus(mid: string) {
       const {req_0: result} = await qqHttp.call(
@@ -102,29 +122,8 @@ export function createQQCatalog(
       if (typeof liked !== 'boolean') throw new Error('QQ 音乐未返回歌曲喜爱状态');
       return liked;
     }
-    async favoriteSongs(offset: number) {
-      const {req_0: result} = await qqHttp.call(
-        'music.srfDissInfo.DissInfo',
-        'CgiGetDiss',
-        {
-          disstid: 0,
-          dirid: 201,
-          song_begin: offset,
-          song_num: 50,
-          tag: true,
-          userinfo: true,
-          orderlist: true,
-        },
-        '喜爱歌曲',
-        QQMusicResponses.favoriteSongsResponse,
-      );
-      if (result.code !== 0 || !result.data)
-        throw new Error(
-          result.message || result.msg || 'QQ 音乐喜爱歌曲读取失败（' + result.code + '）',
-        );
-      const songs = result.data.songlist;
-      const end = offset + songs.length;
-      return {songs, next: songs.length && end < result.data.total_song_num ? end : undefined};
+    favoriteSongs(offset: number) {
+      return playlistSongsPage({disstid: 0, dirid: 201}, offset);
     }
     async ownedPlaylists() {
       const session = await sessions.getSession();
@@ -164,11 +163,17 @@ export function createQQCatalog(
         QQMusicResponses.createPlaylistResponse,
         session,
       );
-      if (result.code !== 0 || result.data?.retCode !== 0)
+      if (
+        result.code !== 0 ||
+        (result.subcode != null && result.subcode !== 0) ||
+        result.data?.retCode !== 0
+      )
         throw new Error(
           result.message ||
             result.msg ||
-            'QQ 音乐创建歌单失败（' + (result.code || result.data?.retCode) + '）',
+            'QQ 音乐创建歌单失败（' +
+              (result.code || result.subcode || result.data?.retCode) +
+              '）',
         );
       const item = result.data.result;
       if (!item || !(Number(item.tid) > 0) || !item.dirName)
@@ -439,53 +444,72 @@ export function createQQCatalog(
           });
       }
     }
-    disslist({id, qq}: {id: TrackId; qq?: TrackId}) {
-      if (id) {
-        return fetch(
-          `http://c.y.qq.com/qzone/fcg-bin/fcg_ucc_getcdinfo_byids_cp.fcg?type=1&json=1&utf8=1&onlysong=0&disstid=${id}&format=json&g_tk=5381&loginUin=${qq === undefined ? 0 : qq}&hostUin=0&format=jsonp&inCharset=utf8&outCharset=utf-8&notice=0&platform=yqq&needNewCode=0`,
-          {
-            headers: {
-              Accept: 'application/json, text/javascript, */*; q=0.01',
-              Origin: 'https://y.qq.com',
-              Referer: 'https://y.qq.com/portal/profile.html',
-              'User-Agent':
-                'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/73.0.3683.86 Safari/537.36',
-            },
-          },
-        )
-          .then((response) => {
-            if (!response.ok) throw new Error('QQ 音乐歌单 HTTP ' + response.status);
-            return response.json().then((value) => responses.disslist.parse(value));
-          })
-          .then((response) => {
-            if (response.code !== 0) throw new Error('QQ 音乐歌单失败：业务码 ' + response.code);
-            if (!Array.isArray(response.cdlist)) throw new Error('QQ 音乐响应缺少歌单');
-            return response.cdlist;
-          });
+    async playlistDetail(id: TrackId) {
+      const key = {disstid: id};
+      const {title, songs, next} = await playlistSongsPage(key, 0);
+      let offset = next;
+      while (offset !== undefined) {
+        const page = await playlistSongsPage(key, offset);
+        songs.push(...page.songs);
+        offset = page.next;
       }
+      return {title, songs};
     }
-    addToDir({
-      songmid,
-      dirid,
-      op = 1,
-      qq = 0,
-      cookies,
+    async addPlaylistSong({
+      mid,
+      playlistId,
+      dirId,
+      accountId,
     }: {
-      songmid: string;
-      dirid: TrackId;
-      op?: number;
-      qq?: TrackId;
-      cookies: string;
+      mid: string;
+      playlistId: string;
+      dirId: number;
+      accountId: string;
     }) {
-      if (songmid) {
-        return fetch('http://c.y.qq.com/splcloud/fcgi-bin/fcg_music_add2songdir.fcg?g_tk=5381', {
-          method: 'POST',
-          headers: {Cookie: cookies},
-          body: `loginUin=${qq}&hostUin=0&format=json&inCharset=utf8&outCharset=utf-8&notice=0&platform=yqq.post&needNewCode=0&uin=${qq}&midlist=${songmid}&typelist=13&dirid=${dirid}&addtype=${op}&formsender=4&source=153&r2=0&r3=1&utf8=1&g_tk=5381`,
-        })
-          .then((e) => e.json().then((value) => responses.addToDir.parse(value)))
-          .then((e) => e);
-      }
+      const tid = Number(playlistId);
+      if (!Number.isSafeInteger(tid) || tid <= 0 || (dirId >= 201 && dirId <= 206))
+        throw new Error('QQ 音乐歌单标识无效');
+      const session = await sessions.getSession();
+      if (!session.musicKey || session.musicId !== accountId) throw new Error('QQ 音乐账号已变更');
+      const {req_0: detail} = await qqHttp.call(
+        'music.pf_song_detail_svr',
+        'get_song_detail_yqq',
+        {song_mid: mid},
+        '歌曲详情',
+        QQMusicResponses.detailResponse,
+        session,
+      );
+      if (detail?.code !== 0) throw new Error('QQ 音乐歌曲详情失败（' + detail?.code + '）');
+      const track = detail.data?.track_info;
+      const songId = Number(track?.id ?? track?.songid);
+      const songType = track?.type;
+      if (
+        (track?.mid ?? track?.songmid) !== mid ||
+        !Number.isSafeInteger(songId) ||
+        songId <= 0 ||
+        songType == null ||
+        !Number.isInteger(songType) ||
+        songType < 0
+      )
+        throw new Error('QQ 音乐歌曲详情缺少对应的歌曲标识或类型');
+      const {req_0: result} = await qqHttp.call(
+        'music.musicasset.PlaylistDetailWrite',
+        'AddSonglist',
+        {dirId, tid, bFmtUtf8: true, v_songInfo: [{songId, songType}]},
+        '加入歌单',
+        QQMusicResponses.playlistWriteResponse,
+        session,
+      );
+      if (
+        result.code !== 0 ||
+        (result.subcode != null && result.subcode !== 0) ||
+        result.data?.retCode !== 0
+      )
+        throw new Error(
+          result.message ||
+            result.msg ||
+            'QQ 音乐加歌失败（' + (result.code || result.subcode || result.data?.retCode) + '）',
+        );
     }
     async song_comments({
       songid,
@@ -501,15 +525,6 @@ export function createQQCatalog(
       );
       if (!result.ok) throw new Error('QQ 音乐评论 HTTP ' + result.status);
       return CatalogSchemas.parseResponse(responses.song_comments, await result.json());
-    }
-    like({songmid, qq}: {songmid: string; qq: TrackId; cookies?: string}) {
-      if (songmid) {
-        return fetch(
-          `http://c.y.qq.com/splcloud/fcgi-bin/fcg_music_add2songdir.fcg?g_tk=5381&loginUin=${qq}&hostUin=0&format=json&inCharset=utf8&outCharset=utf-8&notice=0&platform=yqq.post&needNewCode=0&uin=${qq}&midlist=${songmid}&typelist=13&dirid=201&addtype=&formsender=4&source=153&r2=0&r3=1&utf8=1`,
-        )
-          .then((e) => e.json().then((value) => responses.like.parse(value)))
-          .then((e) => e);
-      }
     }
     dislike({id, qq, dirid}: {id: TrackId; qq: TrackId; dirid?: TrackId; cookies?: string}) {
       if (id) {

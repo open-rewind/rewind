@@ -132,19 +132,12 @@ const g = {
     if (!id) {
       return;
     }
-    const response = await services.QQMusic.disslist({
-      id,
-    });
-    if (!response?.[0]) {
-      throw new Error(locales.ERROR);
-    }
-    const {songlist, dissname} = response[0];
-    if (!songlist) throw new Error('歌单响应缺少歌曲列表');
+    const {title, songs} = await services.QQMusic.playlistDetail(id);
     return {
       id,
-      name: dissname,
-      tracks: songlist,
-      trackCount: songlist.length,
+      name: title,
+      tracks: songs,
+      trackCount: songs.length,
     };
   },
   formatItemData: function (e: TrackFields, t: Provider) {

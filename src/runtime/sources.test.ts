@@ -114,6 +114,36 @@ const signal = () => new AbortController().signal;
 const response = (body: unknown, status = 200) => new Response(JSON.stringify(body), {status});
 const qq = (data: unknown) => response({code: 0, req_0: {code: 0, data}});
 
+test('QQ 歌单按公开标识分页读取，保留曲目顺序并报告内层业务错误', async () => {
+  const ctx = await runtime();
+  await ctx.use(qqmusic).await();
+  const playlists = ctx.sources.get(qqmusic.manifest.id)!.playlists!;
+  const fetch = jest.spyOn(globalThis, 'fetch');
+  const options = {signal: signal()};
+  try {
+    for (const mid of ['first', 'last']) {
+      fetch.mockResolvedValueOnce(
+        qq({code: 0, total_song_num: 2, songlist: [{mid, name: mid, singer: []}]}),
+      );
+    }
+    const tracks = await playlists.tracks('8901234567', options);
+    expect(tracks.map(({ref}) => ref.trackId)).toEqual(['first', 'last']);
+    expect(fetch.mock.calls.map(([, init]) => JSON.parse(String(init?.body)).req_0)).toEqual(
+      [0, 1].map((offset) => ({
+        module: 'music.srfDissInfo.DissInfo',
+        method: 'CgiGetDiss',
+        param: expect.objectContaining({disstid: '8901234567', song_begin: offset}),
+      })),
+    );
+    fetch.mockResolvedValueOnce(
+      qq({code: -100006, msg: '歌单已失效', total_song_num: 0, songlist: []}),
+    );
+    await expect(playlists.tracks('8901234567', options)).rejects.toThrow('歌单已失效');
+  } finally {
+    fetch.mockRestore();
+  }
+});
+
 test('网易喜爱按当前账号写入并读回，账号变化或未读到变更均报错', async () => {
   const ctx = await runtime();
   await ctx.use(netease).await();
@@ -121,17 +151,17 @@ test('网易喜爱按当前账号写入并读回，账号变化或未读到变�
   const options = {accountId: '42', signal: signal()};
   const track = {ref: {sourceId: netease.manifest.id, trackId: '55'}, title: '测试', artists: []};
   httpPost.mockResolvedValueOnce({data: {code: 200, profile: {userId: 43}}});
-  await expect(favorites.set(track, true, options)).rejects.toThrow('登录');
+  await expect(favorites.set!(track, true, options)).rejects.toThrow('登录');
   expect(httpGet).not.toHaveBeenCalled();
   const user = {data: {code: 200, profile: {userId: 42}}};
   httpPost.mockResolvedValueOnce(user).mockResolvedValueOnce({data: {code: 200, ids: []}});
   httpGet.mockResolvedValue({data: {code: 200}});
-  await expect(favorites.set(track, true, options)).rejects.toThrow('尚未确认');
+  await expect(favorites.set!(track, true, options)).rejects.toThrow('尚未确认');
   httpPost.mockResolvedValueOnce(user).mockResolvedValueOnce({data: {code: 200, ids: [55]}});
-  await expect(favorites.set(track, true, options)).resolves.toBeUndefined();
+  await expect(favorites.set!(track, true, options)).resolves.toBeUndefined();
 });
 
-test('QQ 喜爱按 MID 读回、按数字 ID 移除；未知状态和平台拒绝不会转为成功', async () => {
+test('QQ 音乐提供账号喜爱读取能力，拒绝账号变更和未知状态', async () => {
   const ctx = await runtime();
   await ctx.use(qqmusic).await();
   cookieGet.mockResolvedValue({
@@ -150,16 +180,11 @@ test('QQ 喜爱按 MID 读回、按数字 ID 移除；未知状态和平台拒�
   try {
     fetch.mockResolvedValueOnce(qq({m_fan: {}}));
     await expect(favorites.has(track, options)).rejects.toThrow('未返回');
-    fetch.mockResolvedValueOnce(response({code: 123, message: '平台拒绝'}));
-    await expect(favorites.set(track, true, options)).rejects.toThrow('平台拒绝');
-    fetch
-      .mockResolvedValueOnce(response({code: 0}))
-      .mockResolvedValueOnce(qq({m_fan: {songMid: false}}));
-    await favorites.set(track, false, options);
-    const url = new URL(String(fetch.mock.calls[2][0]));
-    expect(url.searchParams.get('ids')).toBe('789');
-    expect(url.searchParams.get('dirid')).toBe('201');
-    expect(JSON.parse(String(fetch.mock.calls[3][1]?.body)).req_0.param.v_songMid).toEqual([
+    await expect(favorites.has(track, {...options, accountId: 'other'})).rejects.toThrow('登录');
+    fetch.mockResolvedValueOnce(qq({m_fan: {songMid: true}}));
+    await expect(favorites.has(track, options)).resolves.toBe(true);
+    expect(favorites.set).toBeUndefined();
+    expect(JSON.parse(String(fetch.mock.calls[1][1]?.body)).req_0.param.v_songMid).toEqual([
       'songMid',
     ]);
   } finally {
@@ -214,12 +239,20 @@ test('QQ 创建校验两层业务码，加歌使用本人目录号，保留部�
       title: '练习',
       writable: true,
     });
+    expect(JSON.parse(String(fetch.mock.calls[1][1]?.body)).req_0.param.dirShow).toBe(2);
     fetch.mockResolvedValueOnce(qq({v_playlist: [{...item, uin: '456'}]}));
-    fetch.mockResolvedValueOnce(response({code: 0, subcode: 0}));
-    fetch.mockResolvedValueOnce(response({code: 0, subcode: 21}));
+    fetch.mockResolvedValueOnce(qq({track_info: {mid: 'mid1', id: 301, type: 13}}));
+    fetch.mockResolvedValueOnce(qq({retCode: 0}));
+    fetch.mockResolvedValueOnce(qq({track_info: {mid: 'mid2', id: 302, type: 0}}));
+    fetch.mockResolvedValueOnce(response({code: 0, req_0: {code: 80105, data: {retCode: 0}}}));
     const refs = ['mid1', 'mid2'].map((trackId) => ({sourceId: qqmusic.manifest.id, trackId}));
     await expect(lists.add!('290001', refs, options)).rejects.toThrow('已加入 1/2');
-    expect(new URLSearchParams(String(fetch.mock.calls[3][1]?.body)).get('dirid')).toBe('12');
+    expect(JSON.parse(String(fetch.mock.calls[4][1]?.body)).req_0).toMatchObject({
+      method: 'AddSonglist',
+      param: {dirId: 12, tid: 290001, v_songInfo: [{songId: 301, songType: 13}]},
+    });
+    fetch.mockResolvedValueOnce(qq({v_playlist: [{...item, dirId: 201, uin: '456'}]}));
+    await expect(lists.add!('290001', refs, options)).rejects.toThrow('无权编辑');
   } finally {
     fetch.mockRestore();
   }

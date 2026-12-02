@@ -91,13 +91,18 @@ export const createPlaylistResponse = response({
     data: optional(z.looseObject({retCode: z.number(), result: optional(directory)})),
   }),
 });
+export const playlistWriteResponse = response({
+  req_0: response({data: optional(z.looseObject({retCode: z.number()}))}),
+});
 export const favoriteStatusResponse = response({
   req_0: response({data: optional(z.looseObject({m_fan: z.record(z.string(), z.boolean())}))}),
 });
-export const favoriteSongsResponse = response({
+export const playlistSongsResponse = response({
   req_0: response({
     data: optional(
-      z.looseObject({
+      response({
+        subcode: number,
+        dirinfo: optional(z.looseObject({title: string})),
         songlist: z.array(qqTrack),
         total_song_num: z.number(),
       }),
@@ -193,9 +198,6 @@ export const responses = {
   }),
   profile: response({data: optional(profile)}),
   user_created_list: response({data: z.looseObject({cdlist: z.array(qqPlaylist)})}),
-  disslist: response({cdlist: optional(z.array(qqPlaylist))}),
-  addToDir: response({}),
-  like: response({}),
   dislike: response({}),
   subscribe_playlist: response({}),
   song_comments: response({

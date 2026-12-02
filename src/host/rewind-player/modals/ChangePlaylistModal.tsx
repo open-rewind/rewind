@@ -105,14 +105,9 @@ class ChangePlaylistModal extends React.PureComponent<
   getQQMusicPlayListDetail = async (id: TrackId) => {
     const request = this.requestId;
     try {
-      const session = await services.QQMusic.getSession();
-      const playlists = await services.QQMusic.disslist({
-        id,
-        qq: session.musicKey ? session.musicId : undefined,
-      });
+      const {songs} = await services.QQMusic.playlistDetail(id);
       if (request !== this.requestId) return;
-      if (!playlists?.[0]?.songlist) throw new Error(locales.PLAYLIST_FETCH_FAILED);
-      this.qqMusicPlaylistPlay(playlists[0].songlist);
+      this.qqMusicPlaylistPlay(songs);
     } catch (error) {
       if (request === this.requestId) toast('歌单加载失败：' + errorMessage(error));
     }

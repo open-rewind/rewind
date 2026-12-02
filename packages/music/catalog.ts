@@ -199,27 +199,18 @@ export interface QQMusicCatalog {
   user_created_list(
     userId: TrackId,
   ): Promise<QQResult<'user_created_list'>['data']['cdlist']> | undefined;
-  disslist(options: {
-    id: TrackId;
-    qq?: TrackId;
-  }): Promise<NonNullable<QQResult<'disslist'>['cdlist']>> | undefined;
-  addToDir(options: {
-    songmid: string;
-    dirid: TrackId;
-    op?: number;
-    qq?: TrackId;
-    cookies: string;
-  }): Promise<QQResult<'addToDir'>> | undefined;
+  playlistDetail(id: TrackId): Promise<{title?: string; songs: QQSong[]}>;
+  addPlaylistSong(options: {
+    mid: string;
+    playlistId: string;
+    dirId: number;
+    accountId: string;
+  }): Promise<void>;
   song_comments(options: {
     songid: TrackId;
     pagesize?: number;
     pagenum?: number;
   }): Promise<QQResult<'song_comments'>>;
-  like(options: {
-    songmid: string;
-    qq: TrackId;
-    cookies?: string;
-  }): Promise<QQResult<'like'>> | undefined;
   dislike(options: {
     id: TrackId;
     qq: TrackId;
