@@ -253,3 +253,52 @@ test('加入歌单只显示所属音源的可写项，批量拒绝跨来源引�
   expect(toast).toHaveBeenCalledWith('请选取同一音源的歌曲');
   await act(async () => tree.unmount());
 });
+
+test('账号身份一变即关闭原账号歌单选择，中止未完成的创建并跳过加歌', async () => {
+  let userId = '41';
+  const listeners = new Set<() => void>();
+  const id = 'org.openrewind.netease';
+  ctx.catalogAccounts.register({
+    id,
+    page: 'login',
+    snapshot: () => ({loginProfile: {userId}}),
+    subscribe(listener: () => void) {
+      listeners.add(listener);
+      return () => {
+        listeners.delete(listener);
+      };
+    },
+  });
+  let finish!: () => void;
+  create.mockImplementationOnce(
+    () =>
+      new Promise((resolve) => {
+        finish = () => resolve(target);
+      }),
+  );
+  let tree!: renderer.ReactTestRenderer;
+  await act(async () => {
+    tree = renderer.create(<Collect />);
+  });
+  try {
+    const modal = tree.root.findByType(Collect).instance as InstanceType<typeof Collect>;
+    await act(async () => collectTracks({api: 'netEase', song: tracks[0]}));
+    expect(modal.state.items).toEqual([target]);
+    let completed!: Promise<void>;
+    await act(async () => {
+      completed = modal.create(id, '练习');
+    });
+    const signal = create.mock.lastCall![1].signal;
+    await act(async () => {
+      userId = '42';
+      for (const update of listeners) update();
+    });
+    expect(signal.aborted).toBe(true);
+    expect(modal.state.selection).toBeUndefined();
+    finish();
+    await expect(completed).rejects.toThrow();
+    expect(add).not.toHaveBeenCalled();
+  } finally {
+    await act(async () => tree.unmount());
+  }
+});

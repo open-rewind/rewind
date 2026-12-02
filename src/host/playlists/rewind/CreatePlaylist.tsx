@@ -1,6 +1,6 @@
 // Copyright 2026 Sanjeever
 // SPDX-License-Identifier: GPL-3.0-only
-import {useContext, useRef, useState} from 'react';
+import {useContext, useEffect, useRef, useState} from 'react';
 import {
   ActivityIndicator,
   Image,
@@ -19,13 +19,14 @@ import {palette} from '../../shared/rewind-ui/theme/constants';
 import {ReducedMotionContext} from '../../shared/rewind-ui/theme/motion';
 import {errorMessage, hasErrorCode} from '../../shared/rewind-ui/utils/types';
 import {sourceIds} from '../../shared/catalog-ui/services/sourceIds';
-import type {PlaylistDestination} from '../destinations';
+import {type PlaylistDestination, watchPlaylistOwner} from '../destinations';
+import {getContext} from '../../shared/rewind-ui/runtime';
 
 interface Props {
   destinations: readonly Pick<PlaylistDestination, 'id' | 'name'>[];
   initialSource?: string;
   closeModal(): void;
-  createPL(sourceId: string, title: string, artwork?: string): Promise<void>;
+  createPL(sourceId: string, title: string, artwork?: string, signal?: AbortSignal): Promise<void>;
 }
 
 export default function CreatePlaylist({destinations, initialSource, closeModal, createPL}: Props) {
@@ -38,6 +39,22 @@ export default function CreatePlaylist({destinations, initialSource, closeModal,
   const [error, setError] = useState('');
   const [pending, setPending] = useState(false);
   const busy = useRef(false);
+  const request = useRef<AbortController | null>(null);
+  const close = useRef(closeModal);
+  close.current = closeModal;
+  useEffect(() => {
+    if (!selected) return;
+    const controller = new AbortController();
+    request.current = controller;
+    const stop = watchPlaylistOwner(getContext(), selected, () => {
+      controller.abort();
+      close.current();
+    });
+    return () => {
+      stop();
+      controller.abort();
+    };
+  }, [selected]);
   const destination = destinations.find(({id}) => id === selected);
   const device = destination?.id === sourceIds.local;
   const chooseImage = async () => {
@@ -55,7 +72,8 @@ export default function CreatePlaylist({destinations, initialSource, closeModal,
     }
   };
   const submit = async () => {
-    if (!destination || !title.trim() || busy.current) return;
+    const signal = request.current?.signal;
+    if (!signal || signal.aborted || !destination || !title.trim() || busy.current) return;
     busy.current = true;
     setPending(true);
     setError('');
@@ -65,12 +83,13 @@ export default function CreatePlaylist({destinations, initialSource, closeModal,
         const {moveToFiles} = await import('../../shared/rewind-ui/storage/files');
         artwork = 'file://' + (await moveToFiles({from: image, dest: 'playlist/imgs'}));
       }
-      await createPL(destination.id, title.trim(), artwork);
+      signal.throwIfAborted();
+      await createPL(destination.id, title.trim(), artwork, signal);
     } catch (cause) {
-      setError(errorMessage(cause));
+      if (!signal.aborted) setError(errorMessage(cause));
     } finally {
       busy.current = false;
-      setPending(false);
+      if (!signal.aborted) setPending(false);
     }
   };
   return (

@@ -12,6 +12,35 @@ export interface PlaylistDestination {
   add?(playlistId: string, tracks: readonly Track[], signal: AbortSignal): Promise<void>;
 }
 
+export function watchPlaylistOwner(ctx: Context, id: string, changed: () => void) {
+  const sources = ctx.sources;
+  const source = sources.get(id);
+  const accounts = ctx.get('catalogAccounts');
+  const account = accounts?.get(id);
+  const userId = account?.snapshot().loginProfile?.userId;
+  const check = () => {
+    if (
+      sources.get(id) !== source ||
+      accounts?.get(id) !== account ||
+      account?.snapshot().loginProfile?.userId !== userId
+    )
+      changed();
+  };
+  const stops = [
+    sources.subscribe(check),
+    accounts?.subscribe(check),
+    account?.subscribe(check),
+    id === sourceIds.local
+      ? ctx.on('internal/service', (name) => {
+          if (name === 'playlists') changed();
+        })
+      : undefined,
+  ];
+  return () => {
+    for (const stop of stops) void stop?.();
+  };
+}
+
 export function playlistDestination(
   ctx: Context,
   source: MusicSource,

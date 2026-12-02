@@ -153,11 +153,17 @@ export default class Playlists extends React.PureComponent<
     );
   };
 
-  createPL = async (sourceId: string, title: string, artwork?: string) => {
+  createPL = async (
+    sourceId: string,
+    title: string,
+    artwork?: string,
+    signal = this.lifetime.signal,
+  ) => {
     const target = this.destinations().find((item) => item.id === sourceId);
     if (!target?.create) throw new Error('当前音源不能创建歌单');
-    const created = await target.create(title, this.lifetime.signal, artwork);
-    if (this.lifetime.signal.aborted) return;
+    signal.throwIfAborted();
+    const created = await target.create(title, signal, artwork);
+    if (signal.aborted || this.lifetime.signal.aborted) return;
     this.setState({showModal: false, selected: sourceId});
     if (sourceId !== sourceIds.local)
       emitter.emit('SourcePlaylistChanged', {sourceId, playlistId: created.id});
@@ -254,6 +260,7 @@ export default class Playlists extends React.PureComponent<
     const account = this.props.accounts.find((item) => item.id === selected?.id);
     const needsLogin = account && !account.snapshot().loginProfile;
     const creatable = destinations.filter((item) => {
+      if (this.state.createFor && item.id !== this.state.createFor) return false;
       const account = this.props.accounts.find((entry) => entry.id === item.id);
       return item.create && (!account || !!account.snapshot().loginProfile);
     });
@@ -317,13 +324,9 @@ export default class Playlists extends React.PureComponent<
             />
           )}
         />
-        {this.state.showModal && (
+        {this.state.showModal && creatable.length > 0 && (
           <CreatePlaylist
-            destinations={
-              this.state.createFor
-                ? creatable.filter(({id}) => id === this.state.createFor)
-                : creatable
-            }
+            destinations={creatable}
             initialSource={selected?.id}
             closeModal={() => this.setState({showModal: false})}
             createPL={this.createPL}

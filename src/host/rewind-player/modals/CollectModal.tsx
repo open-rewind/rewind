@@ -4,7 +4,11 @@ import React from 'react';
 import {ActivityIndicator, FlatList, Modal, Pressable, StyleSheet, Text, View} from 'react-native';
 import {SafeAreaView} from 'react-native-safe-area-context';
 import type {MusicSource, SourcePlaylist, Track} from '@openrewind/music';
-import {playlistDestination, type PlaylistDestination} from '../../playlists/destinations';
+import {
+  playlistDestination,
+  type PlaylistDestination,
+  watchPlaylistOwner,
+} from '../../playlists/destinations';
 import CreatePlaylist from '../../playlists/rewind/CreatePlaylist';
 import {toTrack} from '../../shared/catalog-ui/services/cordisTracks';
 import {emitter} from '../../shared/rewind-ui/events';
@@ -46,22 +50,20 @@ export default class CollectModal extends React.PureComponent<Record<string, nev
   private current?: Selection;
   private writing = false;
   private subscription?: {remove(): void};
-  private stopSources?: () => unknown;
+  private stopOwner?: () => void;
 
   componentDidMount() {
     this.subscription = subscribeModal('CollectModal', this.open);
-    const sources = getContext().sources;
-    this.stopSources = sources.subscribe(() => {
-      if (this.current && sources.get(this.current.source.id) !== this.current.source) this.close();
-    });
   }
   componentWillUnmount() {
     this.current?.request.abort();
     this.current = undefined;
     this.subscription?.remove();
-    this.stopSources?.();
+    this.stopOwner?.();
   }
   close = () => {
+    this.stopOwner?.();
+    this.stopOwner = undefined;
     this.current?.request.abort();
     this.current = undefined;
     this.writing = false;
@@ -82,6 +84,7 @@ export default class CollectModal extends React.PureComponent<Record<string, nev
       const target = source && playlistDestination(ctx, source);
       if (!source || !target?.add) throw new Error('该音源不支持加入歌单');
       this.current = {source, target, tracks, request: new AbortController()};
+      this.stopOwner = watchPlaylistOwner(ctx, id, this.close);
       this.setState({selection: this.current, loading: true});
       void this.load(this.current);
     } catch (cause) {
