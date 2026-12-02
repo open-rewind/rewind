@@ -88,6 +88,44 @@ export function createQQCatalog(
       });
     });
   class QQMusicService {
+    async favoriteStatus(mid: string) {
+      const {req_0: result} = await qqHttp.call(
+        'music.musicasset.SongFavRead',
+        'IsSongFanByMid',
+        {v_songMid: [mid]},
+        '喜爱状态',
+        QQMusicResponses.favoriteStatusResponse,
+      );
+      if (result.code !== 0)
+        throw new Error(result.message || result.msg || 'QQ 音乐喜爱状态业务码 ' + result.code);
+      const liked = result.data?.m_fan[mid];
+      if (typeof liked !== 'boolean') throw new Error('QQ 音乐未返回歌曲喜爱状态');
+      return liked;
+    }
+    async favoriteSongs(offset: number) {
+      const {req_0: result} = await qqHttp.call(
+        'music.srfDissInfo.DissInfo',
+        'CgiGetDiss',
+        {
+          disstid: 0,
+          dirid: 201,
+          song_begin: offset,
+          song_num: 50,
+          tag: true,
+          userinfo: true,
+          orderlist: true,
+        },
+        '喜爱歌曲',
+        QQMusicResponses.favoriteSongsResponse,
+      );
+      if (result.code !== 0 || !result.data)
+        throw new Error(
+          result.message || result.msg || 'QQ 音乐喜爱歌曲读取失败（' + result.code + '）',
+        );
+      const songs = result.data.songlist;
+      const end = offset + songs.length;
+      return {songs, next: songs.length && end < result.data.total_song_num ? end : undefined};
+    }
     async ownedPlaylists() {
       const session = await sessions.getSession();
       if (!session.musicKey) return [];

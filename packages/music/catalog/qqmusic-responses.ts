@@ -91,6 +91,19 @@ export const createPlaylistResponse = response({
     data: optional(z.looseObject({retCode: z.number(), result: optional(directory)})),
   }),
 });
+export const favoriteStatusResponse = response({
+  req_0: response({data: optional(z.looseObject({m_fan: z.record(z.string(), z.boolean())}))}),
+});
+export const favoriteSongsResponse = response({
+  req_0: response({
+    data: optional(
+      z.looseObject({
+        songlist: z.array(qqTrack),
+        total_song_num: z.number(),
+      }),
+    ),
+  }),
+});
 export const searchBody = z.looseObject({
   song: optional(z.looseObject({list: z.array(qqTrack)})),
   singer: optional(page),

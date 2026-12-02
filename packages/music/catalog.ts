@@ -144,6 +144,8 @@ type QQVideoFile = {format_id: number; host: string; filename: string; vid: Trac
 
 /** QQ 音乐目录协议；音乐会话与普通 QQ 身份信息分开。 */
 export interface QQMusicCatalog {
+  favoriteStatus(mid: string): Promise<boolean>;
+  favoriteSongs(offset: number): Promise<{songs: QQSong[]; next?: number}>;
   ownedPlaylists(): Promise<
     readonly {id: string; dirId: number; title: string; artwork?: string; trackCount?: number}[]
   >;

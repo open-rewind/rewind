@@ -49,8 +49,7 @@ export function neteaseHome(ctx: Context): CatalogHome {
         sort,
         (item) => item.id,
       );
-      const likes = await api.likelist();
-      return likes?.code === 200 ? {playlists, likes: likes.ids ?? []} : {playlists};
+      return {playlists};
     },
     async onOpen(state, signal) {
       const api = catalog(ctx, signal);

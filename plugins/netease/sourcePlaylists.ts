@@ -1,6 +1,13 @@
 // Copyright 2026 Sanjeever
 // SPDX-License-Identifier: GPL-3.0-only
-import type {CatalogTrackFields, NeteaseCatalog, SourcePlaylists, Track} from '@openrewind/music';
+import type {
+  CatalogTrackFields,
+  FavoriteRequest,
+  NeteaseCatalog,
+  SourceFavorites,
+  SourcePlaylists,
+  Track,
+} from '@openrewind/music';
 import {neteaseArtwork} from '../../src/host/shared/catalog-ui/services/netease/artwork';
 
 export function neteaseTrack(sourceId: string, item: CatalogTrackFields): Track {
@@ -80,6 +87,52 @@ export function neteasePlaylists(
       if (!item || String(item.userId ?? item.creator?.userId) !== String(user))
         throw new Error('当前账号无权编辑此歌单');
       accepted(await api.playlist_tracks({pid: id, tracks: tracks.map(({trackId}) => trackId)}));
+    },
+  };
+}
+
+export function neteaseFavorites(
+  sourceId: string,
+  catalog: (signal: AbortSignal) => NeteaseCatalog,
+): SourceFavorites {
+  async function account(options: FavoriteRequest) {
+    const api = catalog(options.signal);
+    const userId = await currentUser(api);
+    if (userId == null || String(userId) !== options.accountId)
+      throw new Error('请重新登录网易云音乐');
+    return api;
+  }
+  async function likedIds(api: NeteaseCatalog, accountId: string) {
+    const result = await api.likelist(accountId);
+    accepted(result);
+    if (!result.ids) throw new Error('网易云响应缺少喜欢列表');
+    return result.ids;
+  }
+  return {
+    async has(track, options) {
+      const ids = await likedIds(await account(options), options.accountId);
+      return ids.some((id) => String(id) === track.ref.trackId);
+    },
+    async list(options) {
+      const api = await account(options);
+      const ids = await likedIds(api, options.accountId);
+      const page = ids.slice(options.offset, options.offset + 50);
+      if (!page.length) return {tracks: []};
+      const result = await api.song_detail(page.map((id) => ({id})));
+      if (!result) throw new Error('网易云响应缺少喜欢歌曲详情');
+      const end = options.offset + page.length;
+      return {
+        tracks: result.songs.map((item) => neteaseTrack(sourceId, item)),
+        next: end < ids.length ? end : undefined,
+      };
+    },
+    async set(track, liked, options) {
+      const api = await account(options);
+      if (!/^\d+$/.test(track.ref.trackId)) throw new Error('网易云歌曲标识无效');
+      accepted(await api.like({id: track.ref.trackId, isLike: liked}));
+      const ids = await likedIds(api, options.accountId);
+      if (ids.some((id) => String(id) === track.ref.trackId) !== liked)
+        throw new Error('网易云音乐尚未确认喜爱变更');
     },
   };
 }

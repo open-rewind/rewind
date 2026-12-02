@@ -2,6 +2,8 @@
 // SPDX-License-Identifier: GPL-3.0-only
 export type Dispose = () => void | Promise<void>;
 import type {CatalogTrackFields} from './catalog';
+import type {SourceFavorites} from './favorites';
+export type {FavoriteRequest, SourceFavorites} from './favorites';
 export type * from './catalog';
 export type * from './comments';
 export interface TrackRef {
@@ -87,6 +89,7 @@ export interface MusicSource {
   readonly name: string;
   readonly trackActions?: readonly SourceTrackAction[];
   readonly playlists?: SourcePlaylists;
+  readonly favorites?: SourceFavorites;
   entityTracks?(
     kind: 'artist' | 'album',
     id: string,

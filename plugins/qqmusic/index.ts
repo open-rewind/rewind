@@ -5,7 +5,7 @@ import * as z from 'zod';
 import {createRequestScope} from '../../src/host/shared/requests';
 import {createQQSession} from './catalog/session';
 import {createQQCatalog} from './catalog/api';
-import {qqPlaylists, qqTrack} from './sourcePlaylists';
+import {qqFavorites, qqPlaylists, qqTrack} from './sourcePlaylists';
 import {qqComments} from './sourceComments';
 
 export const manifest = {
@@ -26,14 +26,15 @@ export function apply(ctx: Context) {
   const scope = createRequestScope(ctx);
   const sessions = createQQSession(ctx, scope);
   const catalog = createQQCatalog(scope, sessions);
+  const sessionCatalog = (signal: AbortSignal) =>
+    createQQCatalog(scope.currentSession(), sessions, signal);
   ctx.sources.register({
     id: manifest.id,
     name: manifest.name,
     supportsQuality: true,
-    comments: qqComments((signal) => createQQCatalog(scope.currentSession(), sessions, signal)),
-    playlists: qqPlaylists(manifest.id, (signal) =>
-      createQQCatalog(scope.currentSession(), sessions, signal),
-    ),
+    comments: qqComments(sessionCatalog),
+    favorites: qqFavorites(manifest.id, sessionCatalog),
+    playlists: qqPlaylists(manifest.id, sessionCatalog),
     catalog: {kind: 'qqmusic', api: catalog},
     trackActions: ['artist', 'album', 'comment', 'share', 'lyric', 'download'],
     async search(query, {signal, cursor}) {

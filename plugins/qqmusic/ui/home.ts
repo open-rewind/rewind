@@ -40,12 +40,7 @@ export async function readQQPlaylists(api: QQMusicCatalog, id: TrackId) {
     const key = item.id ?? item.dissid;
     if (key != null && !playlists.has(String(key))) playlists.set(String(key), item);
   }
-  return {
-    profile: {userId: id, avatarUrl: data.creator.headpic, nickname: data.creator.nick},
-    playlists: [...playlists.values()],
-    own,
-    liked,
-  };
+  return [...playlists.values()];
 }
 
 function describe(item: Playlist) {
@@ -93,21 +88,14 @@ export function qqHome(ctx: Context): CatalogHome {
       const source = officialCatalog(ctx.sources.get(ctx.pluginId));
       if (source?.kind !== 'qqmusic') throw new Error('QQ 音乐音源未启用');
       const api = source.api.withSignal(signal);
-      const {playlists: items, own, liked} = await readQQPlaylists(api, id);
+      const items = await readQQPlaylists(api, id);
       const playlists = preservePlaylistOrder(
         state.playlists,
         items,
         sort,
         (item) => item.id || item.dissid,
       );
-      const list = own ? liked?.id || liked?.dissid : undefined;
-      const tracks = list ? (await api.disslist({id: list, qq: id}))?.[0]?.songlist : undefined;
-      const likes = tracks?.map((song) => {
-        const mid = song.songmid || song.mid;
-        if (!mid) throw new Error('QQ 喜欢列表缺少歌曲标识');
-        return mid;
-      });
-      return likes ? {playlists, likes} : {playlists};
+      return {playlists};
     },
   };
 }

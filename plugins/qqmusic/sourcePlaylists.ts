@@ -1,6 +1,12 @@
 // Copyright 2026 Sanjeever
 // SPDX-License-Identifier: GPL-3.0-only
-import type {QQMusicCatalog, SourcePlaylists, Track} from '@openrewind/music';
+import type {
+  FavoriteRequest,
+  QQMusicCatalog,
+  SourceFavorites,
+  SourcePlaylists,
+  Track,
+} from '@openrewind/music';
 
 type QQTrack = Awaited<ReturnType<QQMusicCatalog['searchSong']>>[number];
 export function qqTrack(sourceId: string, item: QQTrack): Track {
@@ -95,6 +101,51 @@ export function qqPlaylists(
           });
         throw error;
       }
+    },
+  };
+}
+
+export function qqFavorites(
+  sourceId: string,
+  catalog: (signal: AbortSignal) => QQMusicCatalog,
+): SourceFavorites {
+  async function account(options: FavoriteRequest) {
+    const api = catalog(options.signal);
+    const session = await api.getSession();
+    if (!session.musicKey || session.musicId !== options.accountId)
+      throw new Error('请重新登录 QQ 音乐');
+    return {api, session};
+  }
+  return {
+    async has(track, options) {
+      return (await account(options)).api.favoriteStatus(track.ref.trackId);
+    },
+    async list(options) {
+      const {api} = await account(options);
+      const {songs, next} = await api.favoriteSongs(options.offset);
+      return {tracks: songs.map((item) => qqTrack(sourceId, item)), next};
+    },
+    async set(track, liked, options) {
+      const {api, session} = await account(options);
+      const mid = track.ref.trackId;
+      if (!/^[A-Za-z0-9_-]+$/.test(mid)) throw new Error('QQ 音乐曲目标识无效');
+      const songId = track.catalogTrack?.songid ?? track.catalogTrack?.id;
+      if (!liked && !/^\d+$/.test(String(songId))) throw new Error('缺少 QQ 音乐歌曲数字标识');
+      const result = liked
+        ? await api.like({songmid: mid, qq: session.musicId, cookies: session.cookies})
+        : await api.dislike({
+            id: songId!,
+            dirid: 201,
+            qq: session.musicId,
+            cookies: session.cookies,
+          });
+      if (!result || result.code !== 0 || (result.subcode != null && result.subcode !== 0))
+        throw new Error(
+          result?.message ||
+            result?.msg ||
+            'QQ 音乐喜爱写入失败（' + (result?.code || result?.subcode) + '）',
+        );
+      if ((await api.favoriteStatus(mid)) !== liked) throw new Error('QQ 音乐尚未确认喜爱变更');
     },
   };
 }

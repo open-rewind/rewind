@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 import type {Context} from '@openrewind/core';
 import {createRequestScope} from '../../src/host/shared/requests';
-import {neteasePlaylists, neteaseTrack} from './sourcePlaylists';
+import {neteaseFavorites, neteasePlaylists, neteaseTrack} from './sourcePlaylists';
 import {createNeteaseCatalog} from './catalog';
 import {neteaseComments} from './sourceComments';
 
@@ -18,14 +18,15 @@ export const inject = ['sources'];
 export function apply(ctx: Context) {
   const scope = createRequestScope(ctx);
   const catalog = createNeteaseCatalog(scope);
+  const sessionCatalog = (signal: AbortSignal) =>
+    createNeteaseCatalog(scope.currentSession(), signal);
   ctx.sources.register({
     id: manifest.id,
     name: manifest.name,
     supportsQuality: true,
-    comments: neteaseComments((signal) => createNeteaseCatalog(scope.currentSession(), signal)),
-    playlists: neteasePlaylists(manifest.id, (signal) =>
-      createNeteaseCatalog(scope.currentSession(), signal),
-    ),
+    comments: neteaseComments(sessionCatalog),
+    favorites: neteaseFavorites(manifest.id, sessionCatalog),
+    playlists: neteasePlaylists(manifest.id, sessionCatalog),
     catalog: {kind: 'netease', api: catalog},
     trackActions: ['artist', 'album', 'comment', 'share', 'lyric', 'download'],
     async search(query, {signal, cursor}) {

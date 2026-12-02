@@ -114,6 +114,59 @@ const signal = () => new AbortController().signal;
 const response = (body: unknown, status = 200) => new Response(JSON.stringify(body), {status});
 const qq = (data: unknown) => response({code: 0, req_0: {code: 0, data}});
 
+test('网易喜爱按当前账号写入并读回，账号变化或未读到变更均报错', async () => {
+  const ctx = await runtime();
+  await ctx.use(netease).await();
+  const favorites = ctx.sources.get(netease.manifest.id)!.favorites!;
+  const options = {accountId: '42', signal: signal()};
+  const track = {ref: {sourceId: netease.manifest.id, trackId: '55'}, title: '测试', artists: []};
+  httpPost.mockResolvedValueOnce({data: {code: 200, profile: {userId: 43}}});
+  await expect(favorites.set(track, true, options)).rejects.toThrow('登录');
+  expect(httpGet).not.toHaveBeenCalled();
+  const user = {data: {code: 200, profile: {userId: 42}}};
+  httpPost.mockResolvedValueOnce(user).mockResolvedValueOnce({data: {code: 200, ids: []}});
+  httpGet.mockResolvedValue({data: {code: 200}});
+  await expect(favorites.set(track, true, options)).rejects.toThrow('尚未确认');
+  httpPost.mockResolvedValueOnce(user).mockResolvedValueOnce({data: {code: 200, ids: [55]}});
+  await expect(favorites.set(track, true, options)).resolves.toBeUndefined();
+});
+
+test('QQ 喜爱按 MID 读回、按数字 ID 移除；未知状态和平台拒绝不会转为成功', async () => {
+  const ctx = await runtime();
+  await ctx.use(qqmusic).await();
+  cookieGet.mockResolvedValue({
+    qqmusic_uin: {name: 'qqmusic_uin', value: '456'},
+    qm_keyst: {name: 'qm_keyst', value: 'session'},
+  });
+  const favorites = ctx.sources.get(qqmusic.manifest.id)!.favorites!;
+  const track = {
+    ref: {sourceId: qqmusic.manifest.id, trackId: 'songMid'},
+    title: '歌',
+    artists: [],
+    catalogTrack: {id: 789},
+  };
+  const options = {signal: signal(), accountId: '456'};
+  const fetch = jest.spyOn(globalThis, 'fetch');
+  try {
+    fetch.mockResolvedValueOnce(qq({m_fan: {}}));
+    await expect(favorites.has(track, options)).rejects.toThrow('未返回');
+    fetch.mockResolvedValueOnce(response({code: 123, message: '平台拒绝'}));
+    await expect(favorites.set(track, true, options)).rejects.toThrow('平台拒绝');
+    fetch
+      .mockResolvedValueOnce(response({code: 0}))
+      .mockResolvedValueOnce(qq({m_fan: {songMid: false}}));
+    await favorites.set(track, false, options);
+    const url = new URL(String(fetch.mock.calls[2][0]));
+    expect(url.searchParams.get('ids')).toBe('789');
+    expect(url.searchParams.get('dirid')).toBe('201');
+    expect(JSON.parse(String(fetch.mock.calls[3][1]?.body)).req_0.param.v_songMid).toEqual([
+      'songMid',
+    ]);
+  } finally {
+    fetch.mockRestore();
+  }
+});
+
 test('网易云歌单使用平台返回的身份，拒绝跨源曲目与非本人歌单', async () => {
   const ctx = await runtime();
   await ctx.use(netease).await();

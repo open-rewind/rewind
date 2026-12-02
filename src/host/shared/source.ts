@@ -28,9 +28,22 @@ export function scopeSource(source: MusicSource) {
     }
   }
 
-  const {lyrics, playlists, entityTracks} = source;
+  const {lyrics, playlists, entityTracks, favorites} = source;
   const value: MusicSource = {
     ...source,
+    favorites: favorites && {
+      has: (track, options) =>
+        run(options.signal, (signal) => {
+          if (track.ref.sourceId !== source.id) throw new Error('歌曲不属于此音源');
+          return favorites.has(track, {...options, signal});
+        }),
+      set: (track, liked, options) =>
+        run(options.signal, (signal) => {
+          if (track.ref.sourceId !== source.id) throw new Error('歌曲不属于此音源');
+          return favorites.set(track, liked, {...options, signal});
+        }),
+      list: (options) => run(options.signal, (signal) => favorites.list({...options, signal})),
+    },
     comments: source.comments && {
       ...source.comments,
       list: (track, options) =>
