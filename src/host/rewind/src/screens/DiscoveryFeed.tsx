@@ -191,7 +191,7 @@ export default function DiscoveryFeed({
               <View key={account.key}>
                 <ShelfHeading
                   title={home.label}
-                  onPress={() => ctx.rewindUi.navigate('LibraryPlaylists')}
+                  onPress={() => ctx.rewindUi.navigate('LibraryPlaylists', {sourceId: account.id})}
                 />
                 <ArtworkShelf>
                   {playlists!.slice(0, 8).map((playlist, index) => {

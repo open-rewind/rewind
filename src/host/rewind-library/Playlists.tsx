@@ -21,6 +21,7 @@ import {emitter} from '../shared/rewind-ui/events';
 
 interface Props {
   create?: boolean;
+  sourceId?: string;
   apisOrder: readonly string[];
   accounts: readonly CatalogAccount[];
   navigation: Navigation;
@@ -42,6 +43,7 @@ export default class Playlists extends React.PureComponent<
     custom: CustomPlaylist[];
     showModal: boolean;
     selected: string;
+    createFor?: string;
     refreshing: boolean;
     remote: ReadonlyMap<MusicSource, readonly SourcePlaylist[]>;
   }
@@ -49,7 +51,8 @@ export default class Playlists extends React.PureComponent<
   state = {
     custom: [] as CustomPlaylist[],
     showModal: this.props.create === true,
-    selected: '',
+    selected: this.props.sourceId ?? '',
+    createFor: undefined as string | undefined,
     refreshing: false,
     remote: new Map<MusicSource, readonly SourcePlaylist[]>(),
   };
@@ -255,7 +258,7 @@ export default class Playlists extends React.PureComponent<
                   <Pressable
                     accessibilityRole="button"
                     style={styles.add}
-                    onPress={() => this.props.navigation.navigate('MusicAccounts')}
+                    onPress={() => getContext().ui.navigate(account.page)}
                   >
                     <Text style={styles.action}>登录{selected?.name}</Text>
                   </Pressable>
@@ -264,7 +267,7 @@ export default class Playlists extends React.PureComponent<
                     <Pressable
                       accessibilityRole="button"
                       style={styles.add}
-                      onPress={() => this.setState({showModal: true})}
+                      onPress={() => this.setState({showModal: true, createFor: selected.id})}
                     >
                       <Text style={styles.action}>新建歌单</Text>
                     </Pressable>
@@ -287,7 +290,11 @@ export default class Playlists extends React.PureComponent<
         />
         {this.state.showModal && (
           <CreatePlaylist
-            destinations={creatable}
+            destinations={
+              this.state.createFor
+                ? creatable.filter(({id}) => id === this.state.createFor)
+                : creatable
+            }
             initialSource={selected?.id}
             closeModal={() => this.setState({showModal: false})}
             createPL={this.createPL}

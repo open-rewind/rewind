@@ -30,7 +30,7 @@ function ordered<T>(items: readonly T[], order: readonly string[], key: (item: T
 }
 
 export default class HomeContent extends React.PureComponent<
-  {navigation: Navigation; create?: boolean},
+  {navigation: Navigation; create?: boolean; sourceId?: string},
   State
 > {
   state: State = {
@@ -175,6 +175,7 @@ export default class HomeContent extends React.PureComponent<
         <FadingEdge top={0}>
           <Playlists
             create={this.props.create}
+            sourceId={this.props.sourceId}
             apisOrder={apisOrder}
             accounts={accounts}
             navigation={this.props.navigation}

@@ -57,10 +57,14 @@ export function apply(ctx: Context) {
       registerRewindScreen(
         ctx,
         'LibraryPlaylists',
-        {title: locales.HOT_PLAYLISTS},
+        {title: locales.LIBRARY_PLAYLISTS},
         ({navigation, route}) => (
-          <PageContainer largeTitle title={locales.HOT_PLAYLISTS} goBack={navigation.goBack}>
-            <HomeContent navigation={navigation} create={route.params?.create} />
+          <PageContainer largeTitle title={locales.LIBRARY_PLAYLISTS} goBack={navigation.goBack}>
+            <HomeContent
+              navigation={navigation}
+              create={route.params?.create}
+              sourceId={route.params?.sourceId}
+            />
           </PageContainer>
         ),
       ),

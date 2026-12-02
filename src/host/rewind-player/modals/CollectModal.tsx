@@ -184,7 +184,7 @@ export default class CollectModal extends React.PureComponent<Record<string, nev
                     style={styles.button}
                     onPress={() => {
                       this.close();
-                      ctx.rewindUi.navigate('MusicAccounts');
+                      ctx.ui.navigate(account.page);
                     }}
                   >
                     <Text style={styles.action}>登录{target.name}</Text>
