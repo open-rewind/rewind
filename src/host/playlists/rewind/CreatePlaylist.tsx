@@ -13,6 +13,8 @@ import {
   View,
 } from 'react-native';
 import {SafeAreaView} from 'react-native-safe-area-context';
+import Icon from '../../shared/rewind-ui/components/Icon';
+import locales from '../../shared/rewind-ui/locales';
 import {palette} from '../../shared/rewind-ui/theme/constants';
 import {ReducedMotionContext} from '../../shared/rewind-ui/theme/motion';
 import {errorMessage, hasErrorCode} from '../../shared/rewind-ui/utils/types';
@@ -87,10 +89,10 @@ export default function CreatePlaylist({destinations, initialSource, closeModal,
             onPress={closeModal}
             style={styles.button}
           >
-            <Text style={styles.action}>取消</Text>
+            <Text style={styles.action}>{locales.CANCEL}</Text>
           </Pressable>
           <Text accessibilityRole="header" style={styles.heading}>
-            新建歌单
+            {locales.NEW_PLAYLIST}
           </Text>
           <Pressable
             accessibilityRole="button"
@@ -102,13 +104,13 @@ export default function CreatePlaylist({destinations, initialSource, closeModal,
               <ActivityIndicator />
             ) : (
               <Text style={[styles.action, (!title.trim() || !destination) && styles.muted]}>
-                创建
+                {locales.CREATE_PLAYLIST}
               </Text>
             )}
           </Pressable>
         </View>
         <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={styles.content}>
-          {destinations.length > 1 || (!destination && destinations.length > 0) ? (
+          {destinations.length > 1 ? (
             <View style={styles.options}>
               {destinations.map(({id, name}) => (
                 <Pressable
@@ -126,11 +128,28 @@ export default function CreatePlaylist({destinations, initialSource, closeModal,
               ))}
             </View>
           ) : (
-            <Text style={styles.muted}>{destination?.name ?? '暂无可创建歌单的音源'}</Text>
+            <Text style={[styles.source, styles.muted]}>
+              {destination?.name ?? locales.NO_WRITABLE_SOURCE}
+            </Text>
+          )}
+          {device && (
+            <Pressable
+              style={styles.cover}
+              accessibilityRole="button"
+              accessibilityLabel={locales.SELECT_PLAYLIST_COVER}
+              onPress={() => void chooseImage()}
+              disabled={pending}
+            >
+              {image ? (
+                <Image source={{uri: image}} style={styles.image} />
+              ) : (
+                <Icon name="image" size={40} color={palette.accent} />
+              )}
+            </Pressable>
           )}
           <TextInput
-            accessibilityLabel="歌单名称"
-            placeholder="歌单名称"
+            accessibilityLabel={locales.PLAYLIST_NAME}
+            placeholder={locales.PLAYLIST_NAME}
             placeholderTextColor={palette.secondaryText}
             editable={!pending}
             value={title}
@@ -139,21 +158,6 @@ export default function CreatePlaylist({destinations, initialSource, closeModal,
             onSubmitEditing={() => void submit()}
             style={styles.input}
           />
-          {device && (
-            <Pressable
-              style={styles.cover}
-              accessibilityRole="button"
-              accessibilityLabel="选择歌单封面"
-              onPress={() => void chooseImage()}
-              disabled={pending}
-            >
-              {image ? (
-                <Image source={{uri: image}} style={styles.image} />
-              ) : (
-                <Text style={styles.action}>选择封面</Text>
-              )}
-            </Pressable>
-          )}
           {!!error && (
             <Text accessibilityRole="alert" style={styles.error}>
               {error}
@@ -178,10 +182,11 @@ const styles = StyleSheet.create({
   },
   heading: {fontSize: 18, fontWeight: '600', color: palette.text},
   button: {minHeight: 48, minWidth: 52, alignItems: 'center', justifyContent: 'center'},
-  content: {padding: 20, gap: 18},
+  content: {alignSelf: 'center', width: '100%', maxWidth: 560, padding: 20, gap: 20},
   action: {fontSize: 16, color: palette.accent},
   muted: {color: palette.secondaryText},
-  options: {flexDirection: 'row', flexWrap: 'wrap', gap: 6},
+  source: {textAlign: 'center'},
+  options: {flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', gap: 4},
   option: {
     paddingHorizontal: 14,
     minHeight: 48,
@@ -195,19 +200,23 @@ const styles = StyleSheet.create({
   input: {
     minHeight: 52,
     borderBottomColor: palette.border,
-    borderBottomWidth: 1,
+    borderBottomWidth: StyleSheet.hairlineWidth,
     color: palette.text,
-    fontSize: 22,
+    textAlign: 'center',
+    fontWeight: '600',
+    fontSize: 24,
   },
   cover: {
-    width: 112,
-    minHeight: 112,
+    alignSelf: 'center',
+    width: '48%',
+    maxWidth: 176,
+    aspectRatio: 1,
     alignItems: 'center',
     justifyContent: 'center',
     borderRadius: 12,
     backgroundColor: palette.surface,
     overflow: 'hidden',
   },
-  image: {width: 112, height: 112},
+  image: {width: '100%', height: '100%'},
   error: {color: palette.danger},
 });
