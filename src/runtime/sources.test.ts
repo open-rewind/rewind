@@ -14,6 +14,7 @@ interface MediaRow {
 }
 const scan = jest.fn<() => Promise<{data: MediaRow[]}>>();
 const searchMedia = jest.fn<(query: string, afterId: string) => Promise<{data: MediaRow[]}>>();
+const entityTracks = jest.fn<(kind: string, id: string) => Promise<{data: MediaRow[]}>>();
 const recent = jest.fn<() => Promise<{data: MediaRow[]}>>();
 const getAudio = jest.fn<(id: string) => Promise<{uri: string; mimeType: string}>>();
 const getArtWork = jest.fn<(id: string) => Promise<string>>();
@@ -36,6 +37,7 @@ jest.unstable_mockModule('react-native', () => ({
     RNMediaStore: {
       getPlayList: scan,
       searchMusic: searchMedia,
+      getEntityTracks: entityTracks,
       getRecentMusic: recent,
       getAudio,
       getArtWork,
@@ -69,6 +71,7 @@ const unbinders: (() => void)[] = [];
 beforeEach(() => {
   scan.mockReset();
   searchMedia.mockReset();
+  entityTracks.mockReset();
   recent.mockReset();
   getAudio
     .mockReset()
@@ -246,6 +249,31 @@ test('本地解析只查询指定记录，MP3 与 MIDI 路由到不同后端资�
   await expect(source.resolve('../42', {signal: signal()})).rejects.toThrow('本地曲目标识无效');
   expect(getAudio.mock.calls.map(([id]) => id)).toEqual(['42', '43', '404']);
   expect(scan).not.toHaveBeenCalled();
+});
+
+test('本地歌手和专辑按完整媒体 ID 查询，权限撤回时不发出查询', async () => {
+  const ctx = await runtime();
+  const fiber = ctx.use(local);
+  await fiber.await();
+  const source = ctx.sources.get(local.manifest.id)!;
+  const id = '6292874584287381586';
+  const row = {id: '42', title: '乐曲', singer: '同名', album: '同名', duration: 90000};
+  entityTracks.mockResolvedValue({data: [row]});
+  for (const kind of ['artist', 'album'] as const) {
+    const tracks = await source.entityTracks!(kind, id, {signal: signal()});
+    expect(tracks.map((track) => track.ref)).toEqual([
+      {sourceId: local.manifest.id, trackId: '42'},
+    ]);
+  }
+  check.mockResolvedValue(false);
+  await expect(source.entityTracks!('artist', id, {signal: signal()})).rejects.toThrow('权限');
+  expect(entityTracks.mock.calls).toEqual([
+    ['artist', id],
+    ['album', id],
+  ]);
+  expect(scan).not.toHaveBeenCalled();
+  await fiber.dispose();
+  await expect(source.entityTracks!('album', id, {signal: signal()})).rejects.toThrow('音源已停用');
 });
 
 test('本地媒体操作随音源撤回，已持有的服务也无法再次删除文件', async () => {

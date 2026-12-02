@@ -27,6 +27,7 @@ interface MediaTrack {
 const media = NativeModules.RNMediaStore as {
   getPlayList(): Promise<{data: MediaTrack[]}>;
   searchMusic(query: string, afterId: string): Promise<{data: MediaTrack[]}>;
+  getEntityTracks(kind: 'artist' | 'album', id: string): Promise<{data: MediaTrack[]}>;
   getRecentMusic(): Promise<{data: MediaTrack[]}>;
   getAudio(id: string): Promise<{uri: string; mimeType: string}>;
   getArtWork(albumId: string): Promise<string>;
@@ -105,7 +106,14 @@ export function apply(ctx: Context) {
   ctx.sources.register({
     id: manifest.id,
     name: manifest.name,
-    trackActions: ['deleteLocal'],
+    trackActions: ['artist', 'album', 'deleteLocal'],
+    async entityTracks(kind, id, {signal}) {
+      if (!/^[1-9]\d*$/.test(id)) throw new Error('本地媒体分组标识无效');
+      await permission(signal);
+      const {data} = await media.getEntityTracks(kind, id);
+      signal.throwIfAborted();
+      return data.map(toTrack);
+    },
     async search(query, {signal, cursor}) {
       await permission(signal);
       const term = query.trim();

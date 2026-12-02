@@ -68,6 +68,19 @@ class RewindMediaStoreModule(private val context: ReactApplicationContext) : Rea
         )
     }
 
+    @ReactMethod
+    fun getEntityTracks(kind: String, id: String, promise: Promise) {
+        val column = when (kind) {
+            "artist" -> MediaStore.Audio.Media.ARTIST_ID
+            "album" -> MediaStore.Audio.Media.ALBUM_ID
+            else -> { promise.reject("E_MEDIA_ENTITY", "未知的本地媒体分组"); return }
+        }
+        scanAudio(
+            "is_music != 0 AND $column = ?", "album ASC, album_id ASC, track ASC, title ASC, _id ASC",
+            Int.MAX_VALUE, promise, arrayOf(id),
+        )
+    }
+
     private fun scanAudio(selection: String, order: String, limit: Int, promise: Promise, args: Array<String>? = null) {
         executor.execute {
             try {

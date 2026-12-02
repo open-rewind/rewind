@@ -28,9 +28,13 @@ export function scopeSource(source: MusicSource) {
     }
   }
 
-  const {lyrics, playlists} = source;
+  const {lyrics, playlists, entityTracks} = source;
   const value: MusicSource = {
     ...source,
+    entityTracks:
+      entityTracks &&
+      ((kind, id, {signal}) =>
+        run(signal, (request) => entityTracks.call(source, kind, id, {signal: request}))),
     search(query, options) {
       return run(options.signal, (signal) => source.search(query, {...options, signal}));
     },

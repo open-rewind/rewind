@@ -86,6 +86,11 @@ export interface MusicSource {
   readonly name: string;
   readonly trackActions?: readonly SourceTrackAction[];
   readonly playlists?: SourcePlaylists;
+  entityTracks?(
+    kind: 'artist' | 'album',
+    id: string,
+    options: {signal: AbortSignal},
+  ): Promise<readonly Track[]>;
   search(
     query: string,
     options: {signal: AbortSignal; cursor?: string},
