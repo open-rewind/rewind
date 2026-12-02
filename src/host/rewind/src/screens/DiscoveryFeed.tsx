@@ -4,87 +4,29 @@ import {useEffect, useReducer, useRef, useState, useSyncExternalStore} from 'rea
 import {useScrollToTop} from '@react-navigation/native';
 import {ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, View} from 'react-native';
 import type {Context} from '@openrewind/core';
-import type {NeteaseCatalog} from '@openrewind/music';
+import type {DiscoveryCard, DiscoverySection} from '@openrewind/music/discovery';
 import ArtworkShelf, {ShelfHeading, ShelfTile} from '../../../rewind-library/ArtworkShelf';
-import {officialCatalog} from '../../../shared/catalog-ui/services/officialCatalog';
-import {neteaseArtwork} from '../../../shared/catalog-ui/services/netease/artwork';
 import {useOptionalService} from '../../../shared/rewind-ui/useOptionalService';
 import {palette} from '../../../shared/rewind-ui/theme/constants';
 import {Icon} from '../../../shared/rewind-ui/components';
 import locales from '../../../shared/rewind-ui/locales';
-import type {NavigateArgs} from '../../../shared/rewind-ui/navigation/types';
 
 const empty = [] as const;
-const shelves = {
-  recommended: {title: locales.RECOMMEND, page: 'MusicRecommend'},
-  charts: {title: locales.CHARTS, page: 'Charts'},
-  popular: {title: locales.HOT_PLAYLISTS, page: 'HotPlaylist'},
-  radio: {title: locales.RADIOS, page: 'Radio'},
-} as const;
-type ShelfKind = keyof typeof shelves;
-interface Card {
-  id: string;
-  title: string;
-  artwork?: string;
-  route: NavigateArgs;
-}
-
-async function readShelf(api: NeteaseCatalog, kind: ShelfKind): Promise<Card[]> {
-  if (kind === 'radio') {
-    const response = await api.radio_hot(0, 8);
-    if (response.code !== 200 || !response.djRadios)
-      throw new Error(response.message || String(response.code));
-    return response.djRadios.map((item) => ({
-      id: String(item.id),
-      title: item.name,
-      artwork: neteaseArtwork(item.picUrl, 360),
-      route: ['RadioDetail', {item}],
-    }));
-  }
-  let playlists;
-  if (kind === 'recommended') {
-    const response = await api.recommend_playlists();
-    if (response.code !== 200 || !response.recommend)
-      throw new Error(response.message || String(response.code));
-    playlists = response.recommend;
-  } else if (kind === 'charts') {
-    const response = await api.charts();
-    if (response.code !== 200 || !response.list)
-      throw new Error(response.message || String(response.code));
-    playlists = response.list;
-  } else {
-    const response = await api.topPlaylist({limit: 8});
-    if (response.code !== 200 || !response.playlists)
-      throw new Error(response.message || String(response.code));
-    playlists = response.playlists;
-  }
-  return playlists.slice(0, 8).flatMap((playlist): Card[] =>
-    playlist.id == null || !playlist.name
-      ? []
-      : [
-          {
-            id: String(playlist.id),
-            title: playlist.name,
-            artwork: neteaseArtwork(
-              playlist.coverImgUrl ||
-                (typeof playlist.picUrl === 'string' ? playlist.picUrl : undefined),
-              360,
-            ),
-            route: ['Playlist', {api: 'netEase', playlist, isTopList: kind === 'charts'}],
-          },
-        ],
-  );
-}
-
-function CatalogShelf({ctx, api, kind}: {ctx: Context; api: NeteaseCatalog; kind: ShelfKind}) {
-  const [cards, setCards] = useState<Card[]>();
+function CatalogShelf({
+  section,
+  load,
+}: {
+  section: DiscoverySection;
+  load: NonNullable<DiscoverySection['load']>;
+}) {
+  const [cards, setCards] = useState<readonly DiscoveryCard[]>();
   const [failure, setFailure] = useState<string>();
   const [attempt, setAttempt] = useState(0);
   useEffect(() => {
     const request = new AbortController();
     setCards(undefined);
     setFailure(undefined);
-    void readShelf(api.withSignal(request.signal), kind)
+    void load(request.signal)
       .then((items) => {
         if (!request.signal.aborted) setCards(items);
       })
@@ -93,11 +35,10 @@ function CatalogShelf({ctx, api, kind}: {ctx: Context; api: NeteaseCatalog; kind
           setFailure(error instanceof Error ? error.message : String(error));
       });
     return () => request.abort();
-  }, [api, kind, attempt]);
-  const {page, title} = shelves[kind];
+  }, [load, attempt]);
   return (
     <View>
-      <ShelfHeading title={title} onPress={() => ctx.rewindUi.navigate(page)} />
+      <ShelfHeading title={section.title} onPress={section.open} />
       {failure ? (
         <View style={styles.status}>
           <Text style={styles.secondary} selectable>
@@ -116,8 +57,8 @@ function CatalogShelf({ctx, api, kind}: {ctx: Context; api: NeteaseCatalog; kind
               key={card.id}
               title={card.title}
               artwork={card.artwork}
-              featured={kind === 'recommended'}
-              onPress={() => ctx.rewindUi.navigate(...card.route)}
+              featured={section.featured}
+              onPress={card.open}
             />
           ))}
         </ArtworkShelf>
@@ -148,14 +89,15 @@ export default function DiscoveryFeed({
     },
     () => history?.snapshot() ?? empty,
   );
-  const source = useSyncExternalStore(
+  const registry = useOptionalService(ctx, 'discovery');
+  const sections = useSyncExternalStore(
     (listener) => {
-      const stop = ctx.sources.subscribe(listener);
+      const stop = registry?.subscribe(listener);
       return () => {
-        void stop();
+        void stop?.();
       };
     },
-    () => ctx.sources.get('org.openrewind.netease'),
+    () => registry?.list() ?? empty,
   );
   const accounts = useSyncExternalStore(
     (listener) => {
@@ -166,7 +108,9 @@ export default function DiscoveryFeed({
     },
     () => ctx.catalogAccounts.list(),
   );
-  const profile = accounts.find(({key}) => key === 'netEase')?.snapshot().loginProfile;
+  const profiles = new Map(
+    accounts.map((account) => [account.id, account.snapshot().loginProfile]),
+  );
   const [, updateAccount] = useReducer((value: number) => value + 1, 0);
   useEffect(() => {
     const stops = accounts.map((account) => account.subscribe(updateAccount));
@@ -175,18 +119,9 @@ export default function DiscoveryFeed({
       for (const stop of stops) stop();
     };
   }, [accounts]);
-  const catalog = officialCatalog(source);
-  const showShelf = (kind: ShelfKind) =>
-    catalog?.kind === 'netease' && ctx.ui.pages().some(({id}) => id === shelves[kind].page) ? (
-      <CatalogShelf
-        key={kind + String(profile?.userId ?? '')}
-        ctx={ctx}
-        kind={kind}
-        api={catalog.api}
-      />
-    ) : null;
-  const open = (title: string, icon: string, action: () => void) => (
+  const open = (title: string, icon: string, action: () => void, key?: string) => (
     <Pressable
+      key={key}
       accessibilityRole="button"
       onPress={action}
       style={({pressed}) => [styles.action, pressed && styles.pressed]}
@@ -196,14 +131,38 @@ export default function DiscoveryFeed({
       <Icon name="chevron-right" size={20} color={palette.secondaryText} />
     </Pressable>
   );
+  const visible = sections
+    .filter(
+      (section) =>
+        section.tab === tab && (!section.requiresAccount || profiles.get(section.sourceId)),
+    )
+    .sort((a, b) => a.order - b.order);
+  const renderSections = () =>
+    visible.map((section) =>
+      section.load ? (
+        <CatalogShelf
+          key={JSON.stringify([section.id, profiles.get(section.sourceId)?.userId])}
+          section={section}
+          load={section.load}
+        />
+      ) : (
+        open(section.title, 'music-note', section.open, section.id)
+      ),
+    );
   const homePlaylists = accounts.filter(
     (account) => account.home && account.snapshot().playlists?.length,
   );
+  if (tab === 'home' && !visible.length && !recent.length && !homePlaylists.length) {
+    const publicShelf = sections
+      .filter((section) => section.tab === 'discover' && !section.requiresAccount && section.load)
+      .sort((a, b) => a.order - b.order)[0];
+    if (publicShelf) visible.push(publicShelf);
+  }
   return (
     <ScrollView ref={list} contentContainerStyle={styles.feed}>
       {tab === 'home' && (
         <>
-          {profile && showShelf('recommended')}
+          {renderSections()}
           {recent.length > 0 && (
             <View>
               <ShelfHeading
@@ -251,27 +210,20 @@ export default function DiscoveryFeed({
               </View>
             );
           })}
-          {!profile &&
-            !recent.length &&
-            !homePlaylists.length &&
-            (showShelf('popular') || <Text style={styles.empty}>{locales.EMPTY_FEED}</Text>)}
+          {!visible.length && !recent.length && !homePlaylists.length && (
+            <Text style={styles.empty}>{locales.EMPTY_FEED}</Text>
+          )}
         </>
       )}
-      {tab === 'discover' &&
-        (catalog?.kind === 'netease' ? (
-          <>
-            {showShelf('popular')}
-            {showShelf('charts')}
-            {profile &&
-              open(locales.SUB_NEW_SONGS, 'music-note', () => ctx.rewindUi.navigate('SubNewSongs'))}
-          </>
-        ) : (
-          <Text style={styles.empty}>{locales.EMPTY_FEED}</Text>
-        ))}
-      {tab === 'radio' && (
+      {tab !== 'home' && (
         <>
-          {radio && open(locales.PRIVATE_FM, 'radio-tower', () => radio.toggle())}
-          {showShelf('radio') || (!radio && <Text style={styles.empty}>{locales.EMPTY_FEED}</Text>)}
+          {tab === 'radio' &&
+            radio &&
+            open(locales.PRIVATE_FM, 'radio-tower', () => radio.toggle())}
+          {renderSections()}
+          {!visible.length && !(tab === 'radio' && radio) && (
+            <Text style={styles.empty}>{locales.EMPTY_FEED}</Text>
+          )}
         </>
       )}
     </ScrollView>

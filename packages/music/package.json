@@ -6,7 +6,8 @@
   "license": "GPL-3.0-only",
   "exports": {
     ".": "./index.ts",
-    "./catalog": "./catalog.ts"
+    "./catalog": "./catalog.ts",
+    "./discovery": "./discovery.ts"
   },
   "peerDependencies": {
     "@openrewind/core": "workspace:*"

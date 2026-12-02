@@ -13,6 +13,7 @@ import {neteaseHome} from './home';
 import {SettingItem} from '../../../src/host/shared/rewind-ui/components';
 import {palette} from '../../../src/host/shared/rewind-ui/theme/constants';
 import {registerRadio} from './registerRadio';
+import {registerDiscovery} from './discovery';
 import image from './netease.png';
 import Charts from './Charts';
 import Cloud from './Cloud';
@@ -38,6 +39,7 @@ export async function registerNeteaseViews(ctx: Context) {
   });
   ctx.catalogAccounts.register(account);
   registerRewindViews(ctx, () => [
+    ctx.inject(['discovery'], registerDiscovery).dispose,
     ctx.inject(['playback', 'queue'], (scope) => {
       registerRadio(scope);
     }).dispose,
@@ -50,25 +52,16 @@ export async function registerNeteaseViews(ctx: Context) {
       component: () => (
         <ScrollView contentContainerStyle={styles.source}>
           {[
-            {title: locales.RECOMMEND, screen: 'MusicRecommend'},
-            {title: locales.PRIVATE_FM},
             {title: locales.CLOUD_DRIVE, screen: 'Cloud'},
-            {title: locales.HOT_PLAYLISTS, screen: 'HotPlaylist'},
-            {title: locales.CHARTS, screen: 'Charts'},
-            {title: locales.RADIOS, screen: 'Radio'},
-            {title: locales.SUB_NEW_SONGS, screen: 'SubNewSongs'},
             {title: locales.INBOX, screen: 'Msg'},
           ].map(({title, screen}) => (
             <SettingItem
               key={title}
               title={title}
-              showChevron={Boolean(screen)}
+              showChevron
               containerStyle={styles.row}
               textConStyle={styles.label}
-              onPress={() => {
-                if (screen) ctx.ui.navigate(screen);
-                else ctx.get('personalRadio')?.toggle();
-              }}
+              onPress={() => ctx.ui.navigate(screen)}
             />
           ))}
         </ScrollView>

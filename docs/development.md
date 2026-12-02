@@ -38,6 +38,8 @@ Wrapper 的换行规则见 [.gitattributes](../.gitattributes)。`gradlew` 在 G
 
 ### 编写和打包
 
+音源可在自己的作用域通过 `ctx.discovery.register()` 提供主页、新发现或广播栏目。每个栏目声明来源、标签、标题、顺序和打开动作。横向封面列表通过 `load(signal)` 返回卡片，请求使用传入的信号。需要本人授权的栏目声明 `requiresAccount`，并使用与账号相同的来源 ID。[栏目接口](../packages/music/discovery.ts) · [网易云实现](../plugins/netease/ui/discovery.ts)
+
 在仓库根目录创建临时目录，将以下示例保存为 `.cache/plugins/hello.tsx`。
 
 ```sh
