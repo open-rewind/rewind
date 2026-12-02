@@ -3,8 +3,15 @@
 import {Context, Service, type PluginManifest} from '@openrewind/core';
 import type {Track, Playlist, PlaylistCollection} from '@openrewind/music';
 export type {Playlist, PlaylistCollection} from '@openrewind/music';
-import {AddToPlaylist, PlaylistsPage} from './view';
 import {trackKey} from '../music-library';
+
+export const deviceMusicId = 'org.openrewind.local';
+const storageKey = 'device-playlists';
+
+function requireDeviceTracks(tracks: readonly Track[]) {
+  if (tracks.some((track) => track.ref.sourceId !== deviceMusicId))
+    throw new Error('设备歌单只能添加本地音乐');
+}
 
 export const manifest = {
   id: 'org.openrewind.playlists',
@@ -34,7 +41,7 @@ class LocalPlaylists extends Service implements PlaylistCollection {
   constructor(ctx: Context, initial: readonly Playlist[]) {
     super(ctx, 'playlists');
     this.data.value = initial;
-    this.persist = (value) => ctx.storage.set('playlists', value);
+    this.persist = (value) => ctx.storage.set(storageKey, value);
     ctx.effect(() => async () => {
       this.data.closed = true;
       await this.data.pending;
@@ -95,18 +102,17 @@ class LocalPlaylists extends Service implements PlaylistCollection {
     return task;
   }
 
-  create(title: string, artwork?: string) {
+  async create(title: string, artwork?: string) {
     const trimmed = title.trim();
-    if (!trimmed) return Promise.reject(new Error('请输入歌单名称'));
-    return this.update((value) => [
-      ...value,
-      {
-        id: `${Date.now()}-${++this.data.sequence}`,
-        title: trimmed,
-        artwork,
-        tracks: [],
-      },
-    ]);
+    if (!trimmed) throw new Error('请输入歌单名称');
+    const playlist: Playlist = {
+      id: `${Date.now()}-${++this.data.sequence}`,
+      title: trimmed,
+      artwork,
+      tracks: [],
+    };
+    await this.update((value) => [...value, playlist]);
+    return playlist;
   }
 
   remove(id: string) {
@@ -117,6 +123,7 @@ class LocalPlaylists extends Service implements PlaylistCollection {
     return this.update(() => {
       const ids = new Set<string>();
       return playlists.map((playlist) => {
+        requireDeviceTracks(playlist.tracks);
         const title = playlist.title.trim();
         if (!title) throw new Error('请输入歌单名称');
         const id = playlist.id ?? `${Date.now()}-${++this.data.sequence}`;
@@ -140,6 +147,7 @@ class LocalPlaylists extends Service implements PlaylistCollection {
 
   async add(id: string, input: Track | readonly Track[], position: 'start' | 'end' = 'end') {
     const tracks = 'ref' in input ? [input] : input;
+    requireDeviceTracks(tracks);
     const additions = new Map(tracks.map((track) => [trackKey(track.ref), track]));
     if (!additions.size) return;
     await this.editTracks(id, (current) => {
@@ -176,14 +184,8 @@ class LocalPlaylists extends Service implements PlaylistCollection {
 }
 
 export async function apply(ctx: Context) {
-  const initial = await ctx.storage.get<readonly Playlist[]>('playlists', []);
+  const initial = await ctx.storage.get<readonly Playlist[]>(storageKey, []);
   const playlists = new LocalPlaylists(ctx, initial);
-  ctx.ui.registerPage({
-    id: 'playlists',
-    title: '歌单',
-    location: 'hidden',
-    component: PlaylistsPage,
-  });
   ctx.inject(['playback', 'queue'], (scope) => {
     scope.effect(() =>
       playlists.connectPlayback(async (tracks, index) => {
@@ -191,7 +193,6 @@ export async function apply(ctx: Context) {
         await scope.playback.play();
       }),
     );
-    scope.ui.registerSlot('detail.actions', {id: 'playlists.add', component: AddToPlaylist});
   });
   ctx.inject(['rewindUi', 'sources'], async (scope) => {
     const {registerPlaylistViews} = await import('./rewind/view');

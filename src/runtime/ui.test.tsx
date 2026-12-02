@@ -178,7 +178,7 @@ test('歌单串行写入成功后发布，写入失败保留旧状态且下一�
   await ctx.fiber.dispose();
 });
 
-test('并发歌单编辑按标识合并，批量收藏保留顺序与来源，目标删除后拒绝收藏', async () => {
+test('并发设备歌单编辑按标识合并，批量添加保留顺序，目标删除后拒绝收藏', async () => {
   const writing = deferred<void>();
   const gate = deferred<void>();
   let writes = 0;
@@ -188,9 +188,9 @@ test('并发歌单编辑按标识合并，批量收藏保留顺序与来源，�
       await gate.promise;
     }
   });
-  const one = {ref: {sourceId: 'one', trackId: '1'}, title: '一', artists: []};
-  const two = {ref: {sourceId: 'two', trackId: '1'}, title: '二', artists: []};
-  const three = {ref: {sourceId: 'three', trackId: '3'}, title: '三', artists: []};
+  const one = {ref: {sourceId: 'org.openrewind.local', trackId: '1'}, title: '一', artists: []};
+  const two = {...one, ref: {...one.ref, trackId: '2'}, title: '二'};
+  const three = {...one, ref: {...one.ref, trackId: '3'}, title: '三'};
   await ctx.playlists.replace([
     {id: 'old', title: '旧', tracks: []},
     {id: 'chosen', title: '目标', tracks: [three, one]},
@@ -223,7 +223,7 @@ test('自动加入资料库失败后明确报告已保存歌单，重试不重�
   const library = new MusicLibrary([], libraryWrite);
   ctx.provide('musicLibrary', library);
   await ctx.playlists.replace([{id: 'selected', title: '收藏', tracks: []}]);
-  const song = {ref: {sourceId: 'one', trackId: '1'}, title: '歌', artists: []};
+  const song = {ref: {sourceId: 'org.openrewind.local', trackId: '1'}, title: '歌', artists: []};
   await expect(ctx.playlists.add('selected', song, 'start')).rejects.toThrow(
     '已加入歌单，自动加入资料库失败：磁盘空间不足',
   );
@@ -235,7 +235,7 @@ test('自动加入资料库失败后明确报告已保存歌单，重试不重�
   await ctx.fiber.dispose();
 });
 
-test('播放服务撤回后歌单和管理页面保留，重新启用恢复播放能力', async () => {
+test('播放服务撤回后歌单保留，重新启用恢复播放能力', async () => {
   const {ctx} = await playlistRuntime(async () => {});
   expect(ctx.playlists.canPlay()).toBe(false);
   await ctx.playlists.create('收藏');
@@ -249,7 +249,6 @@ test('播放服务撤回后歌单和管理页面保留，重新启用恢复播�
   await playback.dispose();
   expect(ctx.playlists.canPlay()).toBe(false);
   expect(ctx.playlists.snapshot()).toBe(before);
-  expect(ctx.ui.pages().map((page) => page.id)).toContain('playlists');
   const restarted = ctx.use(playbackPlugin);
   await restarted;
   await new Promise((resolve) => setTimeout(resolve, 0));
@@ -275,25 +274,27 @@ test('停用歌单插件会等待已接受的持久化写入', async () => {
   await ctx.fiber.dispose();
 });
 
-test('批量替换保留既有歌单ID，为新歌单生成独立ID并持久化跨来源引用', async () => {
+test('设备歌单拒绝外部音源，批量替换保留标识并为新歌单分配独立标识', async () => {
   const writes: {owner: string; value: readonly Playlist[]}[] = [];
   const {ctx} = await playlistRuntime(async (owner, value) => {
     writes.push({owner, value: JSON.parse(JSON.stringify(value))});
   });
   await ctx.playlists.create('原歌单');
   const originalId = ctx.playlists.snapshot()[0].id;
-  const mixed = [
-    {
-      ref: {sourceId: 'org.openrewind.netease', trackId: '1'},
-      title: '网易',
-      artists: ['歌手'],
-      catalogTrack: {id: 1, name: '网易'},
-    },
-    {ref: {sourceId: 'org.openrewind.qqmusic', trackId: '1'}, title: 'QQ', artists: ['歌手']},
-    {ref: {sourceId: 'third.party', trackId: 'opaque:1'}, title: '第三方', artists: []},
+  const tracks = [
+    {ref: {sourceId: 'org.openrewind.local', trackId: '1'}, title: '本地', artists: []},
   ];
+  const mixed = [
+    ...tracks,
+    {ref: {sourceId: 'org.openrewind.qqmusic', trackId: '1'}, title: 'QQ', artists: []},
+  ];
+  await expect(ctx.playlists.add(originalId, mixed)).rejects.toThrow('只能添加本地音乐');
+  await expect(ctx.playlists.replace([{title: '混合', tracks: mixed}])).rejects.toThrow(
+    '只能添加本地音乐',
+  );
+  expect(writes).toHaveLength(1);
   const input = [
-    {id: originalId, title: ' 更新后 ', artwork: 'https://example.org/cover', tracks: mixed},
+    {id: originalId, title: ' 更新后 ', artwork: 'https://example.org/cover', tracks},
     {title: '新歌单一', tracks: []},
     {title: '新歌单二', tracks: []},
   ];
@@ -303,15 +304,15 @@ test('批量替换保留既有歌单ID，为新歌单生成独立ID并持久化�
   expect(snapshot[0]).toMatchObject({
     id: originalId,
     artwork: 'https://example.org/cover',
-    tracks: mixed,
+    tracks,
   });
   expect(new Set(snapshot.map(({id}) => id)).size).toBe(3);
   expect(snapshot.every(({id}) => typeof id === 'string' && id.length > 0)).toBe(true);
-  expect(snapshot[0].tracks).not.toBe(mixed);
+  expect(snapshot[0].tracks).not.toBe(tracks);
   expect(input[0].title).toBe(' 更新后 ');
   expect(input[1]).not.toHaveProperty('id');
   expect(writes.at(-1)).toEqual({owner: 'org.openrewind.playlists', value: snapshot});
-  expect(writes.at(-1)?.value[0].tracks.map(({ref}) => ref)).toEqual(mixed.map(({ref}) => ref));
+  expect(writes.at(-1)?.value[0].tracks.map(({ref}) => ref)).toEqual(tracks.map(({ref}) => ref));
   await ctx.fiber.dispose();
 });
 
