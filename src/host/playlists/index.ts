@@ -4,12 +4,12 @@ import {Context, Service, type PluginManifest} from '@openrewind/core';
 import type {Track, Playlist, PlaylistCollection} from '@openrewind/music';
 export type {Playlist, PlaylistCollection} from '@openrewind/music';
 import {trackKey} from '../music-library';
+import {sourceIds} from '../shared/catalog-ui/services/sourceIds';
 
-export const deviceMusicId = 'org.openrewind.local';
 const storageKey = 'device-playlists';
 
 function requireDeviceTracks(tracks: readonly Track[]) {
-  if (tracks.some((track) => track.ref.sourceId !== deviceMusicId))
+  if (tracks.some((track) => track.ref.sourceId !== sourceIds.local))
     throw new Error('设备歌单只能添加本地音乐');
 }
 

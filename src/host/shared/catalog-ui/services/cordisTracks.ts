@@ -5,12 +5,8 @@ import type {Provider} from './providers';
 import type {TrackFields} from './track';
 import {getApi, getUid} from './trackFields';
 import {extractFullInfo, normalizeTrack} from './trackInfo';
-
-export const sourceIds = {
-  netEase: 'org.openrewind.netease',
-  qqMusic: 'org.openrewind.qqmusic',
-  local: 'org.openrewind.local',
-} as const;
+import {sourceIds} from './sourceIds';
+export {sourceIds} from './sourceIds';
 export type RewindTrack = TrackFields & {sourceRef?: TrackRef; queueEntryId?: string};
 
 export function toTrack(song: RewindTrack, api: Provider = getApi(song)): Track {
