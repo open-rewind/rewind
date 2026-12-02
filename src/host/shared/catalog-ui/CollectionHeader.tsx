@@ -30,6 +30,16 @@ export function useCollectionArtwork(artwork?: string | null) {
 
 export type CollectionArtwork = ReturnType<typeof useCollectionArtwork>;
 
+export function CollectionSurface({
+  artwork,
+  children,
+}: {
+  artwork?: string | null;
+  children(colors: CollectionArtwork): ReactNode;
+}) {
+  return children(useCollectionArtwork(artwork));
+}
+
 export function CollectionOverview({
   colors,
   artwork,

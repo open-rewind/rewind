@@ -4,7 +4,7 @@ import {SwipeTrackRow} from '../rewind-ui/features/tracks/SwipeTrackRow';
 import type {ScreenProps, Navigation} from '../rewind-ui/navigation/types';
 import type {TrackFields, TrackId, Artist} from './services/track';
 import type {OnlineProvider} from './services/providers';
-import {CollectionOverview, useCollectionArtwork, type CollectionArtwork} from './CollectionHeader';
+import {CollectionOverview, CollectionSurface, type CollectionArtwork} from './CollectionHeader';
 import {errorMessage} from '../rewind-ui/utils/types';
 import {toast} from '../rewind-ui/native/toast';
 import Clipboard from '@react-native-clipboard/clipboard';
@@ -26,15 +26,6 @@ import {neteaseArtwork} from './services/netease/artwork';
 import {emitter} from '../rewind-ui/events';
 import names from '../rewind-ui/events/names';
 
-function AlbumSurface({
-  artwork,
-  children,
-}: {
-  artwork: string;
-  children(colors: CollectionArtwork): React.ReactNode;
-}) {
-  return children(useCollectionArtwork(artwork));
-}
 interface State {
   albumImg: string;
   api: OnlineProvider;
@@ -423,7 +414,7 @@ class AlbumPage extends React.PureComponent<
   };
 
   render() {
-    return <AlbumSurface artwork={this.state.albumImg}>{this.renderPage}</AlbumSurface>;
+    return <CollectionSurface artwork={this.state.albumImg}>{this.renderPage}</CollectionSurface>;
   }
 }
 const E = ReactNative.StyleSheet.create({

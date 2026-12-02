@@ -1,4 +1,5 @@
 import {jest} from '@jest/globals';
+jest.unstable_mockModule('./CollectionHeader', () => ({CollectionSurface: jest.fn()}));
 import type Actions from './playlists/actions';
 const heart = jest.fn<typeof Actions.onHeartMode>();
 const subscribe = jest.fn<typeof Actions.onSubscribe>();

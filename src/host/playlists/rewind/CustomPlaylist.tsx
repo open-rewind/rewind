@@ -13,6 +13,7 @@ import * as utils from '../../shared/rewind-ui/utils/index';
 import * as trackInfo from '../../shared/catalog-ui/services/trackInfo';
 import playlistFiles from '../../shared/rewind-ui/storage/playlistFiles';
 import PlaylistForeground from '../../shared/catalog-ui/playlists/PlaylistForeground';
+import {CollectionSurface} from '../../shared/catalog-ui/CollectionHeader';
 import type {ScreenProps, Navigation} from '../../shared/rewind-ui/navigation/types';
 import type {TrackFields} from '../../shared/catalog-ui/services/track';
 import type {Provider} from '../../shared/catalog-ui/services/providers';
@@ -160,51 +161,57 @@ class CustomPlaylist extends React.PureComponent<
   render() {
     const img = this.props.route.params.playlist.img;
     return (
-      <components.PageContainer
-        title={locales.MIX}
-        goBack={this.goBack}
-        onTop={this.onTop}
-        textInput={!this.state.loading}
-        onChangeText={this.searchSong}
-      >
-        <reactNativeLargelist.LargeList
-          ref={(t) => {
-            this._list = t;
-          }}
-          data={[
-            {
-              items: this.state.playlist,
-            },
-          ]}
-          heightForIndexPath={function () {
-            return constants.ITEM_HEIGHT;
-          }}
-          renderIndexPath={this._renderIndexPath}
-          renderHeader={() => {
-            return (
-              <PlaylistForeground
-                coverImgUrl={img}
-                name={this.state.name}
-                trackCount={this.state.oriList.length}
-                onMult={() => this.setState({showMult: true})}
-                disabledLastPlayedSong
-              />
-            );
-          }}
-        />
-        <modals.MultiplySelectModal
-          visible={this.state.showMult}
-          onClose={() => {
-            return this.setState({
-              showMult: false,
-            });
-          }}
-          data={this.state.playlist}
-          api={'local'}
-          isCustom={true}
-          onDeleteCustom={this.onDeleteCustom}
-        />
-      </components.PageContainer>
+      <CollectionSurface artwork={img}>
+        {(colors) => (
+          <components.PageContainer
+            headerStyle={{backgroundColor: colors.top, borderBottomWidth: 0}}
+            title={locales.MIX}
+            goBack={this.goBack}
+            onTop={this.onTop}
+            textInput={!this.state.loading}
+            onChangeText={this.searchSong}
+          >
+            <reactNativeLargelist.LargeList
+              ref={(t) => {
+                this._list = t;
+              }}
+              data={[
+                {
+                  items: this.state.playlist,
+                },
+              ]}
+              heightForIndexPath={function () {
+                return constants.ITEM_HEIGHT;
+              }}
+              renderIndexPath={this._renderIndexPath}
+              renderHeader={() => {
+                return (
+                  <PlaylistForeground
+                    colors={colors}
+                    coverImgUrl={img}
+                    name={this.state.name}
+                    trackCount={this.state.oriList.length}
+                    onMult={() => this.setState({showMult: true})}
+                    disabledLastPlayedSong
+                  />
+                );
+              }}
+            />
+            <modals.MultiplySelectModal
+              visible={this.state.showMult}
+              onClose={() => {
+                return this.setState({
+                  showMult: false,
+                });
+              }}
+              data={this.state.playlist}
+              api={'local'}
+              isCustom={true}
+              onDeleteCustom={this.onDeleteCustom}
+            />
+          </components.PageContainer>
+        )}
+      </CollectionSurface>
     );
   }
 }

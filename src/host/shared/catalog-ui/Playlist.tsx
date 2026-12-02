@@ -17,6 +17,8 @@ import * as components from '../rewind-ui/components/index';
 import * as modals from '../rewind-ui/modals/index';
 import PlaylistTabs from './playlists/PlaylistTabs';
 import PlaylistForeground from './playlists/PlaylistForeground';
+import {CollectionSurface} from './CollectionHeader';
+import {neteaseArtwork} from './services/netease/artwork';
 import providers from './services/providers';
 import * as constants from '../rewind-ui/theme/constants';
 import names from '../rewind-ui/events/names';
@@ -611,112 +613,121 @@ class Playlist extends React.PureComponent<
   render() {
     const state = this.state;
     const {api, coverImgUrl, name, trackCount, id, creator} = state;
+    const artwork = api === 'netEase' ? neteaseArtwork(coverImgUrl, 500) : coverImgUrl;
     return (
-      <components.PageContainer
-        title={locales.MIX}
-        goBack={this.goBack}
-        onTop={this.onTop}
-        textInput={!state.loading}
-        onChangeText={this.searchSong}
-        searchText={state.searchText ?? undefined}
-      >
-        <reactNativeLargelist.LargeList
-          ref={(t) => {
-            this._list = t;
-          }}
-          data={[
-            {
-              items: this.state.playlist,
-            },
-          ]}
-          heightForIndexPath={function () {
-            return constants.ITEM_HEIGHT;
-          }}
-          renderIndexPath={this._renderIndexPath}
-          onRefresh={this.onRefresh}
-          refreshHeader={PlaylistTabs}
-          renderEmpty={() =>
-            this.state.loading ? (
-              <TrackListPlaceholder />
-            ) : this.state.loadError ? (
-              <ReactNative.View />
-            ) : (
-              <Text style={{padding: 24, textAlign: 'center', opacity: 0.65}}>暂无歌曲</Text>
-            )
-          }
-          renderHeader={() => {
-            return (
-              <ReactNative.View
-                onLayout={({nativeEvent}) => {
-                  this.headerHeight = nativeEvent.layout.height;
-                }}
-              >
-                <PlaylistForeground
-                  coverImgUrl={coverImgUrl}
-                  name={name}
-                  api={api}
-                  trackCount={trackCount}
-                  onRestore={this.onRestore}
-                  showRestore={this.state.showRestore}
-                  subscribed={this.state.subscribed}
-                  onSubscribe={() => {
-                    return this.onSubscribe(id!);
-                  }}
-                  savePic={() => {
-                    return actions.savePic(coverImgUrl, this.state.name);
-                  }}
-                  onSort={this.onSort}
-                  orderText={this.state.orderText}
-                  onSortText={() => {
-                    return this.onSortText();
-                  }}
-                  onHeartMode={this.onHeartMode}
-                  heartDisabled={!this.state.playlist.length}
-                  heartPending={this.state.heartPending}
-                  subscribePending={this.state.subscribePending}
-                  heartMode={this.state.heartMode}
-                  onMult={() => {
-                    return this.setState({
-                      showMult: true,
-                    });
-                  }}
-                  lastPlayedSong={this.state.lastPlayedSong}
-                  onPlay={state.playlist.length > 0 ? this.onLastPlay : undefined}
-                  onInsert={this.onInsertLastPlayed}
-                  isCreatedByMe={this.state.isCreatedByMe}
-                  onWebview={this.onWebview}
-                  creator={creator}
-                  onUser={this.onUser}
-                  onCopy={this.onCopy}
-                  onOpenUrl={this.onOpenUrl}
-                  onShare={this.onShare}
-                />
-                {this.state.loadError && (
-                  <ReactNative.View style={{paddingHorizontal: 24, paddingVertical: 12, gap: 8}}>
-                    <Text>{this.state.loadError}</Text>
-                    <components.TextButton
-                      text="重试"
-                      onPress={this.onRefresh}
-                      style={{minHeight: 48}}
+      <CollectionSurface artwork={artwork}>
+        {(colors) => (
+          <components.PageContainer
+            headerStyle={{backgroundColor: colors.top, borderBottomWidth: 0}}
+            title={locales.MIX}
+            goBack={this.goBack}
+            onTop={this.onTop}
+            textInput={!state.loading}
+            onChangeText={this.searchSong}
+            searchText={state.searchText ?? undefined}
+          >
+            <reactNativeLargelist.LargeList
+              ref={(t) => {
+                this._list = t;
+              }}
+              data={[
+                {
+                  items: this.state.playlist,
+                },
+              ]}
+              heightForIndexPath={function () {
+                return constants.ITEM_HEIGHT;
+              }}
+              renderIndexPath={this._renderIndexPath}
+              onRefresh={this.onRefresh}
+              refreshHeader={PlaylistTabs}
+              renderEmpty={() =>
+                this.state.loading ? (
+                  <TrackListPlaceholder />
+                ) : this.state.loadError ? (
+                  <ReactNative.View />
+                ) : (
+                  <Text style={{padding: 24, textAlign: 'center', opacity: 0.65}}>暂无歌曲</Text>
+                )
+              }
+              renderHeader={() => {
+                return (
+                  <ReactNative.View
+                    onLayout={({nativeEvent}) => {
+                      this.headerHeight = nativeEvent.layout.height;
+                    }}
+                  >
+                    <PlaylistForeground
+                      colors={colors}
+                      coverImgUrl={artwork}
+                      name={name}
+                      api={api}
+                      trackCount={trackCount}
+                      onRestore={this.onRestore}
+                      showRestore={this.state.showRestore}
+                      subscribed={this.state.subscribed}
+                      onSubscribe={() => {
+                        return this.onSubscribe(id!);
+                      }}
+                      savePic={() => {
+                        return actions.savePic(coverImgUrl, this.state.name);
+                      }}
+                      onSort={this.onSort}
+                      orderText={this.state.orderText}
+                      onSortText={() => {
+                        return this.onSortText();
+                      }}
+                      onHeartMode={this.onHeartMode}
+                      heartDisabled={!this.state.playlist.length}
+                      heartPending={this.state.heartPending}
+                      subscribePending={this.state.subscribePending}
+                      heartMode={this.state.heartMode}
+                      onMult={() => {
+                        return this.setState({
+                          showMult: true,
+                        });
+                      }}
+                      lastPlayedSong={this.state.lastPlayedSong}
+                      onPlay={state.playlist.length > 0 ? this.onLastPlay : undefined}
+                      onInsert={this.onInsertLastPlayed}
+                      isCreatedByMe={this.state.isCreatedByMe}
+                      onWebview={this.onWebview}
+                      creator={creator}
+                      onUser={this.onUser}
+                      onCopy={this.onCopy}
+                      onOpenUrl={this.onOpenUrl}
+                      onShare={this.onShare}
                     />
+                    {this.state.loadError && (
+                      <ReactNative.View
+                        style={{paddingHorizontal: 24, paddingVertical: 12, gap: 8}}
+                      >
+                        <Text>{this.state.loadError}</Text>
+                        <components.TextButton
+                          text="重试"
+                          onPress={this.onRefresh}
+                          style={{minHeight: 48}}
+                        />
+                      </ReactNative.View>
+                    )}
                   </ReactNative.View>
-                )}
-              </ReactNative.View>
-            );
-          }}
-        />
-        <modals.MultiplySelectModal
-          visible={this.state.showMult}
-          onClose={() => {
-            return this.setState({
-              showMult: false,
-            });
-          }}
-          data={this.state.playlist}
-          api={this.state.api}
-          playlistId={this.state.playlistId}
-        />
-      </components.PageContainer>
+                );
+              }}
+            />
+            <modals.MultiplySelectModal
+              visible={this.state.showMult}
+              onClose={() => {
+                return this.setState({
+                  showMult: false,
+                });
+              }}
+              data={this.state.playlist}
+              api={this.state.api}
+              playlistId={this.state.playlistId}
+            />
+          </components.PageContainer>
+        )}
+      </CollectionSurface>
     );
   }
 }

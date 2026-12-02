@@ -3,8 +3,7 @@ import * as React from 'react';
 import * as ReactNative from 'react-native';
 import * as components from '../../rewind-ui/components/index';
 import {palette} from '../../rewind-ui/theme/constants';
-import CollectionHeader from '../CollectionHeader';
-import {neteaseArtwork} from '../services/netease/artwork';
+import {CollectionOverview, type CollectionArtwork} from '../CollectionHeader';
 import icons from '../../rewind-ui/theme/icons';
 import * as trackInfo from '../services/trackInfo';
 import * as reactNativePopupMenu from 'react-native-popup-menu';
@@ -12,6 +11,7 @@ import type {TrackFields} from '../services/track';
 import type {Provider} from '../services/providers';
 import type {Playlist} from '../../rewind-ui/storage/models';
 interface Props {
+  colors: CollectionArtwork;
   name?: string;
   api?: Provider;
   trackCount?: number;
@@ -156,7 +156,6 @@ class PlaylistForeground extends React.PureComponent<Props> {
       onOpenUrl,
       onShare,
     } = props;
-    const artwork = props.api === 'netEase' ? neteaseArtwork(coverImgUrl, 500) : coverImgUrl;
     const subtitle = [
       props.api === 'netEase' ? '网易云音乐' : props.api === 'qqMusic' ? 'QQ 音乐' : undefined,
       props.trackCount == null ? undefined : `${props.trackCount} 首`,
@@ -164,8 +163,9 @@ class PlaylistForeground extends React.PureComponent<Props> {
       .filter(Boolean)
       .join(' · ');
     return (
-      <CollectionHeader
-        artwork={artwork}
+      <CollectionOverview
+        colors={props.colors}
+        artwork={coverImgUrl}
         title={props.name}
         byline={
           creator?.nickname && (
@@ -255,7 +255,7 @@ class PlaylistForeground extends React.PureComponent<Props> {
             {orderText}
           </Text>
         )}
-      </CollectionHeader>
+      </CollectionOverview>
     );
   }
 }

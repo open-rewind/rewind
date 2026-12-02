@@ -1,4 +1,7 @@
 import {jest} from '@jest/globals';
+jest.unstable_mockModule('../../shared/catalog-ui/CollectionHeader', () => ({
+  CollectionSurface: jest.fn(),
+}));
 import type {TrackFields} from '../../shared/catalog-ui/services/track';
 const tracks: TrackFields[] = [
   {id: 1, api: 'netEase', name: '网易'},

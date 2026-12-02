@@ -14,7 +14,7 @@ jest.unstable_mockModule('./album/AlbumDownload', () => ({default: undefined}));
 jest.unstable_mockModule('../rewind-ui/components/Text', () => ({default: undefined}));
 jest.unstable_mockModule('./CollectionHeader', () => ({
   CollectionOverview: undefined,
-  useCollectionArtwork: jest.fn(),
+  CollectionSurface: jest.fn(),
 }));
 jest.unstable_mockModule('../rewind-ui/native/toast', () => ({toast() {}}));
 jest.unstable_mockModule('@react-native-clipboard/clipboard', () => ({default: {}}));
