@@ -12,11 +12,23 @@ const ActualStorage = jest.requireActual<{default: typeof import('react-native-s
 ).default;
 jest.unstable_mockModule('react-native-storage', () => ({default: ActualStorage}));
 const storageModule = await import('../host/shared/rewind-ui/storage');
-const {openCatalogAccount} = await import('../host/shared/catalog-ui/accounts');
+const {openCatalogAccount, preservePlaylistOrder} =
+  await import('../host/shared/catalog-ui/accounts');
 const {default: users} = await import('../host/shared/catalog-ui/storage/users');
 
 const contexts: Context[] = [];
 const stops: (() => Promise<void>)[] = [];
+
+test('刷新歌单保留同组的播放顺序，更换歌单后采用平台返回的成员', () => {
+  const previous = [{id: 2}, {id: 1}];
+  const same = [{id: '1', name: '新名称'}, {id: '2'}];
+  expect(preservePlaylistOrder(previous, same, true, (item) => item.id)).toEqual([
+    same[1],
+    same[0],
+  ]);
+  const changed = [{id: '1'}, {id: '3'}];
+  expect(preservePlaylistOrder(previous, changed, true, (item) => item.id)).toEqual(changed);
+});
 
 function deferred<T>() {
   let resolve!: (value: T) => void;

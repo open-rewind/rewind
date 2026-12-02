@@ -47,7 +47,16 @@ export function preservePlaylistOrder(
   id: (item: Playlist) => TrackId | undefined,
 ) {
   if (!enabled || !previous?.length || previous.length !== next.length) return next;
-  return previous.map((item) => next.find((match) => id(match) === id(item)) ?? item);
+  const fresh = new Map(next.map((item) => [id(item)?.toString(), item]));
+  const ordered: Playlist[] = [];
+  for (const item of previous) {
+    const key = id(item)?.toString();
+    const match = fresh.get(key);
+    if (key === undefined || !match) return next;
+    ordered.push(match);
+    fresh.delete(key);
+  }
+  return ordered;
 }
 
 export interface CatalogAccount extends CatalogAccountOptions {
