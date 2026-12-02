@@ -50,6 +50,7 @@ export default {
       return {
         ...current,
         loginProfile: display,
+        playlists: sameLogin ? current.playlists : undefined,
         likes: sameLogin ? current.likes : undefined,
         playlistCache: sameLogin ? current.playlistCache : undefined,
       };
