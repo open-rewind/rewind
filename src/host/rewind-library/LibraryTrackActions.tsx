@@ -6,6 +6,8 @@ import ActionRow from '../shared/rewind-ui/modals/ActionRow';
 import type {Context} from '@openrewind/core';
 import {useLibraryActions} from '../shared/rewind-ui/features/tracks/useLibraryActions';
 import locales from '../shared/rewind-ui/locales';
+import FavoriteControl from './FavoriteControl';
+import {closePlayer} from '../shared/rewind-ui/player/commands';
 
 export default function LibraryTrackActions({
   ctx,
@@ -21,6 +23,14 @@ export default function LibraryTrackActions({
   const {track, libraryAction, downloadAction} = useLibraryActions(ctx, song, api);
   return (
     <>
+      <FavoriteControl
+        ctx={ctx}
+        track={track}
+        onNavigate={() => {
+          onClose?.();
+          closePlayer();
+        }}
+      />
       <ActionRow title={libraryAction.title} onPress={libraryAction.run} />
       <ActionRow
         title={locales.APPEND_QUEUE}

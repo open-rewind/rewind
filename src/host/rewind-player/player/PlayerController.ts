@@ -76,7 +76,6 @@ export default class PlayerController extends React.PureComponent<PlayerProps, P
     playMode: 'list',
     showLyric: false,
     loadState: 'loading',
-    isLike: false,
     showTrans: true,
     randomArray: [],
     isFM: false,
@@ -97,11 +96,6 @@ export default class PlayerController extends React.PureComponent<PlayerProps, P
       this.services.playback.subscribe(this.synchronize),
       this.services.sources.subscribe(this.synchronize),
     );
-    const libraryScope = this.services.inject(['musicLibrary'], (ctx) => {
-      this.synchronize();
-      return ctx.musicLibrary.subscribe(this.synchronize);
-    });
-    this.disposers.push(() => libraryScope.dispose());
     this.subscriptions = [
       emitter.addListener(names.LyricFontSizeChanged, (lyricFontSize) =>
         this.setState({lyricFontSize}),
@@ -198,13 +192,11 @@ export default class PlayerController extends React.PureComponent<PlayerProps, P
       playMode: queue.mode,
       randomArray: randomArray ?? state.randomArray,
       isFM: !!entry?.track.catalogTrack?.isFM,
-      isLike: !!(entry && this.services.get('musicLibrary')?.entry(entry.track.ref)?.liked),
       ...(changed
         ? {
             url: entry
               ? extractFullInfo(fromTrack(entry.track), state.expanded ? 'big' : 'small').img
               : '',
-            likePending: false,
             ...(entry ? {} : {expanded: false, showLyric: false}),
           }
         : {}),

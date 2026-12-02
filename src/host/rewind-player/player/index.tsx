@@ -11,8 +11,7 @@ import PlayerController from './PlayerController';
 import {onReturnFromComment} from './PlayerPresentation';
 import {isActiveQueue} from '../../shared/rewind-ui/player/types';
 import {getPlayerQueue, toTrack} from '../../shared/catalog-ui/services/cordisTracks';
-import {errorMessage} from '../../shared/rewind-ui/utils/types';
-import {readSettings} from '../../shared/rewind-ui/settings/preferences';
+import FavoriteControl from '../../rewind-library/FavoriteControl';
 
 export default class Player extends PlayerController {
   private stopWatchingComment?: () => void;
@@ -31,27 +30,6 @@ export default class Player extends PlayerController {
     else this.presentation.onBackPress();
   };
 
-  likeRequest: number | null = null;
-  onLike = async () => {
-    const request = this.playbackRequest;
-    if (this.likeRequest === request) return;
-    const queue = this.services.queue.snapshot();
-    const track = queue.entries.find((entry) => entry.entryId === queue.currentId)?.track;
-    const library = this.services.get('musicLibrary');
-    if (!track || !library) return;
-    this.likeRequest = request;
-    this.setState({likePending: true});
-    try {
-      const liked = !library.entry(track.ref)?.liked;
-      await library.setLiked(track, liked, (await readSettings()).addFavoritesToLibrary.on);
-    } catch (error) {
-      if (this.mounted && this.playbackRequest === request)
-        toast('更新喜爱失败：' + errorMessage(error));
-    } finally {
-      if (this.likeRequest === request) this.likeRequest = null;
-      if (this.mounted && this.playbackRequest === request) this.setState({likePending: false});
-    }
-  };
   onDetail = () => {
     const {api, songItem: song, playingIndex: index} = this.activeQueue;
     const track = toTrack(song, api);
@@ -127,7 +105,6 @@ export default class Player extends PlayerController {
     toggleTranslation: this.presentation.toggleTranslation,
     changeFontSize: this.presentation.changeFontSize,
     getLyricIndex,
-    like: this.onLike,
     slidingStart: this.presentation.slidingStart,
     slide: this.presentation.slide,
     slidingEnd: this.presentation.slidingEnd,
@@ -175,7 +152,16 @@ export default class Player extends PlayerController {
               highContrast={this.props.settings.increasePlayerContrast}
               expanded={fullscreen}
               keyboardVisible={!showMiniPlayer}
-              canLike={!!this.services.get('musicLibrary')}
+              favoriteControl={
+                fullscreen && (
+                  <FavoriteControl
+                    onNavigate={this.closePlayer}
+                    ctx={this.services}
+                    track={this.services.queue.snapshot().entries[playingIndex].track}
+                    player
+                  />
+                )
+              }
               queueOpen={this.props.displayNowPlaying}
               queueView={this.props.queueView}
               progress={progress}

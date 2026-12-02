@@ -1,0 +1,91 @@
+// Copyright 2026 Sanjeever
+// SPDX-License-Identifier: GPL-3.0-only
+import {expect, jest, test} from '@jest/globals';
+import React from 'react';
+import renderer, {act} from 'react-test-renderer';
+import {Context} from '@openrewind/core';
+import {MusicLibrary} from '../music-library';
+import * as music from '../music-services';
+import type {CatalogAccountState} from '../shared/catalog-ui/accounts';
+
+Object.assign(globalThis, {IS_REACT_ACT_ENVIRONMENT: true});
+const Row = (_props: {title: string; onPress(): void}) => null;
+const Icon = (_props: {accessibilityLabel: string; onPress(): void}) => null;
+jest.unstable_mockModule('../shared/rewind-ui/modals/ActionRow', () => ({default: Row}));
+jest.unstable_mockModule('../rewind-player/player/ControlIcon', () => ({default: Icon}));
+jest.unstable_mockModule('../shared/rewind-ui/settings/preferences', () => ({
+  readSettings: async () => ({addFavoritesToLibrary: {on: true}}),
+}));
+const {default: FavoriteControl} = await import('./FavoriteControl');
+
+test('播放器和歌曲菜单共享平台确认状态，退出账号后收起旧状态', async () => {
+  const ctx = new Context();
+  await ctx.use(music);
+  const library = new MusicLibrary([], async () => {});
+  ctx.provide('musicLibrary', library);
+  const listeners = new Set<() => void>();
+  let state: CatalogAccountState = {loginProfile: {userId: '42'}};
+  const set = jest.fn(async () => {});
+  const track = {ref: {sourceId: 'online', trackId: '9'}, title: '九', artists: []};
+  ctx.catalogAccounts.register({
+    id: 'online',
+    key: 'netEase',
+    page: 'login',
+    snapshot: () => state,
+    subscribe: (listener) => {
+      listeners.add(listener);
+      return () => {
+        listeners.delete(listener);
+      };
+    },
+    async update(change) {
+      state = change(state);
+      for (const listener of listeners) listener();
+    },
+  });
+  ctx.sources.register({
+    id: 'online',
+    name: '测试音源',
+    async search() {
+      return {tracks: []};
+    },
+    async resolve() {
+      throw new Error('未使用');
+    },
+    favorites: {
+      async has() {
+        return false;
+      },
+      set,
+      async list() {
+        return {tracks: []};
+      },
+    },
+  });
+  let view!: renderer.ReactTestRenderer;
+  try {
+    await act(async () => {
+      view = renderer.create(
+        <>
+          <FavoriteControl ctx={ctx} track={track} player />
+          <FavoriteControl ctx={ctx} track={track} />
+        </>,
+      );
+    });
+    expect(view.root.findByType(Row).props.title).toContain('加入');
+    await act(async () => {
+      view.root.findByType(Row).props.onPress();
+    });
+    expect(set).toHaveBeenCalledWith(track, true, expect.objectContaining({accountId: '42'}));
+    expect(view.root.findByType(Icon).props.accessibilityLabel).toContain('取消');
+    expect(library.entry(track.ref)).toMatchObject({liked: false, addedAt: expect.any(Number)});
+    await act(async () => {
+      await ctx.catalogAccounts.get('online')!.update(() => ({}));
+    });
+    expect(view.root.findByType(Row).props.title).toBe('登录测试音源');
+    expect(view.root.findByType(Icon).props.accessibilityLabel).toBe('登录测试音源');
+  } finally {
+    await act(async () => view?.unmount());
+    await ctx.fiber.dispose();
+  }
+});

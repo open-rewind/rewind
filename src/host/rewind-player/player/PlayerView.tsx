@@ -37,7 +37,7 @@ interface Props {
   playback: PlayerState;
   queue: Pick<QueueSnapshot, 'tracks' | 'songItemInfo'> & {playingIndex: number};
   actions: Player['actions'];
-  canLike: boolean;
+  favoriteControl: React.ReactNode;
   queueOpen: boolean;
   queueView: React.ReactNode;
   progress: Animated.Value;
@@ -103,7 +103,7 @@ export default function PlayerView({
   playback,
   queue,
   actions,
-  canLike,
+  favoriteControl,
   progress,
   drag,
   queueOpen,
@@ -240,16 +240,7 @@ export default function PlayerView({
           {parseArtist(singer)}
         </Text>
       </View>
-      {canLike && (
-        <ControlIcon
-          name={playback.isLike ? buttons.HEART.name : buttons.HEART_OFF.name}
-          color="#fff"
-          accessibilityLabel={playback.isLike ? '取消喜爱' : '喜爱'}
-          busy={playback.likePending}
-          onPress={actions.like}
-          size={23}
-        />
-      )}
+      {favoriteControl}
       <ControlIcon
         accessibilityLabel="更多播放操作"
         name={buttons.MORE.name}

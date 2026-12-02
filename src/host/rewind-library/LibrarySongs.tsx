@@ -14,6 +14,7 @@ import {trackKey} from '../music-library';
 import locales from '../shared/rewind-ui/locales';
 import {ChoiceRow} from './SourceTabs';
 import Subscriptions from './Subscriptions';
+import AccountFavoriteSongs from './AccountFavoriteSongs';
 
 export const categoryLabels = {
   artists: locales.LIBRARY_ARTISTS,
@@ -27,6 +28,10 @@ export default function LibrarySongs({route, navigation}: ScreenProps<'LibrarySo
   const ctx = getContext();
   const entries = useSyncExternalStore(ctx.musicLibrary.subscribe, ctx.musicLibrary.snapshot);
   const {category, group} = route.params;
+  const sources = useSyncExternalStore(
+    (listener) => ctx.sources.subscribe(listener),
+    () => ctx.sources.list(),
+  );
   const accounts = useSyncExternalStore(
     (listener) => ctx.catalogAccounts.subscribe(listener),
     () => ctx.catalogAccounts.list(),
@@ -35,10 +40,16 @@ export default function LibrarySongs({route, navigation}: ScreenProps<'LibrarySo
   const [query, setQuery] = useState('');
   const {width, fontScale} = useWindowDimensions();
   const browseSources = !group && (category === 'artists' || category === 'albums');
-  const account = browseSources ? accounts.find((entry) => entry.id === scope) : undefined;
+  const likedSources = category === 'liked';
+  const visibleAccounts = likedSources
+    ? accounts.filter((entry) => ctx.sources.get(entry.id)?.favorites)
+    : accounts;
+  const account =
+    browseSources || likedSources ? visibleAccounts.find((entry) => entry.id === scope) : undefined;
+  const favorites = account && likedSources ? ctx.sources.get(account.id)?.favorites : undefined;
   const sourceOptions = Object.fromEntries([
-    ['library', locales.MUSIC_LIBRARY],
-    ...accounts.map((entry) => [entry.id, ctx.sources.get(entry.id)?.name ?? entry.id]),
+    ['library', likedSources ? '本机喜爱' : locales.MUSIC_LIBRARY],
+    ...visibleAccounts.map((entry) => [entry.id, ctx.sources.get(entry.id)?.name ?? entry.id]),
   ]);
   const tracks = useMemo(
     () =>
@@ -47,12 +58,13 @@ export default function LibrarySongs({route, navigation}: ScreenProps<'LibrarySo
           category === 'downloads'
             ? !!e.offlineFile
             : category === 'liked'
-              ? e.liked
+              ? e.liked &&
+                sources.some((source) => source.id === e.track.ref.sourceId && !source.favorites)
               : e.addedAt !== undefined,
         )
         .sort((a, b) => (b.addedAt ?? 0) - (a.addedAt ?? 0))
         .map((e) => e.track),
-    [entries, category],
+    [entries, category, sources],
   );
   const groups = useMemo(() => {
     const result = new Map<string, {title: string; tracks: Track[]}>();
@@ -93,10 +105,12 @@ export default function LibrarySongs({route, navigation}: ScreenProps<'LibrarySo
       searchText={query}
       onChangeText={setQuery}
     >
-      {browseSources && accounts.length > 0 && (
+      {(browseSources || likedSources) && visibleAccounts.length > 0 && (
         <ChoiceRow options={sourceOptions} value={account?.id ?? 'library'} onSelect={setScope} />
       )}
-      {account ? (
+      {account && favorites ? (
+        <AccountFavoriteSongs key={account.id} ctx={ctx} account={account} favorites={favorites} />
+      ) : account ? (
         <Subscriptions
           key={account.id + category}
           api={account.key}

@@ -53,8 +53,6 @@ export interface PlayerState {
   showLyric: boolean;
   loadState: 'loading' | 'ready' | 'failed';
   playbackError?: string;
-  isLike: boolean;
-  likePending?: boolean;
   showTrans: boolean;
   randomArray: number[];
   isFM: boolean;
