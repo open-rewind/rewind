@@ -1,510 +1,312 @@
+import React from 'react';
+import {
+  ActivityIndicator,
+  FlatList,
+  Keyboard,
+  Pressable,
+  StyleSheet,
+  Text,
+  View,
+} from 'react-native';
+import type {MusicComment, MusicSource, Track} from '@openrewind/music';
+import {PageContainer, Icon, Input} from '../rewind-ui/components';
 import SongRow from '../rewind-ui/features/tracks/SongRow';
-import Text from '../rewind-ui/components/Text';
+import {getContext} from '../rewind-ui/runtime';
+import icons from '../rewind-ui/theme/icons';
 import {palette} from '../rewind-ui/theme/constants';
 import type {ScreenProps} from '../rewind-ui/navigation/types';
-import type {Provider} from './services/providers';
-import type {TrackFields, TrackId} from './services/track';
-import type {CommentItem, CommentReply} from './comments/formatItem';
-import {isNeteaseComment} from './comments/formatItem';
+import locales from '../rewind-ui/locales';
 import {errorMessage} from '../rewind-ui/utils/types';
 import {toast} from '../rewind-ui/native/toast';
-import * as React from 'react';
-import * as ReactNative from 'react-native';
-import * as reactNativeSpringScrollview from '../rewind-ui/components/Scrolling';
-import * as components from '../rewind-ui/components/index';
-import ParallaxList from '../rewind-ui/components/ParallaxList';
-import providers from './services/providers';
-import icons from '../rewind-ui/theme/icons';
-import locales from '../rewind-ui/locales/index';
-import * as services from './services/index';
-import * as utils from '../rewind-ui/utils/index';
-import * as trackInfo from './services/trackInfo';
+import {emojiStrip} from '../rewind-ui/utils';
+import {toTrack} from './services/cordisTracks';
+import {extractFullInfo} from './services/trackInfo';
 import commentSegmentation from './comments/commentSegmentation';
 import CommentCard from './comments/CommentCard';
-import * as formatItem from './comments/formatItem';
 import CommentAnalysis from './comments/CommentAnalysis';
-type SongInfo = ReturnType<typeof trackInfo.extractFullInfo>;
+
 interface State {
-  data: CommentItem[];
-  loaded: boolean;
-  api: Provider;
-  hotComments: CommentItem[];
-  total: number;
-  offset: number;
+  items: readonly MusicComment[];
+  hot: readonly MusicComment[];
+  total?: number;
+  cursor?: string;
+  webUrl?: string;
+  error?: string;
+  loading: boolean;
   text: string;
   posting: boolean;
-  showWordscloud: boolean;
-  wordscloud: string[];
-  loadWordsCloudDone: boolean;
-  noHotComments: boolean;
-  isRadio: boolean;
-  song?: SongInfo;
-  id?: TrackId;
+  analysis: boolean;
+  words?: string[];
 }
-class CommentPage extends React.PureComponent<
-  Pick<ScreenProps<'CommentPage'>, 'route'> & {
-    navigation: Pick<ScreenProps<'CommentPage'>['navigation'], 'navigate' | 'goBack'>;
-  },
-  State
-> {
-  _scrollView: reactNativeSpringScrollview.SpringScrollView | null = null;
-  keywordRequest = 0;
-  keywordsPending = false;
-  posting = false;
-  mounted = false;
-  init = () => {
-    const params = this.props.route.params;
-    if (params) {
-      const {api, song} = params;
-      if (api) {
-        this.setState({
-          api,
-          song: trackInfo.extractFullInfo(song),
-        });
-        void this.getComment(song, api);
-      }
-    }
-  };
-  getComment = (e: TrackFields, t: Provider) => {
-    switch (t) {
-      case providers.netEase: {
-        const id = e.rid || e.id;
-        const isRadio = !!e.rid;
-        return this.NeteaseComment({
-          id: id!,
-          isRadio,
-        });
-      }
-      case providers.qqMusic: {
-        const id = [e.songid, e.id].find(
-          (value) => value != null && /^[1-9]\d*$/.test(String(value)),
-        );
-        if (id != null) return this.QQMusicCommnet(id);
-        this.setState({loaded: true});
-        toast('歌曲缺少 QQ 音乐评论标识');
-      }
-    }
-  };
-  QQMusicCommnet = async (e: TrackId) => {
-    try {
-      const response = await services.QQMusic.song_comments({
-        songid: e,
-      });
-      if (!response?.comment) throw new Error('QQ 音乐评论响应缺少列表');
-      const {comment, hot_comment} = response;
-      const {commentlist, commenttotal} = comment;
-      let hotComments: CommentItem[] = [];
-      if (hot_comment && hot_comment.commenttotal > 0) {
-        hotComments = hot_comment.commentlist;
-      }
-      this.setState({
-        data: commentlist,
-        loaded: true,
-        total: commenttotal,
-        hotComments,
-        id: e,
-      });
-    } catch (error) {
-      this.setState({loaded: true});
-      toast(errorMessage(error));
-    }
-  };
-  NeteaseComment = async ({
-    id,
-    offset = 0,
-    isRadio = false,
-  }: {
-    id: TrackId;
-    offset?: number;
-    isRadio?: boolean;
-  }) => {
-    try {
-      const response = await (isRadio
-        ? services.Netease.comment_radio({
-            id,
-            offset,
-          })
-        : services.Netease.comment({
-            id,
-            offset,
-          }));
-      if (!Array.isArray(response?.comments) || response.total == null) {
-        throw new Error(response?.message || locales.ERROR);
-      }
-      const {comments, hotComments, total} = response;
-      this.setState({
-        data: comments,
-        loaded: true,
-        total,
-        hotComments: isRadio ? [] : hotComments?.length ? hotComments : comments.slice(0, 15),
-        id,
-        isRadio,
-      });
-    } catch (error) {
-      this.setState({
-        loaded: true,
-      });
-      toast(errorMessage(error));
-    }
-  };
-  getCommentKeywords = (e: CommentItem[]) => {
-    return this.getKeyWords(
-      e.flatMap((comment) => {
-        const text = isNeteaseComment(comment) ? comment.content : comment.rootcommentcontent;
-        return text ? [utils.emojiStrip(text)] : [];
-      }),
-    );
-  };
-  getKeyWords = async (texts: string[]) => {
-    if (this.keywordsPending) return;
-    this.keywordsPending = true;
-    const request = ++this.keywordRequest;
-    try {
-      const words = texts.length ? await commentSegmentation.nlp(texts) : [];
-      if (request === this.keywordRequest) this.setState({wordscloud: words});
-    } catch (error) {
-      if (request === this.keywordRequest) toast(errorMessage(error));
-    } finally {
-      if (request === this.keywordRequest) {
-        this.keywordsPending = false;
-        this.setState({loadWordsCloudDone: true});
-      }
-    }
-  };
-  renderTextInput = () => {
-    const {text, posting} = this.state;
-    const disabled = posting || !text.trim();
-    return (
-      <ReactNative.View style={E.composer}>
-        <components.Input
-          maxLength={140}
-          accessibilityLabel="写评论"
-          style={E.input}
-          placeholder={locales.COMMENT}
-          onChangeText={this.textInputChange}
-          onSubmitEditing={this.addComment}
-          value={text}
-          returnKeyType="send"
-        />
-        <ReactNative.Pressable
-          accessibilityRole="button"
-          accessibilityLabel="发送评论"
-          accessibilityState={{disabled, busy: posting}}
-          disabled={disabled}
-          onPress={this.addComment}
-          style={E.action}
-        >
-          {posting ? (
-            <ReactNative.ActivityIndicator color={palette.accent} />
-          ) : (
-            <components.Icon
-              name={icons.COMMENT_PLUS_OUTLINE}
-              size={22}
-              color={disabled ? palette.secondaryText : palette.accent}
-            />
-          )}
-        </ReactNative.Pressable>
-        <ReactNative.Pressable
-          accessibilityRole="button"
-          accessibilityLabel="打开网易云网页"
-          onPress={this.toWebView}
-          style={E.action}
-        >
-          <components.Icon name={icons.WEB} size={20} color={palette.secondaryText} />
-        </ReactNative.Pressable>
-      </ReactNative.View>
-    );
-  };
-  toWebView = () => {
-    const song = this.state.song;
-    if (song) {
-      const url = `https://music.163.com/#/song?id=${song.uid}`;
-      this.props.navigation.navigate('WebViewPage', {
-        url,
-      });
-    }
-  };
-  renderHeader = () => {
-    const state = this.state;
-    const {hotComments, total, song, api} = state;
-    return (
-      <ReactNative.View
-        style={{
-          flex: 1,
-        }}
-      >
-        {song && (
-          <SongRow
-            disabled
-            showArtwork
-            song={song.song}
-            album={song.album === '空' ? '' : song.album}
-            singer={song.singer}
-            img={song.img}
-          />
-        )}
-        {api === providers.netEase && this.renderTextInput()}
-        {hotComments.length > 0 && (
-          <Text accessibilityRole="header" style={E.section}>
-            {'热门评论 '}
-            {hotComments.length}
-          </Text>
-        )}
-        {hotComments.map((e, key) => {
-          const a = formatItem.getFormattedItem(e, api);
-          return (
-            <CommentCard
-              key={key}
-              content={a.content}
-              userAvatar={a.userAvatar}
-              userName={a.userName}
-              time={a.time}
-              onUserInfo={() => {
-                return this.onUserInfo(e);
-              }}
-            />
-          );
-        })}
-        {total > 0 ? (
-          <Text accessibilityRole="header" style={E.section}>
-            所有评论 {total}
-          </Text>
-        ) : (
-          <Text style={E.empty}>暂无评论</Text>
-        )}
-      </ReactNative.View>
-    );
-  };
-  textInputChange = (text: string) => {
-    this.setState({
-      text,
-    });
-  };
-  addComment = async () => {
-    const {text, api, id} = this.state;
-    if (this.posting || api !== providers.netEase || id == null || !text.trim()) return;
-    this.posting = true;
-    this.setState({posting: true});
-    ReactNative.Keyboard.dismiss();
-    try {
-      const response = await services.Netease.comment_add({id, text: text.trim()});
-      if (!this.mounted) return;
-      if (response.code !== 200 || !response.comment) {
-        throw new Error(response.message || locales.NETEASE_NOT_LOGIN);
-      }
-      const comment = {
-        ...response.comment,
-        beReplied: [],
-        liked: false,
-        likedCount: 0,
-      };
-      this.setState((previous) => ({
-        hotComments: [],
-        total: previous.total + 1,
-        text: previous.text === text ? '' : previous.text,
-        data: [comment, ...previous.data],
-      }));
-      this._scrollView?.scrollTo({
-        y: 0,
-      });
-    } catch (error) {
-      if (this.mounted) toast(errorMessage(error));
-    } finally {
-      this.posting = false;
-      if (this.mounted) this.setState({posting: false});
-    }
-  };
-  onWordsCloud = () => {
-    const state = this.state;
-    const e_hotComments = state.hotComments;
-    if (!state.loadWordsCloudDone) {
-      this.getCommentKeywords(e_hotComments);
-    }
-    this.setState({
-      showWordscloud: true,
-    });
-  };
-  onTop = () => {
-    this._scrollView?.scrollToBegin();
-  };
-  NeteaseMore = async (id: TrackId, offset = 0) => {
-    try {
-      const response = await (this.state.isRadio
-        ? services.Netease.comment_radio({
-            id,
-            offset,
-          })
-        : services.Netease.comment({
-            id,
-            offset,
-          }));
-      if (response?.comments) {
-        const comments = response.comments;
-        this.setState((previous) => ({
-          data: [...previous.data, ...comments],
-        }));
-        this._scrollView?.endLoading?.(!response.comments.length);
-      }
-    } catch (error) {
-      this._scrollView?.endLoading?.();
-      toast(errorMessage(error));
-    }
-  };
-  QQMusicMore = async (songid: TrackId, pagenum: number) => {
-    try {
-      const response = await services.QQMusic.song_comments({
-        songid,
-        pagenum,
-      });
-      if (!response?.comment) throw new Error('QQ 音乐评论响应缺少列表');
-      const {comment} = response;
-      const comment_commentlist = comment.commentlist;
-      if (comment.commenttotal > 0) {
-        this.setState({
-          data: [...this.state.data, ...comment_commentlist],
-        });
-        this._scrollView?.endLoading();
-      }
-    } catch (error) {
-      this._scrollView?.endLoading();
-      toast(errorMessage(error));
-    }
-  };
-  getMoreComment = () => {
-    const state = this.state;
-    const {api, id, offset} = state;
-    if (id) {
-      switch (api) {
-        case providers.netEase:
-          this.NeteaseMore(id, 30 * offset);
-          break;
-        case providers.qqMusic:
-          this.QQMusicMore(id, offset);
-      }
-    }
-  };
-  getMore = () => {
-    this.setState(
-      {
-        offset: this.state.offset + 1,
-      },
-      () => {
-        this.getMoreComment();
-      },
-    );
-  };
-  _renderItem = ({item, index}: {item: CommentItem; index: number}) => {
-    const o = formatItem.getFormattedItem(item, this.state.api);
-    return (
-      <CommentCard
-        key={index}
-        content={o.content}
-        userName={o.userName}
-        time={o.time}
-        userAvatar={o.userAvatar}
-        beReplieds={o.beReplieds}
-        item={item}
-        onUserInfo={this.onUserInfo}
-      />
-    );
-  };
-  onUserInfo = (e?: CommentItem | CommentReply) => {
-    if (this.state.api === providers.netEase && e && isNeteaseComment(e)) {
-      const userId = e.user.userId;
-      this.props.navigation.navigate('UserInfo', {
-        userId,
-      });
-    }
-  };
-  state: State = {
-    data: [],
-    loaded: false,
-    api: providers.netEase,
-    hotComments: [],
-    total: 0,
-    offset: 0,
-    text: '',
-    posting: false,
-    showWordscloud: false,
-    wordscloud: [],
-    loadWordsCloudDone: false,
-    noHotComments: false,
-    isRadio: false,
-  };
+const empty: State = {items: [], hot: [], loading: true, text: '', posting: false, analysis: false};
+
+export default class CommentPage extends React.PureComponent<ScreenProps<'CommentPage'>, State> {
+  state: State = empty;
+  private track?: Track;
+  private source?: MusicSource;
+  private lifetime = new AbortController();
+  private unsubscribe?: () => unknown;
+  private loading = false;
+  private nextCursor?: string;
+  private posting = false;
+  private segmenting = false;
+  private list: FlatList<MusicComment> | null = null;
+
   componentDidMount() {
-    this.mounted = true;
-    this.init();
+    try {
+      const {song, api} = this.props.route.params;
+      this.track = toTrack(song, api);
+      this.unsubscribe = getContext().sources.subscribe(this.bind);
+      this.bind();
+    } catch (error) {
+      this.setState({loading: false, error: errorMessage(error)});
+    }
   }
   componentWillUnmount() {
-    this.mounted = false;
-    this.keywordRequest++;
+    this.lifetime.abort();
+    this.unsubscribe?.();
   }
+  private bind = () => {
+    const source = getContext().sources.get(this.track!.ref.sourceId);
+    if (source && source === this.source) return;
+    this.lifetime.abort();
+    this.lifetime = new AbortController();
+    this.source = source;
+    this.nextCursor = undefined;
+    this.loading = this.posting = this.segmenting = false;
+    this.setState({
+      ...empty,
+      loading: !!source?.comments,
+      error: source?.comments ? undefined : '当前音源未提供评论',
+      total: undefined,
+      cursor: undefined,
+      webUrl: undefined,
+      words: undefined,
+    });
+    if (source?.comments) void this.load();
+  };
+  load = async (cursor?: string) => {
+    const comments = this.source?.comments;
+    if (!comments || !this.track || this.loading || cursor !== this.nextCursor) return;
+    const {signal} = this.lifetime;
+    this.loading = true;
+    this.setState({loading: true, error: undefined});
+    try {
+      const page = await comments.list(this.track, {signal, cursor});
+      if (signal.aborted) return;
+      this.nextCursor = page.cursor;
+      this.setState((previous) => {
+        const ids = new Set(cursor ? previous.items.map((item) => item.id) : []);
+        const nextItems = page.items.filter((item) => {
+          if (item.id == null) return true;
+          if (ids.has(item.id)) return false;
+          ids.add(item.id);
+          return true;
+        });
+        return {
+          items: cursor ? [...previous.items, ...nextItems] : nextItems,
+          total: page.total,
+          cursor: page.cursor,
+          loading: false,
+          hot: cursor ? previous.hot : (page.hot ?? []),
+          webUrl: page.webUrl ?? previous.webUrl,
+        };
+      });
+    } catch (error) {
+      if (!signal.aborted) this.setState({loading: false, error: errorMessage(error)});
+    } finally {
+      if (!signal.aborted) this.loading = false;
+    }
+  };
+  addComment = async () => {
+    const comments = this.source?.comments;
+    const {text} = this.state;
+    if (!comments?.post || !this.track || this.posting || !text.trim()) return;
+    const {signal} = this.lifetime;
+    this.posting = true;
+    this.setState({posting: true});
+    Keyboard.dismiss();
+    try {
+      const item = await comments.post(this.track, text.trim(), {signal});
+      if (signal.aborted) return;
+      this.setState((previous) => ({
+        items: [item, ...previous.items],
+        total: (previous.total ?? 0) + 1,
+        text: previous.text === text ? '' : previous.text,
+      }));
+      this.list?.scrollToOffset({offset: 0});
+    } catch (error) {
+      if (!signal.aborted) toast(errorMessage(error));
+    } finally {
+      if (!signal.aborted) {
+        this.posting = false;
+        this.setState({posting: false});
+      }
+    }
+  };
+  openAnalysis = async () => {
+    this.setState({analysis: true});
+    if (this.segmenting || this.state.words) return;
+    this.segmenting = true;
+    const {signal} = this.lifetime;
+    try {
+      const words = await commentSegmentation.nlp(
+        this.state.hot.map((item) => emojiStrip(item.content)),
+      );
+      if (!signal.aborted) this.setState({words});
+    } catch (error) {
+      if (!signal.aborted) {
+        this.setState({analysis: false});
+        toast(errorMessage(error));
+      }
+    } finally {
+      if (!signal.aborted) this.segmenting = false;
+    }
+  };
+  private openAuthor = (page: NonNullable<MusicComment['authorPage']>) =>
+    getContext().ui.navigate(page.id, page.params);
   render() {
-    const state = this.state;
-    const {loaded, data, showWordscloud, wordscloud, hotComments, song, total, loadWordsCloudDone} =
-      state;
+    const {navigation} = this.props;
+    const {items, hot, cursor, loading, error, total, text, posting, webUrl, words, analysis} =
+      this.state;
+    const comments = this.source?.comments;
+    const info = extractFullInfo(this.props.route.params.song);
     return (
-      <components.PageContainer
+      <PageContainer
         largeTitle
-        title={loaded ? `${locales.COMMENT} · ${total}` : locales.COMMENT}
-        bold
-        goBack={this.props.navigation.goBack}
-        onTop={this.onTop}
-        backIcon={{
-          name: icons.WINDOW_CLOSE,
-        }}
+        title={total === undefined ? locales.COMMENT : locales.COMMENT + ' · ' + total}
+        goBack={navigation.goBack}
+        onTop={() => this.list?.scrollToOffset({offset: 0})}
+        backIcon={{name: icons.WINDOW_CLOSE}}
         rightIcon={
-          loaded
+          hot.length
             ? {
                 name: icons.FIRE,
-                onPress: this.onWordsCloud,
+                onPress: this.openAnalysis,
                 accessibilityLabel: locales.COMMENT_KEYWORDS,
               }
             : undefined
         }
       >
-        {loaded === false ? (
-          <components.Spinkit />
-        ) : (
-          <reactNativeSpringScrollview.SpringScrollView
-            keyboardShouldPersistTaps="handled"
-            contentContainerStyle={{paddingBottom: 16}}
-            ref={(t) => {
-              this._scrollView = t;
-            }}
-            onLoading={this.getMore}
-            loadingFooter={ParallaxList}
-          >
-            {this.renderHeader()}
-            {data.map((item, index) =>
-              this._renderItem({
-                item,
-                index,
-              }),
-            )}
-          </reactNativeSpringScrollview.SpringScrollView>
-        )}
-        {showWordscloud && (
+        <FlatList
+          ref={(list) => {
+            this.list = list;
+          }}
+          data={items}
+          keyboardShouldPersistTaps="handled"
+          keyExtractor={(item, index) => item.id ?? String(index)}
+          onEndReached={() => {
+            if (cursor && !loading && !error) void this.load(cursor);
+          }}
+          renderItem={({item}) => <CommentCard item={item} open={this.openAuthor} />}
+          ListHeaderComponent={
+            <View>
+              <SongRow
+                disabled
+                showArtwork
+                song={info.song}
+                album={info.album === '空' ? '' : info.album}
+                singer={info.singer}
+                img={info.img}
+              />
+              {comments?.post && total !== undefined && (
+                <View style={styles.composer}>
+                  <Input
+                    accessibilityLabel="写评论"
+                    placeholder={locales.COMMENT}
+                    maxLength={comments.maxLength}
+                    value={text}
+                    onChangeText={(value) => this.setState({text: value})}
+                    onSubmitEditing={this.addComment}
+                    returnKeyType="send"
+                    style={styles.input}
+                  />
+                  <Pressable
+                    accessibilityRole="button"
+                    accessibilityLabel="发送评论"
+                    disabled={posting || !text.trim()}
+                    style={styles.button}
+                    onPress={this.addComment}
+                  >
+                    {posting ? (
+                      <ActivityIndicator />
+                    ) : (
+                      <Icon
+                        name={icons.COMMENT_PLUS_OUTLINE}
+                        color={text.trim() ? palette.accent : palette.secondaryText}
+                        size={22}
+                      />
+                    )}
+                  </Pressable>
+                  {webUrl && (
+                    <Pressable
+                      accessibilityRole="button"
+                      accessibilityLabel="打开评论网页"
+                      style={styles.button}
+                      onPress={() => navigation.navigate('WebViewPage', {url: webUrl})}
+                    >
+                      <Icon name={icons.WEB} size={21} color={palette.secondaryText} />
+                    </Pressable>
+                  )}
+                </View>
+              )}
+              {!!hot.length && (
+                <Text accessibilityRole="header" style={styles.section}>
+                  热门评论 {hot.length}
+                </Text>
+              )}
+              {hot.map((item, index) => (
+                <CommentCard key={item.id ?? index} item={item} open={this.openAuthor} />
+              ))}
+              {total !== undefined && (
+                <Text accessibilityRole="header" style={styles.section}>
+                  {total ? '所有评论 ' + total : '暂无评论'}
+                </Text>
+              )}
+            </View>
+          }
+          ListFooterComponent={
+            loading ? (
+              <ActivityIndicator style={styles.footer} />
+            ) : error ? (
+              <View style={styles.footer}>
+                <Text accessibilityRole="alert" style={styles.error}>
+                  {error}
+                </Text>
+                {comments && (
+                  <Pressable
+                    accessibilityRole="button"
+                    style={styles.button}
+                    onPress={() => void this.load(cursor)}
+                  >
+                    <Text style={styles.action}>重试</Text>
+                  </Pressable>
+                )}
+              </View>
+            ) : undefined
+          }
+        />
+        {analysis && (
           <CommentAnalysis
-            hotComments={hotComments}
-            wordscloud={wordscloud}
-            song={song}
-            onClose={() => this.setState({showWordscloud: false})}
-            loadWordsCloudDone={loadWordsCloudDone}
+            hotComments={hot}
+            wordscloud={words ?? []}
+            song={info}
+            loadWordsCloudDone={words !== undefined}
+            onClose={() => this.setState({analysis: false})}
           />
         )}
-      </components.PageContainer>
+      </PageContainer>
     );
   }
 }
-const E = ReactNative.StyleSheet.create({
+const styles = StyleSheet.create({
   section: {
     paddingHorizontal: 20,
     paddingTop: 16,
     paddingBottom: 8,
+    color: palette.text,
     fontSize: 19,
     fontWeight: '700',
-    color: palette.text,
   },
   composer: {
     flexDirection: 'row',
@@ -515,7 +317,8 @@ const E = ReactNative.StyleSheet.create({
     backgroundColor: palette.surface,
   },
   input: {flex: 1, minHeight: 48, fontSize: 15, paddingHorizontal: 12},
-  action: {width: 48, height: 48, alignItems: 'center', justifyContent: 'center'},
-  empty: {marginHorizontal: 20, marginVertical: 18, color: palette.secondaryText},
+  button: {minHeight: 48, minWidth: 48, alignItems: 'center', justifyContent: 'center'},
+  action: {color: palette.accent},
+  error: {color: palette.danger},
+  footer: {padding: 18, alignItems: 'center'},
 });
-export default CommentPage;

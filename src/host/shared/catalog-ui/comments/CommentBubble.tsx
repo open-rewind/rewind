@@ -3,18 +3,20 @@ import {findAll} from 'highlight-words-core';
 import Selectable from '../../rewind-ui/components/Selectable';
 import Text from '../../rewind-ui/components/Text';
 import {palette} from '../../rewind-ui/theme/constants';
-import {getFormattedItem, type CommentItem, type CommentReply} from './formatItem';
+import type {MusicComment} from '@openrewind/music';
+import timeFormatter from '../../rewind-ui/utils/timeFormatter';
 
 export default function CommentBubble({
   item,
   title,
   replied,
 }: {
-  item: CommentItem | CommentReply;
+  item: MusicComment;
   title?: string;
   replied?: boolean;
 }) {
-  const {content, userAvatar, userName, time} = getFormattedItem(item);
+  const {content, avatar: userAvatar, author: userName, timestampMs} = item;
+  const time = timestampMs === undefined ? undefined : timeFormatter.localeString(timestampMs);
   const chunks = title
     ? findAll({textToHighlight: content, searchWords: [title], autoEscape: true})
     : [];

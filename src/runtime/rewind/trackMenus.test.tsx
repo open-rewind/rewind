@@ -213,7 +213,7 @@ test('同一歌曲菜单从播放器打开时保留评论返回位置，音源�
         id: 'org.openrewind.netease',
         name: '网易云',
         catalog: {kind: 'netease', api: {} as NeteaseCatalog},
-        trackActions: ['comment'],
+        comments: {list: async () => ({items: [], total: 0})},
         playlists: {list: async () => [], tracks: async () => [], add: async () => {}},
         async search() {
           return {tracks: []};
@@ -248,6 +248,6 @@ test('同一歌曲菜单从播放器打开时保留评论返回位置，音源�
   detail.getData({song, api: 'netEase'});
   await source.dispose();
   detail.onComment();
-  expect(toast).toHaveBeenLastCalledWith('网易云音源未启用');
+  expect(toast).toHaveBeenLastCalledWith('当前音源未提供评论');
   expect(navigate).not.toHaveBeenCalled();
 });

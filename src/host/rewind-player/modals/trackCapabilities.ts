@@ -54,6 +54,7 @@ export function trackActions(
   return [
     'queue',
     ...(ctx && source && playlistDestination(ctx, source)?.add ? (['collect'] as const) : []),
-    ...(source?.trackActions?.filter((action) => action !== 'download' || supportsExport) ?? []),
+    ...(source?.comments ? (['comment'] as const) : []),
+    ...(source?.trackActions?.filter((action) => action !== 'comment' && (action !== 'download' || supportsExport)) ?? []),
   ];
 }

@@ -9,11 +9,11 @@ import locales from '../../rewind-ui/locales';
 import {palette} from '../../rewind-ui/theme/constants';
 import {parseArtist} from '../../rewind-ui/utils';
 import CommentBubble from './CommentBubble';
-import {isNeteaseComment, type CommentItem} from './formatItem';
+import type {MusicComment} from '@openrewind/music';
 import type {extractFullInfo} from '../services/trackInfo';
 
 interface Props {
-  hotComments: CommentItem[];
+  hotComments: readonly MusicComment[];
   wordscloud: string[];
   loadWordsCloudDone: boolean;
   song?: ReturnType<typeof extractFullInfo> | null;
@@ -111,14 +111,10 @@ export default function CommentAnalysis({
               <ScrollView key={keyword} style={styles.page} contentContainerStyle={styles.content}>
                 {hotComments
                   .filter((item) => {
-                    const text = isNeteaseComment(item) ? item.content : item.rootcommentcontent;
-                    return text?.replace(/\s/g, '').includes(keyword);
+                    return item.content.replace(/\s/g, '').includes(keyword);
                   })
                   .map((item, index) => {
-                    const reply =
-                      isNeteaseComment(item) && 'beReplied' in item
-                        ? item.beReplied?.[0]
-                        : undefined;
+                    const reply = item.replies?.[0];
                     return (
                       <View key={index}>
                         <CommentBubble item={item} title={keyword} />

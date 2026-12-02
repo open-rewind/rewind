@@ -384,9 +384,12 @@ class DetailModal extends React.PureComponent<{ctx: Context; showLibraryActions?
   };
   onComment = () => {
     const state = this.state;
-    const {songItem} = state;
-    const api = this.onlineApi();
+    const {songItem, api} = state;
     if (!songItem || !api) return;
+    if (!this.props.ctx.sources.get(trackSourceId(songItem, api))?.comments) {
+      if (state.tools.some(({action}) => action === 'comment')) toast('当前音源未提供评论');
+      return;
+    }
     if (state.player) {
       this.onClose();
       state.player.openComments();

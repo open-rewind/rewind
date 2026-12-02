@@ -1,7 +1,11 @@
 // Copyright 2026 Sanjeever
 // SPDX-License-Identifier: GPL-3.0-only
 import type {Context, PluginViewProps} from '@openrewind/core';
-import {registerRewindViews} from '../shared/rewind-ui/navigation/contributions';
+import {
+  registerRewindScreen,
+  registerRewindViews,
+} from '../shared/rewind-ui/navigation/contributions';
+import CommentPage from '../shared/catalog-ui/CommentPage';
 import {MotionProvider} from '../shared/rewind-ui/theme/motion';
 import {initializeTimers} from './player/timer';
 import PlayerLayer from './player/PlayerLayer';
@@ -48,6 +52,7 @@ export function apply(ctx: Context) {
       scope.ui.registerSlot('rewind.player', {id: 'rewind.player', component: PlaybackView});
     });
     return [
+      registerRewindScreen(ctx, 'CommentPage', {title: '评论', accepts: () => true}, CommentPage),
       menus.dispose,
       async () => {
         await player.dispose();

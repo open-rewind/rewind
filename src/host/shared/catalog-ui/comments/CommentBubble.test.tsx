@@ -15,8 +15,8 @@ jest.unstable_mockModule('../../rewind-ui/components/Selectable', () => ({
   default: ({children}: {children: React.ReactNode}) =>
     React.createElement('Selectable', {}, children),
 }));
-jest.unstable_mockModule('./formatItem', () => ({
-  getFormattedItem: () => ({content: '喜欢 C++ 和音乐', userName: '用户'}),
+jest.unstable_mockModule('../../rewind-ui/utils/timeFormatter', () => ({
+  default: {localeString: () => '今天'},
 }));
 const {default: CommentBubble} = await import('./CommentBubble');
 Object.assign(globalThis, {IS_REACT_ACT_ENVIRONMENT: true});
@@ -27,7 +27,7 @@ test('词云回查使用真实高亮库并按原文匹配带正则符号的关�
     view = renderer.create(
       <CommentBubble
         title="C++"
-        item={{commentId: 1, content: '喜欢 C++ 和音乐', time: 1, user: {userId: 1}}}
+        item={{id: '1', content: '喜欢 C++ 和音乐', timestampMs: 1, author: '用户'}}
       />,
     );
   });

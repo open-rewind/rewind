@@ -5,7 +5,6 @@ import {registerRewindScreen} from '../rewind-ui/navigation/contributions';
 import type {OnlineProvider} from './services/providers';
 import AlbumPage from './AlbumPage';
 import ArtistPage from './ArtistPage';
-import CommentPage from './CommentPage';
 import LyricPage from './LyricPage';
 import Playlist from './Playlist';
 import Video from './Video';
@@ -37,7 +36,6 @@ export function registerCatalogViews(ctx: Context, api: OnlineProvider) {
         withSwipeTrackList(scope, Playlist),
       );
     }).dispose,
-    registerRewindScreen(ctx, 'CommentPage', {title: '评论', accepts}, CommentPage),
     registerRewindScreen(ctx, 'LyricPage', {title: '歌词', accepts}, LyricPage),
     registerRewindScreen(ctx, 'Video', {title: 'MV', accepts}, Video),
   ];
