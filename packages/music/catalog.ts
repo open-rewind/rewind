@@ -112,7 +112,7 @@ export interface NeteaseCatalog {
   sub_new_mv: NetMethod<'sub_new_mv', [limit?: number]>;
   comment: NetOptional<'comment', [options: CommentRequest]>;
   comment_radio: NetMethod<'comment_radio', [options: CommentRequest]>;
-  comment_add: NetMethod<'comment_add', [options: {id: TrackId; text: string}]>;
+  comment_add: NetMethod<'comment_add', [options: {id: TrackId; text: string; radio?: boolean}]>;
 }
 
 export interface QQSession {

@@ -3,6 +3,7 @@
 export type Dispose = () => void | Promise<void>;
 import type {CatalogTrackFields} from './catalog';
 export type * from './catalog';
+export type * from './comments';
 export interface TrackRef {
   readonly sourceId: string;
   readonly trackId: string;

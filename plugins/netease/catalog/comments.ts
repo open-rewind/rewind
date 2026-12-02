@@ -19,10 +19,10 @@ export function createComments(http: NeteaseHttp) {
     const query = `offset=${offset === undefined ? 0 : offset}&limit=${limit}`;
     return http.request(responses.comment_radio, `/api/v1/resource/comments/A_DJ_1_${id}`, query);
   };
-  const comment_add = function ({id, text}: {id: TrackId; text: string}) {
+  const comment_add = function ({id, text, radio}: {id: TrackId; text: string; radio?: boolean}) {
     const timestamp = Math.round(Date.now());
     const body = {
-      threadId: `R_SO_4_${id}`,
+      threadId: (radio ? 'A_DJ_1_' : 'R_SO_4_') + id,
       content: text,
       csrf_token: '',
     };

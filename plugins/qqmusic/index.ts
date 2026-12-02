@@ -6,6 +6,7 @@ import {createRequestScope} from '../../src/host/shared/requests';
 import {createQQSession} from './catalog/session';
 import {createQQCatalog} from './catalog/api';
 import {qqPlaylists, qqTrack} from './sourcePlaylists';
+import {qqComments} from './sourceComments';
 
 export const manifest = {
   id: 'org.openrewind.qqmusic',
@@ -29,6 +30,7 @@ export function apply(ctx: Context) {
     id: manifest.id,
     name: manifest.name,
     supportsQuality: true,
+    comments: qqComments((signal) => createQQCatalog(scope.currentSession(), sessions, signal)),
     playlists: qqPlaylists(manifest.id, (signal) =>
       createQQCatalog(scope.currentSession(), sessions, signal),
     ),
