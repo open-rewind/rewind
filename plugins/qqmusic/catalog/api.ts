@@ -88,6 +88,55 @@ export function createQQCatalog(
       });
     });
   class QQMusicService {
+    async ownedPlaylists() {
+      const session = await sessions.getSession();
+      if (!session.musicKey) return [];
+      const {req_0: result} = await qqHttp.call(
+        'music.musicasset.PlaylistBaseRead',
+        'GetPlaylistByUin',
+        {uin: session.musicId},
+        '读取自建歌单',
+        QQMusicResponses.ownedPlaylistsResponse,
+        session,
+      );
+      if (result.code !== 0 || !result.data)
+        throw new Error(
+          result.message || result.msg || 'QQ 音乐自建歌单读取失败（' + result.code + '）',
+        );
+      return result.data.v_playlist
+        .filter(
+          (item) => !item.invalid && String(item.uin) === session.musicId && Number(item.tid) > 0,
+        )
+        .map((item) => ({
+          id: String(item.tid),
+          dirId: item.dirId,
+          title: item.dirName,
+          artwork: item.picUrl,
+          trackCount: item.songNum,
+        }));
+    }
+    async createPlaylist(title: string) {
+      const session = await sessions.getSession();
+      if (!session.musicKey) throw new Error('请先登录 QQ 音乐');
+      const {req_0: result} = await qqHttp.call(
+        'music.musicasset.PlaylistBaseWrite',
+        'AddPlaylist',
+        {dirName: title, dirDesc: '', dirPicUrl: '', taglist: '', dirShow: 2},
+        '创建歌单',
+        QQMusicResponses.createPlaylistResponse,
+        session,
+      );
+      if (result.code !== 0 || result.data?.retCode !== 0)
+        throw new Error(
+          result.message ||
+            result.msg ||
+            'QQ 音乐创建歌单失败（' + (result.code || result.data?.retCode) + '）',
+        );
+      const item = result.data.result;
+      if (!item || !(Number(item.tid) > 0) || !item.dirName)
+        throw new Error('QQ 音乐创建响应缺少歌单标识或名称，请刷新歌单');
+      return {id: String(item.tid), title: item.dirName};
+    }
     searchTypeMap = {
       song: 0,
       singer: 1,
@@ -343,7 +392,13 @@ export function createQQCatalog(
           `http://c.y.qq.com/fav/fcgi-bin/fcg_get_profile_order_asset.fcg?g_tk=5381&loginUin=${userId}&hostUin=0&format=json&inCharset=utf8&outCharset=utf-8&notice=0&platform=yqq.json&needNewCode=0&ct=20&cid=205360956&userid=${userId}&reqtype=3&sin=0&ein=10`,
         )
           .then((e) => e.json().then((value) => responses.user_created_list.parse(value)))
-          .then((e) => e.data.cdlist);
+          .then((result) => {
+            if (result.code !== 0)
+              throw new Error(
+                result.message || result.msg || 'QQ 音乐收藏歌单业务码 ' + result.code,
+              );
+            return result.data.cdlist;
+          });
       }
     }
     disslist({id, qq}: {id: TrackId; qq?: TrackId}) {

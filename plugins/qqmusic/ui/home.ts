@@ -11,20 +11,38 @@ import locales from '../../../src/host/shared/rewind-ui/locales';
 import image from './qqmusic.png';
 
 export async function readQQPlaylists(api: QQMusicCatalog, id: TrackId) {
-  const [data, created, session] = await Promise.all([
+  const [data, saved, session, owned] = await Promise.all([
     api.profile(id),
     api.user_created_list(id),
     api.getSession(),
+    api.ownedPlaylists(),
   ]);
-  if (!data?.mymusic || !data.mydiss?.list || !created)
+  if (!data?.mymusic || !data.mydiss?.list || !saved)
     throw new Error(locales.PLAYLIST_FETCH_FAILED);
   const own = Boolean(session.musicKey) && String(id) === session.musicId;
   const liked = data.mymusic.find(
     (item) => (item.title === '喜欢' || item.title === '我喜欢') && (own || item.type !== 0),
   );
+  const playlists = new Map<string, Playlist>();
+  const created = owned.map((item) => ({
+    id: item.id,
+    title: item.title,
+    dirid: item.dirId,
+    picurl: item.artwork,
+    subtitle: item.trackCount == null ? undefined : String(item.trackCount),
+  }));
+  for (const item of [
+    ...(liked ? [liked] : []),
+    ...created,
+    ...data.mydiss.list,
+    ...saved,
+  ] as Playlist[]) {
+    const key = item.id ?? item.dissid;
+    if (key != null && !playlists.has(String(key))) playlists.set(String(key), item);
+  }
   return {
     profile: {userId: id, avatarUrl: data.creator.headpic, nickname: data.creator.nick},
-    playlists: [...(liked ? [liked] : []), ...data.mydiss.list, ...created],
+    playlists: [...playlists.values()],
     own,
     liked,
   };

@@ -70,6 +70,27 @@ export const followedArtistsResponse = response({
     ),
   }),
 });
+const directory = z.looseObject({
+  tid: id,
+  dirId: z.number(),
+  dirName: z.string(),
+  picUrl: string,
+  songNum: number,
+});
+export const ownedPlaylistsResponse = response({
+  req_0: response({
+    data: optional(
+      z.looseObject({
+        v_playlist: z.array(z.extend(directory, {uin: id, invalid: optional(z.boolean())})),
+      }),
+    ),
+  }),
+});
+export const createPlaylistResponse = response({
+  req_0: response({
+    data: optional(z.looseObject({retCode: z.number(), result: optional(directory)})),
+  }),
+});
 export const searchBody = z.looseObject({
   song: optional(z.looseObject({list: z.array(qqTrack)})),
   singer: optional(page),

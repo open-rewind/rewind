@@ -104,6 +104,12 @@ export function createPlaylists(
 
   return {
     playlist_detail,
+    playlist_create: (name: string) =>
+      http.cryptoRequest(responses.playlist_create, '/weapi/playlist/create', {
+        name,
+        privacy: 10,
+        type: 'NORMAL',
+      }),
     playlist_tracks,
     playlist_catalogue,
     playlist_category,

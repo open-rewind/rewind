@@ -36,6 +36,7 @@ export interface NeteaseCatalog {
   acceptWebSession: NetMethod<'login_status'>;
   daily_signin: NetMethod<'daily_signin', [type?: number]>;
   user_playlist: NetMethod<'user_playlist', [userId: TrackId]>;
+  playlist_create: NetMethod<'playlist_create', [name: string]>;
   user_detail: NetMethod<'user_detail', [userId: TrackId]>;
   user_follows: NetMethod<'user_follows', [userId: TrackId, offset?: number, limit?: number]>;
   user_followeds: NetMethod<'user_followeds', [userId: TrackId, offset?: number, limit?: number]>;
@@ -143,6 +144,10 @@ type QQVideoFile = {format_id: number; host: string; filename: string; vid: Trac
 
 /** QQ 音乐目录协议；音乐会话与普通 QQ 身份信息分开。 */
 export interface QQMusicCatalog {
+  ownedPlaylists(): Promise<
+    readonly {id: string; dirId: number; title: string; artwork?: string; trackCount?: number}[]
+  >;
+  createPlaylist(title: string): Promise<{id: string; title: string}>;
   /** 绑定调用方生命周期；账号状态仍由音源实例统一维护。 */
   withSignal(signal: AbortSignal): QQMusicCatalog;
   readonly searchTypeMap: {

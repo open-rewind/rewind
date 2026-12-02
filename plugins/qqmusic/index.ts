@@ -5,6 +5,7 @@ import * as z from 'zod';
 import {createRequestScope} from '../../src/host/shared/requests';
 import {createQQSession} from './catalog/session';
 import {createQQCatalog} from './catalog/api';
+import {qqPlaylists, qqTrack} from './sourcePlaylists';
 
 export const manifest = {
   id: 'org.openrewind.qqmusic',
@@ -30,6 +31,9 @@ export function apply(ctx: Context, config: Config) {
     id: manifest.id,
     name: manifest.name,
     supportsQuality: true,
+    playlists: qqPlaylists(manifest.id, (signal) =>
+      createQQCatalog(scope.currentSession(), sessions, signal),
+    ),
     catalog: {kind: 'qqmusic', api: catalog},
     trackActions: ['artist', 'album', 'comment', 'share', 'lyric', 'download'],
     async search(query, {signal, cursor}) {
@@ -37,22 +41,7 @@ export function apply(ctx: Context, config: Config) {
       const previous = cursor ? cursorSchema.parse(JSON.parse(cursor)) : undefined;
       const result = await createQQCatalog(scope, sessions, signal).searchSongPage(query, previous);
       return {
-        tracks: result.songs.map((item) => {
-          const mid = item.mid ?? item.songmid;
-          const title = item.name ?? item.songname;
-          if (!mid || !title) throw new Error('QQ 音乐曲目缺少标识或标题');
-          return {
-            ref: {sourceId: manifest.id, trackId: mid},
-            title,
-            artists: (item.singer ?? []).map(({name: artist}) => artist),
-            album: item.album?.name,
-            durationMs: item.interval === undefined ? undefined : item.interval * 1000,
-            artwork: item.album?.mid
-              ? 'https://y.gtimg.cn/music/photo_new/T002R300x300M000' + item.album.mid + '.jpg'
-              : undefined,
-            catalogTrack: {...item, api: 'qqMusic' as const},
-          };
-        }),
+        tracks: result.songs.map((item) => qqTrack(manifest.id, item)),
         cursor: result.cursor ? JSON.stringify(result.cursor) : undefined,
       };
     },

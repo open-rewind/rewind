@@ -74,6 +74,7 @@ export const responses = {
   user_follows: response({follow: optional(z.array(profile)), more: optional(z.boolean())}),
   user_followeds: response({followeds: optional(z.array(profile)), more: optional(z.boolean())}),
   playlist_detail: response({playlist: optional(playlist)}),
+  playlist_create: response({playlist: optional(playlist)}),
   song_detail: songs,
   search,
   cloud_search: search,

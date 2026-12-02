@@ -102,6 +102,64 @@ const signal = () => new AbortController().signal;
 const response = (body: unknown, status = 200) => new Response(JSON.stringify(body), {status});
 const qq = (data: unknown) => response({code: 0, req_0: {code: 0, data}});
 
+test('网易云歌单使用平台返回的身份，拒绝跨源曲目与非本人歌单', async () => {
+  const ctx = await runtime();
+  await ctx.use(netease, {highQuality: false}).await();
+  const lists = ctx.sources.get(netease.manifest.id)!.playlists!;
+  const options = {signal: signal()};
+  const login = {data: {code: 200, profile: {userId: 42}}};
+  httpPost.mockResolvedValueOnce(login);
+  httpPost.mockResolvedValueOnce({data: {code: 200, playlist: {id: 95, name: '练习'}}});
+  expect(await lists.create!(' 练习 ', options)).toMatchObject({id: '95', title: '练习'});
+  expect(JSON.parse(weapi.mock.calls[0][0])).toMatchObject({name: '练习', privacy: 10});
+  await expect(lists.add!('95', [{sourceId: 'another', trackId: '1'}], options)).rejects.toThrow(
+    '同一音源',
+  );
+  expect(httpPost).toHaveBeenCalledTimes(2);
+  const track = {sourceId: netease.manifest.id, trackId: '1'};
+  httpPost.mockResolvedValueOnce(login);
+  httpPost.mockResolvedValueOnce({data: {code: 200, playlist: [{id: 95, userId: 41}]}});
+  await expect(lists.add!('95', [track], options)).rejects.toThrow('无权编辑');
+  expect(httpGet).not.toHaveBeenCalled();
+  httpPost.mockResolvedValueOnce(login);
+  httpPost.mockResolvedValueOnce({data: {code: 200, playlist: [{id: 95, userId: 42}]}});
+  httpGet.mockResolvedValueOnce({data: {code: 500, message: '平台拒绝'}});
+  await expect(lists.add!('95', [track], options)).rejects.toThrow('平台拒绝');
+});
+
+test('QQ 创建校验两层业务码，加歌使用本人目录号，保留部分成功的数量', async () => {
+  const ctx = await runtime();
+  await ctx.use(qqmusic, {highQuality: false}).await();
+  const lists = ctx.sources.get(qqmusic.manifest.id)!.playlists!;
+  const options = {signal: signal()};
+  const fetch = jest.spyOn(globalThis, 'fetch');
+  try {
+    await expect(lists.create!('练习', options)).rejects.toThrow('登录');
+    expect(fetch).not.toHaveBeenCalled();
+    cookieGet.mockResolvedValue({
+      qqmusic_uin: {name: 'qqmusic_uin', value: '456'},
+      qm_keyst: {name: 'qm_keyst', value: 'session'},
+    });
+    const item = {tid: '290001', dirId: 12, dirName: '练习'};
+    fetch.mockResolvedValueOnce(qq({retCode: 8, result: item}));
+    await expect(lists.create!('练习', options)).rejects.toThrow('8');
+    fetch.mockResolvedValueOnce(qq({retCode: 0, result: item}));
+    expect(await lists.create!('练习', options)).toEqual({
+      id: '290001',
+      title: '练习',
+      writable: true,
+    });
+    fetch.mockResolvedValueOnce(qq({v_playlist: [{...item, uin: '456'}]}));
+    fetch.mockResolvedValueOnce(response({code: 0, subcode: 0}));
+    fetch.mockResolvedValueOnce(response({code: 0, subcode: 21}));
+    const refs = ['mid1', 'mid2'].map((trackId) => ({sourceId: qqmusic.manifest.id, trackId}));
+    await expect(lists.add!('290001', refs, options)).rejects.toThrow('已加入 1/2');
+    expect(new URLSearchParams(String(fetch.mock.calls[3][1]?.body)).get('dirid')).toBe('12');
+  } finally {
+    fetch.mockRestore();
+  }
+});
+
 test('本地音源直接查询媒体库，以记录 ID 生成播放资源并明确拒绝缺失权限', async () => {
   const ctx = await runtime();
   await ctx.use(local).await();

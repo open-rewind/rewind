@@ -3,7 +3,7 @@
 import type {Context} from '@openrewind/core';
 import * as z from 'zod';
 import {createRequestScope} from '../../src/host/shared/requests';
-import {neteaseArtwork} from '../../src/host/shared/catalog-ui/services/netease/artwork';
+import {neteasePlaylists, neteaseTrack} from './sourcePlaylists';
 import {createNeteaseCatalog} from './catalog';
 
 export const manifest = {
@@ -24,6 +24,9 @@ export function apply(ctx: Context, config: Config) {
     id: manifest.id,
     name: manifest.name,
     supportsQuality: true,
+    playlists: neteasePlaylists(manifest.id, (signal) =>
+      createNeteaseCatalog(scope.currentSession(), signal),
+    ),
     catalog: {kind: 'netease', api: catalog},
     trackActions: ['artist', 'album', 'comment', 'share', 'lyric', 'download'],
     async search(query, {signal, cursor}) {
@@ -41,22 +44,7 @@ export function apply(ctx: Context, config: Config) {
         );
       if (data.result?.songCount === 0) return {tracks: []};
       if (!data.result?.songs) throw new Error('网易云音乐响应缺少歌曲列表');
-      const tracks = data.result.songs.map((item) => {
-        if (item.id === undefined || !item.name) throw new Error('网易云曲目缺少标识或标题');
-        const album = Array.isArray(item.al) ? undefined : item.al;
-        const legacyAlbum = typeof item.album === 'object' ? item.album : undefined;
-        return {
-          ref: {sourceId: manifest.id, trackId: String(item.mainTrackId ?? item.id)},
-          title: item.name,
-          artists: (item.artists ?? item.ar ?? []).flatMap(({name: artist}) =>
-            artist ? [artist] : [],
-          ),
-          album: album?.name ?? legacyAlbum?.name ?? undefined,
-          durationMs: item.duration ?? item.dt,
-          artwork: neteaseArtwork(album?.picUrl || legacyAlbum?.picUrl),
-          catalogTrack: {...item, api: 'netEase' as const},
-        };
-      });
+      const tracks = data.result.songs.map((item) => neteaseTrack(manifest.id, item));
       const next = offset + tracks.length;
       return {
         tracks,
