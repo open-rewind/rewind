@@ -155,6 +155,7 @@ export default function PlayerSheet(props: Props) {
       }),
     [progress],
   );
+  const panelOpacity = useMemo(() => Animated.subtract(1, miniOpacity), [miniOpacity]);
   const full = presented || expanded;
   return (
     <View
@@ -174,7 +175,7 @@ export default function PlayerSheet(props: Props) {
           <Animated.View
             accessibilityViewIsModal
             importantForAccessibility={expanded ? 'yes' : 'no-hide-descendants'}
-            style={[StyleSheet.absoluteFill, {transform: [{translateY}]}]}
+            style={[StyleSheet.absoluteFill, {opacity: panelOpacity, transform: [{translateY}]}]}
           >
             {props.children(progress, responders.panHandlers)}
           </Animated.View>

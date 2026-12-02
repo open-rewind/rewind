@@ -34,6 +34,7 @@ const View = ({children}: React.PropsWithChildren) => React.createElement('View'
 jest.unstable_mockModule('react-native', () => ({
   Animated: {
     View,
+    subtract: (first: number, second: number) => first - second,
     timing: (value: Value, {toValue}: {toValue: number}) => ({
       start(done: (state: {finished: boolean}) => void) {
         value.setValue(toValue);
