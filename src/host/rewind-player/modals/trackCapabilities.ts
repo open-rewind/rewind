@@ -4,9 +4,11 @@ import {getContext} from '../../shared/rewind-ui/runtime';
 import {getApi} from '../../shared/catalog-ui/services/trackFields';
 import type {OnlineProvider, Provider} from '../../shared/catalog-ui/services/providers';
 import type {TrackFields} from '../../shared/catalog-ui/services/track';
-import type {MusicSource, Registry, SourceTrackAction} from '@openrewind/music';
-import {sourceIds} from '../../shared/catalog-ui/services/cordisTracks';
+import type {SourceTrackAction} from '@openrewind/music';
+import type {Context} from '@openrewind/core';
+import {sourceIds} from '../../shared/catalog-ui/services/sourceIds';
 import {officialCatalog} from '../../shared/catalog-ui/services/officialCatalog';
+import {playlistDestination} from '../../playlists/destinations';
 
 export function onlineProvider(
   track: TrackFields,
@@ -41,15 +43,15 @@ export type TrackAction = 'queue' | 'collect' | SourceTrackAction;
 export function trackActions(
   track: TrackFields,
   fallback?: Provider,
-  sources?: Registry<MusicSource>,
+  ctx?: Context,
 ): readonly TrackAction[] {
   const api = getApi(track, fallback);
   const id = track.sourceRef?.sourceId ?? sourceIds[api as keyof typeof sourceIds] ?? api;
-  const source = sources?.get(id);
+  const source = ctx?.sources.get(id);
   const supportsExport = onlineProvider(track, fallback) !== undefined && !!officialCatalog(source);
   return [
     'queue',
-    'collect',
+    ...(ctx && source && playlistDestination(ctx, source)?.add ? (['collect'] as const) : []),
     ...(source?.trackActions?.filter((action) => action !== 'download' || supportsExport) ?? []),
   ];
 }

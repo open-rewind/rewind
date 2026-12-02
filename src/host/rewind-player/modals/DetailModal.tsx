@@ -84,7 +84,7 @@ class DetailModal extends React.PureComponent<{ctx: Context; showLibraryActions?
     const api = getApi(e.song, e.api);
     const songItem = {...e.song, api};
     const online = onlineProvider(songItem);
-    const tools: Tool[] = trackActions(songItem, api, this.props.ctx.sources).map((action) => ({
+    const tools: Tool[] = trackActions(songItem, api, this.props.ctx).map((action) => ({
       ...TrackActions[action],
       action,
       value:
@@ -249,6 +249,7 @@ class DetailModal extends React.PureComponent<{ctx: Context; showLibraryActions?
     const state = this.state;
     const {api, songItem} = state;
     if (!api || !songItem) return;
+    this.onClose();
     collectTracks({
       api,
       song: songItem,

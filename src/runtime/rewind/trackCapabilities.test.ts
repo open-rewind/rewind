@@ -7,8 +7,6 @@ import {bindContext} from '../../host/shared/rewind-ui/runtime';
 import {getApi, getTrackKey} from '../../host/shared/catalog-ui/services/trackFields';
 import {normalizeTrack} from '../../host/shared/catalog-ui/services/trackInfo';
 import {trackActions, requireOnlineTrack} from '../../host/rewind-player/modals/trackCapabilities';
-import {onlineCollection} from '../../host/rewind-player/modals/collectionActions';
-import playlistFiles from '../../host/shared/rewind-ui/storage/playlistFiles';
 import type {TrackFields} from '../../host/shared/catalog-ui/services/track';
 import type {NeteaseCatalog, PlaylistCollection} from '@openrewind/music';
 
@@ -33,7 +31,7 @@ const thirdParty: TrackFields = {
 
 test('sourceRef优先于平台外观字段，第三方曲目只暴露通用菜单且展示元数据完整', () => {
   expect(getApi(thirdParty)).toBe('test.apple');
-  expect(trackActions(thirdParty, 'netEase')).toEqual(['queue', 'collect']);
+  expect(trackActions(thirdParty, 'netEase')).toEqual(['queue']);
   expect(() => requireOnlineTrack(thirdParty, 'qqMusic')).toThrow('该音源未提供此平台操作');
   expect(normalizeTrack(thirdParty)).toMatchObject({
     api: 'test.apple',
@@ -46,41 +44,28 @@ test('sourceRef优先于平台外观字段，第三方曲目只暴露通用菜�
   });
 });
 
-test('本地收藏在未启用音源时仍按曲目自身引用转换第三方与官方歌曲', async () => {
+test('本地曲目须有设备音源和本地歌单服务才显示收藏入口', async () => {
   const ctx = new Context();
   contexts.push(ctx);
-  unbind.push(bindContext(ctx));
-  const add = jest.fn<PlaylistCollection['add']>().mockResolvedValue();
-  ctx.provide('playlists', {add} as unknown as PlaylistCollection);
-  const netease = {api: 'netEase' as const, id: 1, name: '网易'};
-  await playlistFiles.prepend('selected', [thirdParty, netease], 'qqMusic');
-  expect(add).toHaveBeenCalledWith(
-    'selected',
-    [
-      expect.objectContaining({
-        ref: thirdParty.sourceRef,
-        catalogTrack: expect.objectContaining({api: 'test.apple'}),
-      }),
-      expect.objectContaining({ref: {sourceId: 'org.openrewind.netease', trackId: '1'}}),
-    ],
-    'start',
-  );
-});
-
-test('混合来源与第三方曲目不进入平台收藏，平台来源由引用确定', () => {
-  const netease = {sourceRef: {sourceId: 'org.openrewind.netease', trackId: '1'}, api: 'qqMusic'};
-  expect(onlineCollection([thirdParty], 'qqMusic')).toBeUndefined();
-  expect(onlineCollection([netease, thirdParty], 'netEase')).toBeUndefined();
-  expect(onlineCollection([netease], 'qqMusic')).toBe('netEase');
-  expect(
-    onlineCollection(
-      [
-        {api: 'qqMusic', mid: '1'},
-        {api: 'netEase', id: 1},
-      ],
-      'qqMusic',
-    ),
-  ).toBeUndefined();
+  await ctx.use(music).await();
+  const song = {sourceRef: {sourceId: 'org.openrewind.local', trackId: '12'}};
+  const local = ctx.use({
+    inject: ['sources'],
+    apply(owner: Context) {
+      owner.sources.register({
+        id: song.sourceRef.sourceId,
+        name: '本地音乐',
+        search: async () => ({tracks: []}),
+        resolve: async () => ({kind: 'local', payload: null}),
+      });
+    },
+  });
+  await local.await();
+  expect(trackActions(song, undefined, ctx)).toEqual(['queue']);
+  ctx.provide('playlists', {add: jest.fn()} as unknown as PlaylistCollection);
+  expect(trackActions(song, undefined, ctx)).toEqual(['queue', 'collect']);
+  await local.dispose();
+  expect(trackActions(song, undefined, ctx)).toEqual(['queue']);
 });
 
 test('平台操作在执行时读取当前注册表，停用后的旧菜单得到明确错误', async () => {
@@ -96,6 +81,7 @@ test('平台操作在执行时读取当前注册表，停用后的旧菜单得�
         name: '网易云音乐',
         catalog: {kind: 'netease', api: {} as NeteaseCatalog},
         trackActions: ['comment', 'download'],
+        playlists: {list: async () => [], tracks: async () => [], add: async () => {}},
         async search() {
           return {tracks: []};
         },
@@ -115,16 +101,11 @@ test('平台操作在执行时读取当前注册表，停用后的旧菜单得�
   await fiber.await();
   const song = {sourceRef: {sourceId: 'org.openrewind.netease', trackId: '42'}, id: 42};
   expect(requireOnlineTrack(song)).toBe('netEase');
-  expect(trackActions(song, undefined, ctx.sources)).toEqual([
-    'queue',
-    'collect',
-    'comment',
-    'download',
-  ]);
-  expect(trackActions(thirdParty, undefined, ctx.sources)).toEqual(['queue', 'collect']);
+  expect(trackActions(song, undefined, ctx)).toEqual(['queue', 'collect', 'comment', 'download']);
+  expect(trackActions(thirdParty, undefined, ctx)).toEqual(['queue']);
   await fiber.dispose();
   expect(() => requireOnlineTrack(song)).toThrow('网易云音源未启用');
-  expect(trackActions(song, undefined, ctx.sources)).toEqual(['queue', 'collect']);
+  expect(trackActions(song, undefined, ctx)).toEqual(['queue']);
 });
 
 test('歌曲键编码完整来源和标识，分隔符与数值形式不会制造冲突', () => {
@@ -136,8 +117,7 @@ test('歌曲键编码完整来源和标识，分隔符与数值形式不会制�
 test('来源名称恰好等于旧平台别名时，sourceRef仍须精确匹配官方来源', () => {
   for (const sourceId of ['qqMusic', 'netEase', 'local']) {
     const track = {sourceRef: {sourceId, trackId: '1'}};
-    expect(trackActions(track)).toEqual(['queue', 'collect']);
-    expect(onlineCollection([track], 'qqMusic')).toBeUndefined();
+    expect(trackActions(track)).toEqual(['queue']);
   }
   expect(getTrackKey({sourceRef: {sourceId: 'qqMusic', trackId: '1'}})).not.toBe(
     getTrackKey({api: 'qqMusic', mid: '1'}),
