@@ -13,8 +13,31 @@ import {getContext} from '../../../src/host/shared/rewind-ui/runtime';
 import type {NeteaseAccount} from '../../../src/host/shared/rewind-ui/storage/models';
 import {errorMessage} from '../../../src/host/shared/rewind-ui/utils/types';
 import NeteaseQrLogin from './NeteaseQrLogin';
+import keys from '../../../src/host/shared/rewind-ui/storage/keys';
+import {readSettings} from '../../../src/host/shared/rewind-ui/settings/preferences';
+import {usePreference} from '../../../src/host/rewind/src/features/settings/usePreference';
+import {Group, Row} from '../../../src/host/rewind/src/features/settings/SettingsList';
 
 const api = 'netEase';
+
+function PlaybackStatisticsSetting() {
+  const {values, pending, save, failure, retry} = usePreference(keys.settings, readSettings, () =>
+    emitter.emit(names.SettingsChanged),
+  );
+  if (failure) return <Row title={locales.RETRY_ACCOUNT} value={failure} onPress={retry} />;
+  if (!values) return null;
+  const option = values.recordPlayCount;
+  return (
+    <Group title={locales.PLAY}>
+      <Row
+        title={option.title}
+        checked={option.on}
+        disabled={pending}
+        onPress={() => void save({...values, recordPlayCount: {...option, on: !option.on}})}
+      />
+    </Group>
+  );
+}
 
 interface State {
   session?: NeteaseAccount | null;
@@ -112,6 +135,7 @@ export default class NeteaseLogin extends React.PureComponent<
         login={() => this.setState({dialog: 'qr'})}
         retrySession={this.loadSession}
         logout={this.logout}
+        preferences={session ? <PlaybackStatisticsSetting /> : undefined}
       >
         {dialog === 'qr' && (
           <NeteaseQrLogin onClose={this.closeDialog} onLoggedIn={this.onLoggedIn} />

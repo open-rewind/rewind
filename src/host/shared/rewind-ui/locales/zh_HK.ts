@@ -26,6 +26,7 @@ export default {
   AUDIO: '音訊',
   AUDIO_QUALITY: '音質',
   PLAYBACK_CACHE: '播放快取',
+  DOWNLOADS_STORAGE: '下載與儲存空間',
   ADD_FAVORITES_TO_LIBRARY: '喜愛歌曲時加入資料庫',
   ADD_PLAYLIST_SONGS_TO_LIBRARY: '加入本機播放列表時加入資料庫',
   CELLULAR_STREAMING: '流動數據串流',

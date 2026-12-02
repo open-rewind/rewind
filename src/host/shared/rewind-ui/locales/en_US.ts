@@ -26,6 +26,7 @@ export default {
   AUDIO: 'Audio',
   AUDIO_QUALITY: 'Audio Quality',
   PLAYBACK_CACHE: 'Playback Cache',
+  DOWNLOADS_STORAGE: 'Downloads and Storage',
   ADD_FAVORITES_TO_LIBRARY: 'Add Favorite Songs',
   ADD_PLAYLIST_SONGS_TO_LIBRARY: 'Add Playlist Songs',
   CELLULAR_STREAMING: 'Cellular Streaming',

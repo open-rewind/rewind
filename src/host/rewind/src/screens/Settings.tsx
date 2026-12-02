@@ -13,7 +13,6 @@ import AudioControls from '../../../shared/rewind-ui/native/audioPlayer';
 import {getContext} from '../../../shared/rewind-ui/runtime';
 import type {Navigation} from '../../../shared/rewind-ui/navigation/types';
 import language, {languageNames} from '../../../shared/rewind-ui/native/language';
-import {platformSources} from '../../../shared/rewind-ui/features/account/platforms';
 
 export default function Settings({navigation}: {navigation: Pick<Navigation, 'goBack'>}) {
   const ctx = getContext();
@@ -77,10 +76,14 @@ export default function Settings({navigation}: {navigation: Pick<Navigation, 'go
       <Group title={locales.PLAY}>
         {toggle('autoLoadLastPlayedTracks')}
         {toggle('autoErrorNext')}
-        {sources.some(({id}) => id === platformSources.netEase) &&
-          toggle('recordPlayCount', locales.NETEASE_MUSIC)}
-        <Row title={locales.PLAYBACK_CACHE} onPress={() => navigate('CachePage')} />
         <Row title={locales.MUSIC_NOTIFICATION} onPress={() => navigate('MusicNotificationPage')} />
+      </Group>
+      <Group title={locales.DOWNLOADS_STORAGE}>
+        <Row
+          title={locales.LIBRARY_DOWNLOADS}
+          onPress={() => navigate('LibrarySongs', {category: 'downloads'})}
+        />
+        <Row title={locales.PLAYBACK_CACHE} onPress={() => navigate('CachePage')} />
       </Group>
       <Group title={locales.DISPLAY_ACCESSIBILITY}>
         {toggle('increasePlayerContrast')}

@@ -26,6 +26,7 @@ interface Props {
   logout(): void;
   retrySession(): void;
   children?: ReactNode;
+  preferences?: ReactNode;
 }
 
 export default function AccountPage({
@@ -39,6 +40,7 @@ export default function AccountPage({
   logout,
   retrySession,
   children,
+  preferences,
 }: Props) {
   const busy = Boolean(activity);
   return (
@@ -87,6 +89,7 @@ export default function AccountPage({
             )}
           </View>
         </View>
+        {preferences}
       </ScrollView>
       {children}
     </PageContainer>

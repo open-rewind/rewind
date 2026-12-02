@@ -25,6 +25,7 @@ const zhCN = {
   AUDIO: '音频',
   AUDIO_QUALITY: '音质',
   PLAYBACK_CACHE: '播放缓存',
+  DOWNLOADS_STORAGE: '下载与储存',
   ADD_FAVORITES_TO_LIBRARY: '喜爱歌曲时加入资料库',
   ADD_PLAYLIST_SONGS_TO_LIBRARY: '加入本地歌单时加入资料库',
   CELLULAR_STREAMING: '移动数据播放',
