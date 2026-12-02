@@ -62,7 +62,6 @@ export type AppRoutes = {
   WebViewPage: {url: string};
   Tip: {url?: string} | undefined;
   Cloud: undefined;
-  UserManager: undefined;
   UserInfo: {userId: TrackId};
   FollowPage: {profile: UserProfile};
   LanguagePage: undefined;

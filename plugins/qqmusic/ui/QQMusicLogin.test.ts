@@ -102,7 +102,6 @@ test('授权交给音源保存后才选用本人歌单，展示资料不保存 C
     1,
     {userId: '123', avatarUrl: '', nickname: '123'},
     'qqMusic',
-    true,
   );
   expect(save).toHaveBeenLastCalledWith(account, 'qqMusic');
   expect(profile).toHaveBeenCalledWith('123');
@@ -111,8 +110,8 @@ test('授权交给音源保存后才选用本人歌单，展示资料不保存 C
   expect(notice).not.toHaveBeenCalled();
 });
 
-test('补全授权账号资料时保留已选的公开歌单用户', async () => {
-  snapshot.mockReturnValue({profile: {userId: '789', nickname: '公开用户'}});
+test('按授权身份补全账号资料', async () => {
+  snapshot.mockReturnValue({loginProfile: {userId: '789', nickname: '公开用户'}});
   const view = page();
   await view.loadSession();
   expect(view.state.session).toEqual(account);
@@ -135,32 +134,6 @@ test('已匹配的完整资料从本地读取，授权后补全失败时保留�
   expect(notice).toHaveBeenCalledWith('资料请求失败');
 });
 
-test('可切换到有公开歌单的用户并跳过私有的喜欢列表，失败保留当前选择', async () => {
-  const view = page();
-  view.setState({session: account});
-  const publicList = {id: 20, title: '公开歌单'};
-  profile.mockResolvedValue({
-    creator: {nick: '公开用户'},
-    mymusic: [{id: 10, title: '喜欢', type: 0}],
-    mydiss: {list: [publicList]},
-  });
-  await view.selectUser({userId: '789'});
-  expect(profile).toHaveBeenCalledWith('789');
-  expect(select).toHaveBeenCalledWith(
-    {userId: '789', nickname: '公开用户', avatarUrl: undefined},
-    'qqMusic',
-    [publicList],
-  );
-  expect(view.state.session).toEqual(account);
-  expect(view.state.activity).toBeUndefined();
-  select.mockClear();
-  profile.mockRejectedValue(new Error('读取失败'));
-  await view.selectUser({userId: '456'});
-  expect(select).not.toHaveBeenCalled();
-  expect(notice).toHaveBeenCalledWith('读取失败');
-  expect(view.state.activity).toBeUndefined();
-});
-
 test('音源拒绝授权时保留网页，关闭后忽略迟到的网页消息', async () => {
   accept.mockRejectedValue(new Error('会话保存失败'));
   const view = page();
@@ -175,17 +148,17 @@ test('音源拒绝授权时保留网页，关闭后忽略迟到的网页消息',
   expect(accept).toHaveBeenCalledTimes(1);
 });
 
-test('切换登录账号在退出成功后打开网页，退出失败保留当前账号', async () => {
+test('退出成功后清除会话，退出失败保留当前账号', async () => {
   const view = page();
   view.setState({session: account});
   logout.mockRejectedValueOnce(new Error('退出失败'));
-  await view.logout(true);
+  await view.logout();
   expect(view.state.session).toEqual(account);
   expect(view.state.dialog).toBeUndefined();
   expect(clear).not.toHaveBeenCalled();
 
-  await view.logout(true);
+  await view.logout();
   expect(logout.mock.invocationCallOrder[1]).toBeLessThan(clear.mock.invocationCallOrder[0]);
-  expect(clear).toHaveBeenCalledWith(account, 'qqMusic');
-  expect(view.state).toMatchObject({session: null, dialog: 'web'});
+  expect(clear).toHaveBeenCalledWith('qqMusic');
+  expect(view.state).toMatchObject({session: null, dialog: undefined});
 });

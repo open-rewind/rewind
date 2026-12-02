@@ -13,14 +13,13 @@ import {getContext} from '../../../src/host/shared/rewind-ui/runtime';
 import type {NeteaseAccount} from '../../../src/host/shared/rewind-ui/storage/models';
 import {errorMessage} from '../../../src/host/shared/rewind-ui/utils/types';
 import NeteaseQrLogin from './NeteaseQrLogin';
-import SearchUser from './SearchUser';
 
 const api = 'netEase';
 
 interface State {
   session?: NeteaseAccount | null;
   sessionError?: string;
-  dialog?: 'qr' | 'search';
+  dialog?: 'qr';
   activity?: string;
 }
 
@@ -37,10 +36,7 @@ export default class NeteaseLogin extends React.PureComponent<
     const closeIfDisabled = () => {
       if (!isPlatformEnabled(api)) this.props.navigation.goBack();
     };
-    this.stops = [
-      getContext().sources.subscribe(closeIfDisabled),
-      emitter.addListener(names.SelectedUser, this.rememberUser).remove,
-    ];
+    this.stops = [getContext().sources.subscribe(closeIfDisabled)];
     if (isPlatformEnabled(api)) void this.loadSession();
     else closeIfDisabled();
   }
@@ -63,7 +59,7 @@ export default class NeteaseLogin extends React.PureComponent<
         await users.saveLoginProfile(session, api);
         emitter.emit(names.UserLogined);
       } else if (!session && previous) {
-        await users.clearLoginProfile(previous, api);
+        await users.clearLoginProfile(api);
         emitter.emit(names.UserLogined);
       }
       if (this.active) this.setState({session});
@@ -72,22 +68,12 @@ export default class NeteaseLogin extends React.PureComponent<
     }
   };
 
-  rememberUser = async (profile: UserProfile) => {
-    try {
-      await users.rememberPlaylistUser(profile, api);
-      if (this.active) this.forceUpdate();
-    } catch (error) {
-      if (this.active) toast(errorMessage(error));
-    }
-  };
-
-  run = async (activity: string, action: () => Promise<void>, loginChanged = false) => {
+  run = async (activity: string, action: () => Promise<void>) => {
     if (this.state.activity) return;
     this.setState({activity, dialog: undefined});
     try {
       await action();
-      if (loginChanged) emitter.emit(names.UserLogined);
-      else emitter.emit(names.PlaylistUserChanged, api);
+      emitter.emit(names.UserLogined);
     } catch (error) {
       if (this.active) toast(errorMessage(error));
     } finally {
@@ -96,37 +82,20 @@ export default class NeteaseLogin extends React.PureComponent<
   };
 
   onLoggedIn = async (profile: UserProfile) => {
-    await users.saveLoginProfile(profile, api, true);
+    await users.saveLoginProfile(profile, api);
     if (this.active) this.setState({session: profile, dialog: undefined});
     emitter.emit(names.UserLogined);
   };
 
-  selectUser = (profile: NeteaseAccount) =>
-    this.run(locales.FETCHING_PLAYLIST, async () => {
-      if (profile.userId == null) throw new Error(locales.PLAYLIST_FETCH_FAILED);
-      const response = await Netease.user_playlist(profile.userId);
-      if (!this.active) return;
-      if (response.code !== 200 || !response.playlist)
-        throw new Error(response.message || locales.PLAYLIST_FETCH_FAILED);
-      await users.selectPlaylistUser(profile, api, response.playlist);
+  logout = () =>
+    this.run(locales.SIGNING_OUT, async () => {
+      const session = this.state.session;
+      if (!session) return;
+      const response = await Netease.login_out();
+      if (response.code !== 200) throw new Error(response.message || locales.ERROR);
+      await users.clearLoginProfile(api);
+      if (this.active) this.setState({session: null, dialog: undefined});
     });
-
-  removeUser = (profile: NeteaseAccount) =>
-    this.run(locales.REMOVE, () => users.removePlaylistUser(profile, api));
-
-  logout = (switchAccount = false) =>
-    this.run(
-      locales.SIGNING_OUT,
-      async () => {
-        const session = this.state.session;
-        if (!session) return;
-        const response = await Netease.login_out();
-        if (response.code !== 200) throw new Error(response.message || locales.ERROR);
-        await users.clearLoginProfile(session, api);
-        if (this.active) this.setState({session: null, dialog: switchAccount ? 'qr' : undefined});
-      },
-      true,
-    );
 
   closeDialog = () => this.setState({dialog: undefined});
 
@@ -135,7 +104,6 @@ export default class NeteaseLogin extends React.PureComponent<
     return (
       <AccountPage
         title={locales.NETEASE_MUSIC}
-        account={users.snapshot(api)}
         session={session}
         sessionError={sessionError}
         activity={activity}
@@ -144,19 +112,9 @@ export default class NeteaseLogin extends React.PureComponent<
         login={() => this.setState({dialog: 'qr'})}
         retrySession={this.loadSession}
         logout={this.logout}
-        findUsers={() => this.setState({dialog: 'search'})}
-        select={this.selectUser}
-        refresh={this.selectUser}
-        remove={this.removeUser}
-        openProfile={({userId}) => {
-          if (userId != null) this.props.navigation.navigate('UserInfo', {userId});
-        }}
       >
         {dialog === 'qr' && (
           <NeteaseQrLogin onClose={this.closeDialog} onLoggedIn={this.onLoggedIn} />
-        )}
-        {dialog === 'search' && (
-          <SearchUser isOpen onModalClose={this.closeDialog} onSelected={this.selectUser} />
         )}
       </AccountPage>
     );

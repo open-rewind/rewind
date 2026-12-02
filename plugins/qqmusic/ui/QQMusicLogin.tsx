@@ -1,7 +1,7 @@
 import React from 'react';
-import {Keyboard, Modal, StyleSheet, View} from 'react-native';
+import {Modal, StyleSheet} from 'react-native';
 import {WebView, type WebViewMessageEvent} from 'react-native-webview';
-import AccountPage, {AccountAction} from '../../../src/host/shared/catalog-ui/AccountPage';
+import AccountPage from '../../../src/host/shared/catalog-ui/AccountPage';
 import {samePlaylistUser} from '../../../src/host/shared/catalog-ui/accounts';
 import {QQMusic} from '../../../src/host/shared/catalog-ui/services';
 import {
@@ -12,7 +12,7 @@ import {
   parseSession,
 } from '../../../src/host/shared/catalog-ui/services/qqmusic/session';
 import users from '../../../src/host/shared/catalog-ui/storage/users';
-import {Input, PageContainer} from '../../../src/host/shared/rewind-ui/components';
+import {PageContainer} from '../../../src/host/shared/rewind-ui/components';
 import {emitter} from '../../../src/host/shared/rewind-ui/events';
 import names from '../../../src/host/shared/rewind-ui/events/names';
 import {
@@ -26,9 +26,7 @@ import type {ScreenProps} from '../../../src/host/shared/rewind-ui/navigation/ty
 import {getContext} from '../../../src/host/shared/rewind-ui/runtime';
 import type {NeteaseAccount} from '../../../src/host/shared/rewind-ui/storage/models';
 import icons from '../../../src/host/shared/rewind-ui/theme/icons';
-import {palette} from '../../../src/host/shared/rewind-ui/theme/constants';
 import {errorMessage} from '../../../src/host/shared/rewind-ui/utils/types';
-import {readQQPlaylists} from './home';
 
 const api = 'qqMusic';
 const loginUrl = 'https://y.qq.com/n/ryqq/profile';
@@ -36,8 +34,7 @@ const loginUrl = 'https://y.qq.com/n/ryqq/profile';
 interface State {
   session?: NeteaseAccount | null;
   sessionError?: string;
-  dialog?: 'web' | 'search';
-  query: string;
+  dialog?: 'web';
   activity?: string;
 }
 
@@ -45,7 +42,7 @@ export default class QQMusicLogin extends React.PureComponent<ScreenProps<'QQMus
   active = false;
   stop?: () => unknown;
   loginPending = false;
-  state: State = {query: ''};
+  state: State = {};
 
   componentDidMount() {
     this.active = true;
@@ -67,24 +64,19 @@ export default class QQMusicLogin extends React.PureComponent<ScreenProps<'QQMus
     try {
       const session = await getSession();
       if (!this.active) return;
-      const {loginProfile, profile} = users.snapshot(api);
+      const {loginProfile} = users.snapshot(api);
       if (!session.musicKey) {
         if (loginProfile) {
-          await users.clearLoginProfile(loginProfile, api);
+          await users.clearLoginProfile(api);
           emitter.emit(names.UserLogined);
         }
         if (this.active) this.setState({session: null});
         return;
       }
       const identity = {userId: session.musicId};
-      const saved = [loginProfile, profile].find((item) => samePlaylistUser(item, identity));
+      const saved = samePlaylistUser(loginProfile, identity) ? loginProfile : undefined;
       if (this.active) this.setState({session: saved ?? identity});
-      if (saved?.avatarUrl && saved.nickname && saved.nickname !== session.musicId) {
-        if (!loginProfile || !samePlaylistUser(loginProfile, saved)) {
-          await users.saveLoginProfile(saved, api);
-          emitter.emit(names.UserLogined);
-        }
-      } else {
+      if (!saved?.avatarUrl || !saved.nickname || saved.nickname === session.musicId) {
         await this.loadProfile(identity);
         emitter.emit(names.UserLogined);
       }
@@ -110,13 +102,12 @@ export default class QQMusicLogin extends React.PureComponent<ScreenProps<'QQMus
     if (this.active) this.setState({session: profile});
   };
 
-  run = async (activity: string, action: () => Promise<void>, loginChanged = false) => {
+  run = async (activity: string, action: () => Promise<void>) => {
     if (this.state.activity) return;
     this.setState({activity, dialog: undefined});
     try {
       await action();
-      if (loginChanged) emitter.emit(names.UserLogined);
-      else emitter.emit(names.PlaylistUserChanged, api);
+      emitter.emit(names.UserLogined);
     } catch (error) {
       if (this.active) toast(errorMessage(error));
     } finally {
@@ -124,36 +115,14 @@ export default class QQMusicLogin extends React.PureComponent<ScreenProps<'QQMus
     }
   };
 
-  selectUser = ({userId}: NeteaseAccount) =>
-    this.run(locales.FETCHING_PLAYLIST, async () => {
-      if (userId == null) throw new Error(locales.PLAYLIST_FETCH_FAILED);
-      const {profile, playlists} = await readQQPlaylists(QQMusic, userId);
-      if (!this.active) return;
-      await users.selectPlaylistUser(profile, api, playlists);
+  logout = () =>
+    this.run(locales.SIGNING_OUT, async () => {
+      const session = this.state.session;
+      if (!session) return;
+      await logout();
+      await users.clearLoginProfile(api);
+      if (this.active) this.setState({session: null, dialog: undefined});
     });
-
-  search = () => {
-    const userId = this.state.query.trim();
-    if (!/^\d+$/.test(userId)) return;
-    Keyboard.dismiss();
-    void this.selectUser({userId});
-  };
-
-  removeUser = (profile: NeteaseAccount) =>
-    this.run(locales.REMOVE, () => users.removePlaylistUser(profile, api));
-
-  logout = (switchAccount = false) =>
-    this.run(
-      locales.SIGNING_OUT,
-      async () => {
-        const session = this.state.session;
-        if (!session) return;
-        await logout();
-        await users.clearLoginProfile(session, api);
-        if (this.active) this.setState({session: null, dialog: switchAccount ? 'web' : undefined});
-      },
-      true,
-    );
 
   onQQMusicMessage = async ({nickname, avatarUrl, cookies}: QQMessage) => {
     if (!this.active || this.state.dialog !== 'web' || this.loginPending) return;
@@ -165,7 +134,7 @@ export default class QQMusicLogin extends React.PureComponent<ScreenProps<'QQMus
       if (!session.musicKey) return;
       const {musicId} = await acceptWebSession(session.cookies);
       const profile = {userId: musicId, nickname: nickname || musicId, avatarUrl};
-      await users.saveLoginProfile(profile, api, true);
+      await users.saveLoginProfile(profile, api);
       if (this.active)
         this.setState({session: profile, dialog: undefined, activity: locales.FETCHING_PLAYLIST});
       try {
@@ -184,12 +153,10 @@ export default class QQMusicLogin extends React.PureComponent<ScreenProps<'QQMus
   closeDialog = () => this.setState({dialog: undefined});
 
   render() {
-    const {session, sessionError, query, dialog, activity} = this.state;
-    const isWeb = dialog === 'web';
+    const {session, sessionError, dialog, activity} = this.state;
     return (
       <AccountPage
         title={locales.QQ_MUSIC}
-        account={users.snapshot(api)}
         session={session}
         sessionError={sessionError}
         activity={activity}
@@ -198,40 +165,15 @@ export default class QQMusicLogin extends React.PureComponent<ScreenProps<'QQMus
         login={() => this.setState({dialog: 'web'})}
         retrySession={this.loadSession}
         logout={this.logout}
-        findUsers={() => this.setState({dialog: 'search'})}
-        select={this.selectUser}
-        refresh={this.selectUser}
-        remove={this.removeUser}
       >
         {dialog && (
           <Modal animationType="fade" visible onRequestClose={this.closeDialog}>
             <PageContainer
-              title={isWeb ? locales.WEB_LOGIN : locales.FIND_PUBLIC_PLAYLISTS}
+              title={locales.WEB_LOGIN}
               goBack={this.closeDialog}
               backIcon={{name: icons.WINDOW_CLOSE}}
             >
-              {isWeb ? (
-                <QQLoginWebView onMessage={this.onQQMusicMessage} />
-              ) : (
-                <View style={styles.form}>
-                  <Input
-                    accessibilityLabel={locales.INPUT_QQ_FETCH_PUBLIC_MIX}
-                    placeholder={locales.INPUT_QQ_FETCH_PUBLIC_MIX}
-                    value={query}
-                    onChangeText={(value) => this.setState({query: value})}
-                    onSubmitEditing={this.search}
-                    keyboardType="number-pad"
-                    returnKeyType="search"
-                    style={styles.input}
-                  />
-                  <AccountAction
-                    label={locales.SEARCH}
-                    primary
-                    disabled={!/^\d+$/.test(query.trim())}
-                    onPress={this.search}
-                  />
-                </View>
-              )}
+              <QQLoginWebView onMessage={this.onQQMusicMessage} />
             </PageContainer>
           </Modal>
         )}
@@ -265,15 +207,6 @@ function QQLoginWebView({onMessage}: {onMessage(message: QQMessage): void}) {
 
 const styles = StyleSheet.create({
   web: {flex: 1},
-  form: {padding: 20, flexDirection: 'row', alignItems: 'stretch', gap: 10},
-  input: {
-    flex: 1,
-    minHeight: 48,
-    paddingHorizontal: 12,
-    borderRadius: 12,
-    backgroundColor: palette.surface,
-    fontSize: 16,
-  },
 });
 
 const injectedJavaScript = `

@@ -5,11 +5,9 @@ import * as ReactNative from 'react-native';
 import * as components from '../../../src/host/shared/rewind-ui/components/index';
 import providers from '../../../src/host/shared/catalog-ui/services/providers';
 import * as constants from '../../../src/host/shared/rewind-ui/theme/constants';
-import names from '../../../src/host/shared/rewind-ui/events/names';
 import icons from '../../../src/host/shared/rewind-ui/theme/icons';
 import locales from '../../../src/host/shared/rewind-ui/locales/index';
 import * as services from '../../../src/host/shared/catalog-ui/services/index';
-import * as events from '../../../src/host/shared/rewind-ui/events/index';
 import * as types from '../../../src/host/shared/rewind-ui/utils/types';
 import styles from '../../../src/host/shared/rewind-ui/features/account/styles';
 import type {ScreenProps, UserProfile} from '../../../src/host/shared/rewind-ui/navigation/types';
@@ -62,11 +60,6 @@ class UserInfo extends React.PureComponent<ScreenProps<'UserInfo'>, State> {
       profile: {...profile, userId: profile.userId},
     });
   };
-  onSelectedUser = () => {
-    const profile = this.state.profile;
-    if (profile.userId != null)
-      events.emitter.emit(names.SelectedUser, {...profile, userId: profile.userId});
-  };
   renderForeground = (nativeOffset: {y: ReactNative.Animated.Value}) => {
     const state = this.state;
     const {profile, listenSongs} = state;
@@ -111,7 +104,7 @@ class UserInfo extends React.PureComponent<ScreenProps<'UserInfo'>, State> {
           ]}
         />
         {avatarUrl && (
-          <ReactNative.TouchableOpacity onPress={this.onFollow} onLongPress={this.onSelectedUser}>
+          <ReactNative.TouchableOpacity onPress={this.onFollow}>
             <ReactNative.Animated.View
               style={{
                 padding: 20,

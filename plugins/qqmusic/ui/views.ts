@@ -24,7 +24,7 @@ export async function registerQQViews(ctx: Context) {
     registerRewindScreen(
       ctx,
       'QQMusicLogin',
-      {title: locales.QQ_MUSIC, location: 'source', order: 20, image},
+      {title: locales.QQ_MUSIC, location: 'account', order: 20, image},
       QQMusicLogin,
     ),
   ]);

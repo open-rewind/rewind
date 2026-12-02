@@ -6,10 +6,8 @@ import type {TabBarProps, Route, SceneRendererProps, NavigationState} from 'reac
 import * as components from '../../../src/host/shared/rewind-ui/components/index';
 import ParallaxList from '../../../src/host/shared/rewind-ui/components/ParallaxList';
 import * as constants from '../../../src/host/shared/rewind-ui/theme/constants';
-import names from '../../../src/host/shared/rewind-ui/events/names';
 import locales from '../../../src/host/shared/rewind-ui/locales/index';
 import * as services from '../../../src/host/shared/catalog-ui/services/index';
-import * as events from '../../../src/host/shared/rewind-ui/events/index';
 import * as types from '../../../src/host/shared/rewind-ui/utils/types';
 import UserHeader from '../../../src/host/shared/rewind-ui/features/account/UserHeader';
 import type {ScreenProps, UserProfile} from '../../../src/host/shared/rewind-ui/navigation/types';
@@ -214,9 +212,6 @@ class FollowPage extends React.PureComponent<ScreenProps<'FollowPage'>, State> {
       userId: e.userId,
     });
   };
-  onSelectedUser = function (e: UserProfile) {
-    events.emitter.emit(names.SelectedUser, e);
-  };
   renderItem = ({item}: {item: UserProfile; index?: number}) => {
     return (
       <components.ListItem
@@ -226,9 +221,6 @@ class FollowPage extends React.PureComponent<ScreenProps<'FollowPage'>, State> {
         vip={item.userType !== 0}
         onPress={() => {
           return this.onUserInfo(item);
-        }}
-        onLongPress={() => {
-          return this.onSelectedUser(item);
         }}
       />
     );

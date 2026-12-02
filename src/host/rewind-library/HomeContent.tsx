@@ -85,7 +85,7 @@ export default class HomeContent extends React.PureComponent<{navigation: Naviga
       );
       if (request.signal.aborted || !update) return;
       await account.update((current) =>
-        request.signal.aborted || current.profile !== snapshot.profile
+        request.signal.aborted || current.loginProfile !== snapshot.loginProfile
           ? current
           : {...current, ...update},
       );
@@ -127,11 +127,6 @@ export default class HomeContent extends React.PureComponent<{navigation: Naviga
       emitter.addListener(names.UserLogined, () => {
         this.forceUpdate();
         for (const account of ctx.catalogAccounts.list()) void this.refresh(account);
-      }).remove,
-      emitter.addListener(names.PlaylistUserChanged, (key) => {
-        const account = ctx.catalogAccounts.list().find((item) => item.key === key);
-        if (account) this.requests.get(account)?.abort();
-        this.forceUpdate();
       }).remove,
       emitter.addListener(names.PlaylistSetOrder, ({api, index}) => {
         void this.collectOrder(api, index);

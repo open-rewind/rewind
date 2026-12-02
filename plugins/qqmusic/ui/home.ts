@@ -70,7 +70,7 @@ export function qqHome(ctx: Context): CatalogHome {
       };
     },
     async refresh(state, sort, signal) {
-      const id = state.profile?.userId;
+      const id = state.loginProfile?.userId;
       if (!id) return;
       const source = officialCatalog(ctx.sources.get(ctx.pluginId));
       if (source?.kind !== 'qqmusic') throw new Error('QQ 音乐音源未启用');

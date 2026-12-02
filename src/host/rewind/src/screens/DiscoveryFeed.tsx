@@ -227,7 +227,7 @@ export default function DiscoveryFeed({
           )}
           {homePlaylists.map((account) => {
             const home = account.home!;
-            const {playlists, profile: owner} = account.snapshot();
+            const {playlists, loginProfile: owner} = account.snapshot();
             return (
               <View key={account.key}>
                 <ShelfHeading

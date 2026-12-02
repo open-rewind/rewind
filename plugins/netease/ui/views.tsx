@@ -50,7 +50,6 @@ export async function registerNeteaseViews(ctx: Context) {
       component: () => (
         <ScrollView contentContainerStyle={styles.source}>
           {[
-            {title: locales.MANAGE_ACCOUNTS, screen: 'NeteaseLogin'},
             {title: locales.RECOMMEND, screen: 'MusicRecommend'},
             {title: locales.PRIVATE_FM},
             {title: locales.CLOUD_DRIVE, screen: 'Cloud'},
@@ -100,9 +99,6 @@ export async function registerNeteaseViews(ctx: Context) {
     )),
     registerRewindScreen(ctx, 'SubNewSongs', {title: locales.SUB_NEW_SONGS}, SubNewSongs),
     registerRewindScreen(ctx, 'UserInfo', {title: '用户资料'}, UserInfo),
-    registerRewindScreen(ctx, 'UserManager', {title: locales.MANAGE_ACCOUNTS}, ({navigation}) => (
-      <NeteaseLogin navigation={navigation} />
-    )),
   ]);
 }
 

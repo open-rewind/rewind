@@ -154,7 +154,7 @@ export default class Playlists extends React.PureComponent<
       const account = this.props.accounts.find(({key}) => key === source);
       if (!account?.home) return [];
       const {home} = account;
-      const {playlists = [], profile} = account.snapshot();
+      const {playlists = [], loginProfile: profile} = account.snapshot();
       return playlists.map((playlist, index) => {
         const item = home.displayPlaylist(playlist);
         return {

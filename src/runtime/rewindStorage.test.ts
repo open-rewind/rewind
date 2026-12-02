@@ -78,7 +78,10 @@ test('停用后迟到的读取拒绝交付，重新初始化不会复活旧存�
 
 test('音源停用时结清已开始的账号写入并拒绝排队中的写入', async () => {
   const source = await openStorage();
-  source.values.set('catalog-account', {profile: {userId: 1, nickname: '网易资料'}, likes: [10]});
+  source.values.set('catalog-account', {
+    loginProfile: {userId: 1, nickname: '网易资料'},
+    likes: [10],
+  });
   async function activate() {
     let account!: Awaited<ReturnType<typeof openCatalogAccount>>;
     const fiber = source.ctx.extend({pluginId: 'org.openrewind.netease'}).use({
@@ -95,7 +98,7 @@ test('音源停用时结清已开始的账号写入并拒绝排队中的写入',
   }
   const {fiber, account} = await activate();
   expect(account.snapshot()).toMatchObject({
-    profile: {userId: 1, nickname: '网易资料'},
+    loginProfile: {userId: 1, nickname: '网易资料'},
     likes: [10],
   });
   const pending = deferred<void>();
@@ -105,7 +108,7 @@ test('音源停用时结清已开始的账号写入并拒绝排队中的写入',
     await pending.promise;
     source.values.set(key, value);
   });
-  const first = account.update((current) => ({...current, profile: undefined}));
+  const first = account.update((current) => ({...current, loginProfile: undefined}));
   await entered.promise;
   const queued = expect(account.update((current) => ({...current, likes: [99]}))).rejects.toThrow(
     '音源账号存储已停止',
@@ -114,11 +117,11 @@ test('音源停用时结清已开始的账号写入并拒绝排队中的写入',
   pending.resolve();
   await Promise.all([first, queued, closing]);
   const restarted = await activate();
-  expect(restarted.account.snapshot().profile).toBeUndefined();
+  expect(restarted.account.snapshot().loginProfile).toBeUndefined();
   expect(restarted.account.snapshot().likes).toEqual([10]);
 });
 
-test('切换歌单用户原子更新列表，退出授权仍保留选中的公开用户', async () => {
+test('更换登录账号清除旧歌单与喜欢，写入失败保留原账号', async () => {
   const {ctx, instance, values, write} = await openStorage();
   ctx.provide('rewindUi', {storage: instance});
   registerMusicServices(ctx);
@@ -128,31 +131,25 @@ test('切换歌单用户原子更新列表，退出授权仍保留选中的公�
     ctx.catalogAccounts.register(account);
     const own = {userId: 1, nickname: '本人'};
     const guest = {userId: 2, nickname: '其他用户'};
-    await users.saveLoginProfile(own, 'netEase', true);
+    await users.saveLoginProfile(own, 'netEase');
     await users.saveUserPlayList([{id: 10}], 'netEase');
     await users.saveUserLikeList([11], 'netEase');
 
     write.mockRejectedValueOnce(new Error('磁盘写入失败'));
-    await expect(users.selectPlaylistUser(guest, 'netEase', [{id: 20}])).rejects.toThrow(
-      '磁盘写入失败',
-    );
-    expect(account.snapshot()).toMatchObject({profile: own, playlists: [{id: 10}]});
+    await expect(users.saveLoginProfile(guest, 'netEase')).rejects.toThrow('磁盘写入失败');
+    expect(account.snapshot()).toMatchObject({loginProfile: own, playlists: [{id: 10}]});
 
-    await users.selectPlaylistUser(guest, 'netEase', [{id: 20}]);
+    await users.saveLoginProfile(guest, 'netEase');
     expect(values.get('catalog-account')).toMatchObject({
-      loginProfile: own,
-      profile: guest,
-      playlists: [{id: 20}],
-      likes: [11],
-      otherUsers: [own],
+      loginProfile: guest,
+      playlists: undefined,
+      likes: undefined,
     });
-    await users.clearLoginProfile(own, 'netEase');
+    await users.clearLoginProfile('netEase');
     expect(account.snapshot()).toMatchObject({
-      profile: guest,
       loginProfile: undefined,
       playlists: undefined,
       likes: undefined,
-      otherUsers: [],
     });
   } finally {
     release();

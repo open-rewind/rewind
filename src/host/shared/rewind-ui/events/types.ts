@@ -5,11 +5,9 @@ export interface AppEvents {
   DeleteFromPlaylist: {api: Provider; trackid: TrackId} | undefined;
   UserLogined: undefined;
   AlbumCollectionChanged: OnlineProvider;
-  PlaylistUserChanged: OnlineProvider;
   SettingsChanged: undefined;
   LyricFontSizeChanged: number;
   ChangeBackground: {path: string; opacity: number; blur: boolean};
   PlaylistSetOrder: {api: Provider; index: number};
-  SelectedUser: {userId: TrackId; nickname?: string; avatarUrl?: string};
   SetHomeState: {autoSetPlaylistOrder: boolean};
 }

@@ -8,13 +8,11 @@ import type {TrackId} from './services/track';
 import type {NeteaseAccount, Playlist, PlaylistCache} from '../rewind-ui/storage/models';
 
 export interface CatalogAccountState {
-  profile?: NeteaseAccount;
   loginProfile?: NeteaseAccount;
   playlists?: Playlist[];
   likes?: TrackId[];
   playlistCache?: PlaylistCache[];
   charts?: Playlist[];
-  otherUsers?: NeteaseAccount[];
 }
 
 export interface CatalogAccountOptions {
@@ -25,15 +23,6 @@ export interface CatalogAccountOptions {
 
 export function samePlaylistUser(a?: NeteaseAccount | null, b?: NeteaseAccount | null) {
   return a?.userId != null && b?.userId != null && String(a.userId) === String(b.userId);
-}
-
-export function playlistUsers(state: Readonly<CatalogAccountState>) {
-  const users: NeteaseAccount[] = [];
-  for (const profile of [state.profile, ...(state.otherUsers ?? [])]) {
-    if (profile?.userId != null && !users.some((item) => samePlaylistUser(item, profile)))
-      users.push(profile);
-  }
-  return users;
 }
 
 export interface CatalogHome {

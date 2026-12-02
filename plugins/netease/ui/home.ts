@@ -37,7 +37,7 @@ export function neteaseHome(ctx: Context): CatalogHome {
       };
     },
     async refresh(state, sort, signal) {
-      const id = state.profile?.userId;
+      const id = state.loginProfile?.userId;
       if (!id) return;
       const api = catalog(ctx, signal);
       const response = await api.user_playlist(id);
@@ -54,7 +54,7 @@ export function neteaseHome(ctx: Context): CatalogHome {
     },
     async onOpen(state, signal) {
       const api = catalog(ctx, signal);
-      const id = state.profile?.userId;
+      const id = state.loginProfile?.userId;
       const [refresh, birthday] = await Promise.allSettled([
         api.login_refresh(),
         id ? api.profile(id) : undefined,
