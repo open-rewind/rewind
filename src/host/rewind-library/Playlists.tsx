@@ -24,6 +24,8 @@ interface Props {
   sourceId?: string;
   apisOrder: readonly string[];
   accounts: readonly MusicAccount[];
+  errors: ReadonlyMap<string, string>;
+  onError(sourceId: string, message?: string): void;
   navigation: Navigation;
   onRefresh(account: CatalogAccount): Promise<void>;
 }
@@ -107,9 +109,12 @@ export default class Playlists extends React.PureComponent<
   loadLocalPlaylist = async () => {
     try {
       const {playlists} = await playlistFiles.getPlaylist();
-      if (this.active) this.setState({custom: playlists});
+      if (this.active) {
+        this.props.onError(sourceIds.local);
+        this.setState({custom: playlists});
+      }
     } catch (error) {
-      if (this.active) toast('读取歌单失败：' + errorMessage(error));
+      if (this.active) this.props.onError(sourceIds.local, errorMessage(error));
     }
   };
 
@@ -142,12 +147,13 @@ export default class Playlists extends React.PureComponent<
     }));
     await Promise.all(
       sources.map(async (source) => {
+        this.props.onError(source.id);
         try {
           const playlists = await source.playlists!.list({signal});
           signal.throwIfAborted();
           this.setState(({remote}) => ({remote: new Map(remote).set(source, playlists)}));
         } catch (error) {
-          if (!signal.aborted) toast(source.name + '歌单加载失败：' + errorMessage(error));
+          if (!signal.aborted) this.props.onError(source.id, errorMessage(error));
         }
       }),
     );
@@ -259,6 +265,7 @@ export default class Playlists extends React.PureComponent<
       destinations.find((item) => item.id === this.state.selected) ?? destinations[0];
     const account = this.props.accounts.find((item) => item.id === selected?.id);
     const needsLogin = account && !account.snapshot().loginProfile;
+    const error = selected && !needsLogin ? this.props.errors.get(selected.id) : undefined;
     const creatable = destinations.filter((item) => {
       if (this.state.createFor && item.id !== this.state.createFor) return false;
       const account = this.props.accounts.find((entry) => entry.id === item.id);
@@ -310,9 +317,30 @@ export default class Playlists extends React.PureComponent<
                   )
                 )}
               </View>
+              {!!error && (
+                <View>
+                  <Text accessibilityRole="alert" style={styles.error}>
+                    {error}
+                  </Text>
+                  <Pressable
+                    accessibilityRole="button"
+                    style={styles.add}
+                    onPress={() => {
+                      if (selected?.id === sourceIds.local) void this.loadLocalPlaylist();
+                      else if (account && isCatalogAccount(account) && account.home)
+                        void this.props.onRefresh(account);
+                      else void this.loadSourcePlaylists();
+                    }}
+                  >
+                    <Text style={styles.action}>{locales.RETRY_ACCOUNT}</Text>
+                  </Pressable>
+                </View>
+              )}
             </View>
           }
-          ListEmptyComponent={<Text style={styles.empty}>暂无歌单</Text>}
+          ListEmptyComponent={
+            error || needsLogin ? undefined : <Text style={styles.empty}>暂无歌单</Text>
+          }
           renderItem={({item}) => (
             <ListItem
               title={item.title}
@@ -355,4 +383,5 @@ const styles = StyleSheet.create({
   add: {minHeight: 48, justifyContent: 'center', paddingHorizontal: 6},
   action: {color: palette.accent, fontWeight: '600'},
   empty: {color: palette.secondaryText, padding: 12},
+  error: {color: palette.danger, paddingVertical: 8},
 });

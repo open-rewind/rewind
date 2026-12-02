@@ -7,7 +7,13 @@ export const isString = function (n: unknown): n is string {
 export const isArray = Array.isArray;
 export const noop = function () {};
 export const errorMessage = (error: unknown) => {
-  if (error instanceof Error && error.name === 'ZodError') return '音源返回的数据格式异常';
+  if (
+    error &&
+    typeof error === 'object' &&
+    'name' in error &&
+    (error.name === 'ZodError' || error.name === '$ZodError')
+  )
+    return '音源返回的数据格式异常';
   return error instanceof Error ? error.message : String(error);
 };
 export const hasErrorCode = (error: unknown, code: string) =>

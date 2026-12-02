@@ -20,6 +20,7 @@ import Playlists from './Playlists';
 interface State {
   autoSetPlaylistOrder: boolean;
   apisOrder: string[];
+  errors: ReadonlyMap<string, string>;
 }
 
 function ordered<T>(items: readonly T[], order: readonly string[], key: (item: T) => string) {
@@ -36,12 +37,24 @@ export default class HomeContent extends React.PureComponent<
   state: State = {
     autoSetPlaylistOrder: defaultSettings.autoSetPlaylistOrder.on,
     apisOrder: [],
+    errors: new Map(),
   };
   private lifetime = new AbortController();
   private stop: (() => unknown)[] = [];
   private requests = new Map<CatalogAccount, AbortController>();
   private opened = new Set<CatalogAccount>();
   private connected = false;
+
+  setSourceError = (id: string, message?: string) => {
+    if (this.lifetime.signal.aborted) return;
+    this.setState((state) => {
+      if (state.errors.get(id) === message) return null;
+      const errors = new Map(state.errors);
+      if (message) errors.set(id, message);
+      else errors.delete(id);
+      return {errors};
+    });
+  };
 
   async loadOrder() {
     try {
@@ -80,6 +93,7 @@ export default class HomeContent extends React.PureComponent<
     const request = new AbortController();
     this.requests.set(account, request);
     const snapshot = account.snapshot();
+    this.setSourceError(account.id);
     try {
       const update = await account.home.refresh(
         snapshot,
@@ -94,7 +108,8 @@ export default class HomeContent extends React.PureComponent<
       );
       if (!request.signal.aborted) this.forceUpdate();
     } catch (error) {
-      if (!request.signal.aborted) toast('歌单加载失败：' + errorMessage(error));
+      if (!request.signal.aborted && account.snapshot().loginProfile === snapshot.loginProfile)
+        this.setSourceError(account.id, errorMessage(error));
     } finally {
       if (this.requests.get(account) === request) this.requests.delete(account);
     }
@@ -143,18 +158,16 @@ export default class HomeContent extends React.PureComponent<
     );
     this.syncAccounts();
     void this.loadOrder();
-    void NetInfo.fetch()
-      .then(({isConnected}) => {
-        if (this.lifetime.signal.aborted) return;
+    this.stop.push(
+      NetInfo.addEventListener(({isConnected}) => {
+        if (this.lifetime.signal.aborted || this.connected === (isConnected === true)) return;
         this.connected = isConnected === true;
         if (this.connected) {
           for (const account of ctx.catalogAccounts.list().filter(isCatalogAccount))
             void this.refresh(account);
         }
-      })
-      .catch((error) => {
-        if (!this.lifetime.signal.aborted) log('网络状态读取失败', errorMessage(error));
-      });
+      }),
+    );
   }
 
   componentWillUnmount() {
@@ -184,6 +197,8 @@ export default class HomeContent extends React.PureComponent<
             sourceId={this.props.sourceId}
             apisOrder={apisOrder}
             accounts={accounts}
+            errors={this.state.errors}
+            onError={this.setSourceError}
             navigation={this.props.navigation}
             onRefresh={this.refresh}
           />

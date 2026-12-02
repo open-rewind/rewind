@@ -1,4 +1,5 @@
 import {jest} from '@jest/globals';
+import * as z from 'zod/mini';
 import type {MusicAccountState, MusicSource, SourcePlaylist} from '@openrewind/music';
 const document = {
   playlists: [{title: '原歌单', tracks: [{id: 1, name: '保留'}]}],
@@ -49,6 +50,8 @@ const {default: Playlists} = await import('./Playlists');
 test('创建歌单传递自定义封面，删除按歌单标识，创建失败保持页面状态', async () => {
   const page = new Playlists({
     apisOrder: ['custom'],
+    errors: new Map(),
+    onError() {},
     accounts: [],
     navigation: {goBack() {}, navigate() {}},
     onRefresh: async () => {},
@@ -75,6 +78,8 @@ test('社区歌单等待登录，换账号时丢弃旧请求，退出时清空�
   let notify!: () => void;
   const page = new Playlists({
     apisOrder: [],
+    errors: new Map(),
+    onError() {},
     navigation: {goBack() {}, navigate() {}},
     onRefresh: async () => {},
     accounts: [
@@ -124,4 +129,23 @@ test('社区歌单等待登录，换账号时丢弃旧请求，退出时清空�
   expect(page.state.remote.has(community)).toBe(false);
   expect(list).toHaveBeenCalledTimes(2);
   page.componentWillUnmount();
+});
+
+test('后台歌单响应格式异常只反馈给出错音源', async () => {
+  const onError = jest.fn();
+  const page = new Playlists({
+    apisOrder: [],
+    errors: new Map(),
+    onError,
+    accounts: [],
+    navigation: {goBack() {}, navigate() {}},
+    onRefresh: async () => {},
+  });
+  page.setState = () => {};
+  list.mockImplementationOnce(async () =>
+    z.parse(z.array(z.object({id: z.string(), title: z.string()})), {}),
+  );
+  await page.loadSourcePlaylists();
+  expect(onError).toHaveBeenLastCalledWith(community.id, '音源返回的数据格式异常');
+  expect(toast).not.toHaveBeenCalled();
 });
