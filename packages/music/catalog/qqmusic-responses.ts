@@ -145,17 +145,6 @@ export const audioResponse = response({
   ),
   req: optional(z.looseObject({data: optional(cdn)})),
 });
-export const qqProfile = z.looseObject({
-  uin: optional(id),
-  headpic: string,
-  nick: string,
-  cookies: string,
-});
-const profile = z.looseObject({
-  creator: qqProfile,
-  mymusic: z.array(qqPlaylist),
-  mydiss: z.looseObject({list: z.array(qqPlaylist)}),
-});
 const suggestion = z.looseObject({id: optional(id), mid: string, name: z.string(), singer: string});
 const suggestions = z.looseObject({itemlist: z.array(suggestion)});
 export const qqComment = z.looseObject({
@@ -196,7 +185,6 @@ export const responses = {
       company: string,
     }),
   }),
-  profile: response({data: optional(profile)}),
   user_created_list: response({data: z.looseObject({cdlist: z.array(qqPlaylist)})}),
   subscribe_playlist: response({}),
   song_comments: response({

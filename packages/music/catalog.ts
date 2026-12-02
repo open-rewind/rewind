@@ -195,7 +195,6 @@ export interface QQMusicCatalog {
   artist_mv(mid: TrackId): Promise<QQResult<'artist_mv'>['data']['list']> | undefined;
   album(mid: TrackId): Promise<QQResult<'album'>['data']['list']> | undefined;
   album_song(mid: TrackId): Promise<QQResult<'album_song'>['data']> | undefined;
-  profile(userId: TrackId, cookies?: string): Promise<QQResult<'profile'>['data']> | undefined;
   user_created_list(
     userId: TrackId,
   ): Promise<QQResult<'user_created_list'>['data']['cdlist']> | undefined;

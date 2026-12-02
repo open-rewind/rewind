@@ -1,32 +1,18 @@
 import {jest} from '@jest/globals';
-import type {QQMusicCatalog} from '@openrewind/music';
+import type {MusicAccountProfile} from '@openrewind/music';
 import type {CatalogAccountState} from '../../../src/host/shared/catalog-ui/accounts';
-import type {NeteaseAccount, Playlist} from '../../../src/host/shared/rewind-ui/storage/models';
+import {qqMessage} from '../../../src/host/shared/rewind-ui/features/account/loginMessages';
 
 const session = {musicKey: 'key', musicId: '123', cookies: 'session=current'};
 const accept = jest.fn<(cookies?: string) => Promise<typeof session>>();
-const profile =
-  jest.fn<
-    (
-      ...args: Parameters<QQMusicCatalog['profile']>
-    ) => NonNullable<ReturnType<QQMusicCatalog['profile']>>
-  >();
 const getSession = jest.fn<() => Promise<typeof session>>();
 const snapshot = jest.fn<() => CatalogAccountState>();
-const save = jest.fn<(info: NeteaseAccount, api: string, select?: boolean) => Promise<void>>();
-const select = jest.fn<(info: NeteaseAccount, api: string, list: Playlist[]) => Promise<void>>();
+const save = jest.fn<(info: MusicAccountProfile, api: string) => Promise<void>>();
 const logout = jest.fn<() => Promise<void>>();
-const clear = jest.fn<(info: NeteaseAccount, api: string) => Promise<void>>();
+const clear = jest.fn<(api: string) => Promise<void>>();
 const emit = jest.fn();
 const notice = jest.fn();
 
-jest.unstable_mockModule('../../../src/host/shared/catalog-ui/services', () => ({
-  QQMusic: {
-    profile,
-    user_created_list: async () => [],
-    getSession,
-  },
-}));
 jest.unstable_mockModule('../../../src/host/shared/catalog-ui/services/qqmusic/session', () => ({
   getWebSession: async () => session,
   getSession,
@@ -35,7 +21,7 @@ jest.unstable_mockModule('../../../src/host/shared/catalog-ui/services/qqmusic/s
   logout,
 }));
 jest.unstable_mockModule('../../../src/host/shared/catalog-ui/storage/users', () => ({
-  default: {snapshot, saveLoginProfile: save, selectPlaylistUser: select, clearLoginProfile: clear},
+  default: {snapshot, saveLoginProfile: save, clearLoginProfile: clear},
 }));
 jest.unstable_mockModule('../../../src/host/shared/rewind-ui/events', () => ({emitter: {emit}}));
 jest.unstable_mockModule('../../../src/host/shared/rewind-ui/native/toast', () => ({
@@ -46,7 +32,7 @@ jest.unstable_mockModule('../../../src/host/shared/rewind-ui/components', () => 
   PageContainer: undefined,
 }));
 jest.unstable_mockModule('../../../src/host/shared/rewind-ui/locales', () => ({
-  default: {PLAYLIST_FETCH_FAILED: '歌单获取失败', FETCHING_PLAYLIST: '正在获取歌单…'},
+  default: {SIGNING_OUT: '正在退出'},
 }));
 jest.unstable_mockModule('react-native', () => ({
   Dimensions: {get: () => ({width: 360, height: 800})},
@@ -82,56 +68,46 @@ beforeEach(() => {
   logout.mockResolvedValue();
   getSession.mockResolvedValue(session);
   snapshot.mockReturnValue({});
-  profile.mockResolvedValue({
-    creator: {uin: '123', headpic: 'https://avatar.example/123', nick: '昵称'},
-    mymusic: [{id: 1, title: '喜欢'}],
-    mydiss: {list: []},
-  });
 });
 
-const loginMessage = {nickname: '', avatarUrl: '', cookies: ''};
 const account = {userId: '123', avatarUrl: 'https://avatar.example/123', nickname: '昵称'};
+const loginMessage = {nickname: account.nickname, avatarUrl: account.avatarUrl, cookies: ''};
 
-test('授权交给音源保存后才选用本人歌单，展示资料不保存 Cookie', async () => {
+test('授权会话交给音源后，按验证的用户标识保存网页展示资料', async () => {
   const view = page();
   view.setState({dialog: 'web'});
   await view.onQQMusicMessage(loginMessage);
   expect(accept).toHaveBeenCalledWith('session=current');
   expect(accept.mock.invocationCallOrder[0]).toBeLessThan(save.mock.invocationCallOrder[0]);
-  expect(save).toHaveBeenNthCalledWith(
-    1,
-    {userId: '123', avatarUrl: '', nickname: '123'},
-    'qqMusic',
-  );
+  expect(save).toHaveBeenCalledTimes(1);
   expect(save).toHaveBeenLastCalledWith(account, 'qqMusic');
-  expect(profile).toHaveBeenCalledWith('123');
   expect(view.state.session).toEqual(account);
   expect(view.state.dialog).toBeUndefined();
   expect(notice).not.toHaveBeenCalled();
 });
 
-test('按授权身份补全账号资料', async () => {
+test('授权恢复时清除其他账号的展示信息，按实际用户标识保存', async () => {
   snapshot.mockReturnValue({loginProfile: {userId: '789', nickname: '公开用户'}});
   const view = page();
   await view.loadSession();
-  expect(view.state.session).toEqual(account);
-  expect(save).toHaveBeenLastCalledWith(account, 'qqMusic');
-  expect(select).not.toHaveBeenCalled();
+  expect(view.state.session).toEqual({userId: '123'});
+  expect(save).toHaveBeenCalledWith({userId: '123'}, 'qqMusic');
   expect(emit).toHaveBeenCalledWith('UserLogined', 'qqMusic');
 });
 
-test('已匹配的完整资料从本地读取，授权后补全失败时保留授权并显示原因', async () => {
-  snapshot.mockReturnValue({loginProfile: account});
-  await page().loadSession();
-  expect(profile).not.toHaveBeenCalled();
-  profile.mockRejectedValue(new Error('资料请求失败'));
+test('缺少昵称与头像也能完成网页登录，随后按账号标识恢复', async () => {
   const view = page();
   view.setState({dialog: 'web'});
-  await view.onQQMusicMessage(loginMessage);
+  await view.onQQMusicMessage(qqMessage.parse({cookies: ''}));
   expect(save).toHaveBeenCalledTimes(1);
-  expect(view.state.session?.userId).toBe('123');
+  expect(view.state.session).toEqual({userId: '123'});
+  expect(view.state.dialog).toBeUndefined();
   expect(emit).toHaveBeenCalledWith('UserLogined', 'qqMusic');
-  expect(notice).toHaveBeenCalledWith('资料请求失败');
+  snapshot.mockReturnValue({loginProfile: {userId: '123'}});
+  await view.loadSession();
+  expect(save).toHaveBeenCalledTimes(1);
+  expect(view.state.session).toEqual({userId: '123'});
+  expect(notice).not.toHaveBeenCalled();
 });
 
 test('音源拒绝授权时保留网页，关闭后忽略迟到的网页消息', async () => {

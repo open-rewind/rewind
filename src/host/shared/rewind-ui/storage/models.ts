@@ -13,11 +13,6 @@ export interface QQAccount {
   avatarUrl?: string;
   nickname?: string;
 }
-export interface QQProfile {
-  uin?: TrackId;
-  headpic?: string;
-  nick?: string;
-}
 export interface Accounts {
   netEase?: NeteaseAccount;
   qqMusic?: QQAccount;

@@ -3,7 +3,6 @@ import {Modal, StyleSheet} from 'react-native';
 import {WebView, type WebViewMessageEvent} from 'react-native-webview';
 import AccountPage from '../../../src/host/shared/catalog-ui/AccountPage';
 import {samePlaylistUser} from '../../../src/host/shared/catalog-ui/accounts';
-import {QQMusic} from '../../../src/host/shared/catalog-ui/services';
 import {
   acceptWebSession,
   getSession,
@@ -24,7 +23,7 @@ import locales from '../../../src/host/shared/rewind-ui/locales';
 import {toast} from '../../../src/host/shared/rewind-ui/native/toast';
 import type {ScreenProps} from '../../../src/host/shared/rewind-ui/navigation/types';
 import {getContext} from '../../../src/host/shared/rewind-ui/runtime';
-import type {NeteaseAccount} from '../../../src/host/shared/rewind-ui/storage/models';
+import type {MusicAccountProfile} from '@openrewind/music';
 import icons from '../../../src/host/shared/rewind-ui/theme/icons';
 import {errorMessage} from '../../../src/host/shared/rewind-ui/utils/types';
 
@@ -32,7 +31,7 @@ const api = 'qqMusic';
 const loginUrl = 'https://y.qq.com/n/ryqq/profile';
 
 interface State {
-  session?: NeteaseAccount | null;
+  session?: MusicAccountProfile | null;
   sessionError?: string;
   dialog?: 'web';
   activity?: string;
@@ -75,31 +74,16 @@ export default class QQMusicLogin extends React.PureComponent<ScreenProps<'QQMus
       }
       const identity = {userId: session.musicId};
       const saved = samePlaylistUser(loginProfile, identity) ? loginProfile : undefined;
-      if (this.active) this.setState({session: saved ?? identity});
-      if (!saved?.avatarUrl || !saved.nickname || saved.nickname === session.musicId) {
-        await this.loadProfile(identity);
+      if (!saved) {
+        await users.saveLoginProfile(identity, api);
         emitter.emit(names.UserLogined, api);
       }
+      if (this.active) this.setState({session: saved ?? identity});
     } catch (error) {
       if (!this.active) return;
       if (this.state.session) toast(errorMessage(error));
       else this.setState({sessionError: errorMessage(error)});
     }
-  };
-
-  loadProfile = async (identity: NeteaseAccount) => {
-    if (identity.userId == null) throw new Error(locales.ERROR);
-    const response = await QQMusic.profile(identity.userId);
-    if (!this.active) return;
-    if (!response?.creator.headpic || !response.creator.nick)
-      throw new Error('QQ 音乐账号资料缺少头像或昵称');
-    const profile = {
-      ...identity,
-      avatarUrl: response.creator.headpic,
-      nickname: response.creator.nick,
-    };
-    await users.saveLoginProfile(profile, api);
-    if (this.active) this.setState({session: profile});
   };
 
   run = async (activity: string, action: () => Promise<void>) => {
@@ -133,16 +117,14 @@ export default class QQMusicLogin extends React.PureComponent<ScreenProps<'QQMus
       const session = web.musicKey ? web : parseSession(cookies);
       if (!session.musicKey) return;
       const {musicId} = await acceptWebSession(session.cookies);
-      const profile = {userId: musicId, nickname: nickname || musicId, avatarUrl};
+      const profile = {
+        userId: musicId,
+        nickname: nickname?.trim() || undefined,
+        avatarUrl: avatarUrl?.trim() || undefined,
+      };
       await users.saveLoginProfile(profile, api);
-      if (this.active)
-        this.setState({session: profile, dialog: undefined, activity: locales.FETCHING_PLAYLIST});
-      try {
-        await this.loadProfile(profile);
-      } finally {
-        emitter.emit(names.UserLogined, api);
-        if (this.active) this.setState({activity: undefined});
-      }
+      if (this.active) this.setState({session: profile, dialog: undefined});
+      emitter.emit(names.UserLogined, api);
     } catch (error) {
       if (this.active) toast(errorMessage(error));
     } finally {

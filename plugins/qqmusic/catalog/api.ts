@@ -402,33 +402,6 @@ export function createQQCatalog(
           .then((e) => e.data);
       }
     }
-    profile(userId: TrackId, cookies?: string) {
-      if (userId) {
-        return fetch(
-          `http://c.y.qq.com/rsc/fcgi-bin/fcg_get_profile_homepage.fcg?format=json&inCharset=utf8&outCharset=utf-8&notice=0&platform=yqq&needNewCode=0&cid=205360838&ct=20&userid=${userId}&reqfrom=1&reqtype=0`,
-          {
-            headers: {
-              Host: 'c.y.qq.com',
-              'User-Agent':
-                'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/75.0.3770.80 Safari/537.36',
-              Referer: 'http://y.qq.com',
-              ...(cookies
-                ? {
-                    Cookie: cookies,
-                  }
-                : {}),
-            },
-            credentials: 'include',
-          },
-        )
-          .then((e) => e.json().then((value) => responses.profile.parse(value)))
-          .then(({data}) => {
-            if (data) {
-              return data;
-            }
-          });
-      }
-    }
     user_created_list(userId: TrackId) {
       if (userId) {
         return fetch(
