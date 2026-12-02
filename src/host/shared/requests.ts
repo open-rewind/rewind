@@ -9,6 +9,7 @@ export interface RequestScope {
   check(): void;
   guard<T extends object>(api: T, managesScope?: readonly PropertyKey[]): T;
   withSignal(signal: AbortSignal): RequestScope;
+  currentSession(): RequestScope;
 }
 
 export function createRequestScope(ctx: Context): RequestScope {
@@ -102,7 +103,14 @@ export function createRequestScope(ctx: Context): RequestScope {
         },
       });
     }
-    return {run, cancel, check, guard, withSignal: (signal) => bind([...consumers, signal])};
+    return {
+      run,
+      cancel,
+      check,
+      guard,
+      withSignal: (signal) => bind([...consumers, signal]),
+      currentSession: () => bind([...consumers, generation.signal]),
+    };
   }
   return bind([]);
 }

@@ -44,6 +44,22 @@ export function scopeSource(source: MusicSource) {
     playlists: playlists && {
       list: ({signal}) => run(signal, (request) => playlists.list({signal: request})),
       tracks: (id, {signal}) => run(signal, (request) => playlists.tracks(id, {signal: request})),
+      create:
+        playlists.create &&
+        ((title, {signal}) =>
+          run(signal, (request) => {
+            const name = title.trim();
+            if (!name) throw new Error('请输入歌单名称');
+            return playlists.create!(name, {signal: request});
+          })),
+      add:
+        playlists.add &&
+        ((id, tracks, {signal}) =>
+          run(signal, (request) => {
+            if (!tracks.length || tracks.some((track) => track.sourceId !== source.id))
+              throw new Error('请选择同一音源的歌曲');
+            return playlists.add!(id, tracks, {signal: request});
+          })),
     },
   };
   return {value, stop};

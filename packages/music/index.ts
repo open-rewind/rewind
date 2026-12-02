@@ -104,10 +104,17 @@ export interface SourcePlaylist {
   readonly title: string;
   readonly artwork?: string;
   readonly trackCount?: number;
+  readonly writable?: boolean;
 }
 export interface SourcePlaylists {
   list(options: {signal: AbortSignal}): Promise<readonly SourcePlaylist[]>;
   tracks(playlistId: string, options: {signal: AbortSignal}): Promise<readonly Track[]>;
+  create?(title: string, options: {signal: AbortSignal}): Promise<SourcePlaylist>;
+  add?(
+    playlistId: string,
+    tracks: readonly TrackRef[],
+    options: {signal: AbortSignal},
+  ): Promise<void>;
 }
 export type SourceTrackAction =
   | 'artist'
@@ -230,7 +237,7 @@ export interface Playlist {
 export interface PlaylistCollection {
   snapshot(): readonly Playlist[];
   subscribe(listener: () => void): Dispose;
-  create(title: string, artwork?: string): Promise<void>;
+  create(title: string, artwork?: string): Promise<Playlist>;
   replace(playlists: readonly (Omit<Playlist, 'id'> & {id?: string})[]): Promise<void>;
   remove(id: string): Promise<void>;
   add(id: string, tracks: Track | readonly Track[], position?: 'start' | 'end'): Promise<void>;
