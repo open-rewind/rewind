@@ -18,6 +18,7 @@ interface Favorite extends SavedCollection {
 interface Props {
   sourceId: string;
   sourceName: string;
+  signedIn: boolean;
   read: SavedCollections;
   kind: CollectionKind;
   query: string;
@@ -75,6 +76,10 @@ export default class Subscriptions extends React.PureComponent<Props, State> {
 
   fetchPage = async (request = this.request) => {
     if (!request || request.signal.aborted || this.pending) return;
+    if (!this.props.signedIn) {
+      this.setState({signedOut: true, loading: false, hasMore: false});
+      return;
+    }
     this.pending = true;
     this.setState({loading: true, error: undefined});
     const {read, kind} = this.props;

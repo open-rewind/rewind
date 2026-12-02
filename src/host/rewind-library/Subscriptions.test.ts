@@ -53,6 +53,7 @@ test('QQ 收藏按账号读取，续页沿平台的状态推进并保留详情�
   };
   const view = new Subscriptions({
     sourceId: 'org.openrewind.qqmusic',
+    signedIn: true,
     read: qqSavedCollections(() => client),
     kind: 'artist',
     sourceName: 'QQ 音乐',

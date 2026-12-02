@@ -122,6 +122,7 @@ export default function LibrarySongs({route, navigation}: ScreenProps<'LibrarySo
         <Subscriptions
           key={JSON.stringify([account.id, accountId, category])}
           sourceId={account.id}
+          signedIn={accountId != null}
           read={collections}
           sourceName={sourceOptions[account.id]}
           kind={category === 'artists' ? 'artist' : 'album'}
