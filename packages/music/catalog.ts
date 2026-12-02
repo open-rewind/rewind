@@ -214,7 +214,7 @@ export interface QQMusicCatalog {
     songid: TrackId;
     pagesize?: number;
     pagenum?: number;
-  }): Promise<Pick<QQResult<'song_comments'>, 'comment' | 'hot_comment'> | undefined> | undefined;
+  }): Promise<QQResult<'song_comments'>>;
   like(options: {
     songmid: string;
     qq: TrackId;

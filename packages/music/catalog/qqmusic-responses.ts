@@ -198,7 +198,12 @@ export const responses = {
   like: response({}),
   dislike: response({}),
   subscribe_playlist: response({}),
-  song_comments: response({comment: optional(comments), hot_comment: optional(comments)}),
+  song_comments: response({
+    comment: optional(comments),
+    hot_comment: optional(comments),
+    morecomment: number,
+    subcode: number,
+  }),
   search_suggest: response({
     data: optional(
       z.looseObject({

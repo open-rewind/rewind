@@ -6,10 +6,11 @@ import {
   Pressable,
   StyleSheet,
   Text,
+  TextInput,
   View,
 } from 'react-native';
 import type {MusicComment, MusicSource, Track} from '@openrewind/music';
-import {PageContainer, Icon, Input} from '../rewind-ui/components';
+import {PageContainer, Icon} from '../rewind-ui/components';
 import SongRow from '../rewind-ui/features/tracks/SongRow';
 import {getContext} from '../rewind-ui/runtime';
 import icons from '../rewind-ui/theme/icons';
@@ -211,8 +212,9 @@ export default class CommentPage extends React.PureComponent<ScreenProps<'Commen
               />
               {comments?.post && total !== undefined && (
                 <View style={styles.composer}>
-                  <Input
+                  <TextInput
                     accessibilityLabel="写评论"
+                    placeholderTextColor={palette.secondaryText}
                     placeholder={locales.COMMENT}
                     maxLength={comments.maxLength}
                     value={text}
@@ -316,7 +318,7 @@ const styles = StyleSheet.create({
     borderRadius: 12,
     backgroundColor: palette.surface,
   },
-  input: {flex: 1, minHeight: 48, fontSize: 15, paddingHorizontal: 12},
+  input: {flex: 1, minHeight: 48, fontSize: 15, paddingHorizontal: 12, color: palette.text},
   button: {minHeight: 48, minWidth: 48, alignItems: 'center', justifyContent: 'center'},
   action: {color: palette.accent},
   error: {color: palette.danger},

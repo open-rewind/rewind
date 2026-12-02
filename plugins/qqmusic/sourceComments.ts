@@ -23,20 +23,29 @@ export function qqComments(
       if (id == null) throw new Error('歌曲缺少 QQ 音乐评论标识');
       const page = Number(cursor ?? '0');
       if (!Number.isSafeInteger(page) || page < 0) throw new Error('QQ 音乐评论游标无效');
-      const size = 30;
+      const size = 10;
       const response = await catalog(signal).song_comments({
         songid: id,
         pagenum: page,
         pagesize: size,
       });
-      if (!response?.comment) throw new Error('QQ 音乐评论响应缺少列表');
+      if (response.code !== 0 || (response.subcode != null && response.subcode !== 0))
+        throw new Error(
+          response.message ||
+            response.msg ||
+            'QQ 音乐评论业务码 ' + (response.code || response.subcode),
+        );
+      if (!response.comment) throw new Error('QQ 音乐评论响应缺少列表');
       const {commentlist, commenttotal} = response.comment;
       return {
         items: commentlist.map(format),
         total: commenttotal,
         hot: response.hot_comment?.commentlist.map(format),
         cursor:
-          commentlist.length && page * size + commentlist.length < commenttotal
+          commentlist.length &&
+          (response.morecomment !== undefined
+            ? response.morecomment > 0
+            : page * size + commentlist.length < commenttotal)
             ? String(page + 1)
             : undefined,
       };

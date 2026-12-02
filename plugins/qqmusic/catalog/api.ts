@@ -1,4 +1,4 @@
-import {QQMusicResponses} from '@openrewind/music/catalog';
+import {CatalogSchemas, QQMusicResponses} from '@openrewind/music/catalog';
 const {responses, followedArtistsResponse, videoKey, videoFiles} = QQMusicResponses;
 import type {
   CatalogTrackId as TrackId,
@@ -487,29 +487,20 @@ export function createQQCatalog(
           .then((e) => e);
       }
     }
-    song_comments({
+    async song_comments({
       songid,
-      pagesize = 30,
+      pagesize = 10,
       pagenum,
     }: {
       songid: TrackId;
       pagesize?: number;
       pagenum?: number;
     }) {
-      if (songid) {
-        return fetch(
-          `http://c.y.qq.com/base/fcgi-bin/fcg_global_comment_h5.fcg?format=json&inCharset=utf8&outCharset=GB2312&notice=0&platform=yqq&needNewCode=0&cid=205360772&reqtype=2&biztype=1&topid=${songid}&cmd=8&needmusiccrit=0&pagenum=${pagenum === undefined ? 0 : pagenum}&pagesize=${pagesize}`,
-        )
-          .then((e) => e.json().then((value) => responses.song_comments.parse(value)))
-          .then(({comment, hot_comment}) => {
-            if (comment) {
-              return {
-                comment,
-                hot_comment,
-              };
-            }
-          });
-      }
+      const result = await fetch(
+        `https://c.y.qq.com/base/fcgi-bin/fcg_global_comment_h5.fcg?format=json&inCharset=utf8&outCharset=GB2312&notice=0&platform=yqq&needNewCode=0&cid=205360772&reqtype=2&biztype=1&topid=${songid}&cmd=8&needmusiccrit=0&pagenum=${pagenum ?? 0}&pagesize=${pagesize}`,
+      );
+      if (!result.ok) throw new Error('QQ 音乐评论 HTTP ' + result.status);
+      return CatalogSchemas.parseResponse(responses.song_comments, await result.json());
     }
     like({songmid, qq}: {songmid: string; qq: TrackId; cookies?: string}) {
       if (songmid) {

@@ -7,16 +7,16 @@ import {qqComments} from '../../plugins/qqmusic/sourceComments';
 const options = {signal: new AbortController().signal};
 const track: Track = {ref: {sourceId: 'music', trackId: 'mid'}, title: '歌', artists: []};
 test('QQ 按数字歌曲 ID 与页码读取，转换秒时间戳，末页没有下页游标', async () => {
-  const item = {rootcommentcontent: '原文', nick: '作者', time: 10, avatarurl: 'avatar'};
-  const song_comments = jest.fn(
-    async (_options: Parameters<QQMusicCatalog['song_comments']>[0]) => ({
-      comment: {commenttotal: 31, commentlist: [item]},
-    }),
-  );
+  const item = {rootcommentcontent: '原文', nick: '作者', time: 1745000000, avatarurl: 'avatar'};
+  const song_comments = jest.fn<QQMusicCatalog['song_comments']>(async ({pagenum}) => ({
+    code: 0,
+    morecomment: pagenum === 0 ? 1 : 0,
+    comment: {commenttotal: 31, commentlist: [item]},
+  }));
   const comments = qqComments(() => ({song_comments}));
   const song = {...track, catalogTrack: {songid: 123, id: 'qq-mid'}};
   const page = await comments.list(song, options);
-  expect(page.items[0]).toMatchObject({content: '原文', timestampMs: 10000});
+  expect(page.items[0]).toMatchObject({content: '原文', timestampMs: 1745000000000});
   expect(page.cursor).toBe('1');
   expect((await comments.list(song, {...options, cursor: page.cursor})).cursor).toBeUndefined();
   expect(song_comments.mock.calls.map(([arg]) => [arg.songid, arg.pagenum])).toEqual([
@@ -24,6 +24,10 @@ test('QQ 按数字歌曲 ID 与页码读取，转换秒时间戳，末页没有�
     [123, 1],
   ]);
   await expect(comments.list(track, options)).rejects.toThrow('缺少 QQ 音乐评论标识');
+  song_comments.mockResolvedValueOnce({code: 0, subcode: 2001});
+  await expect(comments.list(song, options)).rejects.toThrow('QQ 音乐评论业务码 2001');
+  song_comments.mockResolvedValueOnce({code: 42, msg: '稍后再试'});
+  await expect(comments.list(song, options)).rejects.toThrow('稍后再试');
   expect(comments.post).toBeUndefined();
 });
 test('网易云歌曲与电台分别读写评论，回复保留作者页面与时间单位', async () => {

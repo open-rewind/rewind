@@ -30,6 +30,7 @@ jest.unstable_mockModule('react-native', () => ({
   FlatList: undefined,
   Pressable: undefined,
   Text: undefined,
+  TextInput: undefined,
   View: undefined,
   Keyboard: {dismiss() {}},
   StyleSheet: {create: <T>(v: T) => v},

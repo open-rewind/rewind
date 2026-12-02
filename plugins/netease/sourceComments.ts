@@ -35,8 +35,11 @@ export function neteaseComments(catalog: (signal: AbortSignal) => NeteaseCatalog
       if (!Number.isSafeInteger(offset) || offset < 0) throw new Error('网易云评论游标无效');
       const api = catalog(signal);
       const response = await (radio ? api.comment_radio({id, offset}) : api.comment({id, offset}));
-      if (response?.code !== 200 || !response.comments || response.total == null)
-        throw new Error(response?.message || '网易云评论响应无效');
+      if (!response) throw new Error('网易云评论响应无效');
+      if (response.code !== 200)
+        throw new Error(response.message || response.msg || '网易云评论业务码 ' + response.code);
+      if (!response.comments || response.total == null)
+        throw new Error('网易云评论响应缺少列表或总数');
       const {comments, total} = response;
       const next = offset + comments.length;
       const hot =
@@ -65,7 +68,9 @@ export function neteaseComments(catalog: (signal: AbortSignal) => NeteaseCatalog
         radio: !!radio,
       });
       if (result.code !== 200 || !result.comment)
-        throw new Error(result.message || '网易云发送评论失败（' + result.code + '）');
+        throw new Error(
+          result.message || result.msg || '网易云发送评论失败（' + result.code + '）',
+        );
       return format(result.comment);
     },
   };
