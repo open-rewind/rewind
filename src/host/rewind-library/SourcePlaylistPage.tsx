@@ -9,6 +9,7 @@ import {ListItem} from '../shared/rewind-ui/components';
 import {palette} from '../shared/rewind-ui/theme/constants';
 import {errorMessage} from '../shared/rewind-ui/utils/types';
 import {toast} from '../shared/rewind-ui/native/toast';
+import {emitter} from '../shared/rewind-ui/events';
 
 const route = z.object({
   sourceId: z.string(),
@@ -27,6 +28,14 @@ export function SourcePlaylistPage({ctx, params}: PluginViewProps) {
     () => ctx.sources.get(sourceId),
   );
   const [attempt, retry] = useState(0);
+  useEffect(
+    () =>
+      emitter.addListener('SourcePlaylistChanged', (change) => {
+        if (change.sourceId === sourceId && change.playlistId === playlist.id)
+          retry((value) => value + 1);
+      }).remove,
+    [sourceId, playlist.id],
+  );
   const [result, setResult] = useState<
     {source: typeof source; tracks: readonly Track[]; error?: string} | undefined
   >();

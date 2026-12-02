@@ -4,7 +4,6 @@ import {getContext} from '../runtime';
 import {fromTrack, toTrack} from '../../catalog-ui/services/cordisTracks';
 import type {PlaylistDocument} from './models';
 import type {TrackFields} from '../../catalog-ui/services/track';
-import type {Provider} from '../../catalog-ui/services/providers';
 
 function collection() {
   const service = getContext().get('playlists');
@@ -25,18 +24,8 @@ export default {
         })),
     };
   },
-  create(title: string, artwork?: string) {
-    return collection().create(title, artwork);
-  },
   remove(id: string) {
     return collection().remove(id);
-  },
-  prepend(id: string, tracks: readonly TrackFields[], fallback: Provider) {
-    return collection().add(
-      id,
-      tracks.map((track) => toTrack(track, fallback)),
-      'start',
-    );
   },
   async removeTracks(id: string, tracks: readonly TrackFields[]) {
     const playlists = collection();

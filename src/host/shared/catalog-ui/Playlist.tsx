@@ -20,6 +20,7 @@ import PlaylistForeground from './playlists/PlaylistForeground';
 import {CollectionSurface} from './CollectionHeader';
 import {neteaseArtwork} from './services/netease/artwork';
 import providers from './services/providers';
+import {sourceIds} from './services/sourceIds';
 import * as constants from '../rewind-ui/theme/constants';
 import names from '../rewind-ui/events/names';
 import locales from '../rewind-ui/locales/index';
@@ -68,6 +69,7 @@ class Playlist extends React.PureComponent<
   networkLoaded = false;
   _list: reactNativeLargelist.LargeList<TrackFields> | null = null;
   deleteSub!: Subscription;
+  playlistSub?: Subscription;
   playerSub!: Subscription;
   headerHeight = 0;
   state: State = {
@@ -546,6 +548,16 @@ class Playlist extends React.PureComponent<
     this.active = true;
     const params = this.props.route.params;
     this.switchPlaylist(params);
+    this.playlistSub = events.emitter.addListener(
+      'SourcePlaylistChanged',
+      ({sourceId, playlistId}) => {
+        if (
+          sourceId === sourceIds[params.api as keyof typeof sourceIds] &&
+          playlistId === String(params.playlist.id ?? params.playlist.dissid)
+        )
+          this.onRefresh();
+      },
+    );
     this.deleteSub = events.emitter.addListener(names.DeleteFromPlaylist, async (event) => {
       if (!event) {
         this.onRefresh();
@@ -608,6 +620,7 @@ class Playlist extends React.PureComponent<
     this.localMatchRequest?.abort();
     this.active = false;
     this.deleteSub.remove();
+    this.playlistSub?.remove();
     this.playerSub.remove();
   }
   render() {

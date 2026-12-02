@@ -18,6 +18,10 @@ import type {ScreenProps, Navigation} from '../../shared/rewind-ui/navigation/ty
 import type {TrackFields} from '../../shared/catalog-ui/services/track';
 import type {Provider} from '../../shared/catalog-ui/services/providers';
 import {errorMessage} from '../../shared/rewind-ui/utils/types';
+import {emitter} from '../../shared/rewind-ui/events';
+import {sourceIds} from '../../shared/catalog-ui/services/sourceIds';
+import {getContext} from '../../shared/rewind-ui/runtime';
+import {fromTrack} from '../../shared/catalog-ui/services/cordisTracks';
 interface State {
   playlist: TrackFields[];
   oriList: TrackFields[];
@@ -37,6 +41,7 @@ class CustomPlaylist extends React.PureComponent<
 > {
   _list: reactNativeLargelist.LargeList<TrackFields> | null = null;
   private query = '';
+  private unsubscribe?: () => void;
   onDeleteCustom = async (selected: TrackFields[]) => {
     const tracks = await playlistFiles.removeTracks(this.props.route.params.playlist.id, selected);
     this.setState({
@@ -150,6 +155,18 @@ class CustomPlaylist extends React.PureComponent<
   componentDidMount() {
     const params = this.props.route.params;
     const {playlist} = params;
+    this.unsubscribe = emitter.addListener('SourcePlaylistChanged', ({sourceId, playlistId}) => {
+      if (sourceId !== sourceIds.local || playlistId !== playlist.id) return;
+      const current = getContext()
+        .playlists.snapshot()
+        .find((entry) => entry.id === playlist.id);
+      if (!current) return;
+      const tracks = current.tracks.map(fromTrack);
+      this.setState({
+        oriList: tracks,
+        playlist: this.query ? utils.filterHelper.quickSearch(tracks, this.query) : tracks,
+      });
+    }).remove;
     const playlist_tracks = playlist.tracks;
     this.setState({
       playlist: playlist_tracks,
@@ -157,6 +174,9 @@ class CustomPlaylist extends React.PureComponent<
       name: playlist.title,
       loading: false,
     });
+  }
+  componentWillUnmount() {
+    this.unsubscribe?.();
   }
   render() {
     const img = this.props.route.params.playlist.img;

@@ -15,6 +15,9 @@ import type {Navigation} from '../shared/rewind-ui/navigation/types';
 import type {CustomPlaylist} from '../shared/rewind-ui/storage/models';
 import type {CatalogAccount} from '../shared/catalog-ui/accounts';
 import {getContext} from '../shared/rewind-ui/runtime';
+import {playlistDestination} from '../playlists/destinations';
+import {sourceIds} from '../shared/catalog-ui/services/sourceIds';
+import {emitter} from '../shared/rewind-ui/events';
 
 interface Props {
   create?: boolean;
@@ -38,6 +41,7 @@ export default class Playlists extends React.PureComponent<
   {
     custom: CustomPlaylist[];
     showModal: boolean;
+    selected: string;
     refreshing: boolean;
     remote: ReadonlyMap<MusicSource, readonly SourcePlaylist[]>;
   }
@@ -45,6 +49,7 @@ export default class Playlists extends React.PureComponent<
   state = {
     custom: [] as CustomPlaylist[],
     showModal: this.props.create === true,
+    selected: '',
     refreshing: false,
     remote: new Map<MusicSource, readonly SourcePlaylist[]>(),
   };
@@ -52,12 +57,20 @@ export default class Playlists extends React.PureComponent<
   private unsubscribe?: Dispose;
   private unsubscribeSources?: Dispose;
   private sourceRequest?: AbortController;
+  private lifetime = new AbortController();
+  private changes?: {remove(): void};
 
   componentDidMount() {
     this.active = true;
     const ctx = getContext();
     this.unsubscribe = ctx.get('playlists')?.subscribe(this.loadLocalPlaylist);
     this.unsubscribeSources = ctx.sources.subscribe(this.loadSourcePlaylists);
+    this.changes = emitter.addListener('SourcePlaylistChanged', ({sourceId}) => {
+      if (sourceId === sourceIds.local) return;
+      const account = this.props.accounts.find((item) => item.id === sourceId);
+      if (account) void this.props.onRefresh(account);
+      else void this.loadSourcePlaylists();
+    });
     void this.loadLocalPlaylist();
     void this.loadSourcePlaylists();
   }
@@ -65,6 +78,8 @@ export default class Playlists extends React.PureComponent<
   componentWillUnmount() {
     this.active = false;
     this.sourceRequest?.abort();
+    this.lifetime.abort();
+    this.changes?.remove();
     void this.unsubscribe?.();
     void this.unsubscribeSources?.();
   }
@@ -85,7 +100,10 @@ export default class Playlists extends React.PureComponent<
     const {signal} = request;
     const sources = getContext()
       .sources.list()
-      .filter(({playlists}) => playlists);
+      .filter(
+        ({id, playlists}) =>
+          playlists && !this.props.accounts.some((account) => account.id === id && account.home),
+      );
     this.setState(({remote}) => ({
       remote: new Map([...remote].filter(([source]) => sources.includes(source))),
     }));
@@ -102,14 +120,32 @@ export default class Playlists extends React.PureComponent<
     );
   };
 
-  createPL = async ({title, img}: {title: string; img: string}) => {
-    try {
-      await playlistFiles.create(title, img);
-      this.setState({showModal: false});
-    } catch (error) {
-      toast('创建歌单失败：' + errorMessage(error));
-    }
+  createPL = async (sourceId: string, title: string, artwork?: string) => {
+    const target = this.destinations().find((item) => item.id === sourceId);
+    if (!target?.create) throw new Error('当前音源不能创建歌单');
+    const created = await target.create(title, this.lifetime.signal, artwork);
+    if (this.lifetime.signal.aborted) return;
+    this.setState({showModal: false, selected: sourceId});
+    if (sourceId !== sourceIds.local)
+      emitter.emit('SourcePlaylistChanged', {sourceId, playlistId: created.id});
   };
+
+  destinations() {
+    const ctx = getContext();
+    const order = this.props.apisOrder.map((key) =>
+      key === 'custom'
+        ? sourceIds.local
+        : this.props.accounts.find((account) => account.key === key)?.id,
+    );
+    const rank = (id: string) => (order.includes(id) ? order.indexOf(id) : order.length);
+    return ctx.sources
+      .list()
+      .flatMap((source) => {
+        const target = playlistDestination(ctx, source);
+        return target ? [target] : [];
+      })
+      .sort((a, b) => rank(a.id) - rank(b.id));
+  }
 
   deleteLocalPL = async (id: string) => {
     try {
@@ -133,77 +169,107 @@ export default class Playlists extends React.PureComponent<
     }
   };
 
-  rows(): LibraryRow[] {
-    const official = this.props.apisOrder.flatMap((source): LibraryRow[] => {
-      if (source === 'custom')
-        return this.state.custom.map((playlist, index) => ({
-          id: 'rewind/' + playlist.id,
-          title: playlist.title,
-          image: playlist.img,
-          subtitle: '回听歌单 · ' + playlist.tracks.length + ' 首',
-          open: () => this.props.navigation.navigate('CustomPlaylist', {playlist, index}),
-          remove: () =>
-            Alert.alert(locales.CONFIRM_DELETE_CUSTOM_MIX, locales.CAN_NOT_RECOVER, [
-              {text: locales.CANCEL, style: 'cancel'},
-              {
-                text: locales.CONFIRM,
-                style: 'destructive',
-                onPress: () => void this.deleteLocalPL(playlist.id),
-              },
-            ]),
-        }));
-      const account = this.props.accounts.find(({key}) => key === source);
-      if (!account?.home) return [];
+  rows(sourceId?: string): LibraryRow[] {
+    if (sourceId === sourceIds.local)
+      return this.state.custom.map((playlist, index) => ({
+        id: 'rewind/' + playlist.id,
+        title: playlist.title,
+        image: playlist.img,
+        subtitle: playlist.tracks.length + ' 首',
+        open: () => this.props.navigation.navigate('CustomPlaylist', {playlist, index}),
+        remove: () =>
+          Alert.alert(locales.CONFIRM_DELETE_CUSTOM_MIX, locales.CAN_NOT_RECOVER, [
+            {text: locales.CANCEL, style: 'cancel'},
+            {
+              text: locales.CONFIRM,
+              style: 'destructive',
+              onPress: () => void this.deleteLocalPL(playlist.id),
+            },
+          ]),
+      }));
+    const account = this.props.accounts.find((item) => item.id === sourceId);
+    if (account?.home) {
       const {home} = account;
       const {playlists = [], loginProfile: profile} = account.snapshot();
+      if (!profile) return [];
       return playlists.map((playlist, index) => {
         const item = home.displayPlaylist(playlist);
         return {
-          id: source + '/' + (playlist.id ?? playlist.dissid ?? index),
+          id: account.id + '/' + (playlist.id ?? playlist.dissid ?? index),
           title: item.title || '未命名歌单',
           image: item.img,
-          subtitle: [home.label, item.subtitle].filter(Boolean).join(' · '),
+          subtitle: item.subtitle ?? '',
           open: () => home.openPlaylist(playlist, index, profile),
         };
       });
-    });
-    const community = [...this.state.remote].sort(([a], [b]) => a.id.localeCompare(b.id));
-    return [
-      ...official,
-      ...community.flatMap(([source, playlists]) =>
-        playlists.map((playlist) => ({
+    }
+    const source = sourceId && getContext().sources.get(sourceId);
+    return source
+      ? (this.state.remote.get(source) ?? []).map((playlist) => ({
           id: JSON.stringify([source.id, playlist.id]),
           title: playlist.title,
           image: playlist.artwork,
-          subtitle:
-            playlist.trackCount === undefined
-              ? source.name
-              : source.name + ' · ' + playlist.trackCount + ' 首',
+          subtitle: playlist.trackCount === undefined ? '' : playlist.trackCount + ' 首',
           open: () => getContext().ui.navigate('source-playlist', {sourceId: source.id, playlist}),
-        })),
-      ),
-    ];
+        }))
+      : [];
   }
 
   render() {
+    const destinations = this.destinations();
+    const selected =
+      destinations.find((item) => item.id === this.state.selected) ?? destinations[0];
+    const account = this.props.accounts.find((item) => item.id === selected?.id);
+    const needsLogin = account && !account.snapshot().loginProfile;
+    const creatable = destinations.filter((item) => {
+      const account = this.props.accounts.find((entry) => entry.id === item.id);
+      return item.create && (!account || !!account.snapshot().loginProfile);
+    });
     return (
       <>
         <FlatList
-          data={this.rows()}
+          data={this.rows(selected?.id)}
           keyExtractor={({id}) => id}
           contentContainerStyle={styles.content}
           refreshing={this.state.refreshing}
           onRefresh={() => void this.refresh()}
           ListHeaderComponent={
             <View style={styles.header}>
+              <View style={styles.choices}>
+                {destinations.map((item) => (
+                  <Pressable
+                    key={item.id}
+                    accessibilityRole="tab"
+                    accessibilityState={{selected: selected?.id === item.id}}
+                    onPress={() => this.setState({selected: item.id})}
+                    style={[styles.choice, selected?.id === item.id && styles.activeChoice]}
+                  >
+                    <Text style={selected?.id === item.id ? styles.activeLabel : styles.label}>
+                      {item.name}
+                    </Text>
+                  </Pressable>
+                ))}
+              </View>
               <View style={styles.playlistHeader}>
-                <Pressable
-                  accessibilityRole="button"
-                  style={styles.add}
-                  onPress={() => this.setState({showModal: true})}
-                >
-                  <Text style={styles.action}>新建歌单</Text>
-                </Pressable>
+                {needsLogin ? (
+                  <Pressable
+                    accessibilityRole="button"
+                    style={styles.add}
+                    onPress={() => this.props.navigation.navigate('MusicAccounts')}
+                  >
+                    <Text style={styles.action}>登录{selected?.name}</Text>
+                  </Pressable>
+                ) : (
+                  selected?.create && (
+                    <Pressable
+                      accessibilityRole="button"
+                      style={styles.add}
+                      onPress={() => this.setState({showModal: true})}
+                    >
+                      <Text style={styles.action}>新建歌单</Text>
+                    </Pressable>
+                  )
+                )}
               </View>
             </View>
           }
@@ -221,7 +287,8 @@ export default class Playlists extends React.PureComponent<
         />
         {this.state.showModal && (
           <CreatePlaylist
-            showModal
+            destinations={creatable}
+            initialSource={selected?.id}
             closeModal={() => this.setState({showModal: false})}
             createPL={this.createPL}
           />
@@ -234,6 +301,17 @@ export default class Playlists extends React.PureComponent<
 const styles = StyleSheet.create({
   content: {paddingHorizontal: 12, paddingBottom: 16},
   header: {paddingHorizontal: 8},
+  choices: {flexDirection: 'row', flexWrap: 'wrap', gap: 6},
+  choice: {
+    minHeight: 48,
+    paddingHorizontal: 12,
+    justifyContent: 'center',
+    borderRadius: 10,
+    backgroundColor: palette.surface,
+  },
+  activeChoice: {backgroundColor: palette.accent},
+  activeLabel: {fontWeight: '600', color: palette.onAccent},
+  label: {color: palette.text},
   playlistHeader: {alignItems: 'flex-end'},
   add: {minHeight: 48, justifyContent: 'center', paddingHorizontal: 6},
   action: {color: palette.accent, fontWeight: '600'},

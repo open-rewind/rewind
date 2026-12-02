@@ -1,331 +1,268 @@
+// Copyright 2026 Sanjeever
+// SPDX-License-Identifier: GPL-3.0-only
+import React from 'react';
+import {ActivityIndicator, FlatList, Modal, Pressable, StyleSheet, Text, View} from 'react-native';
+import {SafeAreaView} from 'react-native-safe-area-context';
+import type {MusicSource, SourcePlaylist, Track} from '@openrewind/music';
+import {playlistDestination, type PlaylistDestination} from '../../playlists/destinations';
+import CreatePlaylist from '../../playlists/rewind/CreatePlaylist';
+import {toTrack} from '../../shared/catalog-ui/services/cordisTracks';
+import {emitter} from '../../shared/rewind-ui/events';
 import {subscribeModal} from '../../shared/rewind-ui/modals/commands';
+import type {ModalEvents} from '../../shared/rewind-ui/modals/types';
 import {toast} from '../../shared/rewind-ui/native/toast';
-import Text from '../../shared/rewind-ui/components/Text';
-import * as React from 'react';
-import * as ReactNative from 'react-native';
-import FadingEdge from '../../shared/rewind-ui/components/FadingEdge';
-import * as reactNativeSpringScrollview from '../../shared/rewind-ui/components/Scrolling';
-import * as components from '../../shared/rewind-ui/components/index';
-import providers from '../../shared/catalog-ui/services/providers';
-import locales from '../../shared/rewind-ui/locales/index';
-import playlistFiles from '../../shared/rewind-ui/storage/playlistFiles';
-import * as services from '../../shared/catalog-ui/services/index';
-import * as utils from '../../shared/rewind-ui/utils/index';
-import '../../shared/rewind-ui/utils/types';
-import users from '../../shared/catalog-ui/storage/users';
-import CustomPlaylistHeader from '../../playlists/rewind/CustomPlaylistHeader';
-import PlaylistChoice from '../../shared/catalog-ui/playlists/PlaylistChoice';
-import {formatPlaylist} from '../../shared/catalog-ui/services/playlistInfo';
-import {getApi} from '../../shared/catalog-ui/services/trackFields';
-import {onlineCollection} from './collectionActions';
-import {platformCatalog} from './trackCapabilities';
-import {errorMessage} from '../../shared/rewind-ui/utils/types';
-import type {Provider} from '../../shared/catalog-ui/services/providers';
-import type {TrackFields, TrackId} from '../../shared/catalog-ui/services/track';
-import type {Playlist, CustomPlaylist} from '../../shared/rewind-ui/storage/models';
-import type {Subscription} from '../../shared/rewind-ui/events/Emitter';
+import {getContext} from '../../shared/rewind-ui/runtime';
+import {palette} from '../../shared/rewind-ui/theme/constants';
 import {ReducedMotionContext} from '../../shared/rewind-ui/theme/motion';
-import {getConsumerSignal} from '../../shared/rewind-ui/runtime';
-interface State {
-  api: Provider | null;
-  data: TrackFields[];
-  songItem: TrackFields | null;
-  playlist: Playlist[];
-  locals: CustomPlaylist[];
-  mainModalShow: boolean;
-  collecting: boolean;
+import {errorMessage} from '../../shared/rewind-ui/utils/types';
+
+interface Selection {
+  target: PlaylistDestination;
+  source: MusicSource;
+  tracks: readonly Track[];
+  request: AbortController;
 }
-class CollectModal extends React.PureComponent<Record<string, never>, State> {
+interface State {
+  selection?: Selection;
+  items: readonly SourcePlaylist[];
+  loading: boolean;
+  saving: boolean;
+  create: boolean;
+  error: string;
+}
+const closed: State = {
+  selection: undefined,
+  items: [],
+  loading: false,
+  saving: false,
+  create: false,
+  error: '',
+};
+
+export default class CollectModal extends React.PureComponent<Record<string, never>, State> {
   static contextType = ReducedMotionContext;
   context = false;
-  collecting = false;
-  disposed = false;
-  sub?: Subscription;
-  requestId = 0;
-  _scrollView: reactNativeSpringScrollview.SpringScrollView | null = null;
-  state: State = {
-    collecting: false,
-    api: null,
-    songItem: null,
-    data: [],
-    playlist: [],
-    locals: [],
-    mainModalShow: false,
-  };
-  loadPlaylists = async (api: Provider, tracks: TrackFields[]) => {
-    const request = ++this.requestId;
-    try {
-      const local = await playlistFiles.getPlaylist();
-      if (request !== this.requestId) return;
-      this.setState({locals: local.playlists, playlist: []});
-      const online = onlineCollection(tracks, api);
-      if (!online) return;
-      platformCatalog(online);
-      const stored = await users.getUserPlayList();
-      if (request !== this.requestId) return;
-      platformCatalog(online);
-      this.setState({
-        playlist: stored?.[online] || [],
-      });
-    } catch (error) {
-      if (request === this.requestId) toast('读取歌单失败：' + errorMessage(error));
-    }
-  };
-  onClosed = () => {
-    this.requestId++;
-    this.setState({
-      api: null,
-      songItem: null,
-      data: [],
-      mainModalShow: false,
-      playlist: [],
-      locals: [],
-    });
-  };
-  onTop = () => {
-    this._scrollView?.scrollToBegin();
-  };
-  _renderItem = ({item}: {item: Playlist}) => {
-    const a = formatPlaylist(item, this.state.api!);
-    return (
-      <CustomPlaylistHeader
-        title={a.title}
-        img={a.img}
-        onPress={() => {
-          return this.onCollect(item);
-        }}
-        trackCount={a.trackCount}
-      />
-    );
-  };
-  onLocalCollect = async (id: string) => {
-    if (this.collecting) return;
-    this.collecting = true;
-    this.setState({collecting: true});
-    const request = this.requestId;
-    try {
-      const {api, data, songItem} = this.state;
-      if (!api) throw new Error('未选择歌曲来源');
-      const additions = songItem ? [songItem] : data;
-      if (!additions?.length) {
-        return;
-      }
-      await playlistFiles.prepend(id, additions, api);
-      if (request === this.requestId) this.onClosed();
-    } catch (error) {
-      if (request === this.requestId) toast(errorMessage(error));
-    } finally {
-      this.collecting = false;
-      if (!this.disposed) this.setState({collecting: false});
-    }
-  };
-  onCollect = async (playlist: Playlist) => {
-    if (this.collecting) return;
-    this.collecting = true;
-    this.setState({collecting: true});
-    const request = this.requestId;
-    let collected = 0;
-    let total = 0;
-    try {
-      const {songItem, api, data} = this.state;
-      const tracks = data.length ? data : songItem ? [songItem] : [];
-      if (!tracks.length) throw new Error('未选择歌曲');
-      const online = api && onlineCollection(tracks, api);
-      if (!online) throw new Error('这些歌曲不能收藏到同一个平台歌单');
-      const catalog = platformCatalog(online);
-      total = tracks.length;
-      if (online === providers.netEase) {
-        if (playlist.id == null) throw new Error('歌单缺少标识');
-        await this.collectToNetease(
-          playlist.id,
-          tracks.map((song) => {
-            const id = song.sourceRef?.trackId ?? song.id;
-            if (id == null) throw new Error('歌曲缺少标识');
-            return id;
-          }),
-        );
-      } else if (online === providers.qqMusic && catalog.kind === 'qqmusic') {
-        const catalogApi = catalog.api.withSignal(getConsumerSignal());
-        const account = await catalogApi.getSession();
-        if (!account.musicKey) {
-          throw new Error('请先登录 QQ 音乐');
-        }
-        const mids = tracks.map((song) => {
-          const mid = song.sourceRef?.trackId ?? song.songmid ?? song.mid;
-          if (!mid) throw new Error('QQ 音乐歌曲缺少标识');
-          return mid;
-        });
-        const liked = playlist.title === '我喜欢' || playlist.title === '喜欢';
-        if (!liked && playlist.dirid == null) throw new Error('歌单缺少目录标识');
-        for (const songmid of mids) {
-          if (platformCatalog(online) !== catalog) throw new Error('音源已变更，请重新收藏');
-          const current = await catalogApi.getSession();
-          if (current.musicId !== account.musicId || current.musicKey !== account.musicKey)
-            throw new Error('QQ 音乐账号已切换，请重新收藏');
-          const response = liked
-            ? await catalogApi.like({
-                songmid,
-                qq: account.musicId,
-                cookies: account.cookies,
-              })
-            : await catalogApi.addToDir({
-                songmid,
-                dirid: playlist.dirid!,
-                qq: account.musicId,
-                cookies: account.cookies,
-              });
-          if (response?.code !== 0 && response?.title !== locales.COLLECT_SUCCESS) {
-            throw new Error(locales.COLLECT_FAILED);
-          }
-          collected++;
-        }
-      } else throw new Error('该来源不能收藏到在线歌单');
-      if (request === this.requestId) this.onClosed();
-    } catch (error) {
-      if (request === this.requestId)
-        toast(
-          `收藏失败${collected ? `（已完成 ${collected}/${total}）` : ''}：${errorMessage(error)}`,
-        );
-    } finally {
-      this.collecting = false;
-      if (!this.disposed) this.setState({collecting: false});
-    }
-  };
-  collectToNetease = async (pid: TrackId, tracks: TrackId[]) => {
-    const response = await services.Netease.playlist_tracks({
-      pid,
-      tracks,
-    });
-    if (!utils.usable(response)) {
-      throw new Error(locales.COLLECT_FAILED);
-    }
-    if (response.code === 301) {
-      throw new Error(locales.NETEASE_NOT_LOGIN);
-    }
-    if (response.code === 502) {
-      toast(locales.COLLECT_DUPLICATE);
-      return;
-    }
-    if (response.code !== 200) {
-      throw new Error(`${locales.COLLECT_FAILED} (${response.code})`);
-    }
-    await users.removeNetEasePlaylistCache(pid);
-  };
+  state: State = closed;
+  private current?: Selection;
+  private writing = false;
+  private subscription?: {remove(): void};
+  private stopSources?: () => unknown;
+
   componentDidMount() {
-    this.sub = subscribeModal('CollectModal', ({api, song, data}) => {
-      if (api) {
-        const tracks = song ? [song] : (data ?? []);
-        const provider = song ? getApi(song, api) : (onlineCollection(tracks, api) ?? api);
-        this.setState({
-          api: provider,
-          mainModalShow: true,
-          songItem: song || null,
-          data: data || [],
-          playlist: [],
-          locals: [],
-        });
-        void this.loadPlaylists(provider, tracks);
-      }
+    this.subscription = subscribeModal('CollectModal', this.open);
+    const sources = getContext().sources;
+    this.stopSources = sources.subscribe(() => {
+      if (this.current && sources.get(this.current.source.id) !== this.current.source) this.close();
     });
   }
   componentWillUnmount() {
-    this.disposed = true;
-    this.requestId++;
-    this.sub?.remove();
+    this.current?.request.abort();
+    this.current = undefined;
+    this.subscription?.remove();
+    this.stopSources?.();
   }
+  close = () => {
+    this.current?.request.abort();
+    this.current = undefined;
+    this.writing = false;
+    this.setState(closed);
+  };
+  open = (event: ModalEvents['CollectModal']) => {
+    this.close();
+    try {
+      const tracks = (event.song ? [event.song] : event.data).map((song) =>
+        toTrack(song, event.api),
+      );
+      if (!tracks.length) return;
+      const id = tracks[0].ref.sourceId;
+      if (tracks.some((track) => track.ref.sourceId !== id))
+        throw new Error('请选取同一音源的歌曲');
+      const ctx = getContext();
+      const source = ctx.sources.get(id);
+      const target = source && playlistDestination(ctx, source);
+      if (!source || !target?.add) throw new Error('该音源不支持加入歌单');
+      this.current = {source, target, tracks, request: new AbortController()};
+      this.setState({selection: this.current, loading: true});
+      void this.load(this.current);
+    } catch (cause) {
+      toast(errorMessage(cause));
+    }
+  };
+  load = async (selection: Selection) => {
+    this.setState({loading: true, error: ''});
+    try {
+      const items = await selection.target.list(selection.request.signal);
+      if (this.current === selection)
+        this.setState({items: items.filter((item) => item.writable), loading: false});
+    } catch (cause) {
+      if (this.current === selection) this.setState({error: errorMessage(cause), loading: false});
+    }
+  };
+  add = async (playlist: SourcePlaylist) => {
+    const selection = this.current;
+    if (!selection || !playlist.writable || this.writing) return;
+    this.writing = true;
+    this.setState({saving: true, error: ''});
+    try {
+      await selection.target.add!(playlist.id, selection.tracks, selection.request.signal);
+      if (this.current !== selection) return;
+      this.close();
+    } catch (cause) {
+      if (this.current === selection) this.setState({error: errorMessage(cause), saving: false});
+    } finally {
+      if (this.current === selection) this.writing = false;
+      emitter.emit('SourcePlaylistChanged', {
+        sourceId: selection.target.id,
+        playlistId: playlist.id,
+      });
+    }
+  };
+  create = async (id: string, title: string, artwork?: string) => {
+    const selection = this.current;
+    if (selection?.target.id !== id || !selection.target.create)
+      throw new Error('当前音源不能创建歌单');
+    const item = await selection.target.create(title, selection.request.signal, artwork);
+    if (this.current !== selection) return;
+    this.setState(({items}) => ({
+      create: false,
+      items: [item, ...items.filter((entry) => entry.id !== item.id)],
+    }));
+    if (!item.writable) {
+      emitter.emit('SourcePlaylistChanged', {sourceId: id, playlistId: item.id});
+      this.setState({error: '已创建歌单，音源未提供写入权限'});
+      return;
+    }
+    await this.add(item);
+  };
   render() {
-    const state = this.state;
-    const {playlist, locals} = state;
+    const {selection, items, loading, saving, create, error} = this.state;
+    if (!selection) return null;
+    const {target} = selection;
+    const ctx = getContext();
+    const account = ctx.get('catalogAccounts')?.get(target.id);
+    const needsLogin = account && !account.snapshot().loginProfile;
+    if (create)
+      return (
+        <CreatePlaylist
+          destinations={[target]}
+          closeModal={() => this.setState({create: false})}
+          createPL={this.create}
+        />
+      );
     return (
-      <ReactNative.Modal
-        animationType={this.context ? 'none' : 'fade'}
-        transparent={true}
-        onRequestClose={this.onClosed}
-        visible={this.state.mainModalShow}
+      <Modal
+        visible
+        animationType={this.context ? 'none' : 'slide'}
+        onRequestClose={() => {
+          if (!this.writing) this.close();
+        }}
       >
-        <ReactNative.View style={q.container}>
-          <components.Background
-            imageStyle={{
-              opacity: 0.5,
-            }}
-          />
-          <ReactNative.TouchableWithoutFeedback onPress={this.onClosed}>
-            <ReactNative.View style={[ReactNative.StyleSheet.absoluteFill]} />
-          </ReactNative.TouchableWithoutFeedback>
-          <PlaylistChoice onPress={this.onTop} content={locales.ADD_TO_MIX} />
-          {state.collecting && (
-            <ReactNative.ActivityIndicator
-              color="#fff"
-              accessibilityLabel="正在收藏"
-              style={{marginBottom: 12}}
-            />
-          )}
-          <FadingEdge top={30}>
-            <reactNativeSpringScrollview.SpringScrollView
-              ref={(t) => {
-                this._scrollView = t;
-              }}
+        <SafeAreaView style={styles.page}>
+          <View style={styles.header}>
+            <Text accessibilityRole="header" style={styles.title}>
+              加入歌单
+            </Text>
+            <Pressable
+              accessibilityRole="button"
+              disabled={saving}
+              onPress={this.close}
+              style={styles.button}
             >
-              <React.Fragment>
-                {locals.map((t) => (
-                  <CustomPlaylistHeader
-                    key={t.id}
-                    title={t.title}
-                    img={t.img}
+              <Text style={styles.action}>取消</Text>
+            </Pressable>
+          </View>
+          <FlatList
+            data={items}
+            keyExtractor={(item) => item.id}
+            contentContainerStyle={styles.content}
+            ListHeaderComponent={
+              <View>
+                <Text style={styles.source}>{target.name}</Text>
+                {needsLogin ? (
+                  <Pressable
+                    accessibilityRole="button"
+                    style={styles.button}
                     onPress={() => {
-                      return this.onLocalCollect(t.id);
+                      this.close();
+                      ctx.rewindUi.navigate('MusicAccounts');
                     }}
-                    trackCount={t.tracks.length}
-                  />
-                ))}
-              </React.Fragment>
-              {playlist.map((item) =>
-                this._renderItem({
-                  item,
-                }),
-              )}
-              <ReactNative.View style={q.footer} />
-            </reactNativeSpringScrollview.SpringScrollView>
-          </FadingEdge>
-          {locals.length < 1 && playlist.length < 1 && (
-            <ReactNative.View style={q.null}>
-              <Text
-                style={[
-                  q.text,
-                  {
-                    textAlign: 'center',
-                    opacity: 0.8,
-                  },
-                ]}
+                  >
+                    <Text style={styles.action}>登录{target.name}</Text>
+                  </Pressable>
+                ) : (
+                  target.create && (
+                    <Pressable
+                      accessibilityRole="button"
+                      disabled={saving || loading}
+                      style={styles.button}
+                      onPress={() => this.setState({create: true, error: ''})}
+                    >
+                      <Text style={styles.action}>新建歌单</Text>
+                    </Pressable>
+                  )
+                )}
+                {(loading || saving) && <ActivityIndicator />}
+                {!!error && (
+                  <Text accessibilityRole="alert" style={styles.error}>
+                    {error}
+                  </Text>
+                )}
+                {!loading && !!error && !items.length && (
+                  <Pressable
+                    accessibilityRole="button"
+                    style={styles.button}
+                    onPress={() => void this.load(selection)}
+                  >
+                    <Text style={styles.action}>重新加载</Text>
+                  </Pressable>
+                )}
+              </View>
+            }
+            ListEmptyComponent={
+              !loading && !error && !needsLogin ? (
+                <Text style={styles.source}>暂无可添加歌曲的歌单</Text>
+              ) : undefined
+            }
+            renderItem={({item}) => (
+              <Pressable
+                accessibilityRole="button"
+                disabled={saving || loading}
+                style={styles.row}
+                onPress={() => void this.add(item)}
               >
-                {'空'}
-                {'\n'}
-                {'Null'}
-              </Text>
-            </ReactNative.View>
-          )}
-        </ReactNative.View>
-      </ReactNative.Modal>
+                <Text style={styles.label}>{item.title}</Text>
+                {item.trackCount !== undefined && (
+                  <Text style={styles.source}>{item.trackCount} 首</Text>
+                )}
+              </Pressable>
+            )}
+          />
+        </SafeAreaView>
+      </Modal>
     );
   }
 }
-const q = ReactNative.StyleSheet.create({
-  container: {
-    flex: 1,
-    backgroundColor: '#000',
+const styles = StyleSheet.create({
+  page: {flex: 1, backgroundColor: palette.background},
+  content: {paddingHorizontal: 20, paddingBottom: 24},
+  header: {
+    paddingHorizontal: 20,
+    minHeight: 56,
+    flexDirection: 'row',
     alignItems: 'center',
+    justifyContent: 'space-between',
   },
-  text: {
-    fontSize: 16,
-  },
-  null: {
-    height: '100%',
-    width: '100%',
-    alignItems: 'center',
+  title: {fontSize: 22, fontWeight: '700', color: palette.text},
+  button: {minHeight: 48, minWidth: 48, justifyContent: 'center'},
+  action: {fontSize: 16, color: palette.accent},
+  row: {
+    minHeight: 54,
+    paddingVertical: 8,
     justifyContent: 'center',
+    borderBottomColor: palette.border,
+    borderBottomWidth: StyleSheet.hairlineWidth,
   },
-  footer: {
-    height: 50,
-  },
+  label: {fontSize: 17, color: palette.text},
+  source: {fontSize: 14, color: palette.secondaryText, paddingVertical: 4},
+  error: {color: palette.danger},
 });
-export default CollectModal;
