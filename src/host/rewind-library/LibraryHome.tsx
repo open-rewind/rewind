@@ -2,18 +2,20 @@
 // SPDX-License-Identifier: GPL-3.0-only
 import {useMemo, useRef, useSyncExternalStore} from 'react';
 import {useScrollToTop} from '@react-navigation/native';
-import {Pressable, ScrollView, StyleSheet, View} from 'react-native';
+import {Pressable, ScrollView, StyleSheet, View, useWindowDimensions} from 'react-native';
 import type {PluginViewProps} from '@openrewind/core';
 import {Icon} from '../shared/rewind-ui/components';
 import Text from '../shared/rewind-ui/components/Text';
 import {palette} from '../shared/rewind-ui/theme/constants';
-import ArtworkShelf, {ShelfHeading, ShelfTile} from './ArtworkShelf';
+import {ShelfHeading, ShelfTile} from './ArtworkShelf';
 import {categoryLabels, type LibraryCategory} from './LibrarySongs';
 import locales from '../shared/rewind-ui/locales';
 
 export default function LibraryHome({ctx}: PluginViewProps) {
   const scroll = useRef<React.ComponentRef<typeof ScrollView>>(null);
   useScrollToTop(scroll);
+  const {width, fontScale} = useWindowDimensions();
+  const tileWidth = width < 320 || fontScale >= 1.4 ? '100%' : width >= 620 ? '31%' : '48%';
   const entries = useSyncExternalStore(ctx.musicLibrary.subscribe, ctx.musicLibrary.snapshot);
   const recent = useMemo(
     () =>
@@ -57,6 +59,8 @@ export default function LibraryHome({ctx}: PluginViewProps) {
             navigate('LibrarySongs', {category}),
           ),
         )}
+        {ctx.ui.pages().some(({id}) => id === 'LocalMusic') &&
+          link(locales.DEVICE_MUSIC, 'headphones', () => navigate('LocalMusic'))}
       </View>
       {recent.length > 0 && (
         <View>
@@ -64,10 +68,11 @@ export default function LibraryHome({ctx}: PluginViewProps) {
             title={locales.RECENTLY_ADDED}
             onPress={() => navigate('LibrarySongs', {category: 'songs'})}
           />
-          <ArtworkShelf>
+          <View style={styles.grid}>
             {recent.map((track, index) => (
               <ShelfTile
                 key={JSON.stringify(track.ref)}
+                width={tileWidth}
                 title={track.title}
                 artwork={track.artwork}
                 subtitle={track.artists.join(' / ')}
@@ -77,19 +82,22 @@ export default function LibraryHome({ctx}: PluginViewProps) {
                 }}
               />
             ))}
-          </ArtworkShelf>
+          </View>
         </View>
       )}
-      <View style={styles.group}>
-        {ctx.ui.pages().some(({id}) => id === 'LocalMusic') &&
-          link(locales.DEVICE_MUSIC, 'headphones', () => navigate('LocalMusic'))}
-      </View>
     </ScrollView>
   );
 }
 const styles = StyleSheet.create({
   page: {paddingBottom: 24, gap: 24},
   group: {paddingHorizontal: 20},
+  grid: {
+    paddingHorizontal: 20,
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    columnGap: '3%',
+    rowGap: 16,
+  },
   row: {
     minHeight: 48,
     alignItems: 'center',

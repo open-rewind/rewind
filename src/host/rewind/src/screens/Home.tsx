@@ -14,7 +14,7 @@ import locales from '../../../shared/rewind-ui/locales';
 import DiscoveryFeed from './DiscoveryFeed';
 
 export const tabs = [
-  {id: 'home', title: locales.HOME_TAB, icon: 'headphones'},
+  {id: 'home', title: locales.HOME_TAB, icon: 'home'},
   {id: 'discover', title: locales.DISCOVER_TAB, icon: 'view-grid'},
   {id: 'radio', title: locales.RADIO_TAB, icon: 'radio-tower'},
   {id: 'library', title: locales.MUSIC_LIBRARY, icon: 'music-box-multiple'},

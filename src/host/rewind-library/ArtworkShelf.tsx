@@ -1,7 +1,14 @@
 // Copyright 2026 Sanjeever
 // SPDX-License-Identifier: GPL-3.0-only
 import type {ReactNode} from 'react';
-import {Pressable, ScrollView, StyleSheet, View, useWindowDimensions} from 'react-native';
+import {
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  View,
+  useWindowDimensions,
+  type DimensionValue,
+} from 'react-native';
 import Artwork from '../shared/rewind-ui/components/Artwork';
 import Icon from '../shared/rewind-ui/components/Icon';
 import Text from '../shared/rewind-ui/components/Text';
@@ -26,23 +33,25 @@ export function ShelfTile({
   subtitle,
   artwork,
   featured = false,
+  width: tileWidth,
   onPress,
 }: {
   title: string;
   subtitle?: string;
   artwork?: string;
   featured?: boolean;
+  width?: DimensionValue;
   onPress(): void;
 }) {
   const {width} = useWindowDimensions();
-  const size = featured ? Math.min(340, Math.round((width - 40) * 0.7)) : 144;
+  const size = tileWidth ?? (featured ? Math.min(340, Math.round((width - 40) * 0.7)) : 144);
   return (
     <Pressable
       accessibilityRole="button"
       onPress={onPress}
       style={({pressed}) => [styles.tile, {width: size}, pressed && styles.pressed]}
     >
-      <Artwork uri={artwork} style={[styles.cover, {width: size, height: size}]} iconSize={36} />
+      <Artwork uri={artwork} style={styles.cover} iconSize={36} />
       <Text style={styles.title} numberOfLines={2}>
         {title}
       </Text>
@@ -67,7 +76,7 @@ export function ShelfHeading({title, onPress}: {title: string; onPress(): void})
 const styles = StyleSheet.create({
   shelf: {paddingHorizontal: 20, paddingBottom: 4, gap: 12},
   tile: {gap: 4},
-  cover: {borderRadius: 10, marginBottom: 4},
+  cover: {width: '100%', aspectRatio: 1, borderRadius: 10, marginBottom: 4},
   title: {color: palette.text, fontSize: 15, fontWeight: '600'},
   subtitle: {color: palette.secondaryText, fontSize: 13},
   pressed: {opacity: 0.72},
