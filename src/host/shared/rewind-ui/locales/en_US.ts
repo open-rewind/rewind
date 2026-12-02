@@ -88,6 +88,7 @@ export default {
   CONFIRM_ACCOUNT_LOGOUT: 'Sign out?',
   CONFIRM_REMOVE_PLAYLIST_USER: 'Remove playlist owner?',
   MANAGE_ACCOUNTS: 'Music accounts',
+  NO_ACCOUNT_SOURCES: 'No account-enabled music sources',
   PLAYLIST_USER: 'Playlist owner',
   CLOSE_ACCOUNT_DIALOG: 'Close',
   FETCHING_PLAYLIST: 'Fetching playlists…',

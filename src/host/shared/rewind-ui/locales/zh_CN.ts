@@ -87,6 +87,7 @@ const zhCN = {
   CONFIRM_ACCOUNT_LOGOUT: '退出登录？',
   CONFIRM_REMOVE_PLAYLIST_USER: '移除歌单用户？',
   MANAGE_ACCOUNTS: '账号管理',
+  NO_ACCOUNT_SOURCES: '暂无支持登录的音源',
   PLAYLIST_USER: '歌单用户',
   ABOUT: '关于',
   CLOSE_ACCOUNT_DIALOG: '关闭',

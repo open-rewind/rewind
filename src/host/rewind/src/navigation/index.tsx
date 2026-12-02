@@ -20,6 +20,7 @@ import CachePage from '../screens/CachePage';
 import WebViewPage from '../screens/WebViewPage';
 import Tip from '../screens/Tip';
 import LanguagePage from '../screens/LanguagePage';
+import MusicAccounts from '../screens/MusicAccounts';
 import FeaturePage from '../screens/FeaturePage';
 import MusicNotificationPage from '../screens/MusicNotificationPage';
 
@@ -128,6 +129,7 @@ function TabStack({tab, light}: {tab: HomeTab; light: boolean}) {
       <Stack.Screen name="WebViewPage" component={WebViewPage} />
       <Stack.Screen name="Tip" component={Tip} />
       <Stack.Screen name="LanguagePage" component={LanguagePage} />
+      <Stack.Screen name="MusicAccounts" component={MusicAccounts} />
       <Stack.Screen name="FeaturePage" component={FeaturePage} />
       <Stack.Screen name="MusicNotificationPage">
         {({navigation}) => <MusicNotificationPage navigation={navigation} />}

@@ -100,6 +100,9 @@ export default function Home({tab}: {tab: HomeTab}) {
               <MenuOption onSelect={() => stopTimer.open()}>
                 <Text style={[styles.option, {color: colors.text}]}>{locales.SLEEP_TIMER}</Text>
               </MenuOption>
+              <MenuOption onSelect={() => ctx.rewindUi.navigate('MusicAccounts')}>
+                <Text style={[styles.option, {color: colors.text}]}>{locales.MANAGE_ACCOUNTS}</Text>
+              </MenuOption>
               <MenuOption onSelect={() => ctx.rewindUi.navigate('Settings')}>
                 <Text style={[styles.option, {color: colors.text}]}>{locales.SETTING}</Text>
               </MenuOption>

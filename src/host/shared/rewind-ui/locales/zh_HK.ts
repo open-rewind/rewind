@@ -88,6 +88,7 @@ export default {
   CONFIRM_ACCOUNT_LOGOUT: '登出？',
   CONFIRM_REMOVE_PLAYLIST_USER: '移除歌單使用者？',
   MANAGE_ACCOUNTS: '帳號管理',
+  NO_ACCOUNT_SOURCES: '暫無支援登入的音源',
   PLAYLIST_USER: '歌單使用者',
   CLOSE_ACCOUNT_DIALOG: '關閉',
   FETCHING_PLAYLIST: '正在取得歌單…',

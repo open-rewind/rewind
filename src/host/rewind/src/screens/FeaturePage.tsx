@@ -20,15 +20,6 @@ export default function FeaturePage({navigation}: {navigation: Pick<Navigation, 
     },
     () => ctx.sources.list(),
   );
-  const accounts = useSyncExternalStore(
-    (listener) => {
-      const stop = ctx.catalogAccounts.subscribe(listener);
-      return () => {
-        void stop();
-      };
-    },
-    () => ctx.catalogAccounts.list(),
-  );
   const pages = ctx.ui.pages('source');
   const extensions = ctx.ui.pages('extension');
   const settings = ctx.ui.pages('settings');
@@ -37,17 +28,6 @@ export default function FeaturePage({navigation}: {navigation: Pick<Navigation, 
   );
   return (
     <SettingsList title={locales.SOURCES_AND_PLUGINS} goBack={navigation.goBack}>
-      {accounts.length > 0 && (
-        <Group title={locales.MANAGE_ACCOUNTS}>
-          {accounts.map((account) => (
-            <Row
-              key={account.id}
-              title={sources.find(({id}) => id === account.id)?.name ?? account.id}
-              onPress={() => ctx.ui.navigate(account.page)}
-            />
-          ))}
-        </Group>
-      )}
       <Group title={locales.SOURCES}>
         {pages.map(pageRow)}
         {sources
