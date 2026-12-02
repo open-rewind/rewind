@@ -84,13 +84,13 @@
 
 `Track.ref`中的 `sourceId`与 `trackId`共同标识歌曲，独立于插件版本、签名和临时播放地址。同名歌曲或不同来源的同 ID 歌曲不能合并。歌单保存身份与展示元数据，播放时交回对应音源解析；音源停用后引用仍然保留。[曲目类型](../packages/music/index.ts) · [歌单实现](../src/host/playlists/index.ts)
 
-公共音乐契约定义搜索、播放资源解析和可选的歌单与歌词接口。音源从 `MusicSource` 返回统一的曲目、歌单和歌词类型。网易云和 QQ 音乐的专属页面使用项目内部的目录适配器，平台会话和响应校验由各自音源负责。[音源接口](../packages/music/index.ts) · [平台目录适配](../src/host/shared/catalog-ui/services/officialCatalog.ts)
+音源实现搜索与播放资源解析，可按需提供歌单、歌词、歌手与专辑曲目、账号喜爱及评论。宿主按能力显示入口，向音源传入稳定的曲目标识和取消信号。内置音源的详细目录页面使用内部适配器，各自维护授权会话并校验平台响应。[音源接口](../packages/music/index.ts) · [账号喜爱](../packages/music/favorites.ts) · [评论](../packages/music/comments.ts) · [平台目录适配](../src/host/shared/catalog-ui/services/officialCatalog.ts)
 
 目录调用方通过 `catalog.api.withSignal(signal)` 绑定自身作用域。界面插件在撤回页面前取消目录请求，音源和其他消费者继续运行。后台计时器由播放器界面在退出作用域时清理。
 
 本地音源通过 Android 媒体权限读取 MediaStore，以媒体记录 ID 定位歌曲。关键词查询按歌名、艺人和专辑筛选，每页最多返回 50 首，使用最后一首的记录 ID 续查。设备歌曲浏览和本地匹配仍可读取完整列表。停用音源会撤回设备音乐页面、封面读取和媒体文件删除服务，设备文件保留。[本地音源](../plugins/local/index.ts) · [媒体查询](../android/app/src/main/kotlin/io/github/openrewind/RewindMediaStoreModule.kt)
 
-宿主按原始曲目引用分别保存入库时间、喜爱状态和离线文件索引。资料库「最近添加」按入库时间排序。离线下载写入应用专用目录，完成写入后登记索引。播放时优先使用该文件，仍检查来源是否启用。清理播放缓存、移除应用下载和删除设备媒体是三个独立操作。[资料库](../src/host/music-library/index.ts) · [离线下载](../src/host/music-library/offline.ts)
+宿主按原始曲目引用保存入库时间、本机喜爱状态和离线文件索引。账号喜爱区分读取和写入。网易云支持两项能力，平台确认变更后宿主更新状态。QQ 音乐提供账号喜爱列表，歌曲菜单可将曲目加入本机喜爱。资料库「最近添加」按入库时间排序。离线下载写入应用专用目录，完成后登记索引。播放时优先使用该文件，仍检查来源是否启用。清理播放缓存、移除应用下载和删除设备媒体是三个独立操作。[资料库](../src/host/music-library/index.ts) · [喜爱控件](../src/host/rewind-library/FavoriteControl.tsx) · [离线下载](../src/host/music-library/offline.ts)
 
 专辑下载按曲序逐首保存，跳过已有离线副本。遇到正在下载的单曲时，等待该任务完成。取消整张下载会停止本批发起的当前下载，保留已完成的曲目和其它页面先前发起的任务。单曲失败时本批停止，再次下载从缺少的曲目继续。专辑页按离线索引显示已完成首数和总曲数。[专辑下载按钮](../src/host/shared/catalog-ui/album/AlbumDownload.tsx) · [顺序下载与取消回归](../src/host/music-library/offline.test.ts)
 
@@ -100,11 +100,11 @@
 
 每个在线音源管理一个授权账号。账号列表订阅音源的展示资料。登录与退出通知携带来源，歌单和平台收藏据此刷新对应账号。退出会清除该平台的会话、本人歌单、喜欢记录和歌单缓存。歌单刷新在保存结果前再次核对登录身份，避免旧请求覆盖新账号。[账号存储](../src/host/shared/catalog-ui/storage/users.ts) · [账号列表](../src/host/rewind/src/screens/MusicAccounts.tsx) · [歌单刷新](../src/host/rewind-library/HomeContent.tsx)
 
-音乐库的收藏按当前授权账号读取歌手和专辑。首页歌单使用同一账号。切换收藏音源或类别时取消原列表请求，由当前音源提供收藏条目和对应详情。[收藏列表](../src/host/rewind-library/Subscriptions.tsx)
+资料库的艺人和专辑分类可以浏览已入库曲目，也可选择平台，查看当前授权账号的收藏。切换收藏音源或类别时取消原列表请求。设备歌曲的歌手和专辑详情通过 MediaStore 标识读取曲目。[收藏列表](../src/host/rewind-library/Subscriptions.tsx) · [本地音源](../plugins/local/index.ts)
 
-第三方响应先作为 `unknown`接收并校验，HTTP 与平台拒绝原因应保留。网易云取流拒绝试听地址。账号、会员和整曲授权由平台决定，客户端不内置账号 Cookie 或云凭据。评论、歌词和平台歌单由音源的目录能力提供。通用音源实现搜索与资源解析即可接入聚合搜索和播放。[音源契约](../packages/music/index.ts)
+第三方响应先作为 `unknown`接收并校验，HTTP 与平台拒绝原因应保留。网易云取流拒绝试听地址。账号、会员和整曲授权由平台决定，客户端不内置账号 Cookie 或云凭据。评论列表由宿主按音源游标续页，音源实现 `post` 后才显示输入框。[评论页](../src/host/shared/catalog-ui/CommentPage.tsx)
 
-宿主匹配服务提供在线歌词匹配、平台歌单的本地曲目标记，以及缺少下载地址时的备用来源查询。[匹配服务](../src/host/cross-source/index.ts)
+宿主匹配服务提供在线歌词匹配和平台歌单的本地曲目标记。离线下载按选定曲目的原始来源取流。[匹配服务](../src/host/cross-source/index.ts) · [离线下载](../src/host/music-library/offline.ts)
 
 默认搜索范围为「全部音源」。输入时汇总网易云与 QQ 音乐的歌手、歌曲和专辑建议，各来源返回后即可展示。跨来源匹配的歌手和专辑合成一行，展开后可选择来源。提交后查询已启用音源的歌曲，通过网易云的专辑搜索补齐封面。结果顶部展示歌手和专辑，歌曲按相关度和来源呈现。
 
@@ -122,7 +122,9 @@
 
 网易云和 QQ 音乐分别在各自的命名空间保存账号展示资料、歌单和收藏。停用音源会等待已开始的写入结束，并拒绝排队中的写入。[账号存储](../src/host/shared/catalog-ui/accounts.ts) · [停用回归](../src/runtime/rewindStorage.test.ts)
 
-本地歌单服务串行执行编辑。界面用歌单 ID 指定目标，用曲目引用指定要增删的歌曲。每次编辑都基于上一次成功写入的快照，目标歌单已删除时收藏操作报错。批量收藏按所选顺序移到歌单开头，同一来源的同一首歌保留一项。筛选后的删除只提交选中曲目。[歌单服务](../src/host/playlists/index.ts) · [筛选删除回归](../src/host/playlists/rewind/CustomPlaylist.test.ts)
+每份歌单属于一个音源。设备歌单服务对添加、替换等写入校验曲目来源；在线音源在向平台提交前校验来源和目标歌单的写入权限。列表浏览可展示只读歌单，选歌单时只提供当前音源可写的目标。设备歌单使用独立存储键，旧开发构建的本地歌单不迁入新格式。[歌单目标](../src/host/playlists/destinations.ts) · [网易云歌单](../plugins/netease/sourcePlaylists.ts) · [QQ 音乐歌单](../plugins/qqmusic/sourcePlaylists.ts)
+
+设备歌单服务串行执行编辑。每次编辑都基于上一次成功写入的快照，目标歌单已删除时添加操作报错。批量添加按所选顺序移到歌单开头，同一首歌保留一项。筛选后的删除只提交选中曲目。[歌单服务](../src/host/playlists/index.ts) · [筛选删除回归](../src/host/playlists/rewind/CustomPlaylist.test.ts)
 
 歌单写入成功后服务才发布新快照，失败时保留原快照并报告错误。启用「加入本地歌单时加入资料库」后，先保存歌单，再更新资料库。如果后一步失败，界面说明歌单已保存，可重试加入资料库。插件停止时拒绝新编辑，等待已接受的歌单写入完成。[并发、失败与停用回归](../src/runtime/ui.test.tsx)
 

@@ -36,9 +36,17 @@ Wrapper 的换行规则见 [.gitattributes](../.gitattributes)。`gradlew` 在 G
 
 [独立音源验收示例](../packages/plugin-sdk/fixtures/runtime-ui/fixture.tsx)实现注册、歌单读取、媒体资源解析和 React Native 页面。构建任务在仓库外的临时目录打包该示例，用 Android 仪器测试核对宿主接入。
 
-### 编写和打包
+账号音源在 `ctx.catalogAccounts` 注册 `MusicAccount`。账号和音源的 `id` 相同，`page` 指向已注册的认证页面。通过 `ctx.pages.register({id: 'login', …})` 注册页面时，这里传 `ctx.pluginId + '/login'`。登录快照中的 `loginProfile.userId` 标识当前账号，昵称可选。切换登录状态时替换快照并通知订阅者，宿主据此更新账号入口和需要登录的栏目。认证凭据保存在音源内。[账号接口](../packages/music/index.ts)
+
+歌单接口以 `list` 和 `tracks` 提供浏览。`create`、`add` 和 `remove` 分别声明创建、加歌和移除能力。标记为 `writable: true` 的歌单出现在同源歌曲的选择列表中。音源须校验每首曲目的 `sourceId` 和当前账号对该歌单的写入权限。[歌单接口](../packages/music/index.ts)
+
+音源通过 `savedCollections` 分页提供账号收藏的艺人和专辑，条目可以指定详情页，或通过 `entityTracks` 在宿主曲目页打开。设备音源按 MediaStore 稳定标识实现歌手和专辑曲目查询。[收藏接口](../packages/music/collections.ts) · [本地音源](../plugins/local/index.ts)
+
+账号喜爱通过 `accountId` 绑定当前授权身份，`list` 分页返回喜爱歌曲。支持平台写入时声明 `set` 并核对写入结果。评论通过 `comments.list` 返回评论和续页游标，支持发送时再实现 `post`。[账号喜爱](../packages/music/favorites.ts) · [评论](../packages/music/comments.ts)
 
 音源可在自己的作用域通过 `ctx.discovery.register()` 提供主页、新发现或广播栏目。每个栏目声明来源、标签、标题、顺序和打开动作。横向封面列表通过 `load(signal)` 返回卡片，请求使用传入的信号。需要本人授权的栏目声明 `requiresAccount`，并使用与账号相同的来源 ID。[栏目接口](../packages/music/discovery.ts) · [网易云实现](../plugins/netease/ui/discovery.ts)
+
+### 编写和打包
 
 在仓库根目录创建临时目录，将以下示例保存为 `.cache/plugins/hello.tsx`。
 
