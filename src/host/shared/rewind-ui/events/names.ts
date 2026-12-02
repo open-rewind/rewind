@@ -1,6 +1,5 @@
 const names = {
   DeleteFromLocal: 'DeleteFromLocal',
-  DeleteFromPlaylist: 'DeleteFromPlaylist',
   UserLogined: 'UserLogined',
   AlbumCollectionChanged: 'AlbumCollectionChanged',
   SettingsChanged: 'SettingsChanged',

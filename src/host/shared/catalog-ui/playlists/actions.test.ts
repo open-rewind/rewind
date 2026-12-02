@@ -2,21 +2,13 @@ import {jest} from '@jest/globals';
 import type {PlaylistActionContext} from './actions';
 import type Netease from '../services/netease/index';
 import type {PlayTracks} from '../../rewind-ui/player/commands';
-import type {QQMusicCatalog} from '@openrewind/music';
 
 const heartMode = jest.fn<typeof Netease.heart_mode>();
 const playTracks = jest.fn<(selection: PlayTracks) => void>();
 const toast = jest.fn();
-const getSession = jest.fn<QQMusicCatalog['getSession']>();
-const dislike =
-  jest.fn<
-    (
-      ...args: Parameters<QQMusicCatalog['dislike']>
-    ) => NonNullable<ReturnType<QQMusicCatalog['dislike']>>
-  >();
 jest.unstable_mockModule('../services/index', () => ({
   Netease: {heart_mode: heartMode},
-  QQMusic: {getSession, dislike},
+  QQMusic: {},
 }));
 jest.unstable_mockModule('../../rewind-ui/player/commands', () => ({
   playTracks,
@@ -24,7 +16,6 @@ jest.unstable_mockModule('../../rewind-ui/player/commands', () => ({
 }));
 jest.unstable_mockModule('../../rewind-ui/native/toast', () => ({toast}));
 jest.unstable_mockModule('../../rewind-ui/modals/commands', () => ({
-  showTrackDetails: jest.fn(),
   savePicture: jest.fn(),
 }));
 jest.unstable_mockModule('../../rewind-ui/player/videoActions', () => ({default: {}}));
@@ -51,14 +42,6 @@ beforeEach(() => {
   heartMode.mockReset();
   playTracks.mockClear();
   toast.mockClear();
-  getSession.mockReset().mockResolvedValue({
-    musicId: '2',
-    musicKey: 'key',
-    token: 123,
-    loginType: 2,
-    cookies: 'owned-session',
-  });
-  dislike.mockReset().mockResolvedValue({code: 0});
 });
 
 test('心动响应保留歌曲字段并提交整份播放队列', async () => {
@@ -128,11 +111,4 @@ test('第三方曲目不会进入网易心动模式，展示字段仍保持完�
     artist: [{name: '歌手'}],
     album: '专辑',
   });
-});
-test('QQ删歌从音源会话读取授权，停用音源错误不会被改写成未登录', async () => {
-  await actions.deleteFromQQMusic(42, 10);
-  expect(dislike).toHaveBeenCalledWith({id: 42, dirid: 10, qq: '2', cookies: 'owned-session'});
-  getSession.mockRejectedValue(new Error('QQ 音乐音源未启用'));
-  await expect(actions.deleteFromQQMusic(42, 10)).rejects.toThrow('QQ 音乐音源未启用');
-  expect(dislike).toHaveBeenCalledTimes(1);
 });

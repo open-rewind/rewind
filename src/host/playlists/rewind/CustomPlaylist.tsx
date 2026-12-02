@@ -226,8 +226,7 @@ class CustomPlaylist extends React.PureComponent<
               }}
               data={this.state.playlist}
               api={'local'}
-              isCustom={true}
-              onDeleteCustom={this.onDeleteCustom}
+              onRemove={this.onDeleteCustom}
             />
           </components.PageContainer>
         )}

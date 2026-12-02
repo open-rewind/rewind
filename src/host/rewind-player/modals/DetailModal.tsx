@@ -52,7 +52,7 @@ interface State {
   api: Provider | null;
   tools: Tool[];
   artists: Artist[];
-  playlistId?: TrackId | null;
+  removeFromPlaylist?: TrackDetails['removeFromPlaylist'];
   mainModalShow: boolean;
   sonModalShow: boolean;
   mvid: TrackId | null;
@@ -132,7 +132,7 @@ class DetailModal extends React.PureComponent<{ctx: Context; showLibraryActions?
       artists,
       entitySourceId,
       sourceAlbum,
-      playlistId: online ? e.playlistId : null,
+      removeFromPlaylist: api === e.api ? e.removeFromPlaylist : undefined,
       mvid,
       player: e.player,
     });
@@ -144,7 +144,7 @@ class DetailModal extends React.PureComponent<{ctx: Context; showLibraryActions?
       tools: [],
       artists: [],
       api: null,
-      playlistId: null,
+      removeFromPlaylist: undefined,
       mvid: null,
       player: undefined,
       entitySourceId: undefined,
@@ -207,6 +207,8 @@ class DetailModal extends React.PureComponent<{ctx: Context; showLibraryActions?
     }
   };
   alertDeleteFromPlaylist = () => {
+    const remove = this.state.removeFromPlaylist;
+    if (!remove) return;
     ReactNative.Alert.alert(locales.WARN, locales.CONFIRM_DELETE_FROM_PLAYLIST, [
       {
         text: locales.CANCEL,
@@ -217,36 +219,17 @@ class DetailModal extends React.PureComponent<{ctx: Context; showLibraryActions?
       },
       {
         text: locales.CONFIRM,
-        onPress: () => {
-          return this.deleteFromPlaylist();
+        style: 'destructive',
+        onPress: async () => {
+          this.onClose();
+          try {
+            await remove();
+          } catch (error) {
+            toast(`${locales.DELETE_FAILED}：${errorMessage(error)}`);
+          }
         },
       },
     ]);
-  };
-  deleteFromPlaylist = () => {
-    let trackid;
-    const state = this.state;
-    const {songItem} = state;
-    if (!songItem) return;
-    const api = this.onlineApi();
-    if (!api) return;
-    switch (api) {
-      case providers.netEase:
-        trackid = songItem.id;
-        if (trackid == null) return;
-        events.emitter.emit(names.DeleteFromPlaylist, {
-          api,
-          trackid,
-        });
-        break;
-      case providers.qqMusic:
-        trackid = songItem.songid || songItem.id;
-        if (trackid == null) return;
-        events.emitter.emit(names.DeleteFromPlaylist, {
-          api,
-          trackid,
-        });
-    }
   };
   onListItem = (e: TrackAction) => {
     const n: Record<TrackAction, () => void> = {
@@ -437,7 +420,7 @@ class DetailModal extends React.PureComponent<{ctx: Context; showLibraryActions?
   }
   render() {
     const state = this.state;
-    const {song, playlistId, mvid, mainModalShow, sonModalShow, tools, artists} = state;
+    const {song, removeFromPlaylist, mvid, mainModalShow, sonModalShow, tools, artists} = state;
     return (
       <ReactNative.Modal
         animationType={this.context ? 'none' : 'slide'}
@@ -539,7 +522,7 @@ class DetailModal extends React.PureComponent<{ctx: Context; showLibraryActions?
                     }}
                   />
                 )}
-                {playlistId && (
+                {removeFromPlaylist && (
                   <ReactNative.View
                     style={{
                       width: '100%',

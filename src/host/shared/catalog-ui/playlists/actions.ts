@@ -1,5 +1,5 @@
 import {insertTracks, playTracks} from '../../rewind-ui/player/commands';
-import {showTrackDetails, savePicture} from '../../rewind-ui/modals/commands';
+import {savePicture} from '../../rewind-ui/modals/commands';
 import type {TrackFields, TrackId, Artist} from '../services/track';
 import type {Provider} from '../services/providers';
 import {toast} from '../../rewind-ui/native/toast';
@@ -72,40 +72,6 @@ const v = async (id: TrackId, op: 'subscribe' | 'unsubscribe') => {
   m(op);
 };
 const g = {
-  deleteFromNetease: async function ({
-    playlistId,
-    trackid,
-  }: {
-    playlistId: TrackId;
-    trackid: TrackId;
-  }) {
-    const response = await services.Netease.playlist_tracks({
-      op: 'del',
-      pid: playlistId,
-      tracks: trackid,
-    });
-    if (response?.code !== 200) {
-      throw new Error(response?.message || locales.ERROR);
-    }
-  },
-  deleteFromQQMusic: async function (id: TrackId, dirid?: TrackId) {
-    if (!id || !dirid) {
-      throw new Error(locales.ERROR);
-    }
-    const account = await services.QQMusic.getSession();
-    if (!account.musicKey) {
-      throw new Error('请先登录 QQ 音乐');
-    }
-    const response = await services.QQMusic.dislike({
-      id,
-      dirid,
-      qq: account.musicId,
-      cookies: account.cookies,
-    });
-    if (response?.code !== 0) {
-      throw new Error(locales.ERROR);
-    }
-  },
   getFromNetease: async function (id: TrackId) {
     if (!id) {
       return;
@@ -176,10 +142,6 @@ const g = {
   },
   addToQueue: function (data: TrackFields, api: Provider) {
     insertTracks({tracks: [data], api});
-  },
-  onDetail: function (item: TrackFields, index: number, {state}: PlaylistActionContext) {
-    const {playlistId, api} = state;
-    showTrackDetails({song: item, index, api, playlistId});
   },
   playMusic: function (item: TrackFields, t: number, a: PlaylistActionContext) {
     const state = a.state;

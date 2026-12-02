@@ -8,15 +8,11 @@ import * as ReactNative from 'react-native';
 import FadingEdge from '../components/FadingEdge';
 import * as reactNativeLargelist from '../components/Scrolling';
 import * as components from '../components/index';
-import providers from '../../catalog-ui/services/providers';
 import * as constants from '../theme/constants';
-import names from '../events/names';
 import icons from '../theme/icons';
 import locales from '../locales/index';
-import * as services from '../../catalog-ui/services/index';
-import * as events from '../events/index';
 import * as trackInfo from '../../catalog-ui/services/trackInfo';
-import type {TrackFields, TrackId} from '../../catalog-ui/services/track';
+import type {TrackFields} from '../../catalog-ui/services/track';
 import type {Provider} from '../../catalog-ui/services/providers';
 import {errorMessage} from '../utils/types';
 const C = [
@@ -46,8 +42,8 @@ type Props = {
   onClose(): void;
   data: TrackFields[];
   api: Provider;
-  playlistId?: TrackId | null;
-} & ({isCustom: true; onDeleteCustom(selected: TrackFields[]): Promise<void>} | {isCustom?: false});
+  onRemove?(selected: TrackFields[]): Promise<void>;
+};
 interface State {
   checked: Record<string, number>;
   showModal: boolean;
@@ -89,7 +85,10 @@ class MultiplySelectModal extends React.PureComponent<Props, State> {
         this.onCollectModal();
         break;
       case C[2].key:
-        this.deleteFromPlaylist();
+        ReactNative.Alert.alert(locales.WARN, locales.CONFIRM_DELETE_FROM_PLAYLIST, [
+          {text: locales.CANCEL, style: 'cancel'},
+          {text: locales.CONFIRM, style: 'destructive', onPress: this.deleteFromPlaylist},
+        ]);
     }
   };
   onDots = (e: number) => {
@@ -112,35 +111,12 @@ class MultiplySelectModal extends React.PureComponent<Props, State> {
     }
   };
   deleteFromPlaylist = async () => {
-    const {api, playlistId, isCustom} = this.props;
+    const {onRemove} = this.props;
     const selected = this.getCheckedData();
+    if (!onRemove || !selected.length) return;
     try {
-      let deleted = false;
-      if (api === providers.netEase && playlistId) {
-        const ids = selected.map((song) => {
-          if (song.id == null) throw new Error('歌曲缺少标识');
-          return song.id;
-        });
-        const response = await services.Netease.playlist_tracks({
-          op: 'del',
-          pid: playlistId,
-          tracks: ids,
-        });
-        if (response.code !== 200) {
-          throw new Error(locales.ERROR);
-        }
-        events.emitter.emit(names.DeleteFromPlaylist);
-        deleted = true;
-      } else if (isCustom && selected.length) {
-        await this.props.onDeleteCustom(selected);
-        deleted = true;
-      }
-      if (deleted) {
-        this.setState({
-          checked: {},
-          showModal: false,
-        });
-      }
+      await onRemove(selected);
+      this.setState({checked: {}, showModal: false});
     } catch (error) {
       toast(`删除失败：${errorMessage(error)}`);
     }
@@ -293,9 +269,9 @@ class MultiplySelectModal extends React.PureComponent<Props, State> {
               >
                 <ReactNative.View style={[ReactNative.StyleSheet.absoluteFill]} />
               </ReactNative.TouchableWithoutFeedback>
-              {C.map((t, key) => (
+              {C.filter((item) => item.key !== 'deleteFromPlaylist' || props.onRemove).map((t) => (
                 <ReactNative.TouchableNativeFeedback
-                  key={key}
+                  key={t.key}
                   onPress={() => {
                     return this.onTask(t.key);
                   }}

@@ -170,10 +170,10 @@ test('设备曲目从菜单按歌手与专辑的独立媒体 ID 打开，缺少�
 
 test('第三方曲目进入队列时保留来源引用，未声明的平台操作无法执行', async () => {
   const detail = prepare(new Detail({ctx}));
-  detail.getData({song: third, api: 'netEase', playlistId: 42});
+  detail.getData({song: third, api: 'netEase', removeFromPlaylist: async () => {}});
   expect(detail.state.tools.map((tool) => tool.action)).toEqual(['queue']);
   expect(detail.state.mvid).toBeNull();
-  expect(detail.state.playlistId).toBeNull();
+  expect(detail.state.removeFromPlaylist).toBeUndefined();
   detail.onComment();
   detail.onAlbum();
   detail.onSingleArtist({mid: 'artist', name: '歌手'});

@@ -23,6 +23,7 @@ export interface Accounts {
   qqMusic?: QQAccount;
 }
 export interface Playlist extends SearchEntity {
+  userId?: TrackId;
   copywriter?: string;
   creator?: {name?: string; nickname?: string; userId?: TrackId; avatarUrl?: string} | null;
   subtitle?: string;

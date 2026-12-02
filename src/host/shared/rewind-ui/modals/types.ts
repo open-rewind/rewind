@@ -1,12 +1,11 @@
 import type {Provider} from '../../catalog-ui/services/providers';
-import type {TrackFields, TrackId} from '../../catalog-ui/services/track';
+import type {TrackFields} from '../../catalog-ui/services/track';
 
 export interface TrackDetails {
   song: TrackFields;
   api: Provider;
   index?: number;
-  playlistId?: TrackId | null;
-  isCreatedByMe?: boolean;
+  removeFromPlaylist?(): Promise<void>;
   player?: {
     openComments(): void;
     openTimer(): void;

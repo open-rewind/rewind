@@ -1,4 +1,6 @@
 import {jest} from '@jest/globals';
+import {emitter} from '../rewind-ui/events';
+import type {SourcePlaylists} from '@openrewind/music';
 jest.unstable_mockModule('./CollectionHeader', () => ({CollectionSurface: jest.fn()}));
 import type Actions from './playlists/actions';
 const heart = jest.fn<typeof Actions.onHeartMode>();
@@ -6,6 +8,7 @@ const subscribe = jest.fn<typeof Actions.onSubscribe>();
 const toast = jest.fn();
 const loadCached = jest.fn<() => Promise<{id: number; name: string; tracks: {id: number}[]}[]>>();
 const loadPlaylist = jest.fn<typeof Actions.getFromNetease>();
+const remove = jest.fn<NonNullable<SourcePlaylists['remove']>>();
 jest.unstable_mockModule('./playlists/actions', () => ({
   default: {onHeartMode: heart, onSubscribe: subscribe, getFromNetease: loadPlaylist},
 }));
@@ -27,7 +30,13 @@ jest.unstable_mockModule('../rewind-ui/modals/index', () => ({}));
 jest.unstable_mockModule('../rewind-ui/utils/index', () => ({}));
 jest.unstable_mockModule('../rewind-ui/native/toast', () => ({toast}));
 jest.unstable_mockModule('../rewind-ui/runtime', () => ({
-  getContext: () => ({get: () => undefined}),
+  getContext: () => ({
+    get: () => undefined,
+    sources: {
+      get: (id: string) =>
+        id === 'org.openrewind.netease' ? {playlists: {remove}} : {playlists: {}},
+    },
+  }),
 }));
 jest.unstable_mockModule('../rewind-ui/storage/lastSong', () => ({
   default: {get: async () => null},
@@ -66,6 +75,37 @@ beforeEach(() => {
   heart.mockReset();
   subscribe.mockReset();
   toast.mockClear();
+  remove.mockReset();
+});
+
+test('歌单删除绑定来源和歌单，完整写入后才通知对应列表刷新', async () => {
+  const page = createPage();
+  expect(page.playlistRemoval()).toBeUndefined();
+  page.state = {...page.state, isCreatedByMe: true, api: 'qqMusic'};
+  expect(page.playlistRemoval()).toBeUndefined();
+  page.state = {...page.state, api: 'netEase'};
+  const owned = page.playlistRemoval()!;
+  page.state = {...page.state, playlistId: 43};
+  await expect(owned([{id: 101}])).rejects.toThrow('歌单已变更');
+  expect(remove).not.toHaveBeenCalled();
+  page.state = {...page.state, playlistId: 42};
+  const changed = jest.fn();
+  const sub = emitter.addListener('SourcePlaylistChanged', changed);
+  try {
+    remove.mockRejectedValueOnce(new Error('无权编辑')).mockResolvedValueOnce(undefined);
+    await expect(owned([{id: 101}])).rejects.toThrow('无权编辑');
+    expect(changed).not.toHaveBeenCalled();
+    await owned([{id: 101}, {id: 102}]);
+    expect(remove).toHaveBeenLastCalledWith(
+      '42',
+      ['101', '102'].map((trackId) => ({sourceId: 'org.openrewind.netease', trackId})),
+      {signal: expect.anything()},
+    );
+    expect(changed).toHaveBeenCalledTimes(1);
+    expect(changed).toHaveBeenCalledWith({sourceId: 'org.openrewind.netease', playlistId: '42'});
+  } finally {
+    sub.remove();
+  }
 });
 
 test('歌单缓存保留已知歌曲数，网络新内容不被迟到缓存覆盖', async () => {

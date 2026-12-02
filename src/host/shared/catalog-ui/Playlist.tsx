@@ -1,4 +1,5 @@
 import {subscribePlaybackEvent} from '../rewind-ui/player/commands';
+import {showTrackDetails} from '../rewind-ui/modals/commands';
 import {SwipeTrackRow} from '../rewind-ui/features/tracks/SwipeTrackRow';
 import type {ScreenProps, PlaylistParams, Navigation} from '../rewind-ui/navigation/types';
 import type {TrackFields, TrackId} from './services/track';
@@ -21,6 +22,8 @@ import {CollectionSurface} from './CollectionHeader';
 import {neteaseArtwork} from './services/netease/artwork';
 import providers from './services/providers';
 import {sourceIds} from './services/sourceIds';
+import {toTrack} from './services/cordisTracks';
+import {getApi} from './services/trackFields';
 import * as constants from '../rewind-ui/theme/constants';
 import names from '../rewind-ui/events/names';
 import locales from '../rewind-ui/locales/index';
@@ -68,7 +71,7 @@ class Playlist extends React.PureComponent<
   localMatchRequest?: AbortController;
   networkLoaded = false;
   _list: reactNativeLargelist.LargeList<TrackFields> | null = null;
-  deleteSub!: Subscription;
+  private readonly lifetime = new AbortController();
   playlistSub?: Subscription;
   playerSub!: Subscription;
   headerHeight = 0;
@@ -209,8 +212,9 @@ class Playlist extends React.PureComponent<
     const {name, title, dissname} = e;
     return (name || title || dissname)!.includes('榜');
   };
-  getIsCreatedByMe = function (e: TrackId | undefined, t: PlaylistModel) {
-    return !!e && e === t.creator?.userId;
+  getIsCreatedByMe = function (accountId: TrackId | undefined, playlist: PlaylistModel) {
+    const ownerId = playlist.userId ?? playlist.creator?.userId;
+    return accountId != null && ownerId != null && String(accountId) === String(ownerId);
   };
   switchQQMusic = async ({playlist}: PlaylistParams) => {
     const id = playlist.id || playlist.dissid;
@@ -477,7 +481,13 @@ class Playlist extends React.PureComponent<
           return actions.playMusic(item, index, this);
         }}
         detail={() => {
-          return actions.onDetail(item, index, this);
+          const remove = getApi(item, api) === api ? this.playlistRemoval() : undefined;
+          showTrackDetails({
+            song: item,
+            index,
+            api,
+            removeFromPlaylist: remove ? () => remove([item]) : undefined,
+          });
         }}
         addToQueue={function () {
           return actions.addToQueue(item, api);
@@ -491,6 +501,26 @@ class Playlist extends React.PureComponent<
       />
     );
   };
+  playlistRemoval() {
+    const {isCreatedByMe, api, playlistId} = this.state;
+    if (!isCreatedByMe || playlistId == null) return;
+    const sourceId = sourceIds[api as keyof typeof sourceIds] ?? api;
+    const source = getContext().sources.get(sourceId);
+    const remove = source?.playlists?.remove;
+    if (!remove) return;
+    return async (songs: TrackFields[]) => {
+      if (
+        !this.active ||
+        this.state.api !== api ||
+        this.state.playlistId !== playlistId ||
+        !this.state.isCreatedByMe
+      )
+        throw new Error('歌单已变更');
+      const refs = songs.map((song) => toTrack(song, api).ref);
+      await remove(String(playlistId), refs, {signal: this.lifetime.signal});
+      events.emitter.emit('SourcePlaylistChanged', {sourceId, playlistId: String(playlistId)});
+    };
+  }
   onTop = () => {
     this._list?.scrollTo({
       x: 0,
@@ -558,45 +588,6 @@ class Playlist extends React.PureComponent<
           this.onRefresh();
       },
     );
-    this.deleteSub = events.emitter.addListener(names.DeleteFromPlaylist, async (event) => {
-      if (!event) {
-        this.onRefresh();
-        return;
-      }
-      const {api, trackid} = event;
-      const playlistId = this.state.playlistId;
-      if (api && api !== 'local' && playlistId != null) {
-        let i;
-        if (api === providers.netEase) {
-          try {
-            await actions.deleteFromNetease({
-              playlistId,
-              trackid,
-            });
-          } catch (error) {
-            toast(errorMessage(error));
-            return;
-          }
-          i = this.state.playlist.filter((e) => e.id !== trackid);
-        } else if (api === providers.qqMusic) {
-          const l = params.playlist;
-          try {
-            await actions.deleteFromQQMusic(trackid, l.dirid);
-          } catch (error) {
-            toast(errorMessage(error));
-            return;
-          }
-          i = this.state.playlist.filter((e) => e.songid !== trackid);
-        }
-        if (i)
-          this.setState({
-            playlist: i,
-          });
-        toast(locales.DELETE_SUCCESS);
-      } else {
-        this.onRefresh();
-      }
-    });
     this.playerSub = subscribePlaybackEvent('Player', (t) => {
       if (t.type !== 'clearPlayingList') {
         const {song, api} = t;
@@ -619,7 +610,7 @@ class Playlist extends React.PureComponent<
   componentWillUnmount() {
     this.localMatchRequest?.abort();
     this.active = false;
-    this.deleteSub.remove();
+    this.lifetime.abort();
     this.playlistSub?.remove();
     this.playerSub.remove();
   }
@@ -736,7 +727,7 @@ class Playlist extends React.PureComponent<
               }}
               data={this.state.playlist}
               api={this.state.api}
-              playlistId={this.state.playlistId}
+              onRemove={this.playlistRemoval()}
             />
           </components.PageContainer>
         )}
