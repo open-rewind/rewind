@@ -9,6 +9,7 @@ import LongPressModal from './modals/LongPressModal';
 import DetailModal from './modals/DetailModal';
 import CollectModal from './modals/CollectModal';
 import SavePicModal from './modals/SavePicModal';
+import {useOptionalService} from '../shared/rewind-ui/useOptionalService';
 
 export const name = 'org.openrewind.rewind-player';
 export const inject = ['ui', 'rewindUi', 'sources'];
@@ -22,10 +23,12 @@ function PlaybackView(props: PluginViewProps) {
 }
 
 function TrackMenus({ctx}: PluginViewProps) {
+  const library = useOptionalService(ctx, 'musicLibrary');
+  const offline = useOptionalService(ctx, 'offlineMusic');
   return (
     <MotionProvider>
       <LongPressModal />
-      <DetailModal ctx={ctx} />
+      <DetailModal ctx={ctx} showLibraryActions={!!library && !!offline} />
       <CollectModal />
       <SavePicModal />
     </MotionProvider>
@@ -35,15 +38,12 @@ function TrackMenus({ctx}: PluginViewProps) {
 export function apply(ctx: Context) {
   registerRewindViews(ctx, () => {
     const timers = initializeTimers(ctx);
-    const menus = ctx.inject(
-      ['ui', 'rewindUi', 'sources', 'musicLibrary', 'offlineMusic', 'queue'],
-      (scope) => {
-        scope.ui.registerSlot('rewind.track-menus', {
-          id: 'rewind.track-menus',
-          component: TrackMenus,
-        });
-      },
-    );
+    const menus = ctx.inject(['ui', 'rewindUi', 'sources', 'queue'], (scope) => {
+      scope.ui.registerSlot('rewind.track-menus', {
+        id: 'rewind.track-menus',
+        component: TrackMenus,
+      });
+    });
     const player = ctx.inject(['queue', 'playback'], (scope) => {
       scope.ui.registerSlot('rewind.player', {id: 'rewind.player', component: PlaybackView});
     });

@@ -7,6 +7,11 @@ export interface TrackDetails {
   index?: number;
   playlistId?: TrackId | null;
   isCreatedByMe?: boolean;
+  player?: {
+    openComments(): void;
+    openTimer(): void;
+    recordPlay?(): void;
+  };
 }
 
 export interface ModalEvents {

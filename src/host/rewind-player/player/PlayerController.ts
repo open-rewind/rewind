@@ -102,12 +102,6 @@ export default class PlayerController extends React.PureComponent<PlayerProps, P
       return ctx.musicLibrary.subscribe(this.synchronize);
     });
     this.disposers.push(() => libraryScope.dispose());
-    const watch = this.services.on('internal/service', (name) => {
-      if (name === 'personalRadio' || name === 'playbackStatistics') this.forceUpdate();
-    });
-    this.disposers.push(() => {
-      watch();
-    });
     this.subscriptions = [
       emitter.addListener(names.LyricFontSizeChanged, (lyricFontSize) =>
         this.setState({lyricFontSize}),

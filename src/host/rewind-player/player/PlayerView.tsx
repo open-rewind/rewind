@@ -14,16 +14,11 @@ import {
 } from 'react-native';
 import {useSafeAreaInsets} from 'react-native-safe-area-context';
 import LinearGradient from 'react-native-linear-gradient';
-import {Menu, MenuOption, MenuOptions, MenuTrigger} from 'react-native-popup-menu';
 import {Icon} from '../../shared/rewind-ui/components';
 import Artwork from '../../shared/rewind-ui/components/Artwork';
 import Text from '../../shared/rewind-ui/components/Text';
 import {extractFullInfo} from '../../shared/catalog-ui/services/trackInfo';
-import {
-  artworkSurface,
-  contrastRatio,
-  displayColors,
-} from '../../shared/rewind-ui/theme/artworkColors';
+import {artworkSurface, contrastRatio} from '../../shared/rewind-ui/theme/artworkColors';
 import {useArtworkColor} from '../../shared/rewind-ui/theme/useArtworkColor';
 import {motion, ReducedMotionContext} from '../../shared/rewind-ui/theme/motion';
 import parseArtist from '../../shared/rewind-ui/utils/parseArtist';
@@ -42,7 +37,7 @@ interface Props {
   playback: PlayerState;
   queue: Pick<QueueSnapshot, 'tracks' | 'songItemInfo'> & {playingIndex: number};
   actions: Player['actions'];
-  capabilities: {social: boolean; record: boolean; radio: boolean; like: boolean};
+  canLike: boolean;
   queueOpen: boolean;
   queueView: React.ReactNode;
   progress: Animated.Value;
@@ -108,7 +103,7 @@ export default function PlayerView({
   playback,
   queue,
   actions,
-  capabilities,
+  canLike,
   progress,
   drag,
   queueOpen,
@@ -141,8 +136,6 @@ export default function PlayerView({
     () => (highContrast ? ['#101010', '#101010'] : coverGradient(swatch)),
     [highContrast, swatch],
   );
-  const menuColors = displayColors(useColorScheme() === 'light');
-  const menuForeground = useColorScheme() === 'light' ? '#161616' : '#fff';
   const reduced = useContext(ReducedMotionContext);
   const [stage, setStage] = useState({width, height: Math.max(1, height - 330)});
   const miniCover = queueOpen || playback.showLyric;
@@ -227,35 +220,6 @@ export default function PlayerView({
     () => progress.interpolate({inputRange: [0, 0.35, 1], outputRange: [0, 0, 1]}),
     [progress],
   );
-  const menu = (
-    <Menu>
-      <MenuTrigger
-        accessibilityLabel="更多播放操作"
-        accessibilityRole="button"
-        customStyles={{triggerWrapper: styles.menuButton}}
-      >
-        <Icon name={buttons.MORE.name} color="#fff" size={26} />
-      </MenuTrigger>
-      <MenuOptions
-        customStyles={{
-          optionsContainer: {backgroundColor: menuColors.bar, borderRadius: 12},
-          optionWrapper: {minHeight: 48, justifyContent: 'center', paddingHorizontal: 16},
-          optionText: {color: menuForeground, fontSize: 16},
-        }}
-      >
-        <MenuOption onSelect={actions.detail} text="歌曲详情和操作" />
-        {capabilities.social && <MenuOption onSelect={actions.comment} text="评论" />}
-        <MenuOption onSelect={actions.timer} text="睡眠定时" />
-        {capabilities.radio && (
-          <MenuOption
-            onSelect={actions.toggleFM}
-            text={playback.isFM ? '退出私人 FM' : '私人 FM'}
-          />
-        )}
-        {capabilities.record && <MenuOption onSelect={actions.recordPlay} text="记录播放次数" />}
-      </MenuOptions>
-    </Menu>
-  );
   const metadata = (
     <View style={[styles.track, miniCover && styles.smallTrack]} {...(miniCover ? drag : {})}>
       {miniCover && (
@@ -276,7 +240,7 @@ export default function PlayerView({
           {parseArtist(singer)}
         </Text>
       </View>
-      {capabilities.like && (
+      {canLike && (
         <ControlIcon
           name={playback.isLike ? buttons.HEART.name : buttons.HEART_OFF.name}
           color="#fff"
@@ -286,7 +250,13 @@ export default function PlayerView({
           size={23}
         />
       )}
-      {menu}
+      <ControlIcon
+        accessibilityLabel="更多播放操作"
+        name={buttons.MORE.name}
+        color="#fff"
+        size={26}
+        onPress={actions.detail}
+      />
     </View>
   );
   return (
@@ -442,7 +412,6 @@ const styles = StyleSheet.create({
   title: {fontSize: 22, fontWeight: '700', color: '#fff'},
   compactTitle: {fontSize: 17},
   artist: {color: '#e8e5e9', fontSize: 16},
-  menuButton: {minHeight: 48, minWidth: 48, justifyContent: 'center', alignItems: 'center'},
   error: {color: '#fff', marginHorizontal: 28, fontSize: 14},
   transport: {paddingHorizontal: 25},
   secondaryActions: {flexDirection: 'row', justifyContent: 'space-evenly', minHeight: 48},

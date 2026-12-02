@@ -1,8 +1,5 @@
-import {
-  collectTracks,
-  showTrackDetails,
-  choosePlaylist,
-} from '../../shared/rewind-ui/modals/commands';
+import {showTrackDetails} from '../../shared/rewind-ui/modals/commands';
+import type {TrackDetails} from '../../shared/rewind-ui/modals/types';
 import stopTimer from '../../shared/rewind-ui/utils/stopTimer';
 import {toast} from '../../shared/rewind-ui/native/toast';
 import {getLyricIndex} from './lyricPosition';
@@ -13,8 +10,7 @@ import PlayerView, {MiniPlayerView} from './PlayerView';
 import PlayerController from './PlayerController';
 import {onReturnFromComment} from './PlayerPresentation';
 import {isActiveQueue} from '../../shared/rewind-ui/player/types';
-import {getPlayerQueue} from '../../shared/catalog-ui/services/cordisTracks';
-import {officialCatalog} from '../../shared/catalog-ui/services/officialCatalog';
+import {getPlayerQueue, toTrack} from '../../shared/catalog-ui/services/cordisTracks';
 import {errorMessage} from '../../shared/rewind-ui/utils/types';
 import {readSettings} from '../../shared/rewind-ui/settings/preferences';
 
@@ -56,18 +52,24 @@ export default class Player extends PlayerController {
       if (this.mounted && this.playbackRequest === request) this.setState({likePending: false});
     }
   };
-  onCollect = () =>
-    collectTracks({
-      api: this.activeQueue.api,
-      song: this.activeQueue.songItem,
-    });
-  onDetail = () =>
+  onDetail = () => {
+    const {api, songItem: song, playingIndex: index} = this.activeQueue;
+    const track = toTrack(song, api);
+    const statistics = this.services.get('playbackStatistics');
     showTrackDetails({
-      api: this.activeQueue.api,
-      song: this.activeQueue.songItem,
-      index: this.activeQueue.playingIndex,
+      api,
+      song,
+      index,
+      player: {
+        openComments: () => this.openComments({api, song}),
+        openTimer: () => void stopTimer.open(),
+        recordPlay:
+          this.props.settings.recordPlayCount && statistics?.sourceId === track.ref.sourceId
+            ? () => void statistics.record(track).catch(this.services.rewindUi.reportError)
+            : undefined,
+      },
     });
-  onChangePlaylist = () => choosePlaylist();
+  };
   onNowPlaying = () => {
     if (!this.state.expanded || this.state.commentPageKey) this.openPlayer();
     this.props.setDisplayNowPlaying(!this.props.displayNowPlaying);
@@ -91,16 +93,7 @@ export default class Player extends PlayerController {
     }
     this.presentation.open();
   };
-  onTimer = () => stopTimer.open();
-  onCheck = () => {
-    const track = this.services.playback.snapshot().entry?.track;
-    const statistics = this.services.get('playbackStatistics');
-    if (!track || statistics?.sourceId !== track.ref.sourceId)
-      return toast('当前音源未提供播放统计');
-    if (this.props.settings.recordPlayCount) return statistics.record(track);
-  };
-  onComment = () => {
-    const params = {api: this.activeQueue.api, song: this.activeQueue.songItem};
+  openComments = (params: Pick<TrackDetails, 'api' | 'song'>) => {
     const ui = this.services.ui;
     const page = ui
       .pages()
@@ -135,10 +128,6 @@ export default class Player extends PlayerController {
     changeFontSize: this.presentation.changeFontSize,
     getLyricIndex,
     like: this.onLike,
-    comment: this.onComment,
-    toggleFM: () => this.services.get('personalRadio')?.toggle(),
-    timer: this.onTimer,
-    recordPlay: this.onCheck,
     slidingStart: this.presentation.slidingStart,
     slide: this.presentation.slide,
     slidingEnd: this.presentation.slidingEnd,
@@ -158,16 +147,6 @@ export default class Player extends PlayerController {
       hasTrans,
     } = this.activeQueue;
     const queue = {tracks, songItemInfo, playingIndex};
-    const current = this.services.playback.snapshot().entry?.track.ref.sourceId;
-    const source = current ? this.services.sources.get(current) : undefined;
-    const statistics = this.services.get('playbackStatistics');
-    const capabilities = {
-      social: !!officialCatalog(source),
-      record:
-        this.props.settings.recordPlayCount && !!statistics && statistics.sourceId === current,
-      radio: !!this.services.get('personalRadio'),
-      like: !!this.services.get('musicLibrary'),
-    };
     return (
       <PlayerSheet
         expanded={fullscreen}
@@ -196,7 +175,7 @@ export default class Player extends PlayerController {
               highContrast={this.props.settings.increasePlayerContrast}
               expanded={fullscreen}
               keyboardVisible={!showMiniPlayer}
-              capabilities={capabilities}
+              canLike={!!this.services.get('musicLibrary')}
               queueOpen={this.props.displayNowPlaying}
               queueView={this.props.queueView}
               progress={progress}

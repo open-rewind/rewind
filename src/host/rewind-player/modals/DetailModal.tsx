@@ -56,6 +56,7 @@ interface State {
   mainModalShow: boolean;
   sonModalShow: boolean;
   mvid: TrackId | null;
+  player?: TrackDetails['player'];
 }
 const D = {
   title: locales.DELETE_FROM_PLAYLIST,
@@ -64,7 +65,7 @@ const D = {
     color: constants.COLORS.secondary,
   },
 };
-class DetailModal extends React.PureComponent<{ctx: Context}, State> {
+class DetailModal extends React.PureComponent<{ctx: Context; showLibraryActions?: boolean}, State> {
   static contextType = ReducedMotionContext;
   context = false;
   private inserting = false;
@@ -109,6 +110,7 @@ class DetailModal extends React.PureComponent<{ctx: Context}, State> {
       artists: artists || [],
       playlistId: online ? e.playlistId : null,
       mvid,
+      player: e.player,
     });
   };
   onClose = () => {
@@ -120,6 +122,7 @@ class DetailModal extends React.PureComponent<{ctx: Context}, State> {
       api: null,
       playlistId: null,
       mvid: null,
+      player: undefined,
       mainModalShow: false,
       sonModalShow: false,
     });
@@ -338,6 +341,11 @@ class DetailModal extends React.PureComponent<{ctx: Context}, State> {
     const {songItem} = state;
     const api = this.onlineApi();
     if (!songItem || !api) return;
+    if (state.player) {
+      this.onClose();
+      state.player.openComments();
+      return;
+    }
     this.navigateTo('CommentPage', {
       api,
       song: songItem,
@@ -476,7 +484,7 @@ class DetailModal extends React.PureComponent<{ctx: Context}, State> {
                 </ReactNative.View>
               ) : null}
               <ReactNative.View style={w.tool}>
-                {state.songItem && state.api && (
+                {state.songItem && state.api && this.props.showLibraryActions && (
                   <LibraryTrackActions
                     ctx={this.props.ctx}
                     song={state.songItem}
@@ -485,6 +493,24 @@ class DetailModal extends React.PureComponent<{ctx: Context}, State> {
                   />
                 )}
                 {this.renderTools(tools)}
+                {state.player && (
+                  <ActionRow
+                    title={locales.SLEEP_TIMER}
+                    onPress={() => {
+                      this.onClose();
+                      state.player?.openTimer();
+                    }}
+                  />
+                )}
+                {state.player?.recordPlay && (
+                  <ActionRow
+                    title="记录播放次数"
+                    onPress={() => {
+                      this.onClose();
+                      state.player?.recordPlay?.();
+                    }}
+                  />
+                )}
                 {playlistId && (
                   <ReactNative.View
                     style={{
