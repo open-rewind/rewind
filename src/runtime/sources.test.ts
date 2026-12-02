@@ -13,6 +13,7 @@ interface MediaRow {
   duration: number;
 }
 const scan = jest.fn<() => Promise<{data: MediaRow[]}>>();
+const searchMedia = jest.fn<(query: string, afterId: string) => Promise<{data: MediaRow[]}>>();
 const recent = jest.fn<() => Promise<{data: MediaRow[]}>>();
 const getAudio = jest.fn<(id: string) => Promise<{uri: string; mimeType: string}>>();
 const getArtWork = jest.fn<(id: string) => Promise<string>>();
@@ -32,7 +33,14 @@ jest.unstable_mockModule('axios', () => ({
 }));
 jest.unstable_mockModule('react-native', () => ({
   NativeModules: {
-    RNMediaStore: {getPlayList: scan, getRecentMusic: recent, getAudio, getArtWork, deleteAudio},
+    RNMediaStore: {
+      getPlayList: scan,
+      searchMusic: searchMedia,
+      getRecentMusic: recent,
+      getAudio,
+      getArtWork,
+      deleteAudio,
+    },
     RewindCookies: {get: cookieGet, clear: cookieClear},
     RNCrypto: {weapi, eapi},
   },
@@ -60,6 +68,7 @@ const unbinders: (() => void)[] = [];
 
 beforeEach(() => {
   scan.mockReset();
+  searchMedia.mockReset();
   recent.mockReset();
   getAudio
     .mockReset()
@@ -163,11 +172,8 @@ test('QQ 创建校验两层业务码，加歌使用本人目录号，保留部�
 test('本地音源直接查询媒体库，以记录 ID 生成播放资源并明确拒绝缺失权限', async () => {
   const ctx = await runtime();
   await ctx.use(local).await();
-  scan.mockResolvedValue({
-    data: [
-      {id: '42', title: '晨光', singer: '歌手', album: '专辑', duration: 120000},
-      {id: '43', title: '夜色', singer: '', album: '', duration: 250000},
-    ],
+  searchMedia.mockResolvedValue({
+    data: [{id: '42', title: '晨光', singer: '歌手', album: '专辑', duration: 120000}],
   });
   const source = ctx.sources.get(local.manifest.id)!;
   expect(await source.search('歌手', {signal: signal()})).toMatchObject({
@@ -187,7 +193,34 @@ test('本地音源直接查询媒体库，以记录 ID 生成播放资源并明�
   });
   check.mockResolvedValue(false);
   await expect(source.search('', {signal: signal()})).rejects.toThrow('未获得读取本地音乐权限');
-  expect(scan).toHaveBeenCalledTimes(1);
+  expect(searchMedia.mock.calls).toEqual([['歌手', '0']]);
+  expect(scan).not.toHaveBeenCalled();
+});
+
+test('本地音乐关键词分页按最后交付的媒体 ID 续查', async () => {
+  const ctx = await runtime();
+  await ctx.use(local).await();
+  const source = ctx.sources.get(local.manifest.id)!;
+  const matches = Array.from({length: 51}, (_, index) => ({
+    id: String(index + 1),
+    title: '100%_!',
+    singer: '歌手',
+    album: '专辑',
+    duration: 90000,
+  }));
+  searchMedia
+    .mockResolvedValueOnce({data: matches})
+    .mockResolvedValueOnce({data: matches.slice(50)});
+  const first = await source.search('100%_!', {signal: signal()});
+  expect(first.tracks).toHaveLength(50);
+  expect(first.cursor).toBe('50');
+  const second = await source.search('100%_!', {cursor: first.cursor, signal: signal()});
+  expect(second.tracks.map((item) => item.ref.trackId)).toEqual(['51']);
+  expect(second.cursor).toBeUndefined();
+  expect(searchMedia.mock.calls).toEqual([
+    ['100%_!', '0'],
+    ['100%_!', '50'],
+  ]);
 });
 
 test('本地解析只查询指定记录，MP3 与 MIDI 路由到不同后端资源', async () => {

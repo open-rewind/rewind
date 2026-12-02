@@ -59,13 +59,22 @@ class RewindMediaStoreModule(private val context: ReactApplicationContext) : Rea
         "is_music != 0 AND duration > 30000", "date_added DESC, _id DESC", 8, promise,
     )
 
-    private fun scanAudio(selection: String, order: String, limit: Int, promise: Promise) {
+    @ReactMethod
+    fun searchMusic(query: String, afterId: String, promise: Promise) {
+        val pattern = "%" + query.replace("!", "!!").replace("%", "!%").replace("_", "!_") + "%"
+        scanAudio(
+            "is_music != 0 AND _id > ? AND (title LIKE ? ESCAPE '!' OR artist LIKE ? ESCAPE '!' OR album LIKE ? ESCAPE '!')",
+            "_id ASC", 51, promise, arrayOf(afterId, pattern, pattern, pattern),
+        )
+    }
+
+    private fun scanAudio(selection: String, order: String, limit: Int, promise: Promise, args: Array<String>? = null) {
         executor.execute {
             try {
                 val songs = Arguments.createArray()
                 val uri = MediaStore.Audio.Media.EXTERNAL_CONTENT_URI
-                val columns = arrayOf("_id", "title", "artist", "album", "album_id", "duration")
-                context.contentResolver.query(uri, columns, selection, null, order)?.use { cursor ->
+                val columns = arrayOf("_id", "title", "artist", "album", "album_id", "duration", "artist_id")
+                context.contentResolver.query(uri, columns, selection, args, order)?.use { cursor ->
                     while (songs.size() < limit && cursor.moveToNext()) {
                         val song = Arguments.createMap()
                         val id = cursor.getLong(0)
@@ -75,6 +84,7 @@ class RewindMediaStoreModule(private val context: ReactApplicationContext) : Rea
                         song.putString("album", cursor.getString(3))
                         song.putString("albumId", cursor.getString(4))
                         song.putDouble("duration", cursor.getLong(5).toDouble())
+                        song.putString("artistId", cursor.getString(6))
                         song.putString("path", ContentUris.withAppendedId(uri, id).toString())
                         songs.pushMap(song)
                     }

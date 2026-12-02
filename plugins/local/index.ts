@@ -21,10 +21,12 @@ interface MediaTrack {
   album: string;
   duration: number;
   albumId: string;
+  artistId: string;
   path: string;
 }
 const media = NativeModules.RNMediaStore as {
   getPlayList(): Promise<{data: MediaTrack[]}>;
+  searchMusic(query: string, afterId: string): Promise<{data: MediaTrack[]}>;
   getRecentMusic(): Promise<{data: MediaTrack[]}>;
   getAudio(id: string): Promise<{uri: string; mimeType: string}>;
   getArtWork(albumId: string): Promise<string>;
@@ -56,7 +58,11 @@ function toTrack(item: MediaTrack): Track {
     album: item.album,
     durationMs: item.duration,
     ...(item.albumId ? {artwork: 'content://media/external/audio/albumart/' + item.albumId} : {}),
-    catalogTrack: {...item, api: 'local'},
+    catalogTrack: {
+      ...item,
+      api: 'local',
+      artists: item.singer ? [{id: item.artistId, name: item.singer}] : [],
+    },
   };
 }
 
@@ -100,21 +106,18 @@ export function apply(ctx: Context) {
     id: manifest.id,
     name: manifest.name,
     trackActions: ['deleteLocal'],
-    async search(query, {signal}) {
+    async search(query, {signal, cursor}) {
       await permission(signal);
-      const {data} = await media.getPlayList();
+      const term = query.trim();
+      if (cursor !== undefined && (!term || !/^\d+$/.test(cursor)))
+        throw new Error('本地音乐搜索游标无效');
+      const {data} = term
+        ? await media.searchMusic(term, cursor ?? '0')
+        : await media.getPlayList();
       signal.throwIfAborted();
-      const text = query.trim().toLocaleLowerCase();
-      const tracks: Track[] = data
-        .filter(
-          (item) =>
-            !text ||
-            [item.title, item.singer, item.album].some((value) =>
-              value.toLocaleLowerCase().includes(text),
-            ),
-        )
-        .map(toTrack);
-      return {tracks};
+      if (term && data.length > 50)
+        return {tracks: data.slice(0, 50).map(toTrack), cursor: data[49].id};
+      return {tracks: data.map(toTrack)};
     },
     async resolve(trackId, {signal}) {
       if (!/^\d+$/.test(trackId)) throw new Error('本地曲目标识无效');

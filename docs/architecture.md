@@ -88,7 +88,7 @@
 
 目录调用方通过 `catalog.api.withSignal(signal)` 绑定自身作用域。界面插件在撤回页面前取消目录请求，音源和其他消费者继续运行。后台计时器由播放器界面在退出作用域时清理。
 
-本地音源通过 Android 媒体权限读取 MediaStore，以媒体记录 ID 定位歌曲。停用音源会撤回设备音乐页面、封面读取和媒体文件删除服务，设备文件保留。[本地音源](../plugins/local/index.ts) · [媒体查询](../android/app/src/main/kotlin/io/github/openrewind/RewindMediaStoreModule.kt)
+本地音源通过 Android 媒体权限读取 MediaStore，以媒体记录 ID 定位歌曲。关键词查询按歌名、艺人和专辑筛选，每页最多返回 50 首，使用最后一首的记录 ID 续查。设备歌曲浏览和本地匹配仍可读取完整列表。停用音源会撤回设备音乐页面、封面读取和媒体文件删除服务，设备文件保留。[本地音源](../plugins/local/index.ts) · [媒体查询](../android/app/src/main/kotlin/io/github/openrewind/RewindMediaStoreModule.kt)
 
 宿主按原始曲目引用分别保存入库时间、喜爱状态和离线文件索引。资料库「最近添加」按入库时间排序。离线下载写入应用专用目录，完成写入后登记索引。播放时优先使用该文件，仍检查来源是否启用。清理播放缓存、移除应用下载和删除设备媒体是三个独立操作。[资料库](../src/host/music-library/index.ts) · [离线下载](../src/host/music-library/offline.ts)
 
