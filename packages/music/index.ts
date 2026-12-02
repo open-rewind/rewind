@@ -125,6 +125,11 @@ export interface SourcePlaylists {
     tracks: readonly TrackRef[],
     options: {signal: AbortSignal},
   ): Promise<void>;
+  remove?(
+    playlistId: string,
+    tracks: readonly TrackRef[],
+    options: {signal: AbortSignal},
+  ): Promise<void>;
 }
 export type SourceTrackAction =
   | 'artist'

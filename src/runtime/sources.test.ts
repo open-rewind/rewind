@@ -215,12 +215,24 @@ test('网易云歌单使用平台返回的身份，拒绝跨源曲目与非本�
   httpPost.mockResolvedValueOnce({data: {code: 200, playlist: [{id: 95, userId: 42}]}});
   httpGet.mockResolvedValueOnce({data: {code: 500, message: '平台拒绝'}});
   await expect(lists.add!('95', [track], options)).rejects.toThrow('平台拒绝');
+  await expect(lists.remove!('95', [{...track, sourceId: 'other'}], options)).rejects.toThrow(
+    '同一音源',
+  );
+  httpPost.mockResolvedValueOnce(login);
+  httpPost.mockResolvedValueOnce({data: {code: 200, playlist: [{id: 95, userId: 8}]}});
+  await expect(lists.remove!('95', [track], options)).rejects.toThrow('无权编辑');
+  httpPost.mockResolvedValueOnce(login);
+  httpPost.mockResolvedValueOnce({data: {code: 200, playlist: [{id: 95, userId: 42}]}});
+  httpGet.mockResolvedValueOnce({data: {code: 200}});
+  await lists.remove!('95', [track], options);
+  expect(httpGet.mock.lastCall?.[0]).toContain('op=del&pid=95');
 });
 
 test('QQ 创建校验两层业务码，加歌使用本人目录号，保留部分成功的数量', async () => {
   const ctx = await runtime();
   await ctx.use(qqmusic).await();
   const lists = ctx.sources.get(qqmusic.manifest.id)!.playlists!;
+  expect(lists.remove).toBeUndefined();
   const options = {signal: signal()};
   const fetch = jest.spyOn(globalThis, 'fetch');
   try {

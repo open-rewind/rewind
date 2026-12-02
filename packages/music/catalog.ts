@@ -211,12 +211,6 @@ export interface QQMusicCatalog {
     pagesize?: number;
     pagenum?: number;
   }): Promise<QQResult<'song_comments'>>;
-  dislike(options: {
-    id: TrackId;
-    qq: TrackId;
-    dirid?: TrackId;
-    cookies?: string;
-  }): Promise<QQResult<'dislike'>> | undefined;
   subscribe_playlist(
     options: SubscribeRequest,
   ): Promise<QQResult<'subscribe_playlist'>> | undefined;

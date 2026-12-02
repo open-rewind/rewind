@@ -7,6 +7,7 @@ import type {
   SourceFavorites,
   SourcePlaylists,
   Track,
+  TrackRef,
 } from '@openrewind/music';
 import {neteaseArtwork} from '../../src/host/shared/catalog-ui/services/netease/artwork';
 
@@ -41,6 +42,24 @@ export function neteasePlaylists(
   sourceId: string,
   catalog: (signal: AbortSignal) => NeteaseCatalog,
 ): SourcePlaylists {
+  async function edit(
+    op: 'add' | 'del',
+    id: string,
+    tracks: readonly TrackRef[],
+    signal: AbortSignal,
+  ) {
+    if (!/^\d+$/.test(id) || tracks.some(({trackId}) => !/^\d+$/.test(trackId)))
+      throw new Error('网易云歌单或曲目标识无效');
+    const api = catalog(signal);
+    const user = await currentUser(api);
+    if (user == null) throw new Error('请先登录网易云音乐');
+    const result = await api.user_playlist(user);
+    accepted(result);
+    const item = result.playlist?.find((playlist) => String(playlist.id) === id);
+    if (!item || String(item.userId ?? item.creator?.userId) !== String(user))
+      throw new Error('当前账号无权编辑此歌单');
+    accepted(await api.playlist_tracks({op, pid: id, tracks: tracks.map(({trackId}) => trackId)}));
+  }
   return {
     async list({signal}) {
       const api = catalog(signal);
@@ -75,19 +94,8 @@ export function neteasePlaylists(
         throw new Error('网易云创建响应缺少歌单标识或名称，请刷新歌单');
       return {id: String(result.playlist.id), title: result.playlist.name, writable: true};
     },
-    async add(id, tracks, {signal}) {
-      if (!/^\d+$/.test(id) || tracks.some(({trackId}) => !/^\d+$/.test(trackId)))
-        throw new Error('网易云歌单或曲目标识无效');
-      const api = catalog(signal);
-      const user = await currentUser(api);
-      if (user == null) throw new Error('请先登录网易云音乐');
-      const result = await api.user_playlist(user);
-      accepted(result);
-      const item = result.playlist?.find((playlist) => String(playlist.id) === id);
-      if (!item || String(item.userId ?? item.creator?.userId) !== String(user))
-        throw new Error('当前账号无权编辑此歌单');
-      accepted(await api.playlist_tracks({pid: id, tracks: tracks.map(({trackId}) => trackId)}));
-    },
+    add: (id, tracks, {signal}) => edit('add', id, tracks, signal),
+    remove: (id, tracks, {signal}) => edit('del', id, tracks, signal),
   };
 }
 

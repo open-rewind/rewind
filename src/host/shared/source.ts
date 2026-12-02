@@ -1,6 +1,6 @@
 // Copyright 2026 Sanjeever
 // SPDX-License-Identifier: GPL-3.0-only
-import type {MusicSource} from '@openrewind/music';
+import type {MusicSource, SourcePlaylists} from '@openrewind/music';
 
 export function scopeSource(source: MusicSource) {
   const requests = new Set<AbortController>();
@@ -29,6 +29,17 @@ export function scopeSource(source: MusicSource) {
   }
 
   const {lyrics, playlists, entityTracks, favorites} = source;
+  function playlistEdit(edit: SourcePlaylists['add']): SourcePlaylists['add'] {
+    return (
+      edit &&
+      ((id, tracks, {signal}) =>
+        run(signal, (request) => {
+          if (!tracks.length || tracks.some((track) => track.sourceId !== source.id))
+            throw new Error('请选择同一音源的歌曲');
+          return edit.call(playlists, id, tracks, {signal: request});
+        }))
+    );
+  }
   const value: MusicSource = {
     ...source,
     savedCollections:
@@ -90,14 +101,8 @@ export function scopeSource(source: MusicSource) {
             if (!name) throw new Error('请输入歌单名称');
             return playlists.create!(name, {signal: request});
           })),
-      add:
-        playlists.add &&
-        ((id, tracks, {signal}) =>
-          run(signal, (request) => {
-            if (!tracks.length || tracks.some((track) => track.sourceId !== source.id))
-              throw new Error('请选择同一音源的歌曲');
-            return playlists.add!(id, tracks, {signal: request});
-          })),
+      add: playlistEdit(playlists.add),
+      remove: playlistEdit(playlists.remove),
     },
   };
   return {value, stop};

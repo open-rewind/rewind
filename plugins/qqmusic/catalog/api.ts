@@ -526,15 +526,6 @@ export function createQQCatalog(
       if (!result.ok) throw new Error('QQ 音乐评论 HTTP ' + result.status);
       return CatalogSchemas.parseResponse(responses.song_comments, await result.json());
     }
-    dislike({id, qq, dirid}: {id: TrackId; qq: TrackId; dirid?: TrackId; cookies?: string}) {
-      if (id) {
-        return fetch(
-          `http://c.y.qq.com/qzone/fcg-bin/fcg_music_delbatchsong.fcg?g_tk=5381&loginUin=${qq}&hostUin=0&format=json&inCharset=utf8&outCharset=utf-8&notice=0&platform=yqq.post&needNewCode=0&uin=${qq}&dirid=${dirid === undefined ? 201 : dirid}&ids=${id}&source=103&types=3&formsender=4&flag=2&from=3&utf8=1`,
-        )
-          .then((e) => e.json().then((value) => responses.dislike.parse(value)))
-          .then((e) => e);
-      }
-    }
     subscribe_playlist({id, op}: {id: TrackId; op?: 'subscribe' | 'unsubscribe'}) {
       if (id) {
         return fetch('http://c.y.qq.com/folder/fcgi-bin/fcg_qm_order_diss.fcg?g_tk=5381', {

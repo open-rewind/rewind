@@ -198,7 +198,6 @@ export const responses = {
   }),
   profile: response({data: optional(profile)}),
   user_created_list: response({data: z.looseObject({cdlist: z.array(qqPlaylist)})}),
-  dislike: response({}),
   subscribe_playlist: response({}),
   song_comments: response({
     comment: optional(comments),
