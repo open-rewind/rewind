@@ -103,7 +103,7 @@ test('平台操作在执行时读取当前注册表，停用后的旧菜单得�
   await fiber.await();
   const song = {sourceRef: {sourceId: 'org.openrewind.netease', trackId: '42'}, id: 42};
   expect(requireOnlineTrack(song)).toBe('netEase');
-  expect(trackActions(song, undefined, ctx)).toEqual(['queue', 'collect', 'comment', 'download']);
+  expect(trackActions(song, undefined, ctx)).toEqual(['queue', 'collect', 'comment']);
   expect(trackActions(thirdParty, undefined, ctx)).toEqual(['queue', 'comment']);
   await fiber.dispose();
   expect(() => requireOnlineTrack(song)).toThrow('网易云音源未启用');

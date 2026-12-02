@@ -19,7 +19,6 @@ import TrackActions from './trackActions';
 import names from '../../shared/rewind-ui/events/names';
 import icons from '../../shared/rewind-ui/theme/icons';
 import locales from '../../shared/rewind-ui/locales/index';
-import downloadModule from '../../shared/catalog-ui/services/download';
 import * as events from '../../shared/rewind-ui/events/index';
 import * as utils from '../../shared/rewind-ui/utils/index';
 import * as trackInfo from '../../shared/catalog-ui/services/trackInfo';
@@ -258,7 +257,6 @@ class DetailModal extends React.PureComponent<{ctx: Context; showLibraryActions?
       comment: this.onComment,
       share: this.onShare,
       lyric: this.onLyric,
-      download: this.onDownload,
       deleteLocal: this.deleteFromLocalAlert,
     };
     n[e]?.();
@@ -417,22 +415,6 @@ class DetailModal extends React.PureComponent<{ctx: Context; showLibraryActions?
       this.inserting = false;
     }
   };
-  onDownload = () => {
-    const state = this.state;
-    const {songItem} = state;
-    const api = this.onlineApi();
-    if (!songItem || !api) return;
-    const o = trackInfo.extractFullInfo(songItem);
-    const i = this.songName(o.song, o.singer);
-    const o_uid = o.uid;
-    if (o_uid == null) return;
-    downloadModule.download(i, o_uid, api, {
-      song: o.song,
-      singer: o.singer,
-      album: o.album,
-      img: o.img,
-    });
-  };
   saveCover = () => {
     const state = this.state;
     const {song, songItem} = state;
@@ -441,9 +423,6 @@ class DetailModal extends React.PureComponent<{ctx: Context; showLibraryActions?
       img: song.img,
       song: songItem.name,
     });
-  };
-  songName = function (e: string | undefined, t: TrackFields['singer']) {
-    return `${utils.parseArtist(t)} - ${e}`.replace(/\//gi, 'x');
   };
   componentDidMount() {
     this.sub = subscribeModal('DetailModal', (t) => {

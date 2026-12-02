@@ -8,7 +8,6 @@ const f: Record<TrackAction, {title: string; needCheck?: boolean}> = {
   comment: {title: locales.COMMENT},
   share: {title: locales.SHARE},
   lyric: {title: locales.LYRIC},
-  download: {title: locales.CLONE},
   deleteLocal: {title: locales.DELETE_FROM_LOCAL},
 };
 export default f;

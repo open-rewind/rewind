@@ -39,7 +39,7 @@ export function requireOnlineTrack(track: TrackFields, fallback?: Provider): Onl
   return api;
 }
 
-export type TrackAction = 'queue' | 'collect' | SourceTrackAction;
+export type TrackAction = 'queue' | 'collect' | Exclude<SourceTrackAction, 'download'>;
 export function trackSourceId(track: TrackFields, fallback?: Provider) {
   const api = getApi(track, fallback);
   return track.sourceRef?.sourceId ?? sourceIds[api as keyof typeof sourceIds] ?? api;
@@ -50,11 +50,11 @@ export function trackActions(
   ctx?: Context,
 ): readonly TrackAction[] {
   const source = ctx?.sources.get(trackSourceId(track, fallback));
-  const supportsExport = onlineProvider(track, fallback) !== undefined && !!officialCatalog(source);
   return [
     'queue',
     ...(ctx && source && playlistDestination(ctx, source)?.add ? (['collect'] as const) : []),
     ...(source?.comments ? (['comment'] as const) : []),
-    ...(source?.trackActions?.filter((action) => action !== 'comment' && (action !== 'download' || supportsExport)) ?? []),
+    ...(source?.trackActions?.filter((action) => action !== 'comment' && action !== 'download') ??
+      []),
   ];
 }

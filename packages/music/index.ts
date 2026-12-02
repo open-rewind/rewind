@@ -149,11 +149,6 @@ export interface TrackLyrics {
 }
 export interface CrossSourceMatching {
   lyrics(track: CatalogTrackFields, options: {signal: AbortSignal}): Promise<TrackLyrics>;
-  download(
-    track: CatalogTrackFields,
-    source: string,
-    options: {signal: AbortSignal},
-  ): Promise<string | null>;
   localMatches(
     tracks: readonly CatalogTrackFields[],
     options: {signal: AbortSignal},

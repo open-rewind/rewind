@@ -14,7 +14,6 @@ const Host = ({children}: {children?: React.ReactNode}) =>
 const toast = jest.fn();
 const navigate = jest.fn();
 const insertTracks = jest.fn<(options: {onInserted?(): void}) => void>();
-const download = jest.fn();
 const playMV = jest.fn();
 const openURL = jest.fn<() => Promise<void>>().mockResolvedValue();
 
@@ -73,9 +72,6 @@ jest.unstable_mockModule('../../host/shared/rewind-ui/player/commands', () => ({
 }));
 jest.unstable_mockModule('../../host/shared/rewind-ui/player/videoActions', () => ({
   default: {playMV},
-}));
-jest.unstable_mockModule('../../host/shared/catalog-ui/services/download', () => ({
-  default: {download},
 }));
 jest.unstable_mockModule('../../host/shared/rewind-ui/utils/index', () => ({
   universalNavigator: {navigate},
@@ -181,10 +177,8 @@ test('第三方曲目进入队列时保留来源引用，未声明的平台操�
   detail.onComment();
   detail.onAlbum();
   detail.onSingleArtist({mid: 'artist', name: '歌手'});
-  detail.onDownload();
   detail.onMV();
   expect(navigate).not.toHaveBeenCalled();
-  expect(download).not.toHaveBeenCalled();
   expect(playMV).not.toHaveBeenCalled();
   const insertion = detail.insertToQueue();
   await detail.insertToQueue();

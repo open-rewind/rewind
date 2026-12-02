@@ -6,7 +6,6 @@ import {emptyLyrics, readNeteaseLyrics, readQQLyrics} from '../shared/catalog-ui
 import {createRequestScope} from '../shared/requests';
 import {getSinger, getSong} from '../shared/catalog-ui/services/trackFields';
 import {findMatchingTrack} from './trackMatch';
-import {resolveDownload} from './download';
 import {officialCatalog} from '../shared/catalog-ui/services/officialCatalog';
 
 export const name = 'org.openrewind.cross-source';
@@ -49,12 +48,6 @@ export function apply(ctx: Context) {
         const id = match?.mid ?? match?.songmid;
         return id ? readQQLyrics(qqApi, id) : emptyLyrics();
       }, signal);
-    },
-    download(track, source, {signal}) {
-      return scope.run(
-        (request) => resolveDownload(netease(request), qqmusic(request))(track, source),
-        signal,
-      );
     },
     localMatches(tracks, {signal}) {
       return scope.run(async (request) => {
