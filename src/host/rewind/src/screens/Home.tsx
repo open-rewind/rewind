@@ -12,6 +12,8 @@ import stopTimer from '../../../shared/rewind-ui/utils/stopTimer';
 import {useDisplayColors} from '../../../shared/rewind-ui/theme/useDisplayColors';
 import locales from '../../../shared/rewind-ui/locales';
 import DiscoveryFeed from './DiscoveryFeed';
+import {useOptionalService} from '../../../shared/rewind-ui/useOptionalService';
+import {sourceIds} from '../../../shared/catalog-ui/services/sourceIds';
 
 export const tabs = [
   {id: 'home', title: locales.HOME_TAB, icon: 'home'},
@@ -21,6 +23,55 @@ export const tabs = [
   {id: 'search', title: locales.SEARCH, icon: 'magnify'},
 ] as const;
 export type HomeTab = (typeof tabs)[number]['id'];
+
+const empty = [] as const;
+function NewPlaylistAction() {
+  const ctx = getContext();
+  const colors = useDisplayColors();
+  const sources = useOptionalService(ctx, 'sources');
+  const accounts = useOptionalService(ctx, 'catalogAccounts');
+  const local = useOptionalService(ctx, 'playlists');
+  const memberships = useSyncExternalStore(
+    (notify) => {
+      const stop = accounts?.subscribe(notify);
+      return () => {
+        void stop?.();
+      };
+    },
+    () => accounts?.list() ?? empty,
+  );
+  const available = useSyncExternalStore(
+    (notify) => {
+      const stops = [
+        sources?.subscribe(notify),
+        ...memberships.map((account) => account.subscribe(notify)),
+      ];
+      return () => {
+        for (const stop of stops) void stop?.();
+      };
+    },
+    () =>
+      sources?.list().some((source) => {
+        if (source.id === sourceIds.local) return !!local;
+        const account = accounts?.get(source.id);
+        return (
+          !!source.playlists?.create &&
+          (!account || account.snapshot().loginProfile?.userId != null)
+        );
+      }) ?? false,
+  );
+  if (!available) return null;
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={locales.NEW_PLAYLIST}
+      onPress={() => ctx.rewindUi.navigate('LibraryPlaylists', {create: true})}
+      style={[styles.action, {backgroundColor: colors.bar}]}
+    >
+      <Icon name="playlist-plus" size={22} />
+    </Pressable>
+  );
+}
 
 export function HomeTabBar({current, onChange}: {current: HomeTab; onChange(tab: HomeTab): void}) {
   const colors = useDisplayColors();
@@ -76,18 +127,9 @@ export default function Home({tab}: {tab: HomeTab}) {
           <Text accessibilityRole="header" style={[styles.title, {color: colors.text}]}>
             {tabs.find(({id}) => id === tab)?.title}
           </Text>
-          {tab === 'library' &&
-            ctx.get('playlists') &&
-            ctx.ui.pages().some(({id}) => id === 'LibraryPlaylists') && (
-              <Pressable
-                accessibilityRole="button"
-                accessibilityLabel={locales.NEW_PLAYLIST}
-                onPress={() => ctx.rewindUi.navigate('LibraryPlaylists', {create: true})}
-                style={[styles.action, {backgroundColor: colors.bar}]}
-              >
-                <Icon name="playlist-plus" size={22} />
-              </Pressable>
-            )}
+          {tab === 'library' && ctx.ui.pages().some(({id}) => id === 'LibraryPlaylists') && (
+            <NewPlaylistAction />
+          )}
           <Menu>
             <MenuTrigger
               accessibilityRole="button"
