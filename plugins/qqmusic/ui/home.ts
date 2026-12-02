@@ -1,54 +1,19 @@
 // Copyright 2026 Sanjeever
 // SPDX-License-Identifier: GPL-3.0-only
 import type {Context} from '@openrewind/core';
-import {officialCatalog} from '../../../src/host/shared/catalog-ui/services/officialCatalog';
-import type {QQMusicCatalog} from '@openrewind/music';
 import type {CatalogHome} from '../../../src/host/shared/catalog-ui/accounts';
 import {preservePlaylistOrder} from '../../../src/host/shared/catalog-ui/accounts';
-import type {TrackId} from '../../../src/host/shared/catalog-ui/services/track';
 import type {Playlist} from '../../../src/host/shared/rewind-ui/storage/models';
 import locales from '../../../src/host/shared/rewind-ui/locales';
 import image from './qqmusic.png';
-
-export async function readQQPlaylists(api: QQMusicCatalog, id: TrackId) {
-  const [data, saved, session, owned] = await Promise.all([
-    api.profile(id),
-    api.user_created_list(id),
-    api.getSession(),
-    api.ownedPlaylists(),
-  ]);
-  if (!data?.mymusic || !data.mydiss?.list || !saved)
-    throw new Error(locales.PLAYLIST_FETCH_FAILED);
-  const own = Boolean(session.musicKey) && String(id) === session.musicId;
-  const liked = data.mymusic.find(
-    (item) => (item.title === '喜欢' || item.title === '我喜欢') && (own || item.type !== 0),
-  );
-  const playlists = new Map<string, Playlist>();
-  const created = owned.map((item) => ({
-    id: item.id,
-    title: item.title,
-    dirid: item.dirId,
-    picurl: item.artwork,
-    subtitle: item.trackCount == null ? undefined : String(item.trackCount),
-  }));
-  for (const item of [
-    ...(liked ? [liked] : []),
-    ...created,
-    ...data.mydiss.list,
-    ...saved,
-  ] as Playlist[]) {
-    const key = item.id ?? item.dissid;
-    if (key != null && !playlists.has(String(key))) playlists.set(String(key), item);
-  }
-  return [...playlists.values()];
-}
 
 function describe(item: Playlist) {
   return item.title
     ? {
         title: item.title,
         picurl: item.picurl || undefined,
-        num: item.subtitle?.replace(/首.+/, ''),
+        num: item.trackCount ?? item.subtitle?.replace(/首.+/, ''),
+        trackCount: item.trackCount,
         id: item.id || item.dissid,
         dirid: item.dirid,
       }
@@ -85,10 +50,15 @@ export function qqHome(ctx: Context): CatalogHome {
     async refresh(state, sort, signal) {
       const id = state.loginProfile?.userId;
       if (!id) return;
-      const source = officialCatalog(ctx.sources.get(ctx.pluginId));
-      if (source?.kind !== 'qqmusic') throw new Error('QQ 音乐音源未启用');
-      const api = source.api.withSignal(signal);
-      const items = await readQQPlaylists(api, id);
+      const source = ctx.sources.get(ctx.pluginId);
+      if (!source?.playlists) throw new Error('QQ 音乐歌单未启用');
+      const items: Playlist[] = (await source.playlists.list({signal})).map((item) => ({
+        id: item.id,
+        title: item.title,
+        picurl: item.artwork,
+        trackCount: item.trackCount,
+        dirid: 'dirId' in item && typeof item.dirId === 'number' ? item.dirId : undefined,
+      }));
       const playlists = preservePlaylistOrder(
         state.playlists,
         items,
