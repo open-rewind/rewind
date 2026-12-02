@@ -87,7 +87,7 @@ export function createQQCatalog(
         headers: response.headers,
       });
     });
-  async function playlistSongsPage(key: {disstid: TrackId; dirid?: number}, offset: number) {
+  async function playlistSongsPage(key: {disstid: number; dirid?: number}, offset: number) {
     const {req_0: result} = await qqHttp.call(
       'music.srfDissInfo.DissInfo',
       'CgiGetDiss',
@@ -405,20 +405,27 @@ export function createQQCatalog(
     user_created_list(userId: TrackId) {
       if (userId) {
         return fetch(
-          `http://c.y.qq.com/fav/fcgi-bin/fcg_get_profile_order_asset.fcg?g_tk=5381&loginUin=${userId}&hostUin=0&format=json&inCharset=utf8&outCharset=utf-8&notice=0&platform=yqq.json&needNewCode=0&ct=20&cid=205360956&userid=${userId}&reqtype=3&sin=0&ein=10`,
+          `https://c.y.qq.com/fav/fcgi-bin/fcg_get_profile_order_asset.fcg?g_tk=5381&loginUin=${userId}&hostUin=0&format=json&inCharset=utf8&outCharset=utf-8&notice=0&platform=yqq.json&needNewCode=0&ct=20&cid=205360956&userid=${userId}&reqtype=3&sin=0&ein=10`,
         )
-          .then((e) => e.json().then((value) => responses.user_created_list.parse(value)))
-          .then((result) => {
-            if (result.code !== 0)
+          .then((result) => result.json())
+          .then((value: unknown) => {
+            const status = CatalogSchemas.parseResponse(QQMusicResponses.assetStatus, value);
+            const code = status.code || status.subcode;
+            if (code) {
+              const reason = status.message || status.msg;
               throw new Error(
-                result.message || result.msg || 'QQ 音乐收藏歌单业务码 ' + result.code,
+                'QQ 音乐拒绝读取收藏歌单（业务码 ' + code + '）' + (reason ? '：' + reason : ''),
               );
-            return result.data.cdlist;
+            }
+            return CatalogSchemas.parseResponse(responses.user_created_list, value).data.cdlist;
           });
       }
     }
     async playlistDetail(id: TrackId) {
-      const key = {disstid: id};
+      const disstid = Number(id);
+      if (!/^\d+$/.test(String(id)) || !Number.isSafeInteger(disstid) || disstid <= 0)
+        throw new Error('QQ 音乐歌单标识无效');
+      const key = {disstid};
       const {title, songs, next} = await playlistSongsPage(key, 0);
       let offset = next;
       while (offset !== undefined) {

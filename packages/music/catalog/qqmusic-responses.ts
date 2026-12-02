@@ -160,6 +160,7 @@ export const qqComment = z.looseObject({
   praise_num: number,
 });
 const comments = z.looseObject({commentlist: z.array(qqComment), commenttotal: z.number()});
+export const assetStatus = response({subcode: number});
 export const responses = {
   user_subed_album: response({
     data: optional(z.looseObject({albumlist: optional(z.array(entity))})),

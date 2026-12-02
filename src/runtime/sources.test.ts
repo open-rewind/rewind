@@ -114,6 +114,29 @@ const signal = () => new AbortController().signal;
 const response = (body: unknown, status = 200) => new Response(JSON.stringify(body), {status});
 const qq = (data: unknown) => response({code: 0, req_0: {code: 0, data}});
 
+test('QQ 收藏歌单先检查业务码，拒绝时保留原因，成功时验证列表', async () => {
+  const ctx = await runtime();
+  await ctx.use(qqmusic).await();
+  const catalog = officialCatalog(ctx.sources.get(qqmusic.manifest.id));
+  if (catalog?.kind !== 'qqmusic') throw new Error('缺少 QQ 音乐目录');
+  const fetch = jest.spyOn(globalThis, 'fetch');
+  try {
+    fetch.mockResolvedValueOnce(response({code: -1, msg: '', data: {}}));
+    await expect(catalog.api.user_created_list('123')).rejects.toThrow(
+      'QQ 音乐拒绝读取收藏歌单（业务码 -1）',
+    );
+    fetch.mockResolvedValueOnce(response({code: 0, subcode: 1000, msg: '请重新登录'}));
+    await expect(catalog.api.user_created_list('123')).rejects.toThrow('业务码 1000）：请重新登录');
+    fetch.mockResolvedValueOnce(response({code: 0, data: {}}));
+    await expect(catalog.api.user_created_list('123')).rejects.toThrow('服务响应格式无效');
+    const lists = [{dissid: '123', dissname: '歌单'}];
+    fetch.mockResolvedValueOnce(response({code: 0, data: {cdlist: lists}}));
+    await expect(catalog.api.user_created_list('123')).resolves.toEqual(lists);
+  } finally {
+    fetch.mockRestore();
+  }
+});
+
 test('QQ 歌单按公开标识分页读取，保留曲目顺序并报告内层业务错误', async () => {
   const ctx = await runtime();
   await ctx.use(qqmusic).await();
@@ -132,13 +155,15 @@ test('QQ 歌单按公开标识分页读取，保留曲目顺序并报告内层�
       [0, 1].map((offset) => ({
         module: 'music.srfDissInfo.DissInfo',
         method: 'CgiGetDiss',
-        param: expect.objectContaining({disstid: '8901234567', song_begin: offset}),
+        param: expect.objectContaining({disstid: 8901234567, song_begin: offset}),
       })),
     );
     fetch.mockResolvedValueOnce(
       qq({code: -100006, msg: '歌单已失效', total_song_num: 0, songlist: []}),
     );
     await expect(playlists.tracks('8901234567', options)).rejects.toThrow('歌单已失效');
+    await expect(playlists.tracks('9007199254740993', options)).rejects.toThrow('标识无效');
+    expect(fetch).toHaveBeenCalledTimes(3);
   } finally {
     fetch.mockRestore();
   }
