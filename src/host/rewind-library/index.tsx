@@ -78,9 +78,9 @@ export function apply(ctx: Context) {
         ctx,
         'LibraryPlaylists',
         {title: locales.HOT_PLAYLISTS},
-        ({navigation}) => (
+        ({navigation, route}) => (
           <PageContainer largeTitle title={locales.HOT_PLAYLISTS} goBack={navigation.goBack}>
-            <HomeContent navigation={navigation} />
+            <HomeContent navigation={navigation} create={route.params?.create} />
           </PageContainer>
         ),
       ),

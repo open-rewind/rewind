@@ -38,7 +38,7 @@ export type AppRoutes = {
   AudioQuality: undefined;
   MusicHistory: undefined;
   LibraryAlbums: {source?: OnlineProvider} | undefined;
-  LibraryPlaylists: undefined;
+  LibraryPlaylists: {create?: boolean} | undefined;
   LibrarySongs: {
     category: import('../../../rewind-library/LibrarySongs').LibraryCategory;
     group?: string;

@@ -17,6 +17,7 @@ import type {CatalogAccount} from '../shared/catalog-ui/accounts';
 import {getContext} from '../shared/rewind-ui/runtime';
 
 interface Props {
+  create?: boolean;
   apisOrder: readonly string[];
   accounts: readonly CatalogAccount[];
   navigation: Navigation;
@@ -43,7 +44,7 @@ export default class Playlists extends React.PureComponent<
 > {
   state = {
     custom: [] as CustomPlaylist[],
-    showModal: false,
+    showModal: this.props.create === true,
     refreshing: false,
     remote: new Map<MusicSource, readonly SourcePlaylist[]>(),
   };

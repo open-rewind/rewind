@@ -76,16 +76,18 @@ export default function Home({tab}: {tab: HomeTab}) {
           <Text accessibilityRole="header" style={[styles.title, {color: colors.text}]}>
             {tabs.find(({id}) => id === tab)?.title}
           </Text>
-          {tab === 'library' && ctx.ui.pages().some(({id}) => id === 'playlists') && (
-            <Pressable
-              accessibilityRole="button"
-              accessibilityLabel={locales.NEW_PLAYLIST}
-              onPress={() => ctx.ui.navigate('playlists', 'create')}
-              style={[styles.action, {backgroundColor: colors.bar}]}
-            >
-              <Icon name="playlist-plus" size={22} />
-            </Pressable>
-          )}
+          {tab === 'library' &&
+            ctx.get('playlists') &&
+            ctx.ui.pages().some(({id}) => id === 'LibraryPlaylists') && (
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel={locales.NEW_PLAYLIST}
+                onPress={() => ctx.rewindUi.navigate('LibraryPlaylists', {create: true})}
+                style={[styles.action, {backgroundColor: colors.bar}]}
+              >
+                <Icon name="playlist-plus" size={22} />
+              </Pressable>
+            )}
           <Menu>
             <MenuTrigger
               accessibilityRole="button"

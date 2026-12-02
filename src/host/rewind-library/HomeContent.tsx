@@ -29,7 +29,10 @@ function ordered<T>(items: readonly T[], order: readonly string[], key: (item: T
   );
 }
 
-export default class HomeContent extends React.PureComponent<{navigation: Navigation}, State> {
+export default class HomeContent extends React.PureComponent<
+  {navigation: Navigation; create?: boolean},
+  State
+> {
   state: State = {
     autoSetPlaylistOrder: defaultSettings.autoSetPlaylistOrder.on,
     apisOrder: [],
@@ -170,6 +173,7 @@ export default class HomeContent extends React.PureComponent<{navigation: Naviga
       <View style={styles.container}>
         <FadingEdge top={0}>
           <Playlists
+            create={this.props.create}
             apisOrder={apisOrder}
             accounts={accounts}
             navigation={this.props.navigation}
