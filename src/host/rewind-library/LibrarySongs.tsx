@@ -1,7 +1,7 @@
 // Copyright 2026 Sanjeever
 // SPDX-License-Identifier: GPL-3.0-only
-import {useMemo, useSyncExternalStore} from 'react';
-import {FlatList, StyleSheet, Text} from 'react-native';
+import {useMemo, useState, useSyncExternalStore} from 'react';
+import {FlatList, StyleSheet, Text, useWindowDimensions} from 'react-native';
 import type {Track} from '@openrewind/music';
 import {getContext} from '../shared/rewind-ui/runtime';
 import {PageContainer} from '../shared/rewind-ui/components';
@@ -12,6 +12,8 @@ import {fromTrack} from '../shared/catalog-ui/services/cordisTracks';
 import {palette} from '../shared/rewind-ui/theme/constants';
 import {trackKey} from '../music-library';
 import locales from '../shared/rewind-ui/locales';
+import {ChoiceRow} from './SourceTabs';
+import Subscriptions from './Subscriptions';
 
 export const categoryLabels = {
   artists: locales.LIBRARY_ARTISTS,
@@ -25,6 +27,19 @@ export default function LibrarySongs({route, navigation}: ScreenProps<'LibrarySo
   const ctx = getContext();
   const entries = useSyncExternalStore(ctx.musicLibrary.subscribe, ctx.musicLibrary.snapshot);
   const {category, group} = route.params;
+  const accounts = useSyncExternalStore(
+    (listener) => ctx.catalogAccounts.subscribe(listener),
+    () => ctx.catalogAccounts.list(),
+  );
+  const [scope, setScope] = useState('library');
+  const [query, setQuery] = useState('');
+  const {width, fontScale} = useWindowDimensions();
+  const browseSources = !group && (category === 'artists' || category === 'albums');
+  const account = browseSources ? accounts.find((entry) => entry.id === scope) : undefined;
+  const sourceOptions = Object.fromEntries([
+    ['library', locales.MUSIC_LIBRARY],
+    ...accounts.map((entry) => [entry.id, ctx.sources.get(entry.id)?.name ?? entry.id]),
+  ]);
   const tracks = useMemo(
     () =>
       entries
@@ -43,21 +58,22 @@ export default function LibrarySongs({route, navigation}: ScreenProps<'LibrarySo
     const result = new Map<string, {title: string; tracks: Track[]}>();
     if (category !== 'artists' && category !== 'albums') return result;
     for (const track of tracks) {
-      const album = track.catalogTrack?.al ?? track.catalogTrack?.album;
+      const data = track.catalogTrack;
+      const album = data?.al ?? data?.album;
       const albumId =
         typeof album === 'object' && album && !Array.isArray(album)
           ? (album.mid ?? album.id)
           : undefined;
+      const artists = data?.ar ?? data?.artists ?? (Array.isArray(data?.singer) ? data.singer : []);
       for (const title of new Set(
         category === 'artists' ? track.artists : track.album ? [track.album] : [],
       )) {
-        const key =
+        const artist = artists.find((item) => item.name === title);
+        const identity =
           category === 'artists'
-            ? title
-            : JSON.stringify([
-                track.ref.sourceId,
-                albumId ?? track.catalogTrack?.albummid ?? [title, track.artists],
-              ]);
+            ? (artist?.mid ?? artist?.id ?? title)
+            : (albumId ?? data?.albummid ?? data?.albumId ?? [title, track.artists]);
+        const key = JSON.stringify([track.ref.sourceId, identity]);
         const collection = result.get(key);
         if (collection) collection.tracks.push(track);
         else result.set(key, {title, tracks: [track]});
@@ -73,17 +89,48 @@ export default function LibrarySongs({route, navigation}: ScreenProps<'LibrarySo
       largeTitle
       title={selected?.title ?? categoryLabels[category]}
       goBack={navigation.goBack}
+      textInput={browseSources}
+      searchText={query}
+      onChangeText={setQuery}
     >
-      {!group && (category === 'artists' || category === 'albums') ? (
+      {browseSources && accounts.length > 0 && (
+        <ChoiceRow options={sourceOptions} value={account?.id ?? 'library'} onSelect={setScope} />
+      )}
+      {account ? (
+        <Subscriptions
+          key={account.id + category}
+          api={account.key}
+          sourceName={sourceOptions[account.id]}
+          kind={category === 'artists' ? 'artist' : 'album'}
+          query={query}
+          columns={
+            category === 'albums' && width >= 320 && fontScale < 1.4 ? (width >= 620 ? 3 : 2) : 1
+          }
+          onOpen={(item) =>
+            navigation.navigate(category === 'artists' ? 'ArtistPage' : 'AlbumPage', {
+              item,
+              api: account.key,
+            })
+          }
+          onAccount={() => ctx.ui.navigate(account.page)}
+        />
+      ) : browseSources ? (
         <FlatList
           contentContainerStyle={styles.list}
-          data={[...groups]}
+          data={[...groups].filter(([, entry]) =>
+            entry.title.toLocaleLowerCase().includes(query.trim().toLocaleLowerCase()),
+          )}
           keyExtractor={([key]) => key}
           ListEmptyComponent={empty}
           renderItem={({item: [key, collection]}) => (
             <MediaRow
               title={collection.title}
-              subtitle={collection.tracks.length + ' ' + locales.SONG_COUNT}
+              subtitle={[
+                ctx.sources.get(collection.tracks[0].ref.sourceId)?.name,
+                collection.tracks.length + ' ' + locales.SONG_COUNT,
+              ]
+                .filter(Boolean)
+                .join(' · ')}
               artwork={collection.tracks[0].artwork}
               round={category === 'artists'}
               onPress={() => navigation.navigate('LibrarySongs', {category, group: key})}

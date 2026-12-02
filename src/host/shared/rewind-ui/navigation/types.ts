@@ -1,5 +1,5 @@
 import type {RouteProp} from '@react-navigation/native';
-import type {OnlineProvider, Provider} from '../../catalog-ui/services/providers';
+import type {Provider} from '../../catalog-ui/services/providers';
 import type {TrackFields, TrackId} from '../../catalog-ui/services/track';
 import type {SearchEntity} from '../../catalog-ui/services/searchEntities';
 import type {CustomPlaylist, Playlist, NeteaseAccount} from '../storage/models';
@@ -37,7 +37,6 @@ export type AppRoutes = {
   Settings: undefined;
   AudioQuality: undefined;
   MusicHistory: undefined;
-  LibraryAlbums: {source?: OnlineProvider} | undefined;
   LibraryPlaylists: {create?: boolean} | undefined;
   LibrarySongs: {
     category: import('../../../rewind-library/LibrarySongs').LibraryCategory;
@@ -57,7 +56,6 @@ export type AppRoutes = {
   RadioDetail: {item: {id: TrackId; name?: string; picUrl?: string; category?: string}};
   Charts: undefined;
   HotPlaylist: {category?: string} | undefined;
-  Favs: undefined;
   CachePage: undefined;
   WebViewPage: {url: string};
   Tip: {url?: string} | undefined;

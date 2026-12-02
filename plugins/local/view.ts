@@ -10,11 +10,6 @@ import LocalMusic from './LocalMusic';
 
 export function registerLocalViews(ctx: Context) {
   registerRewindViews(ctx, () => [
-    registerRewindScreen(
-      ctx,
-      'LocalMusic',
-      {title: locales.LOCAL_MUSIC, location: 'source', order: 0},
-      LocalMusic,
-    ),
+    registerRewindScreen(ctx, 'LocalMusic', {title: locales.LOCAL_MUSIC}, LocalMusic),
   ]);
 }

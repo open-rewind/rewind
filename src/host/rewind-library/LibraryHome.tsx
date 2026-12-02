@@ -81,8 +81,7 @@ export default function LibraryHome({ctx}: PluginViewProps) {
         </View>
       )}
       <View style={styles.group}>
-        {link(locales.PLATFORM_FAVORITES, 'account-music-outline', () => navigate('Favs'))}
-        {ctx.ui.pages('source').some(({id}) => id === 'LocalMusic') &&
+        {ctx.ui.pages().some(({id}) => id === 'LocalMusic') &&
           link(locales.DEVICE_MUSIC, 'headphones', () => navigate('LocalMusic'))}
       </View>
     </ScrollView>
