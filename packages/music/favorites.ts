@@ -8,7 +8,7 @@ export interface FavoriteRequest {
 }
 export interface SourceFavorites {
   has(track: Track, options: FavoriteRequest): Promise<boolean>;
-  set(track: Track, liked: boolean, options: FavoriteRequest): Promise<void>;
+  set?(track: Track, liked: boolean, options: FavoriteRequest): Promise<void>;
   list(
     options: FavoriteRequest & {offset: number},
   ): Promise<{tracks: readonly Track[]; next?: number}>;

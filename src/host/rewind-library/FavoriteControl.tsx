@@ -64,7 +64,7 @@ function BoundFavorite({
   userId?: string;
   library: MusicLibrary;
 }) {
-  const {favorites} = source;
+  const favorites = source.favorites?.set ? source.favorites : undefined;
   const local = useSyncExternalStore(library.subscribe, () => !!library.entry(track.ref)?.liked);
   const [remote, setRemote] = useState<boolean>();
   const [error, setError] = useState<string>();
@@ -121,7 +121,7 @@ function BoundFavorite({
     try {
       const {addFavoritesToLibrary} = await readSettings();
       request.signal.throwIfAborted();
-      if (favorites && userId) {
+      if (favorites?.set && userId) {
         await favorites.set(track, !liked, {accountId: userId, signal: request.signal});
         request.signal.throwIfAborted();
         if (String(account?.snapshot().loginProfile?.userId) !== userId) return;

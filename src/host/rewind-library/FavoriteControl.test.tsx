@@ -89,3 +89,54 @@ test('播放器和歌曲菜单共享平台确认状态，退出账号后收起�
     await ctx.fiber.dispose();
   }
 });
+
+test('平台喜爱只读时，歌曲菜单与播放器明确编辑本机喜爱', async () => {
+  const ctx = new Context();
+  await ctx.use(music);
+  const library = new MusicLibrary([], async () => {});
+  ctx.provide('musicLibrary', library);
+  const track = {ref: {sourceId: 'qq', trackId: 'mid'}, title: '歌', artists: []};
+  const has = jest.fn(async () => false);
+  ctx.sources.register({
+    id: 'qq',
+    name: 'QQ 音乐',
+    async search() {
+      return {tracks: []};
+    },
+    async resolve() {
+      throw new Error('未使用');
+    },
+    favorites: {
+      has,
+      async list() {
+        return {tracks: []};
+      },
+    },
+  });
+  let view!: renderer.ReactTestRenderer;
+  try {
+    await act(async () => {
+      view = renderer.create(
+        <>
+          <FavoriteControl ctx={ctx} track={track} player />
+          <FavoriteControl ctx={ctx} track={track} />
+        </>,
+      );
+    });
+    expect(view.root.findByType(Row).props.title).toBe('加入本机喜爱');
+    await act(async () => {
+      view.root.findByType(Row).props.onPress();
+    });
+    expect(view.root.findByType(Icon).props.accessibilityLabel).toBe('取消本机喜爱');
+    expect(
+      library
+        .snapshot()
+        .filter((entry) => entry.liked)
+        .map((entry) => entry.track),
+    ).toEqual([track]);
+    expect(has).not.toHaveBeenCalled();
+  } finally {
+    await act(async () => view?.unmount());
+    await ctx.fiber.dispose();
+  }
+});

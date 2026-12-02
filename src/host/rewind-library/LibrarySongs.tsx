@@ -59,7 +59,9 @@ export default function LibrarySongs({route, navigation}: ScreenProps<'LibrarySo
             ? !!e.offlineFile
             : category === 'liked'
               ? e.liked &&
-                sources.some((source) => source.id === e.track.ref.sourceId && !source.favorites)
+                sources.some(
+                  (source) => source.id === e.track.ref.sourceId && !source.favorites?.set,
+                )
               : e.addedAt !== undefined,
         )
         .sort((a, b) => (b.addedAt ?? 0) - (a.addedAt ?? 0))
