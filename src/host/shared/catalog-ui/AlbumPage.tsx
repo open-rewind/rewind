@@ -23,6 +23,7 @@ import * as sharedUrlsModule from './services/sharedUrls';
 import AlbumCredits from './album/AlbumCredits';
 import AlbumDownload from './album/AlbumDownload';
 import {neteaseArtwork} from './services/netease/artwork';
+import {sourceIds} from './services/sourceIds';
 import {emitter} from '../rewind-ui/events';
 import names from '../rewind-ui/events/names';
 
@@ -177,7 +178,7 @@ class AlbumPage extends React.PureComponent<
       });
       if (response?.code !== 200) throw new Error(response?.message || locales.ERROR);
       if (this.mounted) this.setState({followed: !followed});
-      emitter.emit(names.AlbumCollectionChanged, api);
+      emitter.emit(names.AlbumCollectionChanged, sourceIds[api]);
     } catch (error) {
       if (this.mounted) toast(errorMessage(error));
     } finally {

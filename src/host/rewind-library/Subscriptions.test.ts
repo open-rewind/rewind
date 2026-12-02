@@ -1,17 +1,11 @@
 // Copyright 2026 Sanjeever
 // SPDX-License-Identifier: GPL-3.0-only
 import {jest} from '@jest/globals';
-import type {MusicSource, QQMusicCatalog} from '@openrewind/music';
+import type {QQMusicCatalog} from '@openrewind/music';
+import {qqSavedCollections} from '../../../plugins/qqmusic/savedCollections';
 
 const artists = jest.fn<QQMusicCatalog['user_subed_artist']>();
 const albums = jest.fn<QQMusicCatalog['user_subed_album']>();
-const get = jest.fn<(id: string) => MusicSource | undefined>();
-jest.unstable_mockModule('../shared/rewind-ui/runtime', () => ({
-  getContext: () => ({sources: {get}}),
-}));
-jest.unstable_mockModule('../shared/catalog-ui/services/cordisTracks', () => ({
-  sourceIds: {netEase: 'org.openrewind.netease', qqMusic: 'org.openrewind.qqmusic'},
-}));
 jest.unstable_mockModule('../shared/rewind-ui/components/MediaRow', () => ({default: undefined}));
 jest.unstable_mockModule('../shared/rewind-ui/components/Artwork', () => ({default: undefined}));
 jest.unstable_mockModule('../shared/rewind-ui/components/Text', () => ({default: undefined}));
@@ -47,20 +41,19 @@ test('QQ 收藏按账号读取，续页沿平台的状态推进并保留详情�
       hasMore: false,
     });
   const client = {
-    getSession: async () => ({musicKey: 'session', musicId: '123', cookies: 'session=test'}),
+    getSession: async () => ({
+      musicKey: 'session',
+      musicId: '123',
+      cookies: 'session=test',
+      token: 1,
+      loginType: 2,
+    }),
     user_subed_artist: artists,
     user_subed_album: albums,
   };
-  const source = {
-    id: 'org.openrewind.qqmusic',
-    name: 'QQ 音乐',
-    search: jest.fn<MusicSource['search']>(),
-    resolve: jest.fn<MusicSource['resolve']>(),
-    catalog: {kind: 'qqmusic', api: {withSignal: () => client}},
-  } satisfies MusicSource & {catalog: unknown};
-  get.mockReturnValue(source);
   const view = new Subscriptions({
-    api: 'qqMusic',
+    sourceId: 'org.openrewind.qqmusic',
+    read: qqSavedCollections(() => client),
     kind: 'artist',
     sourceName: 'QQ 音乐',
     query: '',
@@ -77,12 +70,17 @@ test('QQ 收藏按账号读取，续页沿平台的状态推进并保留详情�
   await view.fetchPage(request);
   expect(view.state.hasMore).toBe(true);
   await view.fetchPage(request);
-  expect(get.mock.calls).toEqual([['org.openrewind.qqmusic'], ['org.openrewind.qqmusic']]);
   expect(albums).not.toHaveBeenCalled();
   expect(artists.mock.calls).toEqual([[{offset: 0, limit: 30}], [{offset: 1, limit: 30}]]);
-  expect(view.state.items.map(({item}) => item)).toEqual([
-    {mid: 'singer-a', name: '歌手 A', is_follow: 1},
-    {mid: 'singer-b', name: '歌手 B', is_follow: 1},
+  expect(view.state.items.map(({page}) => page)).toEqual([
+    {
+      id: 'ArtistPage',
+      params: {api: 'qqMusic', item: {mid: 'singer-a', name: '歌手 A', is_follow: 1}},
+    },
+    {
+      id: 'ArtistPage',
+      params: {api: 'qqMusic', item: {mid: 'singer-b', name: '歌手 B', is_follow: 1}},
+    },
   ]);
   expect(view.state.hasMore).toBe(false);
 });

@@ -6,7 +6,7 @@ export interface AppEvents {
   DeleteFromLocal: {trackId: string};
   DeleteFromPlaylist: {api: Provider; trackid: TrackId} | undefined;
   UserLogined: OnlineProvider;
-  AlbumCollectionChanged: OnlineProvider;
+  AlbumCollectionChanged: string;
   SettingsChanged: undefined;
   LyricFontSizeChanged: number;
   ChangeBackground: {path: string; opacity: number; blur: boolean};

@@ -43,10 +43,16 @@ export default function LibrarySongs({route, navigation}: ScreenProps<'LibrarySo
   const likedSources = category === 'liked';
   const visibleAccounts = likedSources
     ? accounts.filter((entry) => ctx.sources.get(entry.id)?.favorites)
-    : accounts;
+    : accounts.filter((entry) => ctx.sources.get(entry.id)?.savedCollections);
   const account =
     browseSources || likedSources ? visibleAccounts.find((entry) => entry.id === scope) : undefined;
   const favorites = account && likedSources ? ctx.sources.get(account.id)?.favorites : undefined;
+  const collections =
+    account && browseSources ? ctx.sources.get(account.id)?.savedCollections : undefined;
+  const accountId = useSyncExternalStore(
+    (listener) => account?.subscribe(listener) ?? (() => {}),
+    () => account?.snapshot().loginProfile?.userId,
+  );
   const sourceOptions = Object.fromEntries([
     ['library', likedSources ? '本机喜爱' : locales.MUSIC_LIBRARY],
     ...visibleAccounts.map((entry) => [entry.id, ctx.sources.get(entry.id)?.name ?? entry.id]),
@@ -112,10 +118,11 @@ export default function LibrarySongs({route, navigation}: ScreenProps<'LibrarySo
       )}
       {account && favorites ? (
         <AccountFavoriteSongs key={account.id} ctx={ctx} account={account} favorites={favorites} />
-      ) : account ? (
+      ) : account && collections ? (
         <Subscriptions
-          key={account.id + category}
-          api={account.key}
+          key={JSON.stringify([account.id, accountId, category])}
+          sourceId={account.id}
+          read={collections}
           sourceName={sourceOptions[account.id]}
           kind={category === 'artists' ? 'artist' : 'album'}
           query={query}
@@ -123,10 +130,14 @@ export default function LibrarySongs({route, navigation}: ScreenProps<'LibrarySo
             category === 'albums' && width >= 320 && fontScale < 1.4 ? (width >= 620 ? 3 : 2) : 1
           }
           onOpen={(item) =>
-            navigation.navigate(category === 'artists' ? 'ArtistPage' : 'AlbumPage', {
-              item,
-              api: account.key,
-            })
+            item.page
+              ? ctx.ui.navigate(item.page.id, item.page.params)
+              : ctx.ui.navigate('source-entity', {
+                  sourceId: account.id,
+                  kind: category === 'artists' ? 'artist' : 'album',
+                  id: item.id,
+                  title: item.title,
+                })
           }
           onAccount={() => ctx.ui.navigate(account.page)}
         />
