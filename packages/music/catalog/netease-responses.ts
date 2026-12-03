@@ -30,7 +30,9 @@ const search = response({
       playlistCount: optional(z.number()),
       mvs: optional(z.nullable(z.array(video))),
       mvCount: optional(z.number()),
-      userprofiles: optional(z.array(profile)),
+      userprofiles: optional(
+        z.array(z.extend(profile, {nickname: z.string().check(z.minLength(1))})),
+      ),
     }),
   ),
 });

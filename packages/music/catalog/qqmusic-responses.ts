@@ -187,8 +187,8 @@ export const responses = {
               z.extend(page, {
                 list: z.array(
                   z.extend(entity, {
-                    title: z.string(),
-                    encrypt_uin: z.string(),
+                    title: z.string().check(z.minLength(1)),
+                    encrypt_uin: z.string().check(z.minLength(1)),
                     fans_title: string,
                   }),
                 ),

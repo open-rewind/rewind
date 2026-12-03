@@ -120,6 +120,15 @@ test('网易云 MV 搜索零结果允许原始 null 列表', () => {
   const value = {code: 200, result: {hlWords: null, mvCount: 0, mvs: null}};
   expect(responses.search.parse(value)).toEqual(value);
 });
+test('用户搜索在结果进入列表前校验昵称', () => {
+  expect(() =>
+    responses.search.parse({code: 200, result: {userprofiles: [{userId: 1}]}}),
+  ).toThrow();
+  const profile = {userId: 1, nickname: '用户'};
+  expect(
+    responses.search.parse({code: 200, result: {userprofiles: [profile]}}).result?.userprofiles,
+  ).toEqual([profile]);
+});
 test('保留平台返回的空消息与歌单摘要中的空 tracks，业务拒绝仍保留状态码', () => {
   expect(responses.login_refresh.parse({code: 400, message: null, msg: null})).toEqual({
     code: 400,
