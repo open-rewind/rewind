@@ -51,7 +51,9 @@ export function collectionResult(
     round: true,
     onPress: () =>
       navigation.navigate('WebViewPage', {
-        url: 'https://y.qq.com/n/ryqq/profile/' + encodeURIComponent(id),
+        url:
+          'https://i.y.qq.com/n2/m/share/profile_v2/index.html?encrypt_uin=' +
+          encodeURIComponent(id),
       }),
   };
 }
