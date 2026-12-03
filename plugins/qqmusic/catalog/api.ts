@@ -473,6 +473,18 @@ export function createQQCatalog(
       const tid = Number(playlistId);
       if (!Number.isSafeInteger(tid) || tid <= 0 || (dirId >= 201 && dirId <= 206))
         throw new Error('QQ 音乐歌单标识无效');
+      await this.writeSong(mid, accountId, {dirId, tid}, true);
+    }
+    async setFavorite(mid: string, liked: boolean, accountId: string) {
+      await this.writeSong(mid, accountId, {dirId: 201}, liked);
+      if ((await this.favoriteStatus(mid)) !== liked) throw new Error('QQ 音乐尚未确认喜爱状态');
+    }
+    private async writeSong(
+      mid: string,
+      accountId: string,
+      target: {dirId: number; tid?: number},
+      add: boolean,
+    ) {
       const session = await sessions.getSession();
       if (!session.musicKey || session.musicId !== accountId) throw new Error('QQ 音乐账号已变更');
       const {req_0: detail} = await qqHttp.call(
@@ -498,9 +510,9 @@ export function createQQCatalog(
         throw new Error('QQ 音乐歌曲详情缺少对应的歌曲标识或类型');
       const {req_0: result} = await qqHttp.call(
         'music.musicasset.PlaylistDetailWrite',
-        'AddSonglist',
-        {dirId, tid, bFmtUtf8: true, v_songInfo: [{songId, songType}]},
-        '加入歌单',
+        add ? 'AddSonglist' : 'DelSonglist',
+        {...target, bFmtUtf8: true, v_songInfo: [{songId, songType}]},
+        add ? '加入歌单' : '移出歌单',
         QQMusicResponses.playlistWriteResponse,
         session,
       );
@@ -512,7 +524,9 @@ export function createQQCatalog(
         throw new Error(
           result.message ||
             result.msg ||
-            'QQ 音乐加歌失败（' + (result.code || result.subcode || result.data?.retCode) + '）',
+            'QQ 音乐歌单写入失败（' +
+              (result.code || result.subcode || result.data?.retCode) +
+              '）',
         );
     }
     async song_comments({

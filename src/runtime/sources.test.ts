@@ -208,7 +208,17 @@ test('QQ 音乐提供账号喜爱读取能力，拒绝账号变更和未知状�
     await expect(favorites.has(track, {...options, accountId: 'other'})).rejects.toThrow('登录');
     fetch.mockResolvedValueOnce(qq({m_fan: {songMid: true}}));
     await expect(favorites.has(track, options)).resolves.toBe(true);
-    expect(favorites.set).toBeUndefined();
+    for (const liked of [true, false]) {
+      fetch.mockResolvedValueOnce(qq({track_info: {mid: 'songMid', id: 789, type: 0}}));
+      fetch.mockResolvedValueOnce(qq({retCode: 0}));
+      fetch.mockResolvedValueOnce(qq({m_fan: {songMid: liked}}));
+      await favorites.set!(track, liked, options);
+      const call = JSON.parse(String(fetch.mock.calls.at(-2)?.[1]?.body)).req_0;
+      expect(call).toMatchObject({
+        method: liked ? 'AddSonglist' : 'DelSonglist',
+        param: {dirId: 201, v_songInfo: [{songId: 789, songType: 0}]},
+      });
+    }
     expect(JSON.parse(String(fetch.mock.calls[1][1]?.body)).req_0.param.v_songMid).toEqual([
       'songMid',
     ]);

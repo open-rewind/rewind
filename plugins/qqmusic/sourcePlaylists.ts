@@ -109,6 +109,10 @@ export function qqFavorites(
     async has(track, options) {
       return (await account(options)).api.favoriteStatus(track.ref.trackId);
     },
+    async set(track, liked, options) {
+      const {api} = await account(options);
+      await api.setFavorite(track.ref.trackId, liked, options.accountId);
+    },
     async list(options) {
       const {api} = await account(options);
       const {songs, next} = await api.favoriteSongs(options.offset);
