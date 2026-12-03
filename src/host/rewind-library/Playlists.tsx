@@ -242,7 +242,18 @@ export default class Playlists extends React.PureComponent<
           id: account.id + '/' + (playlist.id ?? playlist.dissid ?? index),
           title: item.title || '未命名歌单',
           image: item.img,
-          subtitle: item.subtitle ?? '',
+          subtitle: [
+            account.key === 'qqMusic'
+              ? playlist.dirid != null
+                ? '我创建的'
+                : '我收藏的'
+              : String(playlist.creator?.userId ?? playlist.userId) === String(profile?.userId)
+                ? '我创建的'
+                : '我收藏的',
+            item.subtitle,
+          ]
+            .filter(Boolean)
+            .join(' · '),
           open: () => home.openPlaylist(playlist, index, profile),
         };
       });
@@ -261,8 +272,15 @@ export default class Playlists extends React.PureComponent<
 
   render() {
     const destinations = this.destinations();
-    const selected =
-      destinations.find((item) => item.id === this.state.selected) ?? destinations[0];
+    const selected = destinations.find((item) => item.id === this.state.selected);
+    const rows = (selected ? [selected] : destinations).flatMap((source) =>
+      this.rows(source.id).map((row) => ({
+        ...row,
+        subtitle: [source.id === sourceIds.local ? '回听' : source.name, row.subtitle]
+          .filter(Boolean)
+          .join(' · '),
+      })),
+    );
     const account = this.props.accounts.find((item) => item.id === selected?.id);
     const needsLogin = account && !account.snapshot().loginProfile;
     const error = selected && !needsLogin ? this.props.errors.get(selected.id) : undefined;
@@ -274,7 +292,7 @@ export default class Playlists extends React.PureComponent<
     return (
       <>
         <FlatList
-          data={this.rows(selected?.id)}
+          data={rows}
           keyExtractor={({id}) => id}
           contentContainerStyle={styles.content}
           refreshing={this.state.refreshing}
@@ -282,6 +300,14 @@ export default class Playlists extends React.PureComponent<
           ListHeaderComponent={
             <View style={styles.header}>
               <View style={styles.choices}>
+                <Pressable
+                  accessibilityRole="tab"
+                  accessibilityState={{selected: !selected}}
+                  onPress={() => this.setState({selected: ''})}
+                  style={[styles.choice, !selected && styles.activeChoice]}
+                >
+                  <Text style={!selected ? styles.activeLabel : styles.label}>全部</Text>
+                </Pressable>
                 {destinations.map((item) => (
                   <Pressable
                     key={item.id}
@@ -306,11 +332,11 @@ export default class Playlists extends React.PureComponent<
                     <Text style={styles.action}>登录{selected?.name}</Text>
                   </Pressable>
                 ) : (
-                  selected?.create && (
+                  (selected ? selected.create : creatable.length > 0) && (
                     <Pressable
                       accessibilityRole="button"
                       style={styles.add}
-                      onPress={() => this.setState({showModal: true, createFor: selected.id})}
+                      onPress={() => this.setState({showModal: true, createFor: selected?.id})}
                     >
                       <Text style={styles.action}>新建歌单</Text>
                     </Pressable>
@@ -336,6 +362,22 @@ export default class Playlists extends React.PureComponent<
                   </Pressable>
                 </View>
               )}
+              {!selected &&
+                destinations.map((source) => {
+                  const reason = this.props.errors.get(source.id);
+                  if (!reason) return null;
+                  return (
+                    <Pressable
+                      key={source.id}
+                      accessibilityRole="button"
+                      onPress={() => void this.refresh()}
+                    >
+                      <Text style={styles.error}>
+                        {source.name} · {reason} · 重试
+                      </Text>
+                    </Pressable>
+                  );
+                })}
             </View>
           }
           ListEmptyComponent={

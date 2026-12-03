@@ -164,9 +164,9 @@ node scripts/android.mjs :app:assembleStandalone :app:assembleStandaloneAndroidT
 adb -s SERIAL shell am instrument -w io.github.openrewind.test/androidx.test.runner.AndroidJUnitRunner
 ```
 
-`CompletePluginRuntimeTest` 经真实页面安装独立签名包，覆盖 Hooks、图片、启停、卸载和布局恢复。包存储、会话控制权、URI 授权与无 URL 资源传输分别有原生回归。MediaStore 用例要求 API 29。用 `-e class 完整类名` 可单独选择用例。播放验收从「资料库 → 设备音乐」点播曲目，用 `adb shell dumpsys media_session` 核对活动服务和进度，并检查暂停、切歌、后台播放与后端停用后的会话释放。
+`CompletePluginRuntimeTest` 经真实页面安装独立签名包，覆盖 Hooks、图片、启停、卸载和布局恢复。包存储、会话控制权、URI 授权与无 URL 资源传输分别有原生回归。MediaStore 用例要求 API 29。用 `-e class 完整类名` 可单独选择用例。播放验收从「资料库 → 本地音乐」点播曲目，用 `adb shell dumpsys media_session` 核对活动服务和进度，并检查暂停、切歌、后台播放与后端停用后的会话释放。
 
-安装独立 MIDI 引擎 APK 后，在「插件管理 → 内置插件」安装「独立 MIDI 播放后端」，再从「资料库 → 设备音乐」点播设备上的 MIDI 文件。该插件默认连接 `io.github.openrewind.midiengine` 中的 `MidiService`，处理 `media.midi`，默认 Media3 后端处理 `media.uri`。
+安装独立 MIDI 引擎 APK 后，在「插件管理 → 内置插件」安装「独立 MIDI 播放后端」，再从「资料库 → 本地音乐」点播设备上的 MIDI 文件。该插件默认连接 `io.github.openrewind.midiengine` 中的 `MidiService`，处理 `media.midi`，默认 Media3 后端处理 `media.uri`。
 
 两种实现经同一[播放桥](../android/app/src/main/kotlin/io/github/openrewind/plugins/PluginPlaybackModule.kt)连接。验收应覆盖普通音频与 MIDI 的混合队列、URI 授权、引擎进程退出、锁屏指令及跨后端切换。API 36 可用 `adb shell cmd media_session dispatch next` 检查系统下一首指令。
 

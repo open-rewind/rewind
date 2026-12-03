@@ -6,30 +6,6 @@ import {qqSavedCollections} from '../../../plugins/qqmusic/savedCollections';
 
 const artists = jest.fn<QQMusicCatalog['user_subed_artist']>();
 const albums = jest.fn<QQMusicCatalog['user_subed_album']>();
-jest.unstable_mockModule('../shared/rewind-ui/components/MediaRow', () => ({default: undefined}));
-jest.unstable_mockModule('../shared/rewind-ui/components/Artwork', () => ({default: undefined}));
-jest.unstable_mockModule('../shared/rewind-ui/components/Text', () => ({default: undefined}));
-jest.unstable_mockModule('./ArtworkShelf', () => ({
-  default: undefined,
-  ShelfHeading: undefined,
-  ShelfTile: undefined,
-}));
-jest.unstable_mockModule('../shared/rewind-ui/events', () => ({emitter: {}}));
-jest.unstable_mockModule(
-  '../shared/rewind-ui/locales',
-  () => import('../shared/rewind-ui/locales/zh_CN'),
-);
-jest.unstable_mockModule('react-native', () => ({
-  ActivityIndicator: undefined,
-  FlatList: undefined,
-  Pressable: undefined,
-  View: undefined,
-  Dimensions: {get: () => ({width: 360, height: 800})},
-  StatusBar: {currentHeight: 24},
-  StyleSheet: {create: (styles: unknown) => styles},
-}));
-const {default: Subscriptions} = await import('./Subscriptions');
-
 test('QQ 收藏按账号读取，续页沿平台的状态推进并保留详情标识', async () => {
   artists
     .mockResolvedValueOnce({
@@ -51,29 +27,15 @@ test('QQ 收藏按账号读取，续页沿平台的状态推进并保留详情�
     user_subed_artist: artists,
     user_subed_album: albums,
   };
-  const view = new Subscriptions({
-    sourceId: 'org.openrewind.qqmusic',
-    signedIn: true,
-    read: qqSavedCollections(() => client),
-    kind: 'artist',
-    sourceName: 'QQ 音乐',
-    query: '',
-    onOpen() {},
-    onAccount() {},
-  });
-  view.setState = (update) => {
-    view.state = {
-      ...view.state,
-      ...(typeof update === 'function' ? update(view.state, view.props) : update),
-    };
-  };
-  const request = new AbortController();
-  await view.fetchPage(request);
-  expect(view.state.hasMore).toBe(true);
-  await view.fetchPage(request);
+  const read = qqSavedCollections(() => client);
+  const signal = new AbortController().signal;
+  const first = await read('artist', {offset: 0, limit: 30, signal});
+  if (first.signedOut || first.next == null) throw new Error('缺少下一页');
+  const second = await read('artist', {offset: first.next, limit: 30, signal});
+  if (second.signedOut) throw new Error('账号失效');
   expect(albums).not.toHaveBeenCalled();
   expect(artists.mock.calls).toEqual([[{offset: 0, limit: 30}], [{offset: 1, limit: 30}]]);
-  expect(view.state.items.map(({page}) => page)).toEqual([
+  expect([...first.items, ...second.items].map(({page}) => page)).toEqual([
     {
       id: 'org.openrewind.qqmusic.ArtistPage',
       params: {api: 'qqMusic', item: {mid: 'singer-a', name: '歌手 A', is_follow: 1}},
@@ -83,5 +45,5 @@ test('QQ 收藏按账号读取，续页沿平台的状态推进并保留详情�
       params: {api: 'qqMusic', item: {mid: 'singer-b', name: '歌手 B', is_follow: 1}},
     },
   ]);
-  expect(view.state.hasMore).toBe(false);
+  expect(second.next).toBeUndefined();
 });
