@@ -14,6 +14,7 @@ import locales from '../rewind-ui/locales';
 import type {NeteaseAccount} from '../rewind-ui/storage/models';
 import icons from '../rewind-ui/theme/icons';
 import {palette} from '../rewind-ui/theme/constants';
+import {Menu, MenuOptions, MenuOption, MenuTrigger} from 'react-native-popup-menu';
 
 interface Props {
   title: string;
@@ -47,9 +48,6 @@ export default function AccountPage({
     <PageContainer title={title} goBack={goBack}>
       <ScrollView contentContainerStyle={styles.content}>
         <View style={styles.section}>
-          <Text accessibilityRole="header" style={styles.heading}>
-            {locales.SIGNED_IN_ACCOUNT}
-          </Text>
           <View style={styles.card}>
             {session ? (
               <Profile profile={session} />
@@ -70,11 +68,32 @@ export default function AccountPage({
               </View>
             ) : session ? (
               <View style={styles.actions}>
-                <AccountAction
-                  label={locales.LOG_OUT}
-                  disabled={busy}
-                  onPress={() => confirm(locales.CONFIRM_ACCOUNT_LOGOUT, locales.LOG_OUT, logout)}
-                />
+                <AccountAction label="切换账号" primary disabled={busy} onPress={login} />
+                <Menu>
+                  <MenuTrigger
+                    disabled={busy}
+                    accessibilityRole="button"
+                    accessibilityLabel={locales.MORE_ACTIONS}
+                    customStyles={{triggerWrapper: styles.button}}
+                  >
+                    <Icon name={icons.DOTS_VERTICAL} size={22} />
+                  </MenuTrigger>
+                  <MenuOptions
+                    customStyles={{optionsContainer: {backgroundColor: palette.elevated}}}
+                  >
+                    <MenuOption
+                      onSelect={() =>
+                        confirm(
+                          title + ' · ' + locales.CONFIRM_ACCOUNT_LOGOUT,
+                          locales.LOG_OUT,
+                          logout,
+                        )
+                      }
+                    >
+                      <Text style={styles.logout}>{locales.LOG_OUT}</Text>
+                    </MenuOption>
+                  </MenuOptions>
+                </Menu>
               </View>
             ) : session === null ? (
               <AccountAction label={loginLabel} primary disabled={busy} onPress={login} />
@@ -161,7 +180,7 @@ export function AccountAction({
 const styles = StyleSheet.create({
   content: {padding: 20, gap: 24},
   section: {gap: 8},
-  heading: {fontSize: 14, fontWeight: '600', marginLeft: 4, color: palette.secondaryText},
+  logout: {padding: 12, color: palette.danger},
   card: {padding: 16, gap: 12, borderRadius: 16, backgroundColor: palette.surface},
   profile: {flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 40},
   avatar: {

@@ -631,6 +631,7 @@ export function createQQCatalog(
     Object.assign(new QQMusicService(), {
       getSession: sessions.getSession,
       getWebSession: sessions.getWebSession,
+      beginAccountSwitch: sessions.beginAccountSwitch,
       parseSession: sessions.parseSession,
       acceptWebSession: sessions.acceptWebSession,
       logout: sessions.logout,

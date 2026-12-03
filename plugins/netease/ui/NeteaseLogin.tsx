@@ -46,10 +46,7 @@ interface State {
   activity?: string;
 }
 
-export default class NeteaseLogin extends React.PureComponent<
-  Pick<ScreenProps<'NeteaseLogin'>, 'navigation'>,
-  State
-> {
+export default class NeteaseLogin extends React.PureComponent<ScreenProps<'NeteaseLogin'>, State> {
   active = false;
   stops: (() => unknown)[] = [];
   state: State = {};
@@ -85,7 +82,11 @@ export default class NeteaseLogin extends React.PureComponent<
         await users.clearLoginProfile(api);
         emitter.emit(names.UserLogined, api);
       }
-      if (this.active) this.setState({session});
+      if (this.active)
+        this.setState({
+          session,
+          dialog: !session && this.props.route?.params?.login ? 'qr' : undefined,
+        });
     } catch (error) {
       if (this.active) this.setState({sessionError: errorMessage(error)});
     }
@@ -108,6 +109,7 @@ export default class NeteaseLogin extends React.PureComponent<
     await users.saveLoginProfile(profile, api);
     if (this.active) this.setState({session: profile, dialog: undefined});
     emitter.emit(names.UserLogined, api);
+    if (this.active) this.props.navigation.goBack();
   };
 
   logout = () =>

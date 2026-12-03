@@ -51,6 +51,7 @@ jest.unstable_mockModule('../features/settings/NotificationOption', () => ({defa
 jest.unstable_mockModule('react-native', () => ({
   StyleSheet: {create: <T,>(value: T) => value},
   View: Host,
+  Image: Host,
   ActivityIndicator: Host,
   ScrollView: Host,
   Text: Host,

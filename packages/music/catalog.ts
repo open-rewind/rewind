@@ -226,6 +226,7 @@ export interface QQMusicCatalog {
   getCookie(name: string, cookies: string): string | undefined;
   getSession(): Promise<QQSession>;
   getWebSession(): Promise<QQSession>;
+  beginAccountSwitch(): Promise<void>;
   parseSession(cookies: string): QQSession;
   acceptWebSession(cookies?: string): Promise<QQSession>;
   logout(): Promise<void>;

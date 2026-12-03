@@ -15,6 +15,7 @@ const notice = jest.fn();
 
 jest.unstable_mockModule('../../../src/host/shared/catalog-ui/services/qqmusic/session', () => ({
   getWebSession: async () => session,
+  beginAccountSwitch: async () => {},
   getSession,
   acceptWebSession: accept,
   parseSession: jest.fn(),

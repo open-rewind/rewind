@@ -5,6 +5,7 @@ import AccountPage from '../../../src/host/shared/catalog-ui/AccountPage';
 import {samePlaylistUser} from '../../../src/host/shared/catalog-ui/accounts';
 import {
   acceptWebSession,
+  beginAccountSwitch,
   getSession,
   getWebSession,
   logout,
@@ -69,7 +70,11 @@ export default class QQMusicLogin extends React.PureComponent<ScreenProps<'QQMus
           await users.clearLoginProfile(api);
           emitter.emit(names.UserLogined, api);
         }
-        if (this.active) this.setState({session: null});
+        if (this.active)
+          this.setState({
+            session: null,
+            dialog: this.props.route?.params?.login ? 'web' : undefined,
+          });
         return;
       }
       const identity = {userId: session.musicId};
@@ -116,6 +121,7 @@ export default class QQMusicLogin extends React.PureComponent<ScreenProps<'QQMus
       if (!this.active || this.state.dialog !== 'web') return;
       const session = web.musicKey ? web : parseSession(cookies);
       if (!session.musicKey) return;
+      if (this.state.session && session.musicId === String(this.state.session.userId)) return;
       const {musicId} = await acceptWebSession(session.cookies);
       const profile = {
         userId: musicId,
@@ -125,6 +131,7 @@ export default class QQMusicLogin extends React.PureComponent<ScreenProps<'QQMus
       await users.saveLoginProfile(profile, api);
       if (this.active) this.setState({session: profile, dialog: undefined});
       emitter.emit(names.UserLogined, api);
+      if (this.active) this.props.navigation?.goBack();
     } catch (error) {
       if (this.active) toast(errorMessage(error));
     } finally {
@@ -133,6 +140,21 @@ export default class QQMusicLogin extends React.PureComponent<ScreenProps<'QQMus
   };
 
   closeDialog = () => this.setState({dialog: undefined});
+
+  login = async () => {
+    if (this.state.activity) return;
+    try {
+      if (this.state.session) {
+        this.setState({activity: '正在切换账号'});
+        await beginAccountSwitch();
+      }
+      if (this.active) this.setState({dialog: 'web'});
+    } catch (error) {
+      if (this.active) toast(errorMessage(error));
+    } finally {
+      if (this.active) this.setState({activity: undefined});
+    }
+  };
 
   render() {
     const {session, sessionError, dialog, activity} = this.state;
@@ -144,7 +166,7 @@ export default class QQMusicLogin extends React.PureComponent<ScreenProps<'QQMus
         activity={activity}
         loginLabel={locales.WEB_LOGIN}
         goBack={this.props.navigation.goBack}
-        login={() => this.setState({dialog: 'web'})}
+        login={this.login}
         retrySession={this.loadSession}
         logout={this.logout}
       >

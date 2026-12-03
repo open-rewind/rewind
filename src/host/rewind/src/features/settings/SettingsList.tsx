@@ -1,7 +1,7 @@
 // Copyright 2026 Sanjeever
 // SPDX-License-Identifier: GPL-3.0-only
 import type {PropsWithChildren} from 'react';
-import {Pressable, ScrollView, StyleSheet, Switch, Text, View} from 'react-native';
+import {Image, Pressable, ScrollView, StyleSheet, Switch, Text, View} from 'react-native';
 import {Icon, PageContainer} from '../../../../shared/rewind-ui/components';
 import {palette} from '../../../../shared/rewind-ui/theme/constants';
 
@@ -31,6 +31,7 @@ export function Group({title, children}: PropsWithChildren<{title?: string}>) {
 }
 
 interface RowProps {
+  avatar?: string;
   title: string;
   value?: string;
   checked?: boolean;
@@ -39,7 +40,7 @@ interface RowProps {
   onPress?: () => void;
 }
 
-export function Row({title, value, checked, selected, disabled, onPress}: RowProps) {
+export function Row({title, value, checked, selected, disabled, onPress, avatar}: RowProps) {
   const isSwitch = checked !== undefined;
   const pressable = !!onPress;
   return (
@@ -53,6 +54,7 @@ export function Row({title, value, checked, selected, disabled, onPress}: RowPro
       onPress={onPress}
       style={({pressed}) => [styles.row, pressed && styles.pressed]}
     >
+      {avatar && <Image source={{uri: avatar}} style={{width: 36, height: 36, borderRadius: 18}} />}
       <Text style={styles.label}>{title}</Text>
       {value && <Text style={styles.value}>{value}</Text>}
       {isSwitch ? (

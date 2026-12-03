@@ -72,7 +72,7 @@ export async function registerNeteaseViews(ctx: Context) {
       ctx,
       'NeteaseLogin',
       {title: locales.NETEASE_MUSIC, location: 'account', order: 10, image},
-      ({navigation}) => <NeteaseLogin navigation={navigation} />,
+      NeteaseLogin,
     ),
     registerRewindScreen(ctx, 'Charts', {title: locales.CHARTS}, Charts),
     registerRewindScreen(ctx, 'Cloud', {title: locales.CLOUD_DRIVE}, Cloud),

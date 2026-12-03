@@ -6,6 +6,7 @@ import {getContext} from '../../../shared/rewind-ui/runtime';
 import type {Navigation} from '../../../shared/rewind-ui/navigation/types';
 import locales from '../../../shared/rewind-ui/locales';
 import {Group, Row, SettingsList} from '../features/settings/SettingsList';
+import {isCatalogAccount} from '../../../shared/catalog-ui/accounts';
 
 function AccountRow({account}: {account: MusicAccount}) {
   const ctx = getContext();
@@ -20,12 +21,18 @@ function AccountRow({account}: {account: MusicAccount}) {
   return (
     <Row
       title={title}
+      avatar={state.loginProfile?.avatarUrl}
       value={
         state.loginProfile
           ? state.loginProfile.nickname || locales.SIGNED_IN_ACCOUNT
           : locales.SIGNED_OUT
       }
-      onPress={() => ctx.ui.navigate(account.page)}
+      onPress={() =>
+        ctx.ui.navigate(
+          account.page,
+          !state.loginProfile && isCatalogAccount(account) ? {login: true} : undefined,
+        )
+      }
     />
   );
 }

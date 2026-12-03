@@ -32,6 +32,7 @@ export interface QQSessionStore {
   getGuid(): Promise<string>;
   getSession(): Promise<QQSession>;
   getWebSession(): Promise<QQSession>;
+  beginAccountSwitch(): Promise<void>;
   parseSession(header: string): QQSession;
   acceptWebSession(header?: string): Promise<QQSession>;
   logout(): Promise<void>;
@@ -65,12 +66,23 @@ export function createQQSession(ctx: Context, scope: RequestScope): QQSessionSto
     }
     async function getSession() {
       return consumer.run(async (signal) => {
-        const current = await getWebSession();
+        const [current, header] = await Promise.all([
+          getWebSession(),
+          ctx.storage.get<string>('session', ''),
+        ]);
         signal.throwIfAborted();
-        if (current.musicKey) return current;
-        const stored = await ctx.storage.get<string>('session', '');
+        const stored = parseSession(header);
+        if (stored.musicKey && (!current.musicKey || stored.musicId !== current.musicId))
+          return stored;
+        return current;
+      });
+    }
+    async function beginAccountSwitch() {
+      const current = await getSession();
+      await consumer.run(async (signal) => {
+        if (current.musicKey) await ctx.storage.set('session', current.cookies);
         signal.throwIfAborted();
-        return parseSession(stored);
+        await clearPlatformCookies(origins);
       });
     }
     async function acceptWebSession(header?: string) {
@@ -89,15 +101,16 @@ export function createQQSession(ctx: Context, scope: RequestScope): QQSessionSto
       consumer.check();
       consumer.cancel();
       await consumer.run(async (signal) => {
-        await ctx.storage.set('session', '');
-        signal.throwIfAborted();
         await clearPlatformCookies(origins);
+        signal.throwIfAborted();
+        await ctx.storage.set('session', '');
       });
     }
     return {
       getGuid,
       getSession,
       getWebSession,
+      beginAccountSwitch,
       parseSession,
       acceptWebSession,
       logout,
