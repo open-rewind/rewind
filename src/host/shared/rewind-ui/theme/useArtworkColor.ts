@@ -36,7 +36,12 @@ export function useArtworkColor(uri?: string | null) {
       if (loadedUri !== uri) return;
       const id = ++request.current;
       void sample(loadedUri).then((color) => {
-        if (id === request.current) setCurrent({uri: loadedUri, color});
+        if (id === request.current)
+          setCurrent((previous) =>
+            previous?.uri === loadedUri && previous.color === color
+              ? previous
+              : {uri: loadedUri, color},
+          );
       });
     },
     [uri],

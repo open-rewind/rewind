@@ -245,7 +245,7 @@ export class LargeList<T = unknown> extends React.Component<LargeListProps<T>, L
               )
             : undefined
         }
-        ListHeaderComponent={renderHeader}
+        ListHeaderComponent={renderHeader?.()}
         ListEmptyComponent={renderEmpty}
         ListFooterComponent={
           <>
