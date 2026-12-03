@@ -33,6 +33,47 @@ import locales from '../shared/rewind-ui/locales';
 import {fromTrack} from '../shared/catalog-ui/services/cordisTracks';
 import {playTracks} from '../shared/rewind-ui/player/commands';
 import {officialCatalog} from '../shared/catalog-ui/services/officialCatalog';
+import PagedMediaList, {
+  type MediaResultSource,
+} from '../shared/rewind-ui/components/PagedMediaList';
+import {searchEntities} from '../shared/catalog-ui/services/searchEntities';
+import {collectionResult} from '../shared/catalog-ui/collectionSearch';
+
+function CatalogMatches({
+  sources,
+  query,
+  kind,
+  navigation,
+}: {
+  sources: readonly import('@openrewind/music').MusicSource[];
+  query: string;
+  kind: 'users' | 'playlists';
+  navigation: ScreenProps<'SearchPage'>['navigation'];
+}) {
+  const feeds = useMemo(
+    () =>
+      sources.flatMap((source): MediaResultSource[] => {
+        const catalog = officialCatalog(source);
+        if (!catalog) return [];
+        const api = catalog.kind === 'netease' ? 'netEase' : 'qqMusic';
+        return [
+          {
+            id: source.id,
+            name: source.name,
+            async read(offset, signal) {
+              const page = await searchEntities({query, api, kind, offset, signal});
+              return {
+                items: page.items.map((item) => collectionResult(kind, api, item, navigation)),
+                next: page.hasMore ? page.offset : undefined,
+              };
+            },
+          },
+        ];
+      }),
+    [sources, query, kind, navigation],
+  );
+  return <PagedMediaList sources={feeds} />;
+}
 
 export default function SearchPage({
   navigation,
@@ -91,6 +132,12 @@ export default function SearchPage({
   const scopeLabel = scopes.find(({id}) => id === selected)?.name ?? locales.SEARCH_ALL_SOURCES;
   const routes = [
     {key: 'songs', title: '单曲'},
+    ...(selected === 'all' && sources.some((source) => officialCatalog(source))
+      ? [
+          {key: 'playlists', title: '歌单'},
+          {key: 'users', title: '用户'},
+        ]
+      : []),
     ...panels.map(({id, title}) => ({key: id, title})),
   ];
   const [text, setText] = useState(route.params?.text ?? '');
@@ -219,7 +266,7 @@ export default function SearchPage({
             accessibilityLabel="搜索音乐"
             value={text}
             style={styles.input}
-            placeholder="歌曲、歌手、专辑"
+            placeholder="搜索音乐、歌单或用户"
             placeholderTextColor={palette.secondaryText}
             selectionColor={palette.accent}
             returnKeyType="search"
@@ -335,7 +382,7 @@ export default function SearchPage({
         </View>
       ) : (
         query &&
-        (panels.length ? (
+        (routes.length > 1 ? (
           <TabView
             style={styles.container}
             navigationState={{index: Math.min(index, routes.length - 1), routes}}
@@ -352,6 +399,15 @@ export default function SearchPage({
             )}
             renderScene={({route: scene}) => {
               if (scene.key === 'songs') return results();
+              if (scene.key === 'playlists' || scene.key === 'users')
+                return (
+                  <CatalogMatches
+                    sources={sources}
+                    query={query}
+                    kind={scene.key}
+                    navigation={navigation}
+                  />
+                );
               const entry = panels.find(({id}) => id === scene.key);
               return entry ? (
                 <PluginView entry={entry} params={{query, activeIndex: index}} />

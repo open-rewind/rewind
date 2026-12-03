@@ -87,6 +87,45 @@ export function createQQCatalog(
         headers: response.headers,
       });
     });
+  async function searchPublic(
+    kind: 'user' | 'songlist',
+    keywords: string,
+    page: number,
+    limit: number,
+  ) {
+    const module = 'music.search.SearchCgiService';
+    const result = await qqHttp.request(
+      'https://u.y.qq.com/cgi-bin/musicu.fcg',
+      {
+        method: 'POST',
+        headers: {'Content-Type': 'application/json', Referer: 'https://y.qq.com/'},
+        body: JSON.stringify({
+          [module]: {
+            module,
+            method: 'DoSearchForQQMusicDesktop',
+            param: {
+              search_type: kind === 'user' ? 8 : 3,
+              query: keywords,
+              page_num: page + 1,
+              num_per_page: limit,
+            },
+          },
+        }),
+      },
+      '搜索',
+      responses.publicSearch,
+    );
+    const {code, data} = result[module];
+    if (code !== 0 || !data) throw new Error('QQ 音乐搜索失败（' + code + '）');
+    if (data.meta.ret !== 0 || (data.meta.is_filter ?? 0) < 0)
+      throw new Error('QQ 音乐拒绝搜索（' + data.meta.ret + '/' + data.meta.is_filter + '）');
+    const group = data.body[kind];
+    if (!group) throw new Error('QQ 音乐搜索缺少结果列表');
+    return {
+      ...group,
+      total: data.meta.nextpage === -1 ? page * limit + group.list.length : data.meta.sum,
+    };
+  }
   async function playlistSongsPage(key: {disstid: number; dirid?: number}, offset: number) {
     const {req_0: result} = await qqHttp.call(
       'music.srfDissInfo.DissInfo',
@@ -304,34 +343,19 @@ export function createQQCatalog(
           });
       }
     }
+    search_users({keywords, page, limit}: {keywords: string; page: number; limit: number}) {
+      return searchPublic('user', keywords, page, limit);
+    }
     search_playlist({
       keywords,
       page = 0,
-      limit,
+      limit = 30,
     }: {
       keywords: string;
       page?: number;
       limit?: number;
     }) {
-      if (keywords) {
-        return fetch(
-          `http://c.y.qq.com/soso/fcgi-bin/client_music_search_songlist?remoteplace=txt.yqq.playlist&flag_qc=0&page_no=${page}&num_per_page=${limit === undefined ? 30 : limit}&query=${keywords}&g_tk=5381&loginUin=0&hostUin=0&format=json&inCharset=utf8&outCharset=utf-8&notice=0&platform=yqq&needNewCode=0`,
-          {
-            headers: {
-              Referer: 'https://y.qq.com/portal/search.html',
-            },
-          },
-        )
-          .then((response) => {
-            if (!response.ok) throw new Error('QQ 音乐歌单搜索 HTTP ' + response.status);
-            return response.json().then((value) => responses.search_playlist.parse(value));
-          })
-          .then((response) => {
-            if (response.code !== 0)
-              throw new Error('QQ 音乐歌单搜索失败：业务码 ' + response.code);
-            return response.data;
-          });
-      }
+      return searchPublic('songlist', keywords, page, limit);
     }
     artist_song(singerMid: string) {
       if (singerMid) {

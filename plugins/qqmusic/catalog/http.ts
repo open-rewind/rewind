@@ -168,6 +168,6 @@ export function createQQHttp(
     }, external);
   }
 
-  return {call, getMusicUrl};
+  return {call, request, getMusicUrl};
 }
 export type QQHttp = ReturnType<typeof createQQHttp>;

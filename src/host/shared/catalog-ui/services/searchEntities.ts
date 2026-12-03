@@ -1,8 +1,15 @@
 import {Netease, QQMusic} from './index';
 import type {OnlineProvider} from './providers';
 
-export type EntityKind = 'playlists' | 'albums' | 'singers' | 'mvs';
+export type EntityKind = 'playlists' | 'albums' | 'singers' | 'mvs' | 'users';
 export interface SearchEntity {
+  userId?: string | number;
+  nickname?: string;
+  avatarUrl?: string;
+  signature?: string;
+  encrypt_uin?: string;
+  fans_title?: string;
+  dissid?: string | number;
   albumtype?: string;
   type?: string | number;
   albumname?: string;
@@ -46,6 +53,7 @@ export interface SearchEntity {
 }
 
 const types = {
+  users: {netease: 1002, qq: 'user', field: 'userprofiles'},
   playlists: {netease: 1000, qq: 'playlist', field: 'playlists'},
   albums: {netease: 10, qq: 'album', field: 'albums'},
   singers: {netease: 100, qq: 'singer', field: 'artists'},
@@ -63,33 +71,46 @@ export async function searchEntities({
   api,
   kind,
   offset = 0,
+  signal,
 }: {
   query: string;
   api: OnlineProvider;
   kind: EntityKind;
   offset?: number;
+  signal?: AbortSignal;
 }): Promise<{items: SearchEntity[]; offset: number; hasMore: boolean}> {
   const type = types[kind];
   let list: unknown;
   let total: unknown;
   if (api === 'netEase') {
-    const response = record(await Netease.search({keywords: query, type: type.netease, offset}));
+    const client = signal ? Netease.withSignal(signal) : Netease;
+    const response = record(await client.search({keywords: query, type: type.netease, offset}));
     if (response.code !== 200) throw new Error(`网易云搜索失败（${response.code}）`);
     const result = record(response.result);
     list = result[type.field];
     total =
       result[
-        {playlists: 'playlistCount', albums: 'albumCount', singers: 'artistCount', mvs: 'mvCount'}[
-          kind
-        ]
+        {
+          users: 'userprofileCount',
+          playlists: 'playlistCount',
+          albums: 'albumCount',
+          singers: 'artistCount',
+          mvs: 'mvCount',
+        }[kind]
       ];
     if (total === 0 && list == null) list = [];
   } else if (api === 'qqMusic') {
+    const client = signal ? QQMusic.withSignal(signal) : QQMusic;
     const response: unknown =
-      kind === 'playlists'
-        ? await QQMusic.search_playlist({keywords: query, page: offset / 30, limit: 30})
-        : await QQMusic.search({keywords: query, type: type.qq, page: offset / 30 + 1});
-    const result = kind === 'playlists' ? record(response) : record(record(response)[type.qq]);
+      kind === 'users'
+        ? await client.search_users({keywords: query, page: offset / 30, limit: 30})
+        : kind === 'playlists'
+          ? await client.search_playlist({keywords: query, page: offset / 30, limit: 30})
+          : await client.search({keywords: query, type: types[kind].qq, page: offset / 30 + 1});
+    const result =
+      kind === 'playlists' || kind === 'users'
+        ? record(response)
+        : record(record(response)[type.qq]);
     list = result.list;
     total = result.totalnum ?? result.total;
     if (total === 0 && list == null) list = [];
@@ -102,6 +123,6 @@ export async function searchEntities({
   return {
     items,
     offset: next,
-    hasMore: typeof total === 'number' ? next < total : items.length === 30,
+    hasMore: items.length > 0 && (typeof total === 'number' ? next < total : items.length === 30),
   };
 }

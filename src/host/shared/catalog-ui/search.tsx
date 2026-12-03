@@ -10,6 +10,7 @@ const sections: readonly {kind: EntityKind; title: string}[] = [
   {kind: 'albums', title: '专辑'},
   {kind: 'playlists', title: '歌单'},
   {kind: 'mvs', title: 'MV'},
+  {kind: 'users', title: '用户'},
 ];
 
 export function registerCatalogSearch(ctx: Context, api: OnlineProvider) {

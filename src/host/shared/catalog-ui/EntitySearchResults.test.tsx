@@ -56,7 +56,7 @@ jest.unstable_mockModule('../rewind-ui/player/videoActions', () => ({
   default: {playMV: jest.fn()},
 }));
 const {default: Results} = await import('./EntitySearchResults');
-const indices = {singers: 1, albums: 2, playlists: 3, mvs: 4};
+const indices = {singers: 1, albums: 2, playlists: 3, mvs: 4, users: 5};
 let tree: renderer.ReactTestRenderer;
 const props = (kind: EntityKind): EntitySearchProps & {kind: EntityKind} => ({
   kind,

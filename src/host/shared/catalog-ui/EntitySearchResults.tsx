@@ -11,6 +11,7 @@ import trackDescription from './services/trackDescription';
 import searchTypes from './services/searchTypes';
 import queue from '../rewind-ui/player/videoActions';
 import type {Navigation} from '../rewind-ui/navigation/types';
+import {collectionResult} from './collectionSearch';
 
 export interface EntitySearchProps {
   search: string;
@@ -103,6 +104,10 @@ export default class EntitySearchResults extends React.PureComponent<Props, Stat
   };
   renderItem = ({row}: {row: number}) => {
     const item = this.state.data[row];
+    if (this.props.kind === 'users') {
+      const result = collectionResult('users', this.props.api, item, this.props.navigation);
+      return <MediaRow {...result} />;
+    }
     const description = trackDescription({
       item,
       api: this.props.api,

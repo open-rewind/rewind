@@ -168,6 +168,29 @@ export const responses = {
   like_artist: response({}),
   search: searchResponse,
   search_playlist: response({data: page}),
+  publicSearch: response({
+    'music.search.SearchCgiService': response({
+      data: optional(
+        z.looseObject({
+          body: z.looseObject({
+            songlist: optional(page),
+            user: optional(
+              z.extend(page, {
+                list: z.array(
+                  z.extend(entity, {
+                    title: z.string(),
+                    encrypt_uin: z.string(),
+                    fans_title: string,
+                  }),
+                ),
+              }),
+            ),
+          }),
+          meta: z.looseObject({ret: z.number(), is_filter: number, sum: number, nextpage: number}),
+        }),
+      ),
+    }),
+  }),
   artist_song: response({
     songList: z.looseObject({
       data: z.looseObject({songList: optional(z.array(z.looseObject({songInfo: qqTrack})))}),

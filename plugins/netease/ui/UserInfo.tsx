@@ -14,6 +14,8 @@ import type {ScreenProps, UserProfile} from '../../../src/host/shared/rewind-ui/
 import type {Playlist} from '../../../src/host/shared/rewind-ui/storage/models';
 import type {TrackId} from '../../../src/host/shared/catalog-ui/services/track';
 interface State {
+  loading: boolean;
+  error?: string;
   profile: Partial<UserProfile>;
   playlist: Playlist[];
   listenSongs?: number;
@@ -21,6 +23,7 @@ interface State {
 }
 class UserInfo extends React.PureComponent<ScreenProps<'UserInfo'>, State> {
   state: State = {
+    loading: true,
     profile: {},
     playlist: [],
     listenSongs: 0,
@@ -28,16 +31,10 @@ class UserInfo extends React.PureComponent<ScreenProps<'UserInfo'>, State> {
   };
   getInfo = async (id: TrackId) => {
     const response = await services.Netease.user_detail(id);
-    if (!response) {
-      return;
-    }
-    if (response.code === 301) {
-      toast(locales.NETEASE_NOT_LOGIN);
-      return;
-    }
-    if (!response.profile) {
-      throw new Error(response.message || locales.ERROR);
-    }
+    if (!response?.profile)
+      throw new Error(
+        response?.code === 301 ? locales.NETEASE_NOT_LOGIN : response?.message || locales.ERROR,
+      );
     this.setState({
       profile: response.profile,
       listenSongs: response.listenSongs,
@@ -47,11 +44,8 @@ class UserInfo extends React.PureComponent<ScreenProps<'UserInfo'>, State> {
   };
   getPlaylist = async (id: TrackId) => {
     const response = await services.Netease.user_playlist(id);
-    if (response?.playlist) {
-      this.setState({
-        playlist: response.playlist,
-      });
-    }
+    if (!response?.playlist) throw new Error(response?.message || '用户歌单读取失败');
+    this.setState({playlist: response.playlist, loading: false});
   };
   onFollow = () => {
     const profile = this.state.profile;
@@ -180,7 +174,7 @@ class UserInfo extends React.PureComponent<ScreenProps<'UserInfo'>, State> {
       <components.ListItem
         key={index}
         img={`${item.coverImgUrl}?param=200y200`}
-        title={index === 0 ? '♡' : item.name}
+        title={item.name}
         subtitle={`${item.trackCount} ${locales.SONG_COUNT}`}
         onPress={() => {
           return this.onPlaylist(item);
@@ -204,8 +198,10 @@ class UserInfo extends React.PureComponent<ScreenProps<'UserInfo'>, State> {
     const params = this.props.route.params;
     if (types.isObject(params)) {
       const t = params.userId;
-      if (types.isNumber(t)) {
-        this.getInfo(t);
+      if (t != null) {
+        void this.getInfo(t).catch((reason) =>
+          this.setState({loading: false, error: types.errorMessage(reason)}),
+        );
       }
     }
   }
@@ -222,8 +218,10 @@ class UserInfo extends React.PureComponent<ScreenProps<'UserInfo'>, State> {
                 index,
               }),
             )
-          ) : (
+          ) : this.state.loading ? (
             <components.Spinkit style={E.spinkit} />
+          ) : (
+            <Text style={E.subtitle}>{this.state.error || '暂无公开歌单'}</Text>
           )}
           <components.EmptyFooter />
         </components.ParallaxScrollView>

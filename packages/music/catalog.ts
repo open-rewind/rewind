@@ -184,6 +184,11 @@ export interface QQMusicCatalog {
   }):
     | Promise<NonNullable<NonNullable<NonNullable<QQResult<'search'>['data']>['data']>['body']>>
     | undefined;
+  search_users(options: {
+    keywords: string;
+    page: number;
+    limit: number;
+  }): Promise<QQResult<'search_playlist'>['data']>;
   search_playlist(options: {
     keywords: string;
     page?: number;
