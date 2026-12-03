@@ -90,7 +90,7 @@
 
 本地音源通过 Android 媒体权限读取 MediaStore，以媒体记录 ID 定位歌曲。关键词查询按歌名、艺人和专辑筛选，每页最多返回 50 首，使用最后一首的记录 ID 续查。设备歌曲浏览和本地匹配仍可读取完整列表。停用音源会撤回设备音乐页面、封面读取和媒体文件删除服务，设备文件保留。[本地音源](../plugins/local/index.ts) · [媒体查询](../android/app/src/main/kotlin/io/github/openrewind/RewindMediaStoreModule.kt)
 
-宿主按原始曲目引用保存入库时间、本机喜爱状态和离线文件索引。账号喜爱区分读取和写入。网易云和 QQ 音乐均支持账号喜爱读写。平台确认变更后宿主更新状态。离线下载写入应用专用目录，完成后登记索引。播放时优先使用该文件，仍检查来源是否启用。清理播放缓存、移除应用下载和删除设备媒体是三个独立操作。[资料库](../src/host/music-library/index.ts) · [喜爱控件](../src/host/rewind-library/FavoriteControl.tsx) · [离线下载](../src/host/music-library/offline.ts)
+宿主按原始曲目引用保存入库时间、本机喜爱状态和离线文件索引。账号喜爱区分读取和写入。网易云和 QQ 音源分别向当前账号提交变更，宿主等待平台确认后更新状态。歌曲、艺人和歌单收藏失败时，用户可以打开平台原页。返回回听后重新读取收藏状态。离线下载写入应用专用目录，完成后登记索引。播放时优先使用该文件，仍检查来源是否启用。清理播放缓存、移除应用下载和删除设备媒体是三个独立操作。[资料库](../src/host/music-library/index.ts) · [喜爱控件](../src/host/rewind-library/FavoriteControl.tsx) · [平台页面](../src/host/shared/catalog-ui/platformPage.ts) · [离线下载](../src/host/music-library/offline.ts)
 
 专辑下载按曲序逐首保存，跳过已有离线副本。遇到正在下载的单曲时，等待该任务完成。取消整张下载会停止本批发起的当前下载，保留已完成的曲目和其它页面先前发起的任务。单曲失败时本批停止，再次下载从缺少的曲目继续。专辑页按离线索引显示已完成首数和总曲数。[专辑下载按钮](../src/host/shared/catalog-ui/album/AlbumDownload.tsx) · [顺序下载与取消回归](../src/host/music-library/offline.test.ts)
 
