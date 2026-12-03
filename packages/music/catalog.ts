@@ -175,9 +175,8 @@ export interface QQMusicCatalog {
   ):
     | Promise<NonNullable<NonNullable<QQResult<'user_subed_album'>['data']>['albumlist']>>
     | undefined;
-  like_artist(
-    options: QQAccountRequest & {mid: string; isLike?: boolean},
-  ): Promise<QQResult<'like_artist'>>;
+  artistFollowed(mid: string): Promise<boolean>;
+  like_artist(options: {mid: string; isLike: boolean}): Promise<QQResult<'artistWrite'>['req_0']>;
   search(options: {
     keywords: string;
     page?: number;

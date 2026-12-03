@@ -176,6 +176,11 @@ class ArtistPage extends React.PureComponent<
     const {signal} = this.lifetime;
     this.setState({followError: false});
     try {
+      if (api === 'qqMusic') {
+        const followed = await services.QQMusic.withSignal(signal).artistFollowed(String(id));
+        if (!signal.aborted) this.setState({followed});
+        return;
+      }
       const source = getContext().sources.get(sourceIds[api]);
       if (!source?.savedCollections) throw new Error('音源未提供艺人收藏');
       let offset: number | undefined = 0;
@@ -237,12 +242,8 @@ class ArtistPage extends React.PureComponent<
     }
   };
   qqMusicLikeArtist = async (mid: string, isLike: boolean) => {
-    const session = await services.QQMusic.getSession();
-    if (!session.musicKey) throw new Error('请先登录 QQ 音乐');
     const response = await services.QQMusic.like_artist({
       mid,
-      cookies: session.cookies,
-      userId: session.musicId,
       isLike,
     });
     if (response.code !== 0)

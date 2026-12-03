@@ -165,7 +165,16 @@ export const responses = {
   user_subed_album: response({
     data: optional(z.looseObject({albumlist: optional(z.array(entity))})),
   }),
-  like_artist: response({}),
+  artistWrite: response({req_0: response({})}),
+  artistStatus: response({
+    req_0: response({
+      data: optional(
+        z.looseObject({
+          map_singer_status: z.record(z.string(), z.union([z.boolean(), z.number()])),
+        }),
+      ),
+    }),
+  }),
   search: searchResponse,
   search_playlist: response({data: page}),
   publicSearch: response({

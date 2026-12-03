@@ -279,28 +279,42 @@ export function createQQCatalog(
           });
       }
     }
-    like_artist({
-      mid,
-      cookies,
-      userId,
-      isLike,
-    }: AccountRequest & {
-      mid: string;
-      isLike?: boolean;
-    }) {
-      return fetch(
-        (isLike === undefined || isLike) === true
-          ? `http://c.y.qq.com/rsc/fcgi-bin/fcg_order_singer_add.fcg?g_tk=5381&loginUin=${userId}&hostUin=0&format=json&inCharset=utf8&outCharset=utf-8&notice=0&platform=yqq.json&needNewCode=0&singermid=${mid}&rnd=1550658587715`
-          : `http://c.y.qq.com/rsc/fcgi-bin/fcg_order_singer_del.fcg?g_tk=5381&loginUin=${userId}&hostUin=0&format=json&inCharset=utf8&outCharset=utf-8&notice=0&platform=yqq.json&needNewCode=0&singermid=${mid}&rnd=1550658587715`,
+    async artistFollowed(mid: string) {
+      const session = await sessions.getSession();
+      if (!session.musicKey) return false;
+      const {req_0: result} = await qqHttp.call(
+        'Concern.ConcernSystemServer',
+        'cgi_qry_concern_status',
         {
-          headers: {
-            Referer: 'https://y.qq.com/portal/profile.html',
-            Cookie: cookies,
-          },
+          vec_userinfo: [{usertype: 1, userid: mid}],
+          opertype: 5,
+          encrypt_singerid: 1,
         },
-      )
-        .then((e) => e.json().then((value) => responses.like_artist.parse(value)))
-        .then((e) => e);
+        '艺人收藏状态',
+        responses.artistStatus,
+        session,
+      );
+      if (result.code !== 0 || !result.data?.map_singer_status)
+        throw new Error('QQ 音乐艺人状态读取失败（' + result.code + '）');
+      return Boolean(result.data.map_singer_status[mid]);
+    }
+    async like_artist({mid, isLike}: {mid: string; isLike: boolean}) {
+      const session = await sessions.getSession();
+      if (!session.musicKey) throw new Error('请先登录 QQ 音乐');
+      const {req_0} = await qqHttp.call(
+        'Concern.ConcernSystemServer',
+        'cgi_concern_user_v2',
+        {
+          opertype: isLike ? 0 : 1,
+          source: 0,
+          userinfo: {usertype: 1, userid: mid},
+          encrypt_singerid: 1,
+        },
+        '艺人收藏',
+        responses.artistWrite,
+        session,
+      );
+      return req_0;
     }
     search({
       keywords,
