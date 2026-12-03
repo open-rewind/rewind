@@ -29,7 +29,10 @@ export function neteaseSavedCollections(
             : typeof item.size === 'number'
               ? item.size
               : undefined,
-        page: {id: artist ? 'ArtistPage' : 'AlbumPage', params: {api: 'netEase', item}},
+        page: {
+          id: artist ? 'org.openrewind.netease.ArtistPage' : 'org.openrewind.netease.AlbumPage',
+          params: {api: 'netEase', item},
+        },
       };
     });
     return {

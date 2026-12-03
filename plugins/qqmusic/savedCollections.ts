@@ -22,7 +22,7 @@ export function qqSavedCollections(
           title: item.name,
           artwork:
             item.pic || 'https://y.gtimg.cn/music/photo_new/T001R150x150M000' + item.mid + '.jpg',
-          page: {id: 'ArtistPage', params: {api: 'qqMusic', item}},
+          page: {id: 'org.openrewind.qqmusic.ArtistPage', params: {api: 'qqMusic', item}},
         })),
         next: items.length && hasMore ? offset + items.length : undefined,
       };
@@ -53,7 +53,10 @@ export function qqSavedCollections(
           item.albumPic ||
           (typeof item.pic === 'string' && item.pic) ||
           'https://y.gtimg.cn/music/photo_new/T002R150x150M000' + mid + '.jpg',
-        page: {id: 'AlbumPage', params: {api: 'qqMusic', item: {...item, name, mid}}},
+        page: {
+          id: 'org.openrewind.qqmusic.AlbumPage',
+          params: {api: 'qqMusic', item: {...item, name, mid}},
+        },
       };
     });
     return {items, next: items.length === limit ? offset + items.length : undefined};
