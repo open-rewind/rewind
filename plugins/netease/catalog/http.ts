@@ -75,6 +75,8 @@ export function createNeteaseHttp(scope: RequestScope, external?: AbortSignal) {
         encodeURIComponent(encrypted.encSecKey);
       const response = await client.post<unknown>(path, body, {
         signal,
+        // QR 授权保存在接口域，系统 CookieJar 会覆盖下方合并后的账号 Cookie。
+        withCredentials: false,
         headers: {
           Cookie: Object.values(stored)
             .map((cookie) => cookie.name + '=' + cookie.value)
