@@ -128,6 +128,7 @@ test('歌单缓存保留已知歌曲数，网络新内容不被迟到缓存覆�
     name: '网络',
     tracks: [{id: 2}],
     trackCount: 801,
+    subscribed: true,
     moreFunc: undefined,
   });
   await page.switchNetease({api: 'netEase', playlist: {id: 42}});

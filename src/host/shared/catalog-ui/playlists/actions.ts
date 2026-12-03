@@ -44,22 +44,16 @@ const p = (
     }
   }
 };
-const m = (e: 'subscribe' | 'unsubscribe') => {
-  if (e === 'subscribe') {
-    toast(locales.COLLECT_SUCCESS);
-  } else if (e === 'unsubscribe') {
-    toast(locales.DELETE_SUCCESS);
-  }
-};
 const b = async (id: TrackId, op: 'subscribe' | 'unsubscribe') => {
   const response = await services.Netease.subscribe_playlist({
     id,
     op,
   });
-  if (response?.code !== 200) {
-    throw new Error(response?.msg || locales.ERROR);
+  if (response.code !== 200) {
+    throw new Error(
+      (response.message || response.msg || '网易云歌单收藏失败') + '（' + response.code + '）',
+    );
   }
-  m(op);
 };
 const v = async (id: TrackId, op: 'subscribe' | 'unsubscribe') => {
   const response = await services.QQMusic.subscribe_playlist({
@@ -69,7 +63,6 @@ const v = async (id: TrackId, op: 'subscribe' | 'unsubscribe') => {
   if (!response) {
     throw new Error(locales.ERROR);
   }
-  m(op);
 };
 const g = {
   getFromNetease: async function (id: TrackId) {
@@ -91,6 +84,7 @@ const g = {
       name,
       tracks,
       trackCount: response.playlist.trackCount ?? trackIds.length,
+      subscribed: response.playlist.subscribed,
       moreFunc: response.moreFunc,
     };
   },

@@ -146,7 +146,7 @@ class Playlist extends React.PureComponent<
     this.setState({
       api,
       playlistIndex: index,
-      subscribed: subscribed || false,
+      subscribed: this.state.playlistId === i ? this.state.subscribed : !!subscribed,
       isTopList: this.getIsTopList(e.playlist),
       coverImgUrl,
       name: s,
@@ -179,6 +179,7 @@ class Playlist extends React.PureComponent<
       this.setData(data);
       this.setState({
         userId,
+        subscribed: data.subscribed ?? this.state.subscribed,
         isCreatedByMe: this.getIsCreatedByMe(userId, playlist),
       });
       await this.loadMoreThanThousands(data.moreFunc, request);
@@ -227,9 +228,13 @@ class Playlist extends React.PureComponent<
       const data = await actions.getFromQQMusic(id);
       if (data && this.active && request === this.loadRequest) {
         this.setData(data);
-        this.setState({
-          isCreatedByMe: false,
-        });
+        const playlists = getContext().sources.get(sourceIds.qqMusic)?.playlists;
+        if (playlists) {
+          const items = await playlists.list({signal: this.lifetime.signal});
+          const item = items.find((entry) => entry.id === String(id));
+          if (this.active && request === this.loadRequest)
+            this.setState({subscribed: !!item, isCreatedByMe: item?.writable !== undefined});
+        }
       }
     } catch (error) {
       if (this.active && request === this.loadRequest)
@@ -422,6 +427,10 @@ class Playlist extends React.PureComponent<
         this.setState({
           subscribed: !subscribed,
         });
+      events.emitter.emit('SourcePlaylistChanged', {
+        sourceId: sourceIds[api as keyof typeof sourceIds],
+        playlistId: String(e),
+      });
     } catch (error) {
       if (this.active) toast(errorMessage(error));
     } finally {
@@ -681,7 +690,7 @@ class Playlist extends React.PureComponent<
                       onSortText={() => {
                         return this.onSortText();
                       }}
-                      onHeartMode={this.onHeartMode}
+                      onHeartMode={api === 'netEase' ? this.onHeartMode : undefined}
                       heartDisabled={!this.state.playlist.length}
                       heartPending={this.state.heartPending}
                       subscribePending={this.state.subscribePending}

@@ -89,9 +89,7 @@ export interface NeteaseCatalog {
     'topPlaylist',
     [options: {category?: string; offset?: number; order?: string; limit?: number}]
   >;
-  subscribe_playlist(
-    options: SubscribeRequest,
-  ): Promise<NetResult<'subscribe_playlist'> | undefined>;
+  subscribe_playlist(options: SubscribeRequest): Promise<NetResult<'subscribe_playlist'>>;
   readonly playlist_category_names: readonly {name: string}[];
   recommend_songs(): Promise<NetResult<'recommend_songs'> & {recommend: TrackFields[] | undefined}>;
   recommend_dislike: NetMethod<

@@ -558,21 +558,40 @@ export function createQQCatalog(
       if (!result.ok) throw new Error('QQ 音乐评论 HTTP ' + result.status);
       return CatalogSchemas.parseResponse(responses.song_comments, await result.json());
     }
-    subscribe_playlist({id, op}: {id: TrackId; op?: 'subscribe' | 'unsubscribe'}) {
-      if (id) {
-        return fetch('http://c.y.qq.com/folder/fcgi-bin/fcg_qm_order_diss.fcg?g_tk=5381', {
+    async subscribe_playlist({
+      id,
+      op = 'subscribe',
+    }: {
+      id: TrackId;
+      op?: 'subscribe' | 'unsubscribe';
+    }) {
+      const session = await sessions.getSession();
+      if (!session.musicKey) throw new Error('请先登录 QQ 音乐');
+      const body = new URLSearchParams({
+        format: 'json',
+        notice: '0',
+        platform: 'yqq',
+        needNewCode: '0',
+        g_tk: String(session.token),
+        dissid: String(id),
+        from: '1',
+        optype: op === 'subscribe' ? '1' : '2',
+        utf8: '1',
+      });
+      return qqHttp.request(
+        'https://c.y.qq.com/folder/fcgi-bin/fcg_qm_order_diss.fcg?g_tk=' + session.token,
+        {
           method: 'POST',
-          body: `format=json&notice=0&platform=yqq&needNewCode=0&g_tk=5381&dissid=${id}&from=1&optype=${(op === undefined ? 'subscribe' : op) === 'subscribe' ? 1 : 2}&utf8=1`,
-        })
-          .then((response) => {
-            if (!response.ok) throw new Error('QQ 音乐收藏 HTTP ' + response.status);
-            return response.json().then((value) => responses.subscribe_playlist.parse(value));
-          })
-          .then((response) => {
-            if (response.code !== 0) throw new Error('QQ 音乐收藏失败：业务码 ' + response.code);
-            return response;
-          });
-      }
+          headers: {
+            'Content-Type': 'application/x-www-form-urlencoded',
+            Cookie: session.cookies,
+            Referer: 'https://y.qq.com/',
+          },
+          body: body.toString(),
+        },
+        '歌单收藏',
+        responses.subscribe_playlist,
+      );
     }
     search_suggest(query: string) {
       if (query) {

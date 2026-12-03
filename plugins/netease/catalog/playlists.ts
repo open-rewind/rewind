@@ -91,15 +91,7 @@ export function createPlaylists(
     id: TrackId;
     op?: 'subscribe' | 'unsubscribe';
   }) => {
-    const csrf = await http.getCsrfToken();
-    if (!csrf) {
-      return;
-    }
-    return http.request(
-      responses.subscribe_playlist,
-      `/api/playlist/${op}`,
-      `id=${id}&csrf_token=${csrf}`,
-    );
+    return http.cryptoRequest(responses.subscribe_playlist, `/weapi/playlist/${op}`, {id});
   };
 
   return {
