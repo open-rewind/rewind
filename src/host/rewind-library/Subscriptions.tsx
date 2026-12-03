@@ -48,6 +48,9 @@ export default class Subscriptions extends React.PureComponent<Props, State> {
 
   componentDidMount() {
     this.subscriptions = [
+      emitter.addListener('ArtistCollectionChanged', (sourceId) => {
+        if (sourceId === this.props.sourceId && this.props.kind === 'artist') this.load();
+      }),
       emitter.addListener(names.AlbumCollectionChanged, (sourceId) => {
         if (sourceId === this.props.sourceId && this.props.kind === 'album') this.load();
       }),

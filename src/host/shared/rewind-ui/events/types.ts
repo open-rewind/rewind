@@ -5,6 +5,7 @@ export interface AppEvents {
   DeleteFromLocal: {trackId: string};
   UserLogined: OnlineProvider;
   AlbumCollectionChanged: string;
+  ArtistCollectionChanged: string;
   SettingsChanged: undefined;
   LyricFontSizeChanged: number;
   ChangeBackground: {path: string; opacity: number; blur: boolean};

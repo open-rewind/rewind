@@ -23,6 +23,8 @@ import albumPagination from './artists/albumPagination';
 import artistAliases from './artists/artistAliases';
 import ArtistSongs from './artists/ArtistSongs';
 import styles from './artists/styles';
+import {emitter} from '../rewind-ui/events';
+import {sourceIds} from './services/sourceIds';
 export const RELEASE_MODE = {
   all: 'all',
   albums: 'albums',
@@ -161,20 +163,21 @@ class ArtistPage extends React.PureComponent<
       });
     }
   };
-  onLikeArtistImpl = () => {
-    const state = this.state;
-    const {api, followed, id} = state;
-    switch (api) {
-      case providers.netEase:
-        this.netEaseLikeArtist(id!, !followed);
-        break;
-      case providers.qqMusic:
-        this.qqMusicLikeArtist(String(id), !followed);
+  private savingArtist = false;
+  onLikeArtistImpl = async () => {
+    const {api, followed, id} = this.state;
+    if (this.savingArtist || id == null) return;
+    this.savingArtist = true;
+    try {
+      if (api === 'netEase') await this.netEaseLikeArtist(id, !followed);
+      else await this.qqMusicLikeArtist(String(id), !followed);
+      this.setState({followed: !followed});
+      emitter.emit('ArtistCollectionChanged', sourceIds[api]);
+    } catch (error) {
+      toast(errorMessage(error));
+    } finally {
+      this.savingArtist = false;
     }
-    this.setState({
-      followed: !followed,
-    });
-    toast(!followed == true ? '已收藏。' : '取消收藏。');
   };
   onLikeArtist = () => {
     const state = this.state;
@@ -201,21 +204,25 @@ class ArtistPage extends React.PureComponent<
   };
   qqMusicLikeArtist = async (mid: string, isLike: boolean) => {
     const session = await services.QQMusic.getSession();
-    await services.QQMusic.like_artist({
+    if (!session.musicKey) throw new Error('请先登录 QQ 音乐');
+    const response = await services.QQMusic.like_artist({
       mid,
       cookies: session.cookies,
       userId: session.musicId,
       isLike,
     });
+    if (response.code !== 0)
+      throw new Error(
+        response.message || response.msg || 'QQ 音乐收藏失败（' + response.code + '）',
+      );
   };
   netEaseLikeArtist = async (id: TrackId, like: boolean) => {
     const response = await services.Netease.sublist_artist_add({
       id,
       op: like === true ? 'sub' : 'unsub',
     });
-    if (utils.usable(response) && response.code !== 200) {
-      toast(locales.ERROR);
-    }
+    if (response.code !== 200)
+      throw new Error(response.message || '网易云音乐收藏失败（' + response.code + '）');
   };
   onTop = () => {
     this._list?.scrollToBegin();
