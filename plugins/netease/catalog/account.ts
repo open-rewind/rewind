@@ -86,24 +86,10 @@ export function createAccount(http: NeteaseHttp) {
   };
   const sublist_artist_add = function ({id, op = 'sub'}: {id: TrackId; op?: 'sub' | 'unsub'}) {
     if (id) {
-      const timestamp = Math.round(Date.now());
-      const artistIds =
-        op === 'sub'
-          ? {
-              artistId: id,
-            }
-          : {
-              artistIds: [id],
-            };
-      const body = {
-        csrf_token: '',
-        ...artistIds,
-      };
-      return http.cryptoRequest(
-        responses.sublist_artist_add,
-        `/weapi/artist/${op}?timestamp=${timestamp}`,
-        body,
-      );
+      return http.eapiRequest(responses.sublist_artist_add, `/api/artist/${op}`, {
+        artistId: id,
+        artistIds: JSON.stringify([id]),
+      });
     }
   };
   const sublist_album_add = function ({id, op = 'sub'}: {id: TrackId; op?: 'sub' | 'unsub'}) {

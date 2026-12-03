@@ -25,6 +25,7 @@ import artistAliases from './artists/artistAliases';
 import ArtistSongs from './artists/ArtistSongs';
 import styles from './artists/styles';
 import {emitter} from '../rewind-ui/events';
+import {getContext} from '../rewind-ui/runtime';
 import {sourceIds} from './services/sourceIds';
 export const RELEASE_MODE = {
   all: 'all',
@@ -89,7 +90,6 @@ class ArtistPage extends React.PureComponent<
       subtitle: artistAliases(artist),
     });
     this.setImgUrl(artist.img1v1Url ? `${artist.img1v1Url}?param=500y500` : null);
-    return !!artist.followed;
   };
   getQQmusicArtistSongs = (e: string) => {
     const request = services.QQMusic.artist_song(e);
@@ -111,6 +111,9 @@ class ArtistPage extends React.PureComponent<
           this.setState({
             artistName: e.name,
             id: e.id!,
+          });
+          void this.getNeteaseArtistSongs(e.id!).catch((error) => {
+            if (!this.lifetime.signal.aborted) toast(errorMessage(error));
           });
           this.getAlbums(e.id!, t).catch((error) => toast(errorMessage(error)));
           this.getMVs(e.id!, t).catch((error) => toast(errorMessage(error)));
@@ -173,21 +176,17 @@ class ArtistPage extends React.PureComponent<
     const {signal} = this.lifetime;
     this.setState({followError: false});
     try {
-      let offset = 0;
+      const source = getContext().sources.get(sourceIds[api]);
+      if (!source?.savedCollections) throw new Error('音源未提供艺人收藏');
+      let offset: number | undefined = 0;
       let followed = false;
-      if (api === 'netEase') {
-        followed = await this.getNeteaseArtistSongs(id);
-      } else {
-        const client = services.QQMusic.withSignal(signal);
-        const session = await client.getSession();
-        if (session.musicKey) {
-          while (!signal.aborted) {
-            const page = await client.user_subed_artist({offset, limit: 100});
-            followed = page.items.some((artist) => artist.mid === String(id));
-            if (followed || !page.hasMore || !page.items.length) break;
-            offset += page.items.length;
-          }
-        }
+      while (offset !== undefined) {
+        const page = await source.savedCollections('artist', {offset, limit: 100, signal});
+        signal.throwIfAborted();
+        if (page.signedOut) break;
+        followed = page.items.some((artist) => artist.id === String(id));
+        if (followed || page.next == null || page.next <= offset) break;
+        offset = page.next;
       }
       if (!signal.aborted) this.setState({followed});
     } catch (error) {
