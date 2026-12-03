@@ -20,7 +20,8 @@ import PlaylistTabs from './playlists/PlaylistTabs';
 import PlaylistForeground from './playlists/PlaylistForeground';
 import {CollectionSurface} from './CollectionHeader';
 import {neteaseArtwork} from './services/netease/artwork';
-import providers from './services/providers';
+import providers, {isOnlineProvider} from './services/providers';
+import {offerPlatformPage} from './platformPage';
 import {sourceIds} from './services/sourceIds';
 import {toTrack} from './services/cordisTracks';
 import {getApi} from './services/trackFields';
@@ -432,7 +433,17 @@ class Playlist extends React.PureComponent<
         playlistId: String(e),
       });
     } catch (error) {
-      if (this.active) toast(errorMessage(error));
+      if (!this.active || !isOnlineProvider(api)) return;
+      try {
+        if (await offerPlatformPage(api, 'playlist', String(e), error, this.lifetime.signal)) {
+          events.emitter.emit('SourcePlaylistChanged', {
+            sourceId: sourceIds[api],
+            playlistId: String(e),
+          });
+        }
+      } catch (cause) {
+        if (this.active) toast(errorMessage(cause));
+      }
     } finally {
       this.subscribeBusy = false;
       if (this.active) this.setState({subscribePending: false});

@@ -9,6 +9,8 @@ import ActionRow from '../shared/rewind-ui/modals/ActionRow';
 import ControlIcon from '../rewind-player/player/ControlIcon';
 import type {MusicLibrary} from '../music-library';
 import {useOptionalService} from '../shared/rewind-ui/useOptionalService';
+import {offerPlatformPage} from '../shared/catalog-ui/platformPage';
+import {sourceIds} from '../shared/catalog-ui/services/sourceIds';
 
 const noEvents = () => () => {};
 interface Props {
@@ -121,7 +123,20 @@ function BoundFavorite({
       const {addFavoritesToLibrary} = await readSettings();
       request.signal.throwIfAborted();
       if (favorites?.set && userId) {
-        await favorites.set(track, !liked, {accountId: userId, signal: request.signal});
+        const options = {accountId: userId, signal: request.signal};
+        try {
+          await favorites.set(track, !liked, options);
+        } catch (error) {
+          const api =
+            source.id === sourceIds.qqMusic
+              ? 'qqMusic'
+              : source.id === sourceIds.netEase
+                ? 'netEase'
+                : undefined;
+          if (!api || request.signal.aborted) throw error;
+          if (!(await offerPlatformPage(api, 'song', trackId, error, request.signal))) return;
+          if ((await favorites.has(track, options)) === liked) return;
+        }
         request.signal.throwIfAborted();
         if (String(account?.snapshot().loginProfile?.userId) !== userId) return;
         emitter.emit('FavoriteChanged', {

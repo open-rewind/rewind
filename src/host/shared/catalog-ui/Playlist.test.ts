@@ -6,6 +6,8 @@ import type Actions from './playlists/actions';
 const heart = jest.fn<typeof Actions.onHeartMode>();
 const subscribe = jest.fn<typeof Actions.onSubscribe>();
 const toast = jest.fn();
+const offerPage = jest.fn(async (..._args: unknown[]) => false);
+jest.unstable_mockModule('./platformPage', () => ({offerPlatformPage: offerPage}));
 const loadCached = jest.fn<() => Promise<{id: number; name: string; tracks: {id: number}[]}[]>>();
 const loadPlaylist = jest.fn<typeof Actions.getFromNetease>();
 const remove = jest.fn<NonNullable<SourcePlaylists['remove']>>();
@@ -184,5 +186,11 @@ test('收藏等待结束后恢复按钮，失败保留原收藏状态和原因',
   await pending;
   expect(page.state.subscribePending).toBe(false);
   expect(page.state.subscribed).toBe(previous);
-  expect(toast).toHaveBeenCalledWith('收藏被拒绝');
+  expect(offerPage).toHaveBeenCalledWith(
+    'netEase',
+    'playlist',
+    '42',
+    expect.objectContaining({message: '收藏被拒绝'}),
+    expect.anything(),
+  );
 });

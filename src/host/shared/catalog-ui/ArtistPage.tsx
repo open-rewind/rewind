@@ -27,6 +27,7 @@ import styles from './artists/styles';
 import {emitter} from '../rewind-ui/events';
 import {getContext} from '../rewind-ui/runtime';
 import {sourceIds} from './services/sourceIds';
+import {offerPlatformPage} from './platformPage';
 export const RELEASE_MODE = {
   all: 'all',
   albums: 'albums',
@@ -212,7 +213,16 @@ class ArtistPage extends React.PureComponent<
       if (!this.lifetime.signal.aborted) this.setState({followed: !followed});
       emitter.emit('ArtistCollectionChanged', sourceIds[api]);
     } catch (error) {
-      toast(errorMessage(error));
+      if (this.lifetime.signal.aborted) return;
+      try {
+        if (await offerPlatformPage(api, 'artist', String(id), error, this.lifetime.signal)) {
+          await this.loadFollowed();
+          if (!this.lifetime.signal.aborted)
+            emitter.emit('ArtistCollectionChanged', sourceIds[api]);
+        }
+      } catch (cause) {
+        if (!this.lifetime.signal.aborted) toast(errorMessage(cause));
+      }
     } finally {
       this.savingArtist = false;
       if (!this.lifetime.signal.aborted) this.setState({saving: false});

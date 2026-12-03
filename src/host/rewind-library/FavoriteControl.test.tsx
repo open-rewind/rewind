@@ -11,6 +11,9 @@ import type {MusicAccountState} from '@openrewind/music';
 Object.assign(globalThis, {IS_REACT_ACT_ENVIRONMENT: true});
 const Row = (_props: {title: string; onPress(): void}) => null;
 const Icon = (_props: {accessibilityLabel: string; onPress(): void}) => null;
+jest.unstable_mockModule('../shared/catalog-ui/platformPage', () => ({
+  offerPlatformPage: jest.fn(),
+}));
 jest.unstable_mockModule('../shared/rewind-ui/modals/ActionRow', () => ({default: Row}));
 jest.unstable_mockModule('../rewind-player/player/ControlIcon', () => ({default: Icon}));
 jest.unstable_mockModule('../shared/rewind-ui/settings/preferences', () => ({
