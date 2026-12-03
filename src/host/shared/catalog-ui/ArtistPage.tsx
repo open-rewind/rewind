@@ -221,6 +221,7 @@ class ArtistPage extends React.PureComponent<
       id,
       op: like === true ? 'sub' : 'unsub',
     });
+    if (!response) throw new Error('网易云音乐未返回收藏结果');
     if (response.code !== 200)
       throw new Error(response.message || '网易云音乐收藏失败（' + response.code + '）');
   };
