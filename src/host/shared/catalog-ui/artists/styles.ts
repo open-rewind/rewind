@@ -4,6 +4,17 @@ const a = ReactNative.StyleSheet.create({
   container: {
     flex: 1,
   },
+  followButton: {
+    minHeight: 48,
+    alignSelf: 'center',
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingHorizontal: 20,
+    gap: 8,
+    marginTop: 8,
+    borderRadius: 12,
+    backgroundColor: constants.palette.surface,
+  },
   header: {
     position: 'absolute',
     top: 0,

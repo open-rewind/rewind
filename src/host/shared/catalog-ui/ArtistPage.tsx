@@ -5,6 +5,7 @@ import type {OnlineProvider} from './services/providers';
 import type {SpringScrollView} from '../rewind-ui/components/Scrolling';
 import {errorMessage} from '../rewind-ui/utils/types';
 import {toast} from '../rewind-ui/native/toast';
+import Text from '../rewind-ui/components/Text';
 import Clipboard from '@react-native-clipboard/clipboard';
 import * as React from 'react';
 import * as ReactNative from 'react-native';
@@ -47,6 +48,8 @@ interface State {
   albums: SearchEntity[];
   mvs: SearchEntity[];
   followed: boolean | null;
+  saving: boolean;
+  followError: boolean;
   releaseMode: ReleaseMode;
   albumsGroup: SearchEntity[];
   singlesAndEpsGroup: SearchEntity[];
@@ -71,22 +74,22 @@ class ArtistPage extends React.PureComponent<
     albums: [],
     mvs: [],
     followed: null,
+    saving: false,
+    followError: false,
     releaseMode: RELEASE_MODE.all,
     albumsGroup: [],
     singlesAndEpsGroup: [],
   };
   getNeteaseArtistSongs = async (id: TrackId) => {
-    const response = await services.Netease.artist(id);
-    if (!response?.artist) {
-      return;
-    }
+    const response = await services.Netease.withSignal(this.lifetime.signal).artist(id);
+    if (!response?.artist) throw new Error('无法读取艺人资料');
     const artist = response.artist;
     this.setState({
-      hotSongs: response.hotSongs!,
-      followed: artist.followed || false,
+      hotSongs: response.hotSongs ?? [],
       subtitle: artistAliases(artist),
     });
     this.setImgUrl(artist.img1v1Url ? `${artist.img1v1Url}?param=500y500` : null);
+    return !!artist.followed;
   };
   getQQmusicArtistSongs = (e: string) => {
     const request = services.QQMusic.artist_song(e);
@@ -109,7 +112,6 @@ class ArtistPage extends React.PureComponent<
             artistName: e.name,
             id: e.id!,
           });
-          this.getNeteaseArtistSongs(e.id!).catch((error) => toast(errorMessage(error)));
           this.getAlbums(e.id!, t).catch((error) => toast(errorMessage(error)));
           this.getMVs(e.id!, t).catch((error) => toast(errorMessage(error)));
           break;
@@ -139,7 +141,7 @@ class ArtistPage extends React.PureComponent<
     const singlesAndEpsGroup: SearchEntity[] = [];
     for (const album of albums) {
       const full =
-        api === providers.qqMusic ? album.albumtype!.includes('专辑') : album.type === '专辑';
+        api === providers.qqMusic ? album.albumtype?.includes('专辑') : album.type === '专辑';
       (full ? albumsGroup : singlesAndEpsGroup).push(album);
     }
     this.setState({
@@ -164,19 +166,52 @@ class ArtistPage extends React.PureComponent<
     }
   };
   private savingArtist = false;
+  private lifetime = new AbortController();
+  loadFollowed = async () => {
+    const {api, id} = this.state;
+    if (id == null) return;
+    const {signal} = this.lifetime;
+    this.setState({followError: false});
+    try {
+      let offset = 0;
+      let followed = false;
+      if (api === 'netEase') {
+        followed = await this.getNeteaseArtistSongs(id);
+      } else {
+        const client = services.QQMusic.withSignal(signal);
+        const session = await client.getSession();
+        if (session.musicKey) {
+          while (!signal.aborted) {
+            const page = await client.user_subed_artist({offset, limit: 100});
+            followed = page.items.some((artist) => artist.mid === String(id));
+            if (followed || !page.hasMore || !page.items.length) break;
+            offset += page.items.length;
+          }
+        }
+      }
+      if (!signal.aborted) this.setState({followed});
+    } catch (error) {
+      if (!signal.aborted) {
+        this.setState({followError: true});
+        toast(errorMessage(error));
+      }
+    }
+  };
   onLikeArtistImpl = async () => {
     const {api, followed, id} = this.state;
-    if (this.savingArtist || id == null) return;
+    if (this.savingArtist || id == null || followed === null) return;
     this.savingArtist = true;
+    this.setState({saving: true});
     try {
       if (api === 'netEase') await this.netEaseLikeArtist(id, !followed);
       else await this.qqMusicLikeArtist(String(id), !followed);
-      this.setState({followed: !followed});
+      if (!this.lifetime.signal.aborted) this.setState({followed: !followed});
       emitter.emit('ArtistCollectionChanged', sourceIds[api]);
     } catch (error) {
       toast(errorMessage(error));
     } finally {
       this.savingArtist = false;
+      if (!this.lifetime.signal.aborted) this.setState({saving: false});
     }
   };
   onLikeArtist = () => {
@@ -323,12 +358,12 @@ class ArtistPage extends React.PureComponent<
       const {item, api} = params;
       if (isOnlineProvider(api)) {
         this.getArtistInfo(item, api);
-        this.setState({
-          api,
-          followed: item.is_follow === 1,
-        });
+        this.setState({api}, this.loadFollowed);
       }
     }
+  }
+  componentWillUnmount() {
+    this.lifetime.abort();
   }
   render() {
     const state = this.state;
@@ -353,6 +388,29 @@ class ArtistPage extends React.PureComponent<
             ]}
             animOffsetY={this._nativeOffset.y}
           />
+          <ReactNative.Pressable
+            accessibilityRole="button"
+            accessibilityState={{
+              disabled: state.saving || (followed === null && !state.followError),
+              selected: followed === true,
+            }}
+            disabled={state.saving || (followed === null && !state.followError)}
+            onPress={state.followError ? this.loadFollowed : this.onLikeArtist}
+            style={styles.followButton}
+          >
+            <components.Icon name={followed ? icons.HEART : icons.HEART_OUTLINE} size={20} />
+            <Text>
+              {state.followError
+                ? '重试收藏状态'
+                : state.saving
+                  ? '正在保存'
+                  : followed === null
+                    ? '读取收藏状态'
+                    : followed
+                      ? '已收藏'
+                      : '收藏艺人'}
+            </Text>
+          </ReactNative.Pressable>
           <ReactNative.View
             style={{
               margin: 15,
@@ -434,7 +492,6 @@ class ArtistPage extends React.PureComponent<
             return (
               <OverflowMenu
                 followed={!!followed}
-                onLike={this.onLikeArtist}
                 onWebview={this.onWebview}
                 onCopy={this.onCopy}
                 onOpenUrl={this.onOpenUrl}
