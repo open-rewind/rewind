@@ -29,7 +29,7 @@ import icons from '../../../src/host/shared/rewind-ui/theme/icons';
 import {errorMessage} from '../../../src/host/shared/rewind-ui/utils/types';
 
 const api = 'qqMusic';
-const loginUrl = 'https://y.qq.com/n/ryqq/profile';
+const loginUrl = 'https://y.qq.com/n/ryqq_v2/profile';
 
 interface State {
   session?: MusicAccountProfile | null;
@@ -189,6 +189,7 @@ export default class QQMusicLogin extends React.PureComponent<ScreenProps<'QQMus
 function QQLoginWebView({onMessage}: {onMessage(message: QQMessage): void}) {
   const receive = (event: WebViewMessageEvent) => {
     try {
+      if (new URL(event.nativeEvent.url).origin !== 'https://y.qq.com') return;
       const result = qqMessage.safeParse(JSON.parse(event.nativeEvent.data));
       if (result.success) onMessage(result.data);
     } catch {
@@ -215,8 +216,36 @@ const styles = StyleSheet.create({
 
 const injectedJavaScript = `
   (function () {
+    var opened = false;
+    var appliedScale = 0;
     function message() {
-      if (!/(^|\\.)y\\.qq\\.com$/.test(location.hostname)) return;
+      if (location.origin !== 'https://y.qq.com') return;
+      if (location.pathname === '/n/ryqq_v2/profile') {
+        var login = document.querySelector('.profile_unlogin__btn');
+        if (!opened && login) {
+          opened = true;
+          login.click();
+        }
+        var dialog = document.querySelector('.login-box');
+        var width = dialog && Math.max(screen.width, dialog.offsetWidth + 24);
+        if (width && appliedScale !== screen.width / width) {
+          appliedScale = screen.width / width;
+          var viewport = document.querySelector('meta[name="viewport"]');
+          if (!viewport) {
+            viewport = document.createElement('meta');
+            viewport.name = 'viewport';
+            document.head.appendChild(viewport);
+          }
+          viewport.content = 'width=' + width + ', initial-scale=' + appliedScale;
+        }
+        var wrap = dialog && dialog.closest('.yqq-dialog-wrap');
+        if (wrap && width) {
+          wrap.style.minWidth = '0';
+          wrap.style.width = width + 'px';
+          wrap.style.minHeight = '0';
+          wrap.style.height = window.visualViewport ? window.visualViewport.height + 'px' : '100dvh';
+        }
+      }
       var avatar = document.querySelector('#profileHead, .user__avator');
       var nickname = document.querySelector('.profile__name, .user__name_text');
       window.ReactNativeWebView.postMessage(JSON.stringify({
