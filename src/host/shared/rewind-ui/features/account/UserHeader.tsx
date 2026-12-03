@@ -45,7 +45,7 @@ class UserHeader extends React.PureComponent<{
         >
           <ReactNative.Image
             source={{
-              uri: backgroundUrl,
+              uri: backgroundUrl ?? undefined,
             }}
             style={ReactNative.StyleSheet.absoluteFill}
           />

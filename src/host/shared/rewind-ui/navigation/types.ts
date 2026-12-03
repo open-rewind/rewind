@@ -8,7 +8,7 @@ export interface UserProfile extends NeteaseAccount {
   userId: TrackId;
   birthday?: number;
   followed?: boolean;
-  backgroundUrl?: string;
+  backgroundUrl?: string | null;
   follows?: number;
   followeds?: number;
   gender?: number;

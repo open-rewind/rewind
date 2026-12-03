@@ -81,7 +81,7 @@ export const profile = z.looseObject({
   followed: boolean,
   follows: number,
   followeds: number,
-  backgroundUrl: string,
+  backgroundUrl: z.optional(z.nullable(z.string())),
   gender: number,
   city: number,
   province: number,

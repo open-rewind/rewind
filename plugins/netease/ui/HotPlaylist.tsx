@@ -11,7 +11,6 @@ import * as services from '../../../src/host/shared/catalog-ui/services/index';
 import PlaylistFilters from '../../../src/host/shared/catalog-ui/playlists/PlaylistFilters';
 import type {Playlist} from '../../../src/host/shared/rewind-ui/storage/models';
 import type {ScreenProps} from '../../../src/host/shared/rewind-ui/navigation/types';
-import {toast} from '../../../src/host/shared/rewind-ui/native/toast';
 import {errorMessage} from '../../../src/host/shared/rewind-ui/utils/types';
 const type = '全部歌单';
 interface State {
@@ -22,6 +21,7 @@ interface State {
   page: number;
   search: string;
   submittedSearch: string;
+  error?: string;
 }
 class HotPlaylist extends React.PureComponent<ScreenProps<'HotPlaylist'>, State> {
   _list: reactNativeLargelist.LargeList<Playlist> | null = null;
@@ -62,12 +62,12 @@ class HotPlaylist extends React.PureComponent<ScreenProps<'HotPlaylist'>, State>
     } catch (error) {
       if (request === this.requestId) {
         this.setState({loading: false});
-        toast(errorMessage(error));
+        this.setState({error: errorMessage(error)});
       }
     }
   };
   getMore = async () => {
-    if (this.pending) return;
+    if (this.pending || this.state.loading || this.state.error) return;
     this.pending = true;
     const request = this.requestId;
     const page = this.state.page + 1;
@@ -85,6 +85,7 @@ class HotPlaylist extends React.PureComponent<ScreenProps<'HotPlaylist'>, State>
         offset: 30 * t,
       });
       if (request !== this.requestId) return;
+      if (code !== 200 || !playlists) throw new Error('歌单读取失败（' + code + '）');
       if (code === 200 && playlists) {
         this.setState((state) => ({
           data: state.data.concat(playlists),
@@ -96,7 +97,7 @@ class HotPlaylist extends React.PureComponent<ScreenProps<'HotPlaylist'>, State>
     } catch (error) {
       if (request === this.requestId) {
         this._list?.endLoading();
-        toast(errorMessage(error));
+        this.setState({error: errorMessage(error)});
       }
     }
   };
@@ -109,6 +110,7 @@ class HotPlaylist extends React.PureComponent<ScreenProps<'HotPlaylist'>, State>
       page: 0,
       search: '',
       submittedSearch: '',
+      error: undefined,
     });
     this.getPlaylists(e);
     this.onTop();
@@ -229,6 +231,19 @@ class HotPlaylist extends React.PureComponent<ScreenProps<'HotPlaylist'>, State>
               },
             ]}
             onLoading={this.getMore}
+            renderFooter={() =>
+              this.state.error ? (
+                <components.TextButton
+                  text={this.state.error + ' · 重试'}
+                  onPress={() =>
+                    this.setState({error: undefined}, () => {
+                      if (this.state.data.length) void this.getMore();
+                      else void this.getPlaylists(this.state.type);
+                    })
+                  }
+                />
+              ) : null
+            }
             loadingFooter={ParallaxList}
             renderIndexPath={this._renderIndexPath}
           />
