@@ -125,7 +125,7 @@ class UserInfo extends React.PureComponent<ScreenProps<'UserInfo'>, State> {
                   </Text>
                 ) : null}
                 {signature ? (
-                  <Text numberOfLines={2} style={[E.subtitle]}>
+                  <Text numberOfLines={2} style={E.signature}>
                     {signature}
                   </Text>
                 ) : null}
@@ -210,6 +210,7 @@ class UserInfo extends React.PureComponent<ScreenProps<'UserInfo'>, State> {
     return (
       <ReactNative.View style={E.container}>
         <components.Background />
+        <components.HeaderBar title="用户资料" goBack={this.props.navigation.goBack} bold />
         <components.ParallaxScrollView renderForeground={this.renderForeground}>
           {playlist?.length > 0 ? (
             playlist.map((t, index) =>
@@ -253,15 +254,20 @@ const E = ReactNative.StyleSheet.create({
     width: '100%',
     position: 'absolute',
     top: 0,
-    backgroundColor: 'rgba(0,0,0,0.5)',
+    backgroundColor: 'rgba(0,0,0,0.65)',
   },
   title: {
     fontWeight: 'bold',
     fontSize: 18,
     marginTop: 15,
+    color: '#fff',
   },
   subtitle: {
     textAlign: 'center',
+  },
+  signature: {
+    textAlign: 'center',
+    color: '#fff',
   },
   spinkit: {
     height: constants.DEVICE_HEIGHT - constants.DEVICE_WIDTH - 2 * constants.ITEM_HEIGHT,

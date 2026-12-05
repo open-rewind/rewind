@@ -16,7 +16,6 @@ import * as constants from '../rewind-ui/theme/constants';
 import icons from '../rewind-ui/theme/icons';
 import locales from '../rewind-ui/locales/index';
 import * as services from './services/index';
-import * as utils from '../rewind-ui/utils/index';
 import * as sharedUrlsModule from './services/sharedUrls';
 import ArtistAlbums from './artists/ArtistAlbums';
 import ArtistVideos from './artists/ArtistVideos';
@@ -382,6 +381,21 @@ class ArtistPage extends React.PureComponent<
     return (
       <ReactNative.View style={styles.container}>
         <components.Background />
+        <components.HeaderBar
+          title={artistName || locales.ARTIST}
+          goBack={this.goBack}
+          onTop={this.onTop}
+          rightIcon={() => (
+            <OverflowMenu
+              followed={!!followed}
+              onWebview={this.onWebview}
+              onCopy={this.onCopy}
+              onOpenUrl={this.onOpenUrl}
+              onShare={this.onShare}
+            />
+          )}
+          bold
+        />
         <components.ParallaxScrollView
           onNativeContentOffsetExtract={this._nativeOffset}
           onRef={(t) => {
@@ -491,30 +505,6 @@ class ArtistPage extends React.PureComponent<
           )}
           <components.EmptyFooter />
         </components.ParallaxScrollView>
-        <components.HeaderBar
-          headerStyle={[styles.header, utils.animInterpolate.forHeader(this._nativeOffset.y)]}
-          title={artistName}
-          goBack={this.goBack}
-          onTop={this.onTop}
-          iconColor={'#eee'}
-          fontColor={'#fff'}
-          rightIcon={() => {
-            return (
-              <OverflowMenu
-                followed={!!followed}
-                onWebview={this.onWebview}
-                onCopy={this.onCopy}
-                onOpenUrl={this.onOpenUrl}
-                onShare={this.onShare}
-              />
-            );
-          }}
-          backIcon={{
-            name: icons.WINDOW_CLOSE,
-          }}
-          blur={true}
-          bold={true}
-        />
       </ReactNative.View>
     );
   }

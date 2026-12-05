@@ -15,11 +15,6 @@ const a = ReactNative.StyleSheet.create({
     borderRadius: 12,
     backgroundColor: constants.palette.surface,
   },
-  header: {
-    position: 'absolute',
-    top: 0,
-    paddingRight: 20,
-  },
   spin: {
     height: '100%',
   },

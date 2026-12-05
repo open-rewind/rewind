@@ -22,6 +22,7 @@ import {artworkSurface, contrastRatio} from '../../shared/rewind-ui/theme/artwor
 import {useArtworkColor} from '../../shared/rewind-ui/theme/useArtworkColor';
 import {motion, ReducedMotionContext} from '../../shared/rewind-ui/theme/motion';
 import parseArtist from '../../shared/rewind-ui/utils/parseArtist';
+import locales from '../../shared/rewind-ui/locales';
 import type {PlayerProps, PlayerState, QueueSnapshot} from '../../shared/rewind-ui/player/types';
 import ControlIcon from './ControlIcon';
 import LyricsView from './LyricsView';
@@ -40,6 +41,7 @@ interface Props {
   favoriteControl: React.ReactNode;
   queueOpen: boolean;
   queueView: React.ReactNode;
+  onComments?: () => void;
   progress: Animated.Value;
   drag: GestureResponderHandlers;
   lyricProgress: Animated.Value;
@@ -108,6 +110,7 @@ export default function PlayerView({
   drag,
   queueOpen,
   queueView,
+  onComments,
   lyricProgress,
   lyric,
   hasTrans,
@@ -343,15 +346,25 @@ export default function PlayerView({
             <View style={styles.secondaryActions}>
               <Pressable
                 accessibilityRole="button"
-                accessibilityLabel="歌词"
+                accessibilityLabel={locales.LYRIC}
                 accessibilityState={{selected: playback.showLyric && !queueOpen}}
                 onPress={actions.toggleLyric}
                 style={styles.action}
               >
                 <View style={playback.showLyric && !queueOpen && styles.selected}>
-                  <Icon name="comment-text" color="#fff" size={24} />
+                  <Icon name="text-box-outline" color="#fff" size={24} />
                 </View>
               </Pressable>
+              {onComments && (
+                <Pressable
+                  accessibilityRole="button"
+                  accessibilityLabel={locales.COMMENT}
+                  onPress={onComments}
+                  style={styles.action}
+                >
+                  <Icon name="comment-text-outline" color="#fff" size={24} />
+                </Pressable>
+              )}
               <Pressable
                 accessibilityRole="button"
                 accessibilityLabel="播放队列"

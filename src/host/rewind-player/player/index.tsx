@@ -80,6 +80,7 @@ export default class Player extends PlayerController {
     ui.navigate(page.id, params);
     const instance = ui.stack().at(-1);
     if (!instance) return;
+    this.props.setDisplayNowPlaying(false);
     this.setState({commentPageKey: instance.key});
     this.stopWatchingComment?.();
     this.stopWatchingComment = onReturnFromComment(ui, instance.key, () => {
@@ -124,6 +125,11 @@ export default class Player extends PlayerController {
       hasTrans,
     } = this.activeQueue;
     const queue = {tracks, songItemInfo, playingIndex};
+    const {api, songItem: song} = this.activeQueue;
+    const commentParams = {api, song};
+    const hasComments = this.services.ui
+      .pages()
+      .some(({route}) => route?.name === 'CommentPage' && route.accepts(commentParams));
     return (
       <PlayerSheet
         expanded={fullscreen}
@@ -164,6 +170,7 @@ export default class Player extends PlayerController {
               }
               queueOpen={this.props.displayNowPlaying}
               queueView={this.props.queueView}
+              onComments={hasComments ? () => this.openComments(commentParams) : undefined}
               progress={progress}
               drag={drag}
               lyricProgress={this.presentation.lyricProgress}

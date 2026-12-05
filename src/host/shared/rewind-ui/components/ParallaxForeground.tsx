@@ -35,6 +35,7 @@ class ParallaxForeground extends React.PureComponent<Props> {
       >
         <components.GradientMask
           from={'bottom'}
+          colors={['transparent', 'rgba(0,0,0,0.75)', 'rgba(0,0,0,0.82)']}
           style={{
             width: '100%',
             height: '100%',
@@ -155,6 +156,7 @@ const f = ReactNative.StyleSheet.create({
   bold: {
     fontWeight: 'bold',
     fontSize: 21,
+    color: '#fff',
   },
   textCon: {
     position: 'absolute',
@@ -170,7 +172,7 @@ const f = ReactNative.StyleSheet.create({
     color: 'rgba(255, 255, 255, 0.7)',
   },
   subtitle: {
-    opacity: 0.7,
+    color: '#fff',
   },
   info: {
     position: 'absolute',

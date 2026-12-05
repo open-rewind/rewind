@@ -178,7 +178,6 @@ export default class CommentPage extends React.PureComponent<ScreenProps<'Commen
         title={total === undefined ? locales.COMMENT : locales.COMMENT + ' · ' + total}
         goBack={navigation.goBack}
         onTop={() => this.list?.scrollToOffset({offset: 0})}
-        backIcon={{name: icons.WINDOW_CLOSE}}
         rightIcon={
           hot.length
             ? {
