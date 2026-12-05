@@ -111,7 +111,7 @@ export default function UserPage({route, navigation}: ScreenProps<'UserPage'>) {
               artwork={item.artwork}
               subtitle={item.subtitle}
               onPress={() => open(item.page)}
-              moreIcon="intersection"
+              moreIcon="vector-intersection"
               moreLabel={item.action?.title}
               onMorePress={item.action ? () => open(item.action!.page) : undefined}
             />
