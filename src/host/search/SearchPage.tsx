@@ -137,7 +137,6 @@ export default function SearchPage({
     ctx.ui.entries('music.search.suggestions').find(({id}) => id === selected);
   const scopes = [
     {id: 'all', name: locales.SEARCH_ALL_SOURCES},
-    {id: 'library', name: locales.MUSIC_LIBRARY},
     ...available.filter(({id}) => id !== 'org.openrewind.local'),
   ];
   const scopeLabel = scopes.find(({id}) => id === selected)?.name ?? locales.SEARCH_ALL_SOURCES;
@@ -311,31 +310,17 @@ export default function SearchPage({
       </View>
       {editing && (
         <View style={styles.scopeRow}>
-          <Pressable
-            accessibilityRole="tab"
-            accessibilityState={{selected: !library}}
-            style={[styles.scopeTab, !library && styles.scopeSelected]}
-            onPress={() => setSelection('all')}
-          >
-            <Text style={styles.scopeText}>
-              {selected === 'all' || library ? locales.SEARCH_ALL_SOURCES : scopeLabel}
-            </Text>
-          </Pressable>
-          <Pressable
-            accessibilityRole="tab"
-            accessibilityState={{selected: library}}
-            style={[styles.scopeTab, library && styles.scopeSelected]}
-            onPress={() => setSelection('library')}
-          >
-            <Text style={styles.scopeText}>{locales.MUSIC_LIBRARY}</Text>
-          </Pressable>
-          <Menu>
+          <Menu style={styles.scopeGroup}>
             <MenuTrigger
               accessibilityRole="button"
               accessibilityLabel={`${locales.SEARCH_SCOPE} · ${scopeLabel}`}
-              customStyles={{triggerWrapper: styles.scope}}
+              customStyles={{
+                triggerWrapper: [styles.scopeTab, !library && styles.scopeSelected],
+                triggerTouchable: {accessibilityState: {selected: !library}},
+              }}
             >
-              <Icon name="filter-variant" size={20} color={palette.accent} />
+              <Text style={styles.scopeText}>{scopeLabel}</Text>
+              <Icon name="chevron-down" size={18} color={palette.secondaryText} />
             </MenuTrigger>
             <MenuOptions customStyles={{optionsContainer: styles.scopeMenu}}>
               {scopes.map(({id, name}) => (
@@ -348,6 +333,14 @@ export default function SearchPage({
               ))}
             </MenuOptions>
           </Menu>
+          <Pressable
+            accessibilityRole="button"
+            accessibilityState={{selected: library}}
+            style={[styles.scopeGroup, styles.scopeTab, library && styles.scopeSelected]}
+            onPress={() => setSelection('library')}
+          >
+            <Text style={styles.scopeText}>{locales.MUSIC_LIBRARY}</Text>
+          </Pressable>
         </View>
       )}
       {!editing && categories.length ? (
@@ -453,9 +446,11 @@ const styles = StyleSheet.create({
     backgroundColor: palette.surface,
     borderRadius: 12,
   },
+  scopeGroup: {flex: 1},
   scopeTab: {
-    flex: 1,
-    minHeight: 44,
+    minHeight: 48,
+    flexDirection: 'row',
+    gap: 4,
     alignItems: 'center',
     justifyContent: 'center',
     borderRadius: 10,
@@ -477,10 +472,9 @@ const styles = StyleSheet.create({
     padding: 12,
   },
   categoryText: {fontSize: 17, fontWeight: '700', color: '#fff'},
-  scope: {flexDirection: 'row', alignItems: 'center', minHeight: 48, gap: 4, paddingRight: 12},
   scopeMenu: {backgroundColor: palette.elevated, borderRadius: 12, padding: 4, width: 210},
   scopeOption: {
-    minHeight: 44,
+    minHeight: 48,
     paddingHorizontal: 10,
     gap: 8,
     flexDirection: 'row',
