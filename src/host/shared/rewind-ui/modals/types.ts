@@ -5,6 +5,7 @@ export interface TrackDetails {
   song: TrackFields;
   api: Provider;
   index?: number;
+  artistPicker?: boolean;
   removeFromPlaylist?(): Promise<void>;
   player?: {
     openComments(): void;

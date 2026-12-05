@@ -3,7 +3,8 @@
 import {getContext} from '../../shared/rewind-ui/runtime';
 import {getApi} from '../../shared/catalog-ui/services/trackFields';
 import type {OnlineProvider, Provider} from '../../shared/catalog-ui/services/providers';
-import type {TrackFields} from '../../shared/catalog-ui/services/track';
+import type {Artist, TrackFields} from '../../shared/catalog-ui/services/track';
+import {extractSingerItem} from '../../shared/catalog-ui/services/trackInfo';
 import type {SourceTrackAction} from '@openrewind/music';
 import type {Context} from '@openrewind/core';
 import {sourceIds} from '../../shared/catalog-ui/services/sourceIds';
@@ -43,6 +44,48 @@ export type TrackAction = 'queue' | 'collect' | Exclude<SourceTrackAction, 'down
 export function trackSourceId(track: TrackFields, fallback?: Provider) {
   const api = getApi(track, fallback);
   return track.sourceRef?.sourceId ?? sourceIds[api as keyof typeof sourceIds] ?? api;
+}
+
+export function trackArtistSource(ctx: Context, track: TrackFields, api: Provider) {
+  const source = ctx.sources.get(trackSourceId(track, api));
+  if (source?.entityTracks && ctx.ui.pages().some(({id}) => id === 'source-entity'))
+    return source.id;
+}
+
+export function trackArtists(track: TrackFields, api: Provider, entitySourceId?: string) {
+  const online = onlineProvider(track, api);
+  const artists = entitySourceId ? track.artists : online && extractSingerItem(track, online);
+  return (artists || []).filter(
+    (artist): artist is Artist & {name: string} =>
+      !!artist.name &&
+      artist.name !== '<unknown>' &&
+      (online === 'qqMusic' && !entitySourceId
+        ? !!artist.mid
+        : artist.id != null && artist.id !== ''),
+  );
+}
+
+export function openTrackArtist(
+  ctx: Context,
+  artist: Artist & {name: string},
+  track: TrackFields,
+  api: Provider,
+  entitySourceId?: string,
+) {
+  if (entitySourceId && artist.id != null) {
+    if (!ctx.sources.get(entitySourceId)?.entityTracks) return false;
+    ctx.ui.navigate('source-entity', {
+      sourceId: entitySourceId,
+      kind: 'artist',
+      id: String(artist.id),
+      title: artist.name,
+    });
+    return true;
+  }
+  const online = onlineProvider(track, api);
+  if (!online || !ctx.sources.get(trackSourceId(track, online))) return false;
+  ctx.rewindUi.navigate('ArtistPage', {item: artist, api: online});
+  return true;
 }
 export function trackActions(
   track: TrackFields,

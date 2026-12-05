@@ -12,6 +12,7 @@ import {onReturnFromComment} from './PlayerPresentation';
 import {isActiveQueue} from '../../shared/rewind-ui/player/types';
 import {getPlayerQueue, toTrack} from '../../shared/catalog-ui/services/cordisTracks';
 import FavoriteControl from '../../rewind-library/FavoriteControl';
+import {openTrackArtist, trackArtists, trackArtistSource} from '../modals/trackCapabilities';
 
 export default class Player extends PlayerController {
   private stopWatchingComment?: () => void;
@@ -126,6 +127,15 @@ export default class Player extends PlayerController {
     } = this.activeQueue;
     const queue = {tracks, songItemInfo, playingIndex};
     const {api, songItem: song} = this.activeQueue;
+    const artistSource = trackArtistSource(this.services, song, api);
+    const artists = trackArtists(song, api, artistSource);
+    const onArtist = artists.length
+      ? () => {
+          if (artists.length > 1) showTrackDetails({song, api, artistPicker: true});
+          else if (openTrackArtist(this.services, artists[0], song, api, artistSource))
+            this.closePlayer();
+        }
+      : undefined;
     const commentParams = {api, song};
     const hasComments = this.services.ui
       .pages()
@@ -170,6 +180,7 @@ export default class Player extends PlayerController {
               }
               queueOpen={this.props.displayNowPlaying}
               queueView={this.props.queueView}
+              onArtist={onArtist}
               onComments={hasComments ? () => this.openComments(commentParams) : undefined}
               progress={progress}
               drag={drag}

@@ -26,7 +26,7 @@ import queue from '../../shared/rewind-ui/player/videoActions';
 import ActionRow from '../../shared/rewind-ui/modals/ActionRow';
 import _mediaStore from '../../shared/rewind-ui/native/mediaStore';
 import type {Provider} from '../../shared/catalog-ui/services/providers';
-import type {TrackFields, TrackId, Artist} from '../../shared/catalog-ui/services/track';
+import type {TrackFields, TrackId} from '../../shared/catalog-ui/services/track';
 import type {TrackDetails} from '../../shared/rewind-ui/modals/types';
 import type {Subscription} from '../../shared/rewind-ui/events/Emitter';
 import type {NavigateArgs} from '../../shared/rewind-ui/navigation/types';
@@ -35,8 +35,11 @@ import {getApi} from '../../shared/catalog-ui/services/trackFields';
 import type {Context} from '@openrewind/core';
 import {
   onlineProvider,
+  openTrackArtist,
   requireOnlineTrack,
   trackActions,
+  trackArtists,
+  trackArtistSource,
   trackSourceId,
   type TrackAction,
 } from './trackCapabilities';
@@ -51,10 +54,10 @@ interface State {
   songItem: TrackFields | null;
   api: Provider | null;
   tools: Tool[];
-  artists: Artist[];
+  artists: ReturnType<typeof trackArtists>;
   removeFromPlaylist?: TrackDetails['removeFromPlaylist'];
   mainModalShow: boolean;
-  sonModalShow: boolean;
+  artistMode?: 'direct' | 'menu';
   mvid: TrackId | null;
   player?: TrackDetails['player'];
   entitySourceId?: string;
@@ -79,25 +82,14 @@ class DetailModal extends React.PureComponent<{ctx: Context; showLibraryActions?
     tools: [],
     artists: [],
     mainModalShow: false,
-    sonModalShow: false,
     mvid: null,
   };
   getData = (e: TrackDetails) => {
     const api = getApi(e.song, e.api);
     const songItem = {...e.song, api};
-    const online = onlineProvider(songItem);
-    const source = this.props.ctx.sources.get(trackSourceId(songItem));
-    const entitySourceId =
-      source?.entityTracks && this.props.ctx.ui.pages().some((page) => page.id === 'source-entity')
-        ? source.id
-        : undefined;
-    const artists = entitySourceId
-      ? (songItem.artists ?? []).filter(
-          ({id, name}) => id != null && id !== '' && !!name && name !== '<unknown>',
-        )
-      : online
-        ? (trackInfo.extractSingerItem(songItem, api) ?? [])
-        : [];
+    const online = onlineProvider(songItem, api);
+    const entitySourceId = trackArtistSource(this.props.ctx, songItem, api);
+    const artists = trackArtists(songItem, api, entitySourceId);
     const albumId =
       songItem.albumId ?? (typeof songItem.album === 'object' ? songItem.album.id : undefined);
     const song = trackInfo.extractFullInfo(songItem, 'big');
@@ -130,6 +122,7 @@ class DetailModal extends React.PureComponent<{ctx: Context; showLibraryActions?
       api,
       tools,
       artists,
+      artistMode: e.artistPicker ? 'direct' : undefined,
       entitySourceId,
       sourceAlbum,
       removeFromPlaylist: api === e.api ? e.removeFromPlaylist : undefined,
@@ -150,8 +143,12 @@ class DetailModal extends React.PureComponent<{ctx: Context; showLibraryActions?
       entitySourceId: undefined,
       sourceAlbum: undefined,
       mainModalShow: false,
-      sonModalShow: false,
+      artistMode: undefined,
     });
+  };
+  back = () => {
+    if (this.state.artistMode === 'menu') this.setState({artistMode: undefined});
+    else this.onClose();
   };
   renderTools = (e: Tool[]) => {
     return e.map((e) => {
@@ -314,35 +311,27 @@ class DetailModal extends React.PureComponent<{ctx: Context; showLibraryActions?
     this.onClose();
   };
   onArtist = () => {
-    if (!this.state.entitySourceId && !this.onlineApi()) return;
     const artists = this.state.artists;
     if (artists.length > 1) {
-      this.setState({
-        sonModalShow: true,
-      });
+      this.setState({artistMode: 'menu'});
     } else if (artists.length > 0) {
       this.onSingleArtist(artists[0]);
     }
   };
-  onSingleArtist = (item: Artist) => {
-    if (this.state.entitySourceId && item.id != null && item.name) {
-      this.openSourceEntity('artist', String(item.id), item.name);
-      return;
-    }
-    const api = this.onlineApi();
-    if (item?.name && api) {
-      this.navigateTo('ArtistPage', {
-        item: {...item, name: item.name},
-        api,
-      });
-    }
+  onSingleArtist = (item: State['artists'][number]) => {
+    const {songItem, api, entitySourceId} = this.state;
+    if (!songItem || !api) return;
+    if (!openTrackArtist(this.props.ctx, item, songItem, api, entitySourceId))
+      return toast('音源不可用');
+    closePlayer();
+    closeNowPlaying();
+    this.onClose();
   };
   onAlbum = () => {
     const state = this.state;
     const {songItem} = state;
     if (state.entitySourceId) {
-      if (state.sourceAlbum)
-        this.openSourceEntity('album', state.sourceAlbum.id, state.sourceAlbum.name);
+      if (state.sourceAlbum) this.openSourceAlbum(state.sourceAlbum);
       return;
     }
     const api = this.onlineApi();
@@ -354,11 +343,11 @@ class DetailModal extends React.PureComponent<{ctx: Context; showLibraryActions?
       api,
     });
   };
-  openSourceEntity = (kind: 'artist' | 'album', id: string, title: string) => {
+  openSourceAlbum = ({id, name}: NonNullable<State['sourceAlbum']>) => {
     const {entitySourceId: sourceId} = this.state;
     const {ctx} = this.props;
     if (!sourceId || !ctx.sources.get(sourceId)?.entityTracks) return toast('音源不可用');
-    ctx.ui.navigate('source-entity', {sourceId, kind, id, title});
+    ctx.ui.navigate('source-entity', {sourceId, kind: 'album', id, title: name});
     closePlayer();
     closeNowPlaying();
     this.onClose();
@@ -420,12 +409,15 @@ class DetailModal extends React.PureComponent<{ctx: Context; showLibraryActions?
   }
   render() {
     const state = this.state;
-    const {song, removeFromPlaylist, mvid, mainModalShow, sonModalShow, tools, artists} = state;
+    const {song, removeFromPlaylist, mvid, mainModalShow, artistMode, tools, artists} = state;
+    const album = tools.filter(({action}) => action === 'album');
+    const primary = tools.filter(({action}) => action === 'queue' || action === 'collect');
+    const secondary = tools.filter(({action}) => !['album', 'queue', 'collect'].includes(action));
     return (
       <ReactNative.Modal
         animationType={this.context ? 'none' : 'slide'}
         transparent
-        onRequestClose={this.onClose}
+        onRequestClose={this.back}
         visible={mainModalShow}
       >
         <ReactNative.View style={w.container}>
@@ -433,152 +425,152 @@ class DetailModal extends React.PureComponent<{ctx: Context; showLibraryActions?
             accessibilityRole="button"
             accessibilityLabel="关闭歌曲菜单"
             style={ReactNative.StyleSheet.absoluteFill}
-            onPress={this.onClose}
+            onPress={this.back}
           />
           <SafeAreaView edges={['bottom']} style={w.sheet}>
-            <ReactNative.ScrollView
-              style={{
-                width: '100%',
-                flexGrow: 0,
-                flexShrink: 1,
-              }}
-              showsVerticalScrollIndicator={false}
-              overScrollMode={'never'}
-            >
-              {song ? (
+            {artistMode ? (
+              <>
                 <ReactNative.View style={w.songAvatar}>
-                  <ReactNative.TouchableOpacity
+                  <Text accessibilityRole="header" style={w.heading}>
+                    {locales.ARTIST}
+                  </Text>
+                  <Index.TouchableBorderless
                     accessibilityRole="button"
-                    accessibilityLabel="保存封面"
-                    onPress={this.saveCover}
+                    accessibilityLabel={artistMode === 'menu' ? '返回歌曲菜单' : locales.CANCEL}
+                    onPress={this.back}
+                    style={w.iconAction}
                   >
-                    <ReactNative.Image
-                      source={{
-                        uri: song.img,
-                      }}
-                      style={{
-                        height: 52,
-                        width: 52,
-                        borderRadius: 6,
-                      }}
-                    />
-                  </ReactNative.TouchableOpacity>
-                  <ReactNative.View style={{flex: 1, gap: 4}}>
-                    <Index.Selectable
-                      numberOfLines={3}
-                      style={[
-                        w.text,
-                        {
-                          fontSize: 18,
-                          fontWeight: 'bold',
-                        },
-                      ]}
-                    >
-                      {song.song}
-                    </Index.Selectable>
-                    <Index.Selectable
-                      style={[
-                        w.text,
-                        {
-                          fontSize: 13,
-                        },
-                      ]}
-                    >
-                      {song.album}
-                    </Index.Selectable>
-                  </ReactNative.View>
-                  {mvid ? (
-                    <Index.TouchableBorderless accessibilityLabel="播放 MV" onPress={this.onMV}>
-                      <Text>MV</Text>
-                    </Index.TouchableBorderless>
-                  ) : null}
+                    <Index.Icon name={artistMode === 'menu' ? 'arrow-left' : 'close'} size={22} />
+                  </Index.TouchableBorderless>
                 </ReactNative.View>
-              ) : null}
-              <ReactNative.View style={w.tool}>
-                {state.songItem && state.api && this.props.showLibraryActions && (
-                  <LibraryTrackActions
-                    ctx={this.props.ctx}
-                    song={state.songItem}
-                    api={state.api}
-                    onClose={this.onClose}
-                  />
-                )}
-                {this.renderTools(tools)}
-                {state.player && (
-                  <ActionRow
-                    title={locales.SLEEP_TIMER}
-                    onPress={() => {
-                      this.onClose();
-                      state.player?.openTimer();
-                    }}
-                  />
-                )}
-                {state.player?.recordPlay && (
-                  <ActionRow
-                    title="记录播放次数"
-                    onPress={() => {
-                      this.onClose();
-                      state.player?.recordPlay?.();
-                    }}
-                  />
-                )}
-                {removeFromPlaylist && (
-                  <ReactNative.View
-                    style={{
-                      width: '100%',
-                      marginTop: 8,
-                      borderTopWidth: ReactNative.StyleSheet.hairlineWidth,
-                      borderTopColor: constants.palette.border,
-                    }}
-                  >
-                    <ActionRow destructive title={D.title} onPress={this.alertDeleteFromPlaylist} />
-                  </ReactNative.View>
-                )}
-              </ReactNative.View>
-            </ReactNative.ScrollView>
-            <ReactNative.TouchableOpacity
-              accessibilityRole="button"
-              onPress={this.onClose}
-              style={{height: 48, flexShrink: 0, alignItems: 'center', justifyContent: 'center'}}
-            >
-              <Text style={{fontSize: 16, opacity: 0.7}}>{locales.CANCEL}</Text>
-            </ReactNative.TouchableOpacity>
-          </SafeAreaView>
-          <ReactNative.Modal
-            animationType={this.context ? 'none' : 'fade'}
-            transparent={true}
-            onRequestClose={() => {
-              return this.setState({
-                sonModalShow: false,
-              });
-            }}
-            visible={sonModalShow}
-          >
-            <ReactNative.View style={w.container}>
-              <ReactNative.Pressable
-                accessibilityRole="button"
-                accessibilityLabel="关闭艺人列表"
-                style={ReactNative.StyleSheet.absoluteFill}
-                onPress={() => this.setState({sonModalShow: false})}
-              />
-              <SafeAreaView edges={['bottom']} style={w.sheet}>
-                <ReactNative.ScrollView>
-                  {artists?.map((t, a) => {
-                    return (
-                      <ActionRow
-                        key={a}
-                        value={t.name}
-                        title={String(a + 1)}
-                        onPress={() => {
-                          return this.onSingleArtist(t);
+                <ReactNative.ScrollView style={w.scroll}>
+                  {artists.map((artist, index) => (
+                    <ActionRow
+                      key={index}
+                      title={artist.name}
+                      onPress={() => this.onSingleArtist(artist)}
+                    />
+                  ))}
+                </ReactNative.ScrollView>
+              </>
+            ) : (
+              <ReactNative.ScrollView
+                style={w.scroll}
+                showsVerticalScrollIndicator={false}
+                overScrollMode={'never'}
+              >
+                {song ? (
+                  <ReactNative.View style={w.songAvatar}>
+                    <ReactNative.TouchableOpacity
+                      accessibilityRole="button"
+                      accessibilityLabel="保存封面"
+                      onPress={this.saveCover}
+                    >
+                      <ReactNative.Image
+                        source={{
+                          uri: song.img,
+                        }}
+                        style={{
+                          height: 52,
+                          width: 52,
+                          borderRadius: 6,
                         }}
                       />
-                    );
-                  })}
-                </ReactNative.ScrollView>
-              </SafeAreaView>
-            </ReactNative.View>
-          </ReactNative.Modal>
+                    </ReactNative.TouchableOpacity>
+                    <ReactNative.View style={{flex: 1, gap: 4}}>
+                      <Index.Selectable
+                        numberOfLines={3}
+                        style={[
+                          w.text,
+                          {
+                            fontSize: 18,
+                            fontWeight: 'bold',
+                          },
+                        ]}
+                      >
+                        {song.song}
+                      </Index.Selectable>
+                      <Index.Selectable
+                        style={[
+                          w.text,
+                          {
+                            fontSize: 13,
+                          },
+                        ]}
+                      >
+                        {song.album}
+                      </Index.Selectable>
+                    </ReactNative.View>
+                    {mvid ? (
+                      <Index.TouchableBorderless
+                        accessibilityRole="button"
+                        accessibilityLabel="播放 MV"
+                        onPress={this.onMV}
+                        style={w.iconAction}
+                      >
+                        <Index.Icon name="music-box-outline" size={22} />
+                      </Index.TouchableBorderless>
+                    ) : null}
+                    <Index.TouchableBorderless
+                      accessibilityRole="button"
+                      accessibilityLabel="关闭歌曲菜单"
+                      onPress={this.onClose}
+                      style={w.iconAction}
+                    >
+                      <Index.Icon name="close" size={22} />
+                    </Index.TouchableBorderless>
+                  </ReactNative.View>
+                ) : null}
+                <ReactNative.View style={w.tool}>
+                  {this.renderTools(album)}
+                  {this.renderTools(primary)}
+                  {state.songItem && state.api && this.props.showLibraryActions && (
+                    <LibraryTrackActions
+                      ctx={this.props.ctx}
+                      song={state.songItem}
+                      api={state.api}
+                      onClose={this.onClose}
+                    />
+                  )}
+                  {this.renderTools(secondary)}
+                  {state.player && (
+                    <ActionRow
+                      title={locales.SLEEP_TIMER}
+                      onPress={() => {
+                        this.onClose();
+                        state.player?.openTimer();
+                      }}
+                    />
+                  )}
+                  {state.player?.recordPlay && (
+                    <ActionRow
+                      title="记录播放次数"
+                      onPress={() => {
+                        this.onClose();
+                        state.player?.recordPlay?.();
+                      }}
+                    />
+                  )}
+                  {removeFromPlaylist && (
+                    <ReactNative.View
+                      style={{
+                        width: '100%',
+                        marginTop: 8,
+                        borderTopWidth: ReactNative.StyleSheet.hairlineWidth,
+                        borderTopColor: constants.palette.border,
+                      }}
+                    >
+                      <ActionRow
+                        destructive
+                        title={D.title}
+                        onPress={this.alertDeleteFromPlaylist}
+                      />
+                    </ReactNative.View>
+                  )}
+                </ReactNative.View>
+              </ReactNative.ScrollView>
+            )}
+          </SafeAreaView>
         </ReactNative.View>
       </ReactNative.Modal>
     );
@@ -602,6 +594,9 @@ const w = ReactNative.StyleSheet.create({
     fontSize: 16,
     textAlign: 'left',
   },
+  heading: {flex: 1, fontSize: 18, fontWeight: '700'},
+  scroll: {width: '100%', flexGrow: 0, flexShrink: 1},
+  iconAction: {width: 48, height: 48, alignItems: 'center', justifyContent: 'center'},
   songAvatar: {
     flexDirection: 'row',
     gap: 14,

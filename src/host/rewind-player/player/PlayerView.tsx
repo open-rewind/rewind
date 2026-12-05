@@ -48,6 +48,7 @@ interface Props {
   favoriteControl: React.ReactNode;
   queueOpen: boolean;
   queueView: React.ReactNode;
+  onArtist?: () => void;
   onComments?: () => void;
   progress: SharedValue<number>;
   drag: PlayerDrag;
@@ -117,6 +118,7 @@ export default function PlayerView({
   drag,
   queueOpen,
   queueView,
+  onArtist,
   onComments,
   lyricProgress,
   lyric,
@@ -202,9 +204,23 @@ export default function PlayerView({
         >
           {song}
         </Text>
-        <Text numberOfLines={1} style={styles.artist}>
-          {parseArtist(singer)}
-        </Text>
+        {onArtist ? (
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={`${locales.ARTIST} · ${parseArtist(singer)}`}
+            onPress={onArtist}
+            style={({pressed}) => [styles.artistLink, pressed && styles.artistPressed]}
+          >
+            <Text numberOfLines={1} style={[styles.artist, styles.artistName]}>
+              {parseArtist(singer)}
+            </Text>
+            <Icon name="chevron-right" color="#e8e5e9" size={16} />
+          </Pressable>
+        ) : (
+          <Text numberOfLines={1} style={styles.artist}>
+            {parseArtist(singer)}
+          </Text>
+        )}
       </View>
       {favoriteControl}
       <ControlIcon
@@ -387,6 +403,9 @@ const styles = StyleSheet.create({
   title: {fontSize: 22, fontWeight: '700', color: '#fff'},
   compactTitle: {fontSize: 17},
   artist: {color: '#e8e5e9', fontSize: 16},
+  artistLink: {minHeight: 48, flexDirection: 'row', alignItems: 'center', alignSelf: 'flex-start'},
+  artistName: {flexShrink: 1},
+  artistPressed: {opacity: 0.7},
   error: {color: '#fff', marginHorizontal: 28, fontSize: 14},
   transport: {paddingHorizontal: 25},
   secondaryActions: {flexDirection: 'row', justifyContent: 'space-evenly', minHeight: 48},
