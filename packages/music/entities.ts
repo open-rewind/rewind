@@ -18,6 +18,37 @@ export interface UserRoute extends EntityRef {
   readonly subtitle?: string;
 }
 
+export type ArtistRoute = UserRoute;
+
+export interface SourceCollectionFavorite {
+  has(id: string, signal: AbortSignal): Promise<boolean | null>;
+  set(id: string, liked: boolean, signal: AbortSignal): Promise<void>;
+}
+
+export interface ArtistRelease {
+  readonly id: string;
+  readonly title: string;
+  readonly artwork?: string;
+  readonly subtitle?: string;
+  readonly kind?: 'album' | 'single';
+}
+
+export interface SourceArtistDetails {
+  read(
+    id: string,
+    signal: AbortSignal,
+  ): Promise<{
+    title?: string | null;
+    artwork?: string;
+    subtitle?: string;
+    tracks: readonly Track[];
+    webUrl?: string;
+  }>;
+  albums?(id: string, signal: AbortSignal): Promise<readonly ArtistRelease[]>;
+  videos?(id: string, signal: AbortSignal): Promise<readonly CatalogEntity[]>;
+  favorite?: SourceCollectionFavorite;
+}
+
 export interface CatalogPageTarget {
   readonly id: string;
   readonly params?: unknown;
@@ -58,10 +89,7 @@ export interface SourceAlbumDetails {
     description?: string | null;
     webUrl?: string;
   }>;
-  favorite?: {
-    has(id: string, signal: AbortSignal): Promise<boolean | null>;
-    set(id: string, liked: boolean, signal: AbortSignal): Promise<void>;
-  };
+  favorite?: SourceCollectionFavorite;
 }
 
 export type CatalogEntityKind = 'singers' | 'albums' | 'playlists' | 'users';

@@ -22,7 +22,10 @@ export function qqSavedCollections(
           title: item.name,
           artwork:
             item.pic || 'https://y.gtimg.cn/music/photo_new/T001R150x150M000' + item.mid + '.jpg',
-          page: {id: 'org.openrewind.qqmusic.ArtistPage', params: {api: 'qqMusic', item}},
+          page: {
+            id: 'ArtistPage',
+            params: {sourceId: 'org.openrewind.qqmusic', id: item.mid, title: item.name},
+          },
         })),
         next: items.length && hasMore ? offset + items.length : undefined,
       };

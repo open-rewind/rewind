@@ -3,7 +3,6 @@
 import type {Context} from '@openrewind/core';
 import {registerRewindScreen} from '../rewind-ui/navigation/contributions';
 import type {OnlineProvider} from './services/providers';
-import ArtistPage from './ArtistPage';
 import LyricPage from './LyricPage';
 import Playlist from './Playlist';
 import Video from './Video';
@@ -16,12 +15,6 @@ export function registerCatalogViews(ctx: Context, api: OnlineProvider) {
   return [
     ...registerCatalogSearch(ctx, api),
     ctx.inject(['ui', 'rewindUi', 'sources', 'musicLibrary', 'offlineMusic'], (scope) => {
-      registerRewindScreen(
-        scope,
-        'ArtistPage',
-        {title: '歌手', accepts},
-        withSwipeTrackList(scope, ArtistPage),
-      );
       registerRewindScreen(
         scope,
         'Playlist',

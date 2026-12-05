@@ -10,6 +10,7 @@ import type {Context} from '@openrewind/core';
 import {sourceIds} from '../../shared/catalog-ui/services/sourceIds';
 import {officialCatalog} from '../../shared/catalog-ui/services/officialCatalog';
 import {collectDestinations} from '../../playlists/destinations';
+import {artistRoute} from '../../shared/catalog-ui/services/albumRoute';
 
 export function onlineProvider(
   track: TrackFields,
@@ -48,7 +49,11 @@ export function trackSourceId(track: TrackFields, fallback?: Provider) {
 
 export function trackArtistSource(ctx: Context, track: TrackFields, api: Provider) {
   const source = ctx.sources.get(trackSourceId(track, api));
-  if (source?.entityTracks && ctx.ui.pages().some(({id}) => id === 'source-entity'))
+  if (
+    source &&
+    (source.entityTracks || (!onlineProvider(track, api) && source.artistDetails)) &&
+    ctx.ui.pages().some(({id}) => id === 'source-entity' || id === 'ArtistPage')
+  )
     return source.id;
 }
 
@@ -73,7 +78,16 @@ export function openTrackArtist(
   entitySourceId?: string,
 ) {
   if (entitySourceId && artist.id != null) {
-    if (!ctx.sources.get(entitySourceId)?.entityTracks) return false;
+    const source = ctx.sources.get(entitySourceId);
+    if (source?.artistDetails && ctx.ui.pages().some(({id}) => id === 'ArtistPage')) {
+      ctx.rewindUi.navigate('ArtistPage', {
+        sourceId: entitySourceId,
+        id: String(artist.id),
+        title: artist.name,
+      });
+      return true;
+    }
+    if (!source?.entityTracks) return false;
     ctx.ui.navigate('source-entity', {
       sourceId: entitySourceId,
       kind: 'artist',
@@ -84,7 +98,9 @@ export function openTrackArtist(
   }
   const online = onlineProvider(track, api);
   if (!online || !ctx.sources.get(trackSourceId(track, online))) return false;
-  ctx.rewindUi.navigate('ArtistPage', {item: artist, api: online});
+  const route = artistRoute(online, artist);
+  if (!route) return false;
+  ctx.rewindUi.navigate('ArtistPage', route);
   return true;
 }
 export function trackActions(

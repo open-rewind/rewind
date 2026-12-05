@@ -19,7 +19,6 @@ import {trackKey} from '../music-library';
 import locales from '../shared/rewind-ui/locales';
 import {palette} from '../shared/rewind-ui/theme/constants';
 import SourceFilters from './SourceFilters';
-import {sourceIds} from '../shared/catalog-ui/services/sourceIds';
 
 export const categoryLabels = {
   artists: locales.LIBRARY_ARTISTS,
@@ -142,10 +141,9 @@ export function Collections({
                 onPress: () => {
                   if (kind === 'album')
                     ctx.rewindUi.navigate('AlbumPage', {sourceId, id, title, artwork});
-                  else if (sourceId === sourceIds.netEase || sourceId === sourceIds.qqMusic) {
-                    const api = sourceId === sourceIds.netEase ? 'netEase' : 'qqMusic';
-                    ctx.rewindUi.navigate('ArtistPage', {item: {id, mid: id, name: title}, api});
-                  } else ctx.ui.navigate('source-entity', {sourceId, kind, id, title});
+                  else if (ctx.sources.get(sourceId)?.artistDetails)
+                    ctx.rewindUi.navigate('ArtistPage', {sourceId, id, title, artwork});
+                  else ctx.ui.navigate('source-entity', {sourceId, kind, id, title});
                 },
               };
             }),

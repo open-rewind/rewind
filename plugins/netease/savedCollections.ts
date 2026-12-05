@@ -30,10 +30,8 @@ export function neteaseSavedCollections(
               ? item.size
               : undefined,
         page: {
-          id: artist ? 'org.openrewind.netease.ArtistPage' : 'AlbumPage',
-          params: artist
-            ? {api: 'netEase', item}
-            : {sourceId: 'org.openrewind.netease', id: String(item.id), title: item.name},
+          id: artist ? 'ArtistPage' : 'AlbumPage',
+          params: {sourceId: 'org.openrewind.netease', id: String(item.id), title: item.name},
         },
       };
     });

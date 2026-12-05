@@ -11,6 +11,7 @@ import {qqFavorites, qqPlaylists, qqTrack} from './sourcePlaylists';
 import {qqComments} from './sourceComments';
 import {qqSavedCollections} from './savedCollections';
 import {qqAlbumDetails} from './albumDetails';
+import {qqArtistDetails} from './artistDetails';
 
 export const manifest = {
   id: 'org.openrewind.qqmusic',
@@ -42,6 +43,7 @@ export function apply(ctx: Context) {
     playlists: qqPlaylists(manifest.id, sessionCatalog),
     catalog: {kind: 'qqmusic', api: catalog},
     albumDetails: qqAlbumDetails(manifest.id, catalog),
+    artistDetails: qqArtistDetails(manifest.id, catalog, sessionCatalog),
     userDetails: {
       webUrl: (id) =>
         'https://i.y.qq.com/n2/m/share/profile_v2/index.html?encrypt_uin=' + encodeURIComponent(id),

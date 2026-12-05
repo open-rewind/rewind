@@ -1,6 +1,6 @@
 // Copyright 2026 Sanjeever
 // SPDX-License-Identifier: GPL-3.0-only
-import type {MusicSource, SourcePlaylists} from '@openrewind/music';
+import type {MusicSource, SourceCollectionFavorite, SourcePlaylists} from '@openrewind/music';
 
 export function scopeSource(source: MusicSource) {
   const requests = new Set<AbortController>();
@@ -28,7 +28,26 @@ export function scopeSource(source: MusicSource) {
     }
   }
 
-  const {lyrics, playlists, entityTracks, entities, albumDetails, userDetails, favorites} = source;
+  const {
+    lyrics,
+    playlists,
+    entityTracks,
+    entities,
+    albumDetails,
+    artistDetails,
+    userDetails,
+    favorites,
+  } = source;
+  function collectionFavorite(
+    favorite?: SourceCollectionFavorite,
+  ): SourceCollectionFavorite | undefined {
+    return (
+      favorite && {
+        has: (id, signal) => run(signal, (request) => favorite.has(id, request)),
+        set: (id, liked, signal) => run(signal, (request) => favorite.set(id, liked, request)),
+      }
+    );
+  }
   function playlistEdit(edit: SourcePlaylists['add']): SourcePlaylists['add'] {
     return (
       edit &&
@@ -49,11 +68,17 @@ export function scopeSource(source: MusicSource) {
     },
     albumDetails: albumDetails && {
       read: (id, signal) => run(signal, (request) => albumDetails.read(id, request)),
-      favorite: albumDetails.favorite && {
-        has: (id, signal) => run(signal, (request) => albumDetails.favorite!.has(id, request)),
-        set: (id, liked, signal) =>
-          run(signal, (request) => albumDetails.favorite!.set(id, liked, request)),
-      },
+      favorite: collectionFavorite(albumDetails.favorite),
+    },
+    artistDetails: artistDetails && {
+      read: (id, signal) => run(signal, (request) => artistDetails.read(id, request)),
+      albums:
+        artistDetails.albums &&
+        ((id, signal) => run(signal, (request) => artistDetails.albums!(id, request))),
+      videos:
+        artistDetails.videos &&
+        ((id, signal) => run(signal, (request) => artistDetails.videos!(id, request))),
+      favorite: collectionFavorite(artistDetails.favorite),
     },
     userDetails: userDetails && {
       ...userDetails,

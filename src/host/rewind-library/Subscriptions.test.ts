@@ -37,12 +37,12 @@ test('QQ 收藏按账号读取，续页沿平台的状态推进并保留详情�
   expect(artists.mock.calls).toEqual([[{offset: 0, limit: 30}], [{offset: 1, limit: 30}]]);
   expect([...first.items, ...second.items].map(({page}) => page)).toEqual([
     {
-      id: 'org.openrewind.qqmusic.ArtistPage',
-      params: {api: 'qqMusic', item: {mid: 'singer-a', name: '歌手 A', is_follow: 1}},
+      id: 'ArtistPage',
+      params: {sourceId: 'org.openrewind.qqmusic', id: 'singer-a', title: '歌手 A'},
     },
     {
-      id: 'org.openrewind.qqmusic.ArtistPage',
-      params: {api: 'qqMusic', item: {mid: 'singer-b', name: '歌手 B', is_follow: 1}},
+      id: 'ArtistPage',
+      params: {sourceId: 'org.openrewind.qqmusic', id: 'singer-b', title: '歌手 B'},
     },
   ]);
   expect(second.next).toBeUndefined();

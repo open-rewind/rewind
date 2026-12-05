@@ -116,6 +116,12 @@ export function apply(ctx: Context) {
     name: manifest.name,
     trackActions: ['artist', 'album', 'deleteLocal'],
     entityTracks,
+    artistDetails: {
+      async read(id, signal) {
+        const tracks = await entityTracks('artist', id, {signal});
+        return {tracks, title: tracks[0]?.artists[0]};
+      },
+    },
     albumDetails: {
       async read(id, signal) {
         const tracks = await entityTracks('album', id, {signal});

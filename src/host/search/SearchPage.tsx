@@ -36,7 +36,7 @@ import {fromTrack} from '../shared/catalog-ui/services/cordisTracks';
 import {playTracks} from '../shared/rewind-ui/player/commands';
 import {officialCatalog} from '../shared/catalog-ui/services/officialCatalog';
 import {sharedUrl} from '../shared/catalog-ui/services/sharedSongLink';
-import {albumRoute} from '../shared/catalog-ui/services/albumRoute';
+import {albumRoute, artistRoute} from '../shared/catalog-ui/services/albumRoute';
 import PagedMediaList, {
   type MediaResultSource,
 } from '../shared/rewind-ui/components/PagedMediaList';
@@ -229,8 +229,10 @@ export default function SearchPage({
     } else if (section === 'songs') submit(item.name);
     else if (item.api && (item.id != null || item.mid)) {
       Keyboard.dismiss();
-      if (section === 'artists') navigation.navigate('ArtistPage', {item, api: item.api});
-      else {
+      if (section === 'artists') {
+        const artist = artistRoute(item.api, item);
+        if (artist) navigation.navigate('ArtistPage', artist);
+      } else {
         const album = albumRoute(item.api, item);
         if (album) navigation.navigate('AlbumPage', album);
       }

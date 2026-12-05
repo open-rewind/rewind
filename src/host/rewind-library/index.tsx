@@ -14,6 +14,7 @@ import OrderPage from './OrderPage';
 import locales from '../shared/rewind-ui/locales';
 import {SourceEntityPage, SourcePlaylistPage} from './SourceTracksPage';
 import {AlbumScreen} from '../shared/catalog-ui/AlbumPage';
+import ArtistPage from '../shared/catalog-ui/ArtistPage';
 import UserPage from '../shared/catalog-ui/UserPage';
 import {withSwipeTrackList} from '../shared/rewind-ui/features/tracks/SwipeTrackRow';
 
@@ -57,6 +58,12 @@ export function apply(ctx: Context) {
         component: SourceEntityPage,
       }),
       ctx.inject(['offlineMusic'], (scope) => {
+        registerRewindScreen(
+          scope,
+          'ArtistPage',
+          {title: locales.LIBRARY_ARTISTS},
+          withSwipeTrackList(scope, ArtistPage),
+        );
         registerRewindScreen(
           scope,
           'AlbumPage',
