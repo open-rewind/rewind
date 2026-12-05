@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import type {Track} from './track';
-import {normalizeTrack, extractFullInfo, getTrackKey} from './trackInfo';
+import {normalizeTrack, extractFullInfo, getTrackKey, extractAlbumItem} from './trackInfo';
 test('网易云、QQ 与本地歌曲使用一致的展示结构，保留原始数据供旧接口与存储使用', () => {
   const sources: Track[] = [
     {
@@ -123,4 +123,16 @@ test('本地零专辑 ID 仍识别为本地来源，QQ 缺专辑时不会生成 
     'qqMusic',
   ).artwork;
   assert.equal(image.includes('undefined'), false);
+});
+
+test('专辑跳转保留旧曲目的来源内标识，标题本身不会生成路由', () => {
+  assert.deepEqual(extractAlbumItem({album: 'YOUNG', albummid: 'album-mid'}, 'qqMusic'), {
+    mid: 'album-mid',
+    name: 'YOUNG',
+  });
+  assert.deepEqual(extractAlbumItem({al: {id: 42, name: '奥数题'}}, 'netEase'), {
+    id: 42,
+    name: '奥数题',
+  });
+  assert.equal(extractAlbumItem({album: '只有标题'}, 'qqMusic'), undefined);
 });

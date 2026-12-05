@@ -68,13 +68,15 @@ export function extractSingerName(song: TrackFields, api: Provider) {
   );
 }
 
-export function extractAlbumName(song: TrackFields, api: Provider) {
-  return api === providers.netEase || api === providers.qqMusic ? getAlbum(song) : '';
-}
-
 export function extractAlbumItem(song: TrackFields, api: Provider) {
-  if (api === providers.netEase) return song.al || song.album;
-  if (api === providers.qqMusic)
-    return song.album || {albummid: song.albummid, albumname: song.albumname};
-  return '';
+  const album = typeof song.album === 'object' ? song.album : undefined;
+  if (api === providers.netEase) {
+    const item = (!Array.isArray(song.al) && song.al) || album;
+    const id = item?.id ?? song.albumId;
+    if (id != null && id !== '') return {...item, id, name: getAlbum(song) || undefined};
+  }
+  if (api === providers.qqMusic) {
+    const mid = album?.mid || song.albummid;
+    if (mid) return {...album, mid, name: getAlbum(song) || undefined};
+  }
 }

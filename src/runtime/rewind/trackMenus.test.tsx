@@ -3,7 +3,7 @@
 import {afterEach, beforeEach, expect, jest, test} from '@jest/globals';
 import React from 'react';
 import {Context} from '@openrewind/core';
-import type {NeteaseCatalog} from '@openrewind/music';
+import type {NeteaseCatalog, QQMusicCatalog} from '@openrewind/music';
 import * as music from '../../host/music-services';
 import * as ui from '../../host/ui';
 import {bindContext} from '../../host/shared/rewind-ui/runtime';
@@ -161,11 +161,33 @@ test('设备曲目从菜单按歌手与专辑的独立媒体 ID 打开，缺少�
   }
   detail.getData({song: {...song, artists: [{name: '同名'}], albumId: undefined}, api: 'local'});
   expect(
-    detail.renderTools(
-      detail.state.tools.filter(({action}) => action === 'artist' || action === 'album'),
-    ),
-  ).toEqual([null, null]);
+    detail
+      .renderTools(
+        detail.state.tools.filter(({action}) => action === 'artist' || action === 'album'),
+      )
+      .filter(Boolean),
+  ).toEqual([]);
   expect(navigate).not.toHaveBeenCalled();
+});
+
+test('回听歌单中的 QQ 曲目保留旧专辑标识，可从歌曲菜单打开专辑', () => {
+  const sourceId = 'org.openrewind.qqmusic';
+  ctx.sources.register({
+    id: sourceId,
+    name: 'QQ 音乐',
+    catalog: {kind: 'qqmusic', api: {} as QQMusicCatalog},
+    trackActions: ['album'],
+    search: async () => ({tracks: []}),
+    resolve: async () => ({kind: 'media.uri', payload: null}),
+  });
+  const song = {sourceRef: {sourceId, trackId: 'track'}, album: 'YOUNG', albummid: 'album-mid'};
+  const detail = prepare(new Detail({ctx}));
+  detail.getData({song, api: 'local'});
+  detail.onAlbum();
+  expect(navigate).toHaveBeenCalledWith('AlbumPage', {
+    api: 'qqMusic',
+    item: {mid: 'album-mid', name: 'YOUNG'},
+  });
 });
 
 test('第三方曲目进入队列时保留来源引用，未声明的平台操作无法执行', async () => {

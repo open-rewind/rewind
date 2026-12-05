@@ -62,6 +62,7 @@ interface State {
   player?: TrackDetails['player'];
   entitySourceId?: string;
   sourceAlbum?: {id: string; name: string};
+  onlineAlbum?: ReturnType<typeof trackInfo.extractAlbumItem>;
 }
 const D = {
   title: locales.DELETE_FROM_PLAYLIST,
@@ -101,15 +102,14 @@ class DetailModal extends React.PureComponent<{ctx: Context; showLibraryActions?
       song.album !== '<unknown>'
         ? {id: String(albumId), name: song.album}
         : undefined;
+    const onlineAlbum = entitySourceId ? undefined : trackInfo.extractAlbumItem(songItem, api);
     const values: Partial<Record<TrackAction, string>> = {
       artist: artists.map((item) => item.name).join('/'),
-      album: entitySourceId ? sourceAlbum?.name : trackInfo.extractAlbumName(songItem, api),
+      album: sourceAlbum?.name ?? onlineAlbum?.name,
     };
-    const tools: Tool[] = trackActions(songItem, api, this.props.ctx).map((action) => ({
-      ...TrackActions[action],
-      action,
-      value: values[action],
-    }));
+    const tools: Tool[] = trackActions(songItem, api, this.props.ctx)
+      .filter((action) => action !== 'album' || sourceAlbum || onlineAlbum)
+      .map((action) => ({...TrackActions[action], action, value: values[action]}));
     const mvid = online
       ? (typeof e.song.mv === 'object' ? e.song.mv.vid : e.song.mv) ||
         e.song.vid ||
@@ -125,6 +125,7 @@ class DetailModal extends React.PureComponent<{ctx: Context; showLibraryActions?
       artistMode: e.artistPicker ? 'direct' : undefined,
       entitySourceId,
       sourceAlbum,
+      onlineAlbum,
       removeFromPlaylist: api === e.api ? e.removeFromPlaylist : undefined,
       mvid,
       player: e.player,
@@ -142,6 +143,7 @@ class DetailModal extends React.PureComponent<{ctx: Context; showLibraryActions?
       player: undefined,
       entitySourceId: undefined,
       sourceAlbum: undefined,
+      onlineAlbum: undefined,
       mainModalShow: false,
       artistMode: undefined,
     });
@@ -329,19 +331,12 @@ class DetailModal extends React.PureComponent<{ctx: Context; showLibraryActions?
   };
   onAlbum = () => {
     const state = this.state;
-    const {songItem} = state;
     if (state.entitySourceId) {
       if (state.sourceAlbum) this.openSourceAlbum(state.sourceAlbum);
       return;
     }
     const api = this.onlineApi();
-    if (!songItem || !api) return;
-    const item = trackInfo.extractAlbumItem(songItem, api);
-    if (!item || typeof item !== 'object' || Array.isArray(item)) return;
-    this.navigateTo('AlbumPage', {
-      item: {...item, name: 'name' in item ? (item.name ?? undefined) : undefined},
-      api,
-    });
+    if (state.onlineAlbum && api) this.navigateTo('AlbumPage', {item: state.onlineAlbum, api});
   };
   openSourceAlbum = ({id, name}: NonNullable<State['sourceAlbum']>) => {
     const {entitySourceId: sourceId} = this.state;
@@ -413,6 +408,9 @@ class DetailModal extends React.PureComponent<{ctx: Context; showLibraryActions?
     const album = tools.filter(({action}) => action === 'album');
     const primary = tools.filter(({action}) => action === 'queue' || action === 'collect');
     const secondary = tools.filter(({action}) => !['album', 'queue', 'collect'].includes(action));
+    const source = state.songItem && this.props.ctx.sources.get(trackSourceId(state.songItem));
+    const byline =
+      song && [utils.parseArtist(song.singer), source?.name].filter(Boolean).join(' · ');
     return (
       <ReactNative.Modal
         animationType={this.context ? 'none' : 'slide'}
@@ -501,7 +499,7 @@ class DetailModal extends React.PureComponent<{ctx: Context; showLibraryActions?
                           },
                         ]}
                       >
-                        {song.album}
+                        {byline}
                       </Index.Selectable>
                     </ReactNative.View>
                     {mvid ? (
