@@ -54,6 +54,12 @@ export interface CatalogPageTarget {
   readonly params?: unknown;
 }
 
+export interface PlaylistRoute extends EntityRef {
+  readonly title: string;
+  readonly artwork?: string;
+  readonly management?: CatalogPageTarget;
+}
+
 export interface SourceUserDetails {
   read?(
     id: string,

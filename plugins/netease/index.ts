@@ -37,7 +37,7 @@ export function apply(ctx: Context) {
     catalog: {kind: 'netease', api: catalog},
     albumDetails: neteaseAlbumDetails(manifest.id, catalog, sessionCatalog),
     artistDetails: neteaseArtistDetails(manifest.id, catalog, sessionCatalog),
-    userDetails: neteaseUserDetails(manifest.id, catalog),
+    userDetails: neteaseUserDetails(catalog),
     entities: sourceEntities(manifest.id, {kind: 'netease', api: catalog}),
     trackActions: ['artist', 'album', 'comment', 'share', 'lyric', 'download'],
     async search(query, {signal, cursor}) {

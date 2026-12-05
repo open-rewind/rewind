@@ -22,6 +22,7 @@ import SourceFilters from './SourceFilters';
 
 interface Props {
   create?: boolean;
+  hideCreate?: boolean;
   sourceId?: string;
   apisOrder: readonly string[];
   accounts: readonly MusicAccount[];
@@ -216,12 +217,19 @@ export default class Playlists extends React.PureComponent<
 
   rows(sourceId?: string): LibraryRow[] {
     if (sourceId === sourceIds.local)
-      return this.state.custom.map((playlist, index) => ({
+      return this.state.custom.map((playlist) => ({
         id: 'rewind/' + playlist.id,
         title: playlist.title,
         image: playlist.img,
         subtitle: playlist.tracks.length + ' 首',
-        open: () => this.props.navigation.navigate('CustomPlaylist', {playlist, index}),
+        open: () =>
+          this.props.navigation.navigate('PlaylistPage', {
+            sourceId: sourceIds.local,
+            id: playlist.id,
+            title: playlist.title,
+            artwork: playlist.img,
+            management: {id: 'CustomPlaylist', params: {id: playlist.id}},
+          }),
         remove: () =>
           Alert.alert(locales.CONFIRM_DELETE_CUSTOM_MIX, locales.CAN_NOT_RECOVER, [
             {text: locales.CANCEL, style: 'cancel'},
@@ -266,7 +274,13 @@ export default class Playlists extends React.PureComponent<
           title: playlist.title,
           image: playlist.artwork,
           subtitle: playlist.trackCount === undefined ? '' : playlist.trackCount + ' 首',
-          open: () => getContext().ui.navigate('source-playlist', {sourceId: source.id, playlist}),
+          open: () =>
+            this.props.navigation.navigate('PlaylistPage', {
+              sourceId: source.id,
+              id: playlist.id,
+              title: playlist.title,
+              artwork: playlist.artwork,
+            }),
         }))
       : [];
   }
@@ -315,6 +329,7 @@ export default class Playlists extends React.PureComponent<
                     <Text style={styles.action}>登录{selected?.name}</Text>
                   </Pressable>
                 ) : (
+                  !this.props.hideCreate &&
                   (selected ? selected.create : creatable.length > 0) && (
                     <Pressable
                       accessibilityRole="button"

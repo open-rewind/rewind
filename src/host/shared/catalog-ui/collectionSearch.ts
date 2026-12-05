@@ -5,6 +5,7 @@ import type {Navigation} from '../rewind-ui/navigation/types';
 import type {OnlineProvider} from './services/providers';
 import type {SearchEntity} from './services/searchEntities';
 import {sourceIds} from './services/sourceIds';
+import {playlistRoute} from './services/entityRoutes';
 
 export function collectionResult(
   kind: 'playlists' | 'users',
@@ -13,21 +14,20 @@ export function collectionResult(
   navigation: Pick<Navigation, 'navigate'>,
 ): MediaResult {
   if (kind === 'playlists') {
-    const id = item.id ?? item.dissid;
-    const title = item.name || item.dissname;
-    if (id == null || !title) throw new Error('搜索歌单缺少标识或名称');
+    const route = playlistRoute({api, playlist: item});
+    if (!route) throw new Error('搜索歌单缺少标识或名称');
     const count = item.trackCount ?? item.song_count;
     return {
-      id: String(id),
-      title,
-      artwork: item.coverImgUrl || item.imgurl?.replace(/^http:/, 'https:'),
+      id: route.id,
+      title: route.title,
+      artwork: route.artwork,
       subtitle: [
         item.creator?.nickname || item.creator?.name,
         count == null ? undefined : count + ' 首',
       ]
         .filter(Boolean)
         .join(' · '),
-      onPress: () => navigation.navigate('Playlist', {api, playlist: item}),
+      onPress: () => navigation.navigate('PlaylistPage', route),
     };
   }
   if (api === 'netEase') {

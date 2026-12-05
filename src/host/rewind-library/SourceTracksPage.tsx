@@ -1,11 +1,11 @@
 // Copyright 2026 Sanjeever
 // SPDX-License-Identifier: GPL-3.0-only
 import {useEffect, useMemo, useState, useSyncExternalStore} from 'react';
-import {ActivityIndicator, FlatList, Pressable, Text, View} from 'react-native';
+import {ActivityIndicator, FlatList, Pressable, StyleSheet, Text, View} from 'react-native';
 import {z} from 'zod';
 import type {Context, PluginViewProps} from '@openrewind/core';
-import type {Track} from '@openrewind/music';
-import {PageContainer} from '../shared/rewind-ui/components';
+import type {CatalogPageTarget, Track} from '@openrewind/music';
+import {Icon, PageContainer} from '../shared/rewind-ui/components';
 import MediaRow from '../shared/rewind-ui/components/MediaRow';
 import {fromTrack} from '../shared/catalog-ui/services/cordisTracks';
 import {showTrackDetails} from '../shared/rewind-ui/modals/commands';
@@ -15,11 +15,12 @@ import {toast} from '../shared/rewind-ui/native/toast';
 import {emitter} from '../shared/rewind-ui/events';
 import {sourceIds} from '../shared/catalog-ui/services/sourceIds';
 import CollectionFavorite from './CollectionFavorite';
+import {getContext} from '../shared/rewind-ui/runtime';
+import type {ScreenProps} from '../shared/rewind-ui/navigation/types';
+import CollectionHeader from '../shared/catalog-ui/CollectionHeader';
+import OverflowMenu from '../shared/rewind-ui/features/tracks/OverflowMenu';
+import locales from '../shared/rewind-ui/locales';
 
-const route = z.object({
-  sourceId: z.string(),
-  playlist: z.object({id: z.string(), title: z.string()}),
-});
 const entity = z.object({
   sourceId: z.string(),
   id: z.string(),
@@ -27,15 +28,13 @@ const entity = z.object({
   kind: z.enum(['artist', 'album']),
 });
 
-export function SourcePlaylistPage({ctx, params}: PluginViewProps) {
-  const {sourceId, playlist} = route.parse(params);
+export function SourcePlaylistPage({route, navigation}: ScreenProps<'PlaylistPage'>) {
   return (
     <SourceTracksPage
-      ctx={ctx}
-      sourceId={sourceId}
+      ctx={getContext()}
+      {...route.params}
       kind="playlist"
-      id={playlist.id}
-      title={playlist.title}
+      goBack={navigation.goBack}
     />
   );
 }
@@ -48,12 +47,18 @@ function SourceTracksPage({
   kind,
   id,
   title,
+  artwork,
+  management,
+  goBack,
 }: {
   ctx: Context;
   sourceId: string;
   kind: 'artist' | 'album' | 'playlist';
   id: string;
   title: string;
+  artwork?: string;
+  management?: CatalogPageTarget;
+  goBack?(): void;
 }) {
   const source = useSyncExternalStore(
     (listener) => {
@@ -63,6 +68,15 @@ function SourceTracksPage({
       };
     },
     () => ctx.sources.get(sourceId),
+  );
+  const library =
+    kind === 'playlist' && sourceId === sourceIds.local ? ctx.get('playlists') : undefined;
+  const local = useSyncExternalStore(
+    (listener) => {
+      const stop = library?.subscribe(listener);
+      return () => void stop?.();
+    },
+    () => library?.snapshot().find((item) => item.id === id),
   );
   const [attempt, retry] = useState(0);
   useEffect(() => {
@@ -77,13 +91,14 @@ function SourceTracksPage({
   }, [sourceId, id, kind]);
   const load = useMemo(() => {
     if (kind === 'playlist') {
+      if (local) return async () => local.tracks;
       const playlists = source?.playlists;
       if (playlists) return (signal: AbortSignal) => playlists.tracks(id, {signal});
     } else if (source?.entityTracks) {
       const read = source.entityTracks;
       return (signal: AbortSignal) => read(kind, id, {signal});
     }
-  }, [source, kind, id]);
+  }, [source, kind, id, local]);
   const [result, setResult] = useState<
     {load: typeof load; tracks: readonly Track[]; error?: string} | undefined
   >();
@@ -101,8 +116,32 @@ function SourceTracksPage({
     );
     return () => request.abort();
   }, [attempt, load]);
+  const tracks = result?.load === load ? result?.tracks : undefined;
+  const play = (mode: 'list' | 'random', index: number) => {
+    if (!tracks?.length) return;
+    ctx.queue.replace(tracks, index, mode);
+    void ctx.playback.play().catch((error) => toast(errorMessage(error)));
+  };
   return (
-    <PageContainer title={title} largeTitle goBack={() => void ctx.ui.back()}>
+    <PageContainer
+      title={kind === 'playlist' ? locales.LIBRARY_PLAYLISTS : title}
+      largeTitle={kind !== 'playlist'}
+      goBack={goBack ?? (() => void ctx.ui.back())}
+      rightIcon={
+        management
+          ? () => (
+              <OverflowMenu
+                followed={false}
+                extra={{
+                  title: '管理歌单',
+                  icon: 'playlist-music',
+                  run: () => ctx.ui.navigate(management.id, management.params),
+                }}
+              />
+            )
+          : undefined
+      }
+    >
       {!load ? (
         <Text style={{color: palette.text, padding: 20}}>音源不可用</Text>
       ) : !result || result.load !== load ? (
@@ -122,9 +161,43 @@ function SourceTracksPage({
           keyExtractor={(track, index) =>
             JSON.stringify([track.ref.sourceId, track.ref.trackId, index])
           }
-          contentContainerStyle={{paddingHorizontal: 20, paddingBottom: 20}}
+          contentContainerStyle={styles.list}
           ListHeaderComponent={
-            kind === 'artist' ? (
+            kind === 'playlist' ? (
+              <CollectionHeader
+                title={local?.title ?? title}
+                artwork={local?.artwork ?? artwork}
+                subtitle={[
+                  local ? '回听' : source?.name,
+                  result.tracks.length + ' ' + locales.SONG_COUNT,
+                ]
+                  .filter(Boolean)
+                  .join(' · ')}
+              >
+                {result.tracks.length > 0 && (
+                  <View style={styles.controls}>
+                    <Pressable
+                      accessibilityRole="button"
+                      accessibilityLabel={locales.PLAY}
+                      style={[styles.button, styles.primary]}
+                      onPress={() => play('list', 0)}
+                    >
+                      <Icon name="play" size={22} color={palette.onAccent} />
+                    </Pressable>
+                    <Pressable
+                      accessibilityRole="button"
+                      accessibilityLabel="随机播放歌单"
+                      style={styles.button}
+                      onPress={() =>
+                        play('random', Math.floor(Math.random() * result.tracks.length))
+                      }
+                    >
+                      <Icon name="shuffle" size={22} />
+                    </Pressable>
+                  </View>
+                )}
+              </CollectionHeader>
+            ) : kind === 'artist' ? (
               <View style={{alignItems: 'flex-start', paddingBottom: 8}}>
                 <CollectionFavorite ctx={ctx} item={{kind, sourceId, id, title}} />
               </View>
@@ -136,17 +209,19 @@ function SourceTracksPage({
           renderItem={({item, index}) => (
             <MediaRow
               title={item.title}
-              subtitle={item.artists.join(' / ')}
+              subtitle={[
+                item.artists.join(' / '),
+                local && ctx.sources.get(item.ref.sourceId)?.name,
+              ]
+                .filter(Boolean)
+                .join(' · ')}
               artwork={item.artwork}
               moreLabel={'更多操作 · ' + item.title}
               onMorePress={() => {
                 const song = fromTrack(item);
                 showTrackDetails({song, api: song.api});
               }}
-              onPress={() => {
-                ctx.queue.replace(result.tracks, index);
-                void ctx.playback.play().catch((error) => toast(errorMessage(error)));
-              }}
+              onPress={() => play('list', index)}
             />
           )}
         />
@@ -154,3 +229,17 @@ function SourceTracksPage({
     </PageContainer>
   );
 }
+
+const styles = StyleSheet.create({
+  list: {paddingHorizontal: 20, paddingBottom: 20},
+  controls: {flexDirection: 'row', alignItems: 'center', gap: 12, marginTop: 4},
+  button: {
+    minWidth: 48,
+    minHeight: 48,
+    borderRadius: 24,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: palette.surface,
+  },
+  primary: {minWidth: 76, backgroundColor: palette.accent},
+});

@@ -1,4 +1,5 @@
 import {playTracks, insertTracks} from '../../../src/host/shared/rewind-ui/player/commands';
+import {playlistRoute} from '../../../src/host/shared/catalog-ui/services/entityRoutes';
 import {showTrackDetails} from '../../../src/host/shared/rewind-ui/modals/commands';
 import SongRow from '../../../src/host/shared/rewind-ui/features/tracks/SongRow';
 import {toast} from '../../../src/host/shared/rewind-ui/native/toast';
@@ -194,10 +195,8 @@ class MusicRecommend extends React.Component<
     );
   };
   onPlaylist = (playlist: Playlist) => {
-    this.props.navigation.navigate('Playlist', {
-      playlist,
-      api: providers.netEase,
-    });
+    const route = playlistRoute({playlist, api: providers.netEase});
+    if (route) this.props.navigation.navigate('PlaylistPage', route);
   };
   onDisklikeSong = async (song: TrackFields, index: number) => {
     const request = this.requestVersion;

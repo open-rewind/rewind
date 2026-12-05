@@ -5,6 +5,7 @@ import type {SourceCatalog} from '@openrewind/music/catalog';
 import {searchCatalogEntities, type SearchEntity} from './searchEntities';
 import type {OnlineProvider} from './providers';
 import {neteaseArtwork} from './netease/artwork';
+import {playlistRoute} from './entityRoutes';
 
 function describe(
   sourceId: string,
@@ -53,21 +54,20 @@ function describe(
     return;
   }
   if (kind === 'playlists') {
-    const id = item.id ?? item.dissid;
-    const title = item.name || item.dissname;
-    if (id == null || !title) return;
+    const route = playlistRoute({api, playlist: item});
+    if (!route) return;
     const count = item.trackCount ?? item.song_count;
     return {
-      id: String(id),
-      title,
-      artwork: item.coverImgUrl || item.imgurl?.replace(/^http:/, 'https:'),
+      id: route.id,
+      title: route.title,
+      artwork: route.artwork,
       subtitle: [
         item.creator?.nickname || item.creator?.name,
         count == null ? undefined : count + ' 首',
       ]
         .filter(Boolean)
         .join(' · '),
-      page: {id: sourceId + '.Playlist', params: {api, playlist: item}},
+      page: {id: 'PlaylistPage', params: route},
     };
   }
   const artist = kind === 'singers';

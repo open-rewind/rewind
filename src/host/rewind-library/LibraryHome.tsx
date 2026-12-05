@@ -54,7 +54,7 @@ export default function LibraryHome({ctx}: PluginViewProps) {
         </Pressable>
       )}
       {category === 'playlists' ? (
-        <HomeContent navigation={{navigate, goBack: () => void ctx.ui.back()}} />
+        <HomeContent hideCreate navigation={{navigate, goBack: () => void ctx.ui.back()}} />
       ) : category === 'downloads' ? (
         <Downloads />
       ) : (

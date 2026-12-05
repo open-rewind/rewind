@@ -4,6 +4,7 @@ import type {Context} from '@openrewind/core';
 import {officialCatalog} from '../../../src/host/shared/catalog-ui/services/officialCatalog';
 import type {CatalogHome} from '../../../src/host/shared/catalog-ui/accounts';
 import {preservePlaylistOrder} from '../../../src/host/shared/catalog-ui/accounts';
+import {playlistRoute} from '../../../src/host/shared/catalog-ui/services/entityRoutes';
 import locales from '../../../src/host/shared/rewind-ui/locales';
 import timeFormatter from '../../../src/host/shared/rewind-ui/utils/timeFormatter';
 import image from './netease.png';
@@ -20,14 +21,16 @@ export function neteaseHome(ctx: Context): CatalogHome {
     image,
     emptyLabel: '无网易云歌单，点击获取',
     order: 10,
-    openPlaylist: (playlist, index, profile) =>
-      ctx.rewindUi.navigate('Playlist', {
+    openPlaylist: (playlist, index, profile) => {
+      const route = playlistRoute({
         playlist,
         index,
         api: 'netEase',
         userId: profile?.userId,
         subscribed: true,
-      }),
+      });
+      if (route) ctx.rewindUi.navigate('PlaylistPage', route);
+    },
     displayPlaylist(item) {
       const title = (item.name ?? '').replace(/\s最懂你.+首$/, '');
       return {

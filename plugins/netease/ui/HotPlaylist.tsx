@@ -1,4 +1,5 @@
 import * as React from 'react';
+import {playlistRoute} from '../../../src/host/shared/catalog-ui/services/entityRoutes';
 import * as reactNativeLargelist from '../../../src/host/shared/rewind-ui/components/Scrolling';
 import * as components from '../../../src/host/shared/rewind-ui/components/index';
 import ParallaxList from '../../../src/host/shared/rewind-ui/components/ParallaxList';
@@ -116,10 +117,8 @@ class HotPlaylist extends React.PureComponent<ScreenProps<'HotPlaylist'>, State>
     this.onTop();
   };
   Playlist = (playlist: Playlist) => {
-    this.props.navigation.navigate('Playlist', {
-      api: providers.netEase,
-      playlist,
-    });
+    const route = playlistRoute({playlist, api: providers.netEase});
+    if (route) this.props.navigation.navigate('PlaylistPage', route);
   };
   onChangeText = (search: string) => {
     this.setState({

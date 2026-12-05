@@ -43,13 +43,12 @@ export function apply(ctx: Context) {
     return [
       stopHome,
       history.dispose,
-      ctx.ui.registerPage({
-        id: 'source-playlist',
-        fullScreen: true,
-        title: '歌单',
-        location: 'hidden',
-        component: SourcePlaylistPage,
-      }),
+      registerRewindScreen(
+        ctx,
+        'PlaylistPage',
+        {title: locales.LIBRARY_PLAYLISTS},
+        SourcePlaylistPage,
+      ),
       ctx.ui.registerPage({
         id: 'source-entity',
         title: '歌曲',

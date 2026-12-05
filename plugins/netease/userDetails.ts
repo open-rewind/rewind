@@ -2,8 +2,9 @@
 // SPDX-License-Identifier: GPL-3.0-only
 import type {NeteaseCatalog, SourceUserDetails} from '@openrewind/music';
 import {neteaseArtwork} from '../../src/host/shared/catalog-ui/services/netease/artwork';
+import {playlistRoute} from '../../src/host/shared/catalog-ui/services/entityRoutes';
 
-export function neteaseUserDetails(sourceId: string, catalog: NeteaseCatalog): SourceUserDetails {
+export function neteaseUserDetails(catalog: NeteaseCatalog): SourceUserDetails {
   return {
     async read(id, signal) {
       const response = await catalog.withSignal(signal).user_detail(id);
@@ -43,7 +44,7 @@ export function neteaseUserDetails(sourceId: string, catalog: NeteaseCatalog): S
                 title: item.name,
                 artwork: neteaseArtwork(item.coverImgUrl, 200),
                 subtitle: item.trackCount == null ? undefined : `${item.trackCount} 首`,
-                page: {id: sourceId + '.Playlist', params: {api: 'netEase', playlist: item}},
+                page: {id: 'PlaylistPage', params: playlistRoute({api: 'netEase', playlist: item})},
                 action: {title: '歌单交集', page: {id: 'PlaylistIntersection', params: {item}}},
               },
             ],

@@ -1,4 +1,5 @@
 import React from 'react';
+import {albumRoute, artistRoute, playlistRoute} from './services/entityRoutes';
 import {StyleSheet, View} from 'react-native';
 import {LargeList} from '../rewind-ui/components/Scrolling';
 import {Spinkit, TextButton} from '../rewind-ui/components';
@@ -98,8 +99,10 @@ export default class EntitySearchResults extends React.PureComponent<Props, Stat
   open = (item: SearchEntity) => {
     const {kind, api, navigation} = this.props;
     if (kind === 'mvs') queue.playMV((api === 'netEase' ? item.id : item.v_id)!, api);
-    else if (kind === 'playlists') navigation.navigate('Playlist', {playlist: item, api});
-    else if (kind === 'albums') {
+    else if (kind === 'playlists') {
+      const playlist = playlistRoute({api, playlist: item});
+      if (playlist) navigation.navigate('PlaylistPage', playlist);
+    } else if (kind === 'albums') {
       const album = albumRoute(api, item);
       if (album) navigation.navigate('AlbumPage', album);
     } else {
@@ -159,4 +162,3 @@ const styles = StyleSheet.create({
   list: {paddingHorizontal: 20, paddingBottom: 16},
   status: {paddingVertical: 20, alignItems: 'center'},
 });
-import {albumRoute, artistRoute} from './services/albumRoute';

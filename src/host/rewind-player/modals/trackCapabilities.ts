@@ -10,7 +10,7 @@ import type {Context} from '@openrewind/core';
 import {sourceIds} from '../../shared/catalog-ui/services/sourceIds';
 import {officialCatalog} from '../../shared/catalog-ui/services/officialCatalog';
 import {collectDestinations} from '../../playlists/destinations';
-import {artistRoute} from '../../shared/catalog-ui/services/albumRoute';
+import {artistRoute} from '../../shared/catalog-ui/services/entityRoutes';
 
 export function onlineProvider(
   track: TrackFields,

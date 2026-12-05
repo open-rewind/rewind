@@ -6,7 +6,7 @@ import type {Context} from '@openrewind/core';
 import type {MusicSource, Playlist, Track} from '@openrewind/music';
 import MediaRow from '../../shared/rewind-ui/components/MediaRow';
 import Text from '../../shared/rewind-ui/components/Text';
-import {fromTrack} from '../../shared/catalog-ui/services/cordisTracks';
+import {sourceIds} from '../../shared/catalog-ui/services/sourceIds';
 import {palette} from '../../shared/rewind-ui/theme/constants';
 import locales from '../../shared/rewind-ui/locales';
 import {useOptionalService} from '../../shared/rewind-ui/useOptionalService';
@@ -79,14 +79,12 @@ export default function LibrarySearch({
               artwork={playlist.artwork}
               subtitle={`${playlist.tracks.length} ${locales.SONG_COUNT}`}
               onPress={() =>
-                ctx.rewindUi.navigate('CustomPlaylist', {
-                  index: playlists.indexOf(playlist),
-                  playlist: {
-                    id: playlist.id,
-                    title: playlist.title,
-                    img: playlist.artwork ?? '',
-                    tracks: playlist.tracks.map(fromTrack),
-                  },
+                ctx.rewindUi.navigate('PlaylistPage', {
+                  sourceId: sourceIds.local,
+                  id: playlist.id,
+                  title: playlist.title,
+                  artwork: playlist.artwork,
+                  management: {id: 'CustomPlaylist', params: {id: playlist.id}},
                 })
               }
             />

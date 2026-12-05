@@ -34,6 +34,7 @@ interface State {
   showMult: boolean;
   index?: number | null;
   name?: string;
+  artwork?: string;
 }
 class CustomPlaylist extends React.PureComponent<
   Pick<ScreenProps<'CustomPlaylist'>, 'route'> & {navigation: Navigation},
@@ -43,7 +44,7 @@ class CustomPlaylist extends React.PureComponent<
   private query = '';
   private unsubscribe?: () => void;
   onDeleteCustom = async (selected: TrackFields[]) => {
-    const tracks = await playlistFiles.removeTracks(this.props.route.params.playlist.id, selected);
+    const tracks = await playlistFiles.removeTracks(this.props.route.params.id, selected);
     this.setState({
       playlist: this.query ? utils.filterHelper.quickSearch(tracks, this.query) : tracks,
       oriList: tracks,
@@ -143,33 +144,31 @@ class CustomPlaylist extends React.PureComponent<
     showMult: false,
   };
   componentDidMount() {
-    const params = this.props.route.params;
-    const {playlist} = params;
-    this.unsubscribe = emitter.addListener('SourcePlaylistChanged', ({sourceId, playlistId}) => {
-      if (sourceId !== sourceIds.local || playlistId !== playlist.id) return;
+    const {id} = this.props.route.params;
+    const read = () => {
       const current = getContext()
-        .playlists.snapshot()
-        .find((entry) => entry.id === playlist.id);
-      if (!current) return;
-      const tracks = current.tracks.map(fromTrack);
+        .get('playlists')
+        ?.snapshot()
+        .find((entry) => entry.id === id);
+      const tracks = current?.tracks.map(fromTrack) ?? [];
       this.setState({
+        name: current?.title,
+        artwork: current?.artwork,
+        loading: false,
         oriList: tracks,
         playlist: this.query ? utils.filterHelper.quickSearch(tracks, this.query) : tracks,
       });
+    };
+    this.unsubscribe = emitter.addListener('SourcePlaylistChanged', ({sourceId, playlistId}) => {
+      if (sourceId === sourceIds.local && playlistId === id) read();
     }).remove;
-    const playlist_tracks = playlist.tracks;
-    this.setState({
-      playlist: playlist_tracks,
-      oriList: playlist_tracks,
-      name: playlist.title,
-      loading: false,
-    });
+    read();
   }
   componentWillUnmount() {
     this.unsubscribe?.();
   }
   render() {
-    const img = this.props.route.params.playlist.img;
+    const img = this.state.artwork;
     return (
       <CollectionSurface artwork={img}>
         {(colors) => (

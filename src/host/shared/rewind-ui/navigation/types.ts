@@ -1,9 +1,8 @@
 import type {RouteProp} from '@react-navigation/native';
-import type {AlbumRoute, ArtistRoute, Track, UserRoute} from '@openrewind/music';
+import type {AlbumRoute, ArtistRoute, PlaylistRoute, Track, UserRoute} from '@openrewind/music';
 import type {Provider} from '../../catalog-ui/services/providers';
 import type {TrackFields, TrackId} from '../../catalog-ui/services/track';
-import type {SearchEntity} from '../../catalog-ui/services/searchEntities';
-import type {CustomPlaylist, Playlist, NeteaseAccount} from '../storage/models';
+import type {Playlist, NeteaseAccount} from '../storage/models';
 
 export interface UserProfile extends NeteaseAccount {
   userId: TrackId;
@@ -44,10 +43,11 @@ export type AppRoutes = {
     category: import('../../../rewind-library/LibrarySongs').LibraryCategory;
     group?: string;
   };
-  CustomPlaylist: {playlist: CustomPlaylist; index: number};
+  CustomPlaylist: {id: string};
   NeteaseLogin: {login?: boolean} | undefined;
   QQMusicLogin: {login?: boolean} | undefined;
   Playlist: PlaylistParams;
+  PlaylistPage: PlaylistRoute;
   LocalMusic: undefined;
   ArtistPage: ArtistRoute;
   AlbumPage: AlbumRoute;

@@ -3,12 +3,18 @@ jest.unstable_mockModule('../../shared/catalog-ui/CollectionHeader', () => ({
   CollectionSurface: jest.fn(),
 }));
 import type {TrackFields} from '../../shared/catalog-ui/services/track';
-const tracks: TrackFields[] = [
-  {id: 1, api: 'netEase', name: '网易'},
-  {id: 1, api: 'qqMusic', name: 'QQ'},
-  {id: 1, api: 'local', path: 'content://one', title: '本地'},
+import type {Track} from '@openrewind/music';
+import {fromTrack, sourceIds} from '../../shared/catalog-ui/services/cordisTracks';
+const saved: Track[] = [
+  {ref: {sourceId: sourceIds.netEase, trackId: '1'}, title: '网易', artists: []},
+  {ref: {sourceId: sourceIds.qqMusic, trackId: '1'}, title: 'QQ', artists: []},
+  {ref: {sourceId: sourceIds.local, trackId: '1'}, title: '本地', artists: []},
 ];
-const document = {playlists: [{id: 'mixed', title: '混合', tracks}]};
+const tracks = saved.map(fromTrack);
+const document = {playlists: [{id: 'mixed', title: '混合', tracks: saved}]};
+jest.unstable_mockModule('../../shared/rewind-ui/runtime', () => ({
+  getContext: () => ({get: () => ({snapshot: () => document.playlists})}),
+}));
 const removeTracks = jest.fn<() => Promise<TrackFields[]>>().mockResolvedValue(tracks.slice(1));
 jest.unstable_mockModule('../../shared/rewind-ui/storage/playlistFiles', () => ({
   default: {
@@ -45,7 +51,7 @@ test('筛选歌单后删除单曲只发送选中歌曲，保留搜索条件与�
     route: {
       key: 'custom',
       name: 'CustomPlaylist',
-      params: {playlist: document.playlists[0], index: 0},
+      params: {id: 'mixed'},
     },
     navigation: {goBack() {}, navigate() {}},
   });

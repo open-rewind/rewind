@@ -1,4 +1,5 @@
 import {playTracks} from '../../../src/host/shared/rewind-ui/player/commands';
+import {albumRoute} from '../../../src/host/shared/catalog-ui/services/entityRoutes';
 import * as React from 'react';
 import * as reactNativeSpringScrollview from '../../../src/host/shared/rewind-ui/components/Scrolling';
 import * as components from '../../../src/host/shared/rewind-ui/components/index';
@@ -126,4 +127,3 @@ class MsgHistory extends React.Component<
   }
 }
 export default MsgHistory;
-import {albumRoute} from '../../../src/host/shared/catalog-ui/services/albumRoute';

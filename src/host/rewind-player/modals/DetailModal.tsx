@@ -32,7 +32,7 @@ import type {Subscription} from '../../shared/rewind-ui/events/Emitter';
 import type {NavigateArgs} from '../../shared/rewind-ui/navigation/types';
 import {errorMessage} from '../../shared/rewind-ui/utils/types';
 import {getApi} from '../../shared/catalog-ui/services/trackFields';
-import {albumRoute} from '../../shared/catalog-ui/services/albumRoute';
+import {albumRoute} from '../../shared/catalog-ui/services/entityRoutes';
 import {toTrack} from '../../shared/catalog-ui/services/cordisTracks';
 import type {Context} from '@openrewind/core';
 import {

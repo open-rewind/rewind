@@ -3,6 +3,7 @@
 import type {Context} from '@openrewind/core';
 import type {DiscoveryCard} from '@openrewind/music/discovery';
 import {officialCatalog} from '../../../src/host/shared/catalog-ui/services/officialCatalog';
+import {playlistRoute} from '../../../src/host/shared/catalog-ui/services/entityRoutes';
 import {neteaseArtwork} from '../../../src/host/shared/catalog-ui/services/netease/artwork';
 import locales from '../../../src/host/shared/rewind-ui/locales';
 
@@ -83,27 +84,22 @@ export function registerDiscovery(ctx: Context) {
             throw new Error(response.message || String(response.code));
           playlists = response.playlists;
         }
-        return playlists.slice(0, 8).flatMap((playlist) =>
-          playlist.id == null || !playlist.name
-            ? []
-            : [
-                {
-                  id: String(playlist.id),
-                  title: playlist.name,
-                  artwork: neteaseArtwork(
-                    playlist.coverImgUrl ||
-                      (typeof playlist.picUrl === 'string' ? playlist.picUrl : undefined),
-                    360,
-                  ),
-                  open: () =>
-                    ctx.rewindUi.navigate('Playlist', {
-                      api: 'netEase',
-                      playlist,
-                      isTopList: key === 'charts',
-                    }),
-                },
-              ],
-        );
+        return playlists.slice(0, 8).flatMap((playlist) => {
+          const route = playlistRoute({api: 'netEase', playlist, isTopList: key === 'charts'});
+          if (!route) return [];
+          const artwork = neteaseArtwork(
+            route.artwork || (typeof playlist.picUrl === 'string' ? playlist.picUrl : undefined),
+            360,
+          );
+          return [
+            {
+              id: route.id,
+              title: route.title,
+              artwork,
+              open: () => ctx.rewindUi.navigate('PlaylistPage', {...route, artwork}),
+            },
+          ];
+        });
       },
     });
   }

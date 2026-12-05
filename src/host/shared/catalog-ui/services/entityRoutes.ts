@@ -1,6 +1,7 @@
 // Copyright 2026 Sanjeever
 // SPDX-License-Identifier: GPL-3.0-only
-import type {AlbumRoute, ArtistRoute} from '@openrewind/music';
+import type {AlbumRoute, ArtistRoute, PlaylistRoute} from '@openrewind/music';
+import type {PlaylistParams} from '../../rewind-ui/navigation/types';
 import {isOnlineProvider, type Provider} from './providers';
 import type {SearchEntity} from './searchEntities';
 import {sourceIds} from './sourceIds';
@@ -27,5 +28,23 @@ export function artistRoute(api: Provider, item: SearchEntity): ArtistRoute | un
     id: String(id),
     title: item.singerName || item.name,
     artwork: api === 'netEase' ? neteaseArtwork(item.img1v1Url, 300) : item.singerPic,
+  };
+}
+
+export function playlistRoute(params: PlaylistParams): PlaylistRoute | undefined {
+  const {playlist, api} = params;
+  if (!isOnlineProvider(api)) return;
+  const id = playlist.id ?? playlist.dissid;
+  const title = playlist.name || playlist.title || playlist.dissname;
+  if (id == null || id === '' || !title) return;
+  return {
+    sourceId: sourceIds[api],
+    id: String(id),
+    title,
+    artwork: (playlist.coverImgUrl || playlist.picurl || playlist.logo || playlist.imgurl)?.replace(
+      /^http:/,
+      'https:',
+    ),
+    management: {id: sourceIds[api] + '.Playlist', params},
   };
 }

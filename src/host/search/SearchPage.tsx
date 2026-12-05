@@ -36,7 +36,7 @@ import {fromTrack} from '../shared/catalog-ui/services/cordisTracks';
 import {playTracks} from '../shared/rewind-ui/player/commands';
 import {officialCatalog} from '../shared/catalog-ui/services/officialCatalog';
 import {sharedUrl} from '../shared/catalog-ui/services/sharedSongLink';
-import {albumRoute, artistRoute} from '../shared/catalog-ui/services/albumRoute';
+import {albumRoute, artistRoute} from '../shared/catalog-ui/services/entityRoutes';
 import PagedMediaList, {
   type MediaResultSource,
 } from '../shared/rewind-ui/components/PagedMediaList';

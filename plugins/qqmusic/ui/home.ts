@@ -3,6 +3,7 @@
 import type {Context} from '@openrewind/core';
 import type {CatalogHome} from '../../../src/host/shared/catalog-ui/accounts';
 import {preservePlaylistOrder} from '../../../src/host/shared/catalog-ui/accounts';
+import {playlistRoute} from '../../../src/host/shared/catalog-ui/services/entityRoutes';
 import type {Playlist} from '../../../src/host/shared/rewind-ui/storage/models';
 import locales from '../../../src/host/shared/rewind-ui/locales';
 import image from './qqmusic.png';
@@ -32,13 +33,15 @@ export function qqHome(ctx: Context): CatalogHome {
     image,
     emptyLabel: '无QQ音乐歌单，点击获取',
     order: 20,
-    openPlaylist: (item, index) =>
-      ctx.rewindUi.navigate('Playlist', {
+    openPlaylist: (item, index) => {
+      const route = playlistRoute({
         playlist: describe(item),
         index,
         api: 'qqMusic',
         subscribed: true,
-      }),
+      });
+      if (route) ctx.rewindUi.navigate('PlaylistPage', route);
+    },
     displayPlaylist(item) {
       const {title, picurl, num} = describe(item);
       return {

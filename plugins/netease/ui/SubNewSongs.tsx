@@ -1,4 +1,5 @@
 import * as React from 'react';
+import {albumRoute, artistRoute} from '../../../src/host/shared/catalog-ui/services/entityRoutes';
 import * as ReactNative from 'react-native';
 import * as reactNativeSpringScrollview from '../../../src/host/shared/rewind-ui/components/Scrolling';
 import * as components from '../../../src/host/shared/rewind-ui/components/index';
@@ -238,4 +239,3 @@ const v = ReactNative.StyleSheet.create({
   laterSection: {marginTop: 18},
 });
 export default SubNewSongs;
-import {albumRoute, artistRoute} from '../../../src/host/shared/catalog-ui/services/albumRoute';

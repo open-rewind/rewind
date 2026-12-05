@@ -1,4 +1,5 @@
 import {toast} from '../../../src/host/shared/rewind-ui/native/toast';
+import {playlistRoute} from '../../../src/host/shared/catalog-ui/services/entityRoutes';
 import * as React from 'react';
 import * as reactNativeSpringScrollview from '../../../src/host/shared/rewind-ui/components/Scrolling';
 import * as components from '../../../src/host/shared/rewind-ui/components/index';
@@ -58,10 +59,8 @@ class Charts extends React.PureComponent<
   };
   Playlist = (playlist: Playlist, t: number) => {
     this.collect(t);
-    this.props.navigation.navigate('Playlist', {
-      playlist,
-      api: providers.netEase,
-    });
+    const route = playlistRoute({playlist, api: providers.netEase, isTopList: true});
+    if (route) this.props.navigation.navigate('PlaylistPage', route);
   };
   collect = (e: number) => {
     const data = this.state.data;

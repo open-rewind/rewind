@@ -14,6 +14,7 @@ export default function OverflowMenu({
   onLike,
   onInsertNext,
   favoriteSource,
+  extra,
 }: {
   onWebview?(): void;
   onOpenUrl?(): void;
@@ -23,9 +24,11 @@ export default function OverflowMenu({
   onLike?(): void;
   onInsertNext?(): void;
   favoriteSource?: string;
+  extra?: {title: string; icon: string; run(): void};
 }) {
   const colors = useDisplayColors();
   const actions = [
+    extra,
     {title: locales.ADD_TO_QUEUE, icon: icons.PLAYLIST_PLUS, run: onInsertNext},
     {
       title: favoriteSource
@@ -54,17 +57,17 @@ export default function OverflowMenu({
         customStyles={{optionsContainer: [styles.menu, {backgroundColor: colors.elevated}]}}
       >
         {actions.map(
-          ({title, icon, run}) =>
-            run && (
+          (action) =>
+            action?.run && (
               <MenuOption
-                key={title}
-                onSelect={run}
+                key={action.title}
+                onSelect={action.run}
                 accessibilityRole="button"
-                accessibilityLabel={title}
+                accessibilityLabel={action.title}
               >
                 <View style={styles.row}>
-                  <Icon name={icon} size={20} />
-                  <Text style={[styles.title, {color: colors.text}]}>{title}</Text>
+                  <Icon name={action.icon} size={20} />
+                  <Text style={[styles.title, {color: colors.text}]}>{action.title}</Text>
                 </View>
               </MenuOption>
             ),
