@@ -1,6 +1,6 @@
 // Copyright 2026 Sanjeever
 // SPDX-License-Identifier: GPL-3.0-only
-import {useEffect, useReducer, useRef, useState, useSyncExternalStore} from 'react';
+import {useEffect, useReducer, useRef, useState, useSyncExternalStore, type ReactNode} from 'react';
 import {useScrollToTop} from '@react-navigation/native';
 import {ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, View} from 'react-native';
 import type {Context} from '@openrewind/core';
@@ -72,23 +72,25 @@ function CatalogShelf({
 
 export default function DiscoveryFeed({
   ctx,
-  tab,
+  sourceId,
+  header,
 }: {
   ctx: Context;
-  tab: 'home' | 'discover' | 'radio';
+  sourceId?: string;
+  header?: ReactNode;
 }) {
+  const home = sourceId === undefined;
   const list = useRef<React.ComponentRef<typeof ScrollView>>(null);
   useScrollToTop(list);
   const history = useOptionalService(ctx, 'history');
-  const radio = useOptionalService(ctx, 'personalRadio');
   const recent = useSyncExternalStore(
     (listener) => {
-      const stop = history?.subscribe(listener);
+      const stop = home ? history?.subscribe(listener) : undefined;
       return () => {
         void stop?.();
       };
     },
-    () => history?.snapshot() ?? empty,
+    () => (home ? history?.snapshot() : undefined) ?? empty,
   );
   const registry = useOptionalService(ctx, 'discovery');
   const sections = useSyncExternalStore(
@@ -108,6 +110,10 @@ export default function DiscoveryFeed({
       };
     },
     () => ctx.catalogAccounts.list(),
+  );
+  useSyncExternalStore(
+    (listener) => ctx.ui.subscribe(listener),
+    () => ctx.ui.getRevision(),
   );
   const profiles = new Map(
     accounts.map((account) => [account.id, account.snapshot().loginProfile]),
@@ -132,13 +138,12 @@ export default function DiscoveryFeed({
       <Icon name="chevron-right" size={20} color={palette.secondaryText} />
     </Pressable>
   );
+  const matches = (section: DiscoverySection) =>
+    home ? section.placement === 'home' : section.sourceId === sourceId;
+  const allowed = (section: DiscoverySection) =>
+    !section.requiresAccount || profiles.get(section.sourceId)?.userId != null;
   const visible = sections
-    .filter(
-      (section) =>
-        section.tab === tab &&
-        !(tab === 'discover' && section.shortcutIcon) &&
-        (!section.requiresAccount || profiles.get(section.sourceId)?.userId != null),
-    )
+    .filter((section) => matches(section) && !section.shortcutIcon && allowed(section))
     .sort((a, b) => a.order - b.order);
   const renderSections = () =>
     visible.map((section) =>
@@ -152,138 +157,115 @@ export default function DiscoveryFeed({
         open(section.title, 'music-note', section.open, section.id)
       ),
     );
-  const homePlaylists = accounts
+  const playlists = accounts
     .filter(isCatalogAccount)
-    .filter((account) => account.home && account.snapshot().playlists?.length);
-  const shortcuts = new Map<string, DiscoverySection[]>();
-  if (tab === 'discover') {
-    for (const section of sections) {
-      if (section.tab !== 'discover' || !section.shortcutIcon) continue;
-      const group = shortcuts.get(section.sourceId);
-      if (group) group.push(section);
-      else shortcuts.set(section.sourceId, [section]);
-    }
-  }
-  const sourcePages =
-    tab === 'discover'
-      ? ctx.ui.pages('source').filter(({ctx: owner}) => !shortcuts.has(owner.pluginId))
-      : [];
-  if (tab === 'home' && !visible.length && !recent.length && !homePlaylists.length) {
+    .filter(
+      (account) =>
+        (home || account.id === sourceId) && account.home && account.snapshot().playlists?.length,
+    );
+  const sourceAccount = accounts.find(({id}) => id === sourceId);
+  const shortcuts = home
+    ? []
+    : sections
+        .filter(
+          (section) =>
+            matches(section) && section.shortcutIcon && (allowed(section) || sourceAccount),
+        )
+        .sort((a, b) => a.order - b.order);
+  const sourcePages = home
+    ? []
+    : ctx.ui.pages('source').filter(({ctx: owner}) => owner.pluginId === sourceId);
+  if (home && !visible.length && !recent.length && !playlists.length) {
     const publicShelf = sections
-      .filter((section) => section.tab === 'discover' && !section.requiresAccount && section.load)
+      .filter(
+        (section) => section.placement === 'source' && !section.requiresAccount && section.load,
+      )
       .sort((a, b) => a.order - b.order)[0];
     if (publicShelf) visible.push(publicShelf);
   }
   return (
     <ScrollView ref={list} contentContainerStyle={styles.feed}>
-      {tab === 'home' && (
-        <>
-          {renderSections()}
-          {recent.length > 0 && (
-            <View>
-              <ShelfHeading
-                title={locales.RECENT_PLAY}
-                onPress={() => ctx.rewindUi.navigate('MusicHistory')}
-              />
-              <ArtworkShelf>
-                {recent.slice(0, 8).map(({track}) => (
-                  <ShelfTile
-                    key={JSON.stringify(track.ref)}
-                    title={track.title}
-                    artwork={track.artwork}
-                    subtitle={track.artists.join(' / ')}
-                    onPress={() =>
-                      void ctx.playback.playTrack(track).catch(ctx.rewindUi.reportError)
-                    }
-                  />
-                ))}
-              </ArtworkShelf>
-            </View>
-          )}
-          {homePlaylists.map((account) => {
-            const home = account.home!;
-            const {playlists, loginProfile: owner} = account.snapshot();
-            return (
-              <View key={account.key}>
-                <ShelfHeading
-                  title={home.label}
-                  onPress={() => ctx.rewindUi.navigate('LibraryPlaylists', {sourceId: account.id})}
-                />
-                <ArtworkShelf>
-                  {playlists!.slice(0, 8).map((playlist, index) => {
-                    const item = home.displayPlaylist(playlist);
-                    return (
-                      <ShelfTile
-                        key={playlist.id ?? index}
-                        title={item.title ?? ''}
-                        artwork={item.img}
-                        subtitle={item.subtitle}
-                        onPress={() => home.openPlaylist(playlist, index, owner)}
-                      />
-                    );
-                  })}
-                </ArtworkShelf>
-              </View>
-            );
-          })}
-          {!visible.length && !recent.length && !homePlaylists.length && (
-            <Text style={styles.empty}>{locales.EMPTY_FEED}</Text>
-          )}
-        </>
-      )}
-      {tab !== 'home' && (
-        <>
-          {[...shortcuts].map(([id, entries]) => (
-            <View key={id} style={styles.shortcutGroup}>
-              <Text accessibilityRole="header" style={styles.shortcutTitle}>
-                {ctx.sources.get(id)?.name ?? id}
-              </Text>
-              <View style={styles.shortcutRow}>
-                {entries
-                  .sort((a, b) => a.order - b.order)
-                  .map((entry) => {
-                    const account = accounts.find((candidate) => candidate.id === entry.sourceId);
-                    const needsLogin =
-                      entry.requiresAccount && profiles.get(entry.sourceId)?.userId == null;
-                    if (needsLogin && !account) return null;
-                    return (
-                      <Pressable
-                        key={entry.id}
-                        accessibilityRole="button"
-                        onPress={
-                          needsLogin && account ? () => ctx.ui.navigate(account.page) : entry.open
-                        }
-                        style={({pressed}) => [styles.shortcut, pressed && styles.pressed]}
-                      >
-                        <Icon name={entry.shortcutIcon!} size={22} color={palette.accent} />
-                        <Text style={styles.shortcutLabel}>{entry.title}</Text>
-                      </Pressable>
-                    );
-                  })}
-              </View>
-            </View>
+      {header}
+      {shortcuts.length > 0 && (
+        <View style={styles.shortcutRow}>
+          {shortcuts.map((entry) => (
+            <Pressable
+              key={entry.id}
+              accessibilityRole="button"
+              onPress={
+                allowed(entry)
+                  ? entry.open
+                  : () => ctx.ui.navigate(sourceAccount!.page, {login: true})
+              }
+              style={({pressed}) => [styles.shortcut, pressed && styles.pressed]}
+            >
+              <Icon name={entry.shortcutIcon!} size={22} color={palette.accent} />
+              <Text style={styles.shortcutLabel}>{entry.title}</Text>
+            </Pressable>
           ))}
-          {sourcePages.map((page) =>
-            open(page.title, 'view-grid', () => ctx.ui.navigate(page.id), page.id),
-          )}
-          {tab === 'radio' &&
-            radio &&
-            open(locales.PRIVATE_FM, 'radio-tower', () => radio.toggle())}
-          {renderSections()}
-          {!shortcuts.size &&
-            !sourcePages.length &&
-            !visible.length &&
-            !(tab === 'radio' && radio) && <Text style={styles.empty}>{locales.EMPTY_FEED}</Text>}
-        </>
+        </View>
       )}
+      {sourcePages.map((page) =>
+        open(page.title, 'music-note', () => ctx.ui.navigate(page.id), page.id),
+      )}
+      {home && recent.length > 0 && (
+        <View>
+          <ShelfHeading
+            title={locales.RECENT_PLAY}
+            onPress={() => ctx.rewindUi.navigate('MusicHistory')}
+          />
+          <ArtworkShelf>
+            {recent.slice(0, 8).map(({track}) => (
+              <ShelfTile
+                key={JSON.stringify(track.ref)}
+                title={track.title}
+                artwork={track.artwork}
+                subtitle={track.artists.join(' / ')}
+                onPress={() => void ctx.playback.playTrack(track).catch(ctx.rewindUi.reportError)}
+              />
+            ))}
+          </ArtworkShelf>
+        </View>
+      )}
+      {playlists.map((account) => {
+        const home = account.home!;
+        const {playlists, loginProfile: owner} = account.snapshot();
+        return (
+          <View key={account.key}>
+            <ShelfHeading
+              title={home.label}
+              onPress={() => ctx.rewindUi.navigate('LibraryPlaylists', {sourceId: account.id})}
+            />
+            <ArtworkShelf>
+              {playlists!.slice(0, 8).map((playlist, index) => {
+                const item = home.displayPlaylist(playlist);
+                return (
+                  <ShelfTile
+                    key={playlist.id ?? index}
+                    title={item.title ?? ''}
+                    artwork={item.img}
+                    subtitle={item.subtitle}
+                    onPress={() => home.openPlaylist(playlist, index, owner)}
+                  />
+                );
+              })}
+            </ArtworkShelf>
+          </View>
+        );
+      })}
+      {renderSections()}
+      {!header &&
+        !shortcuts.length &&
+        !sourcePages.length &&
+        !visible.length &&
+        !recent.length &&
+        !playlists.length && <Text style={styles.empty}>{locales.EMPTY_FEED}</Text>}
     </ScrollView>
   );
 }
 const styles = StyleSheet.create({
   feed: {gap: 16, paddingBottom: 20},
-  shortcutGroup: {marginHorizontal: 20, gap: 8},
-  shortcutTitle: {color: palette.text, fontSize: 17, fontWeight: '600'},
-  shortcutRow: {flexDirection: 'row', flexWrap: 'wrap', gap: 8},
+  shortcutRow: {marginHorizontal: 20, flexDirection: 'row', flexWrap: 'wrap', gap: 8},
   shortcut: {
     flexGrow: 1,
     flexBasis: '29%',

@@ -17,10 +17,8 @@ import {sourceIds} from '../../../shared/catalog-ui/services/sourceIds';
 
 export const tabs = [
   {id: 'home', title: locales.HOME_TAB, icon: 'home'},
-  {id: 'discover', title: locales.DISCOVER_TAB, icon: 'view-grid'},
-  {id: 'radio', title: locales.RADIO_TAB, icon: 'radio-tower'},
-  {id: 'library', title: locales.MUSIC_LIBRARY, icon: 'music-box-multiple'},
   {id: 'search', title: locales.SEARCH, icon: 'magnify'},
+  {id: 'library', title: locales.MUSIC_LIBRARY, icon: 'music-box-multiple'},
 ] as const;
 export type HomeTab = (typeof tabs)[number]['id'];
 
@@ -127,6 +125,16 @@ export default function Home({tab}: {tab: HomeTab}) {
           <Text accessibilityRole="header" style={[styles.title, {color: colors.text}]}>
             {tabs.find(({id}) => id === tab)?.title}
           </Text>
+          {tab === 'home' && (
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel={locales.SOURCES}
+              onPress={() => ctx.rewindUi.navigate('MusicAccounts')}
+              style={[styles.action, {backgroundColor: colors.bar}]}
+            >
+              <Icon name="music-box-multiple" size={22} />
+            </Pressable>
+          )}
           {tab === 'library' && ctx.ui.pages().some(({id}) => id === 'LibraryPlaylists') && (
             <NewPlaylistAction />
           )}
@@ -143,9 +151,6 @@ export default function Home({tab}: {tab: HomeTab}) {
             >
               <MenuOption onSelect={() => stopTimer.open()}>
                 <Text style={[styles.option, {color: colors.text}]}>{locales.SLEEP_TIMER}</Text>
-              </MenuOption>
-              <MenuOption onSelect={() => ctx.rewindUi.navigate('MusicAccounts')}>
-                <Text style={[styles.option, {color: colors.text}]}>{locales.MANAGE_ACCOUNTS}</Text>
               </MenuOption>
               <MenuOption onSelect={() => ctx.rewindUi.navigate('Settings')}>
                 <Text style={[styles.option, {color: colors.text}]}>{locales.SETTING}</Text>
@@ -164,7 +169,7 @@ export default function Home({tab}: {tab: HomeTab}) {
           route={{key: 'search', name: 'SearchPage', params: undefined}}
         />
       ) : (
-        <DiscoveryFeed ctx={ctx} tab={tab} />
+        <DiscoveryFeed ctx={ctx} />
       )}
     </SafeAreaView>
   );
@@ -182,9 +187,9 @@ const styles = StyleSheet.create({
   },
   title: {flex: 1, fontSize: 32, fontWeight: '700'},
   action: {
-    minWidth: 44,
-    minHeight: 44,
-    borderRadius: 22,
+    minWidth: 48,
+    minHeight: 48,
+    borderRadius: 24,
     alignItems: 'center',
     justifyContent: 'center',
   },

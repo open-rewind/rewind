@@ -12,7 +12,7 @@ export interface DiscoveryCard {
 export interface DiscoverySection {
   readonly id: string;
   readonly sourceId: string;
-  readonly tab: 'home' | 'discover' | 'radio';
+  readonly placement: 'home' | 'source';
   readonly title: string;
   readonly order: number;
   readonly requiresAccount?: boolean;

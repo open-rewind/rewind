@@ -66,6 +66,7 @@ export type AppRoutes = {
   FollowPage: {profile: UserProfile};
   LanguagePage: undefined;
   MusicAccounts: undefined;
+  MusicSource: {sourceId: string};
   FeaturePage: undefined;
   OrderPage: undefined;
   MusicNotificationPage: undefined;

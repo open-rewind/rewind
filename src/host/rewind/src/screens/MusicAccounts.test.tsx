@@ -30,15 +30,17 @@ jest.unstable_mockModule('../../../rewind-library/ArtworkShelf', () => ({
   ShelfTile: Host,
 }));
 jest.unstable_mockModule('../../../shared/rewind-ui/theme/constants', () => ({palette: {}}));
-jest.unstable_mockModule('../../../shared/rewind-ui/components', () => ({Icon: Host}));
+jest.unstable_mockModule('../../../shared/rewind-ui/components', () => ({
+  Icon: Host,
+  PageContainer: Host,
+}));
 jest.unstable_mockModule('../../../shared/rewind-ui/locales/index', () => ({default: locales}));
 jest.unstable_mockModule('../features/settings/SettingsList', () => ({
   Group: Host,
   SettingsList: Host,
   Row,
 }));
-const {default: MusicAccounts} = await import('./MusicAccounts');
-const {default: DiscoveryFeed} = await import('./DiscoveryFeed');
+const {default: MusicAccounts, MusicSourceScreen} = await import('./MusicAccounts');
 
 test('社区账号注册到账号页，个人发现随登录变化，停用音源后移除入口', async () => {
   const ctx = new Context();
@@ -82,7 +84,7 @@ test('社区账号注册到账号页，个人发现随登录变化，停用音�
         id: id + '/daily',
         sourceId: id,
         title: '账号推荐',
-        tab: 'discover',
+        placement: 'source',
         requiresAccount: true,
         order: 1,
         load,
@@ -97,15 +99,22 @@ test('社区账号注册到账号页，个人发现随登录变化，停用音�
       view = renderer.create(
         <>
           <MusicAccounts navigation={{goBack() {}}} />
-          <DiscoveryFeed ctx={ctx} tab="discover" />
+          <MusicSourceScreen
+            route={{key: 'source', name: 'MusicSource', params: {sourceId: id}}}
+            navigation={{goBack() {}, navigate() {}}}
+          />
         </>,
       );
     });
-    const account = () => view.root.findByType(Row);
+    const account = () =>
+      view.root.findAllByType(Row).find(({props}) => props.title === locales.MANAGE_ACCOUNTS)!;
     const hasSection = () => view.root.findAllByProps({title: '账号推荐'}).length > 0;
-    expect(account().props).toMatchObject({title: '社区音乐', value: locales.SIGNED_OUT});
+    expect(view.root.findAllByType(Row)[0].props).toMatchObject({
+      title: '社区音乐',
+      value: locales.SIGNED_OUT,
+    });
     expect(hasSection()).toBe(false);
-    account().props.onPress?.();
+    await act(async () => account().props.onPress?.());
     expect(ctx.ui.currentPage).toBe(id + '/login');
     await act(async () => {
       state = {loginProfile: {userId: 7, nickname: '听众'}};
@@ -125,7 +134,10 @@ test('社区账号注册到账号页，个人发现随登录变化，停用音�
     await act(async () => {
       await plugin.dispose();
     });
-    expect(account().props.title).toBe(locales.NO_ACCOUNT_SOURCES);
+    expect(view.root.findAllByType(Row).map(({props}) => props.title)).toEqual([
+      locales.NO_SOURCES,
+      locales.FAVORITE_SOURCE_DISABLED,
+    ]);
     expect(ctx.ui.currentPage).toBeUndefined();
     expect(listeners.size).toBe(0);
   } finally {

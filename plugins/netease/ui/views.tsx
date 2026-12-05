@@ -1,7 +1,6 @@
 // Copyright 2026 Sanjeever
 // SPDX-License-Identifier: GPL-3.0-only
 import type {Context} from '@openrewind/core';
-import {ScrollView, StyleSheet} from 'react-native';
 import {
   registerRewindScreen,
   registerRewindViews,
@@ -10,8 +9,6 @@ import locales from '../../../src/host/shared/rewind-ui/locales';
 import {registerCatalogViews} from '../../../src/host/shared/catalog-ui/views';
 import {openCatalogAccount} from '../../../src/host/shared/catalog-ui/accounts';
 import {neteaseHome} from './home';
-import {SettingItem} from '../../../src/host/shared/rewind-ui/components';
-import {palette} from '../../../src/host/shared/rewind-ui/theme/constants';
 import {registerRadio} from './registerRadio';
 import {registerDiscovery} from './discovery';
 import image from './netease.png';
@@ -43,31 +40,6 @@ export async function registerNeteaseViews(ctx: Context) {
     ctx.inject(['playback', 'queue'], (scope) => {
       registerRadio(scope);
     }).dispose,
-    ctx.ui.registerPage({
-      id: ctx.pluginId + '/source',
-      title: locales.NETEASE_MUSIC,
-      location: 'source',
-      order: 10,
-      image,
-      component: () => (
-        <ScrollView contentContainerStyle={styles.source}>
-          {[
-            {title: locales.CLOUD_DRIVE, screen: 'Cloud'},
-            {title: locales.INBOX, screen: 'Msg'},
-            {title: locales.RADIOS, screen: 'Radio'},
-          ].map(({title, screen}) => (
-            <SettingItem
-              key={title}
-              title={title}
-              showChevron
-              containerStyle={styles.row}
-              textConStyle={styles.label}
-              onPress={() => ctx.ui.navigate(screen)}
-            />
-          ))}
-        </ScrollView>
-      ),
-    }),
     ...registerCatalogViews(ctx, 'netEase'),
     registerRewindScreen(
       ctx,
@@ -95,9 +67,3 @@ export async function registerNeteaseViews(ctx: Context) {
     registerRewindScreen(ctx, 'UserInfo', {title: '用户资料'}, UserInfo),
   ]);
 }
-
-const styles = StyleSheet.create({
-  source: {paddingHorizontal: 20, paddingTop: 8, paddingBottom: 20},
-  row: {height: 52, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: palette.border},
-  label: {paddingLeft: 0},
-});

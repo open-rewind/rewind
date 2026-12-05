@@ -36,7 +36,7 @@ const zhCN = {
   PLAYLIST_SOURCE_ORDER: '歌单来源顺序',
   GO_BACK: '返回',
   MUSIC_LIBRARY: '资料库',
-  HOME_TAB: '主页',
+  HOME_TAB: '首页',
   DISCOVER_TAB: '新发现',
   RADIO_TAB: '广播',
   EMPTY_FEED: '暂无内容',

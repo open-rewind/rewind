@@ -20,7 +20,6 @@ export default function FeaturePage({navigation}: {navigation: Pick<Navigation, 
     },
     () => ctx.sources.list(),
   );
-  const pages = ctx.ui.pages('source');
   const extensions = ctx.ui.pages('extension');
   const settings = ctx.ui.pages('settings');
   const pageRow = (page: PageEntry) => (
@@ -29,13 +28,14 @@ export default function FeaturePage({navigation}: {navigation: Pick<Navigation, 
   return (
     <SettingsList title={locales.SOURCES_AND_PLUGINS} goBack={navigation.goBack}>
       <Group title={locales.SOURCES}>
-        {pages.map(pageRow)}
-        {sources
-          .filter(({id}) => !pages.some(({ctx: owner}) => owner.pluginId === id))
-          .map(({id, name}) => (
-            <Row key={id} title={name} />
-          ))}
-        {sources.length === 0 && pages.length === 0 && <Row title={locales.NO_SOURCES} />}
+        {sources.map(({id, name}) => (
+          <Row
+            key={id}
+            title={name}
+            onPress={() => ctx.rewindUi.navigate('MusicSource', {sourceId: id})}
+          />
+        ))}
+        {sources.length === 0 && <Row title={locales.NO_SOURCES} />}
       </Group>
       {extensions.length > 0 && (
         <Group title={locales.COMMUNITY_EXTENSIONS}>{extensions.map(pageRow)}</Group>

@@ -19,24 +19,36 @@ export function registerDiscovery(ctx: Context) {
       id: `${sourceId}/shortcut/${screen}`,
       sourceId,
       title,
-      tab: 'discover',
+      placement: 'source',
       order,
       shortcutIcon,
       requiresAccount: true,
       open: () => ctx.rewindUi.navigate(screen),
     });
   }
-  for (const [key, title, page, tab, order] of [
+  ctx.inject(['personalRadio'], (scope) => {
+    scope.discovery.register({
+      id: sourceId + '/personal-fm',
+      sourceId,
+      placement: 'source',
+      title: locales.PRIVATE_FM,
+      shortcutIcon: 'radio',
+      order: 40,
+      requiresAccount: true,
+      open: () => scope.personalRadio.toggle(),
+    });
+  });
+  for (const [key, title, page, placement, order] of [
     ['recommended', locales.RECOMMEND, 'MusicRecommend', 'home', 10],
-    ['popular', locales.HOT_PLAYLISTS, 'HotPlaylist', 'discover', 10],
-    ['charts', locales.CHARTS, 'Charts', 'discover', 20],
-    ['radio', locales.RADIOS, 'Radio', 'radio', 10],
+    ['popular', locales.HOT_PLAYLISTS, 'HotPlaylist', 'source', 20],
+    ['charts', locales.CHARTS, 'Charts', 'source', 30],
+    ['radio', locales.RADIOS, 'Radio', 'source', 40],
   ] as const) {
     ctx.discovery.register({
       id: sourceId + '/' + key,
       sourceId,
       title,
-      tab,
+      placement,
       order,
       requiresAccount: key === 'recommended',
       featured: key === 'recommended',
@@ -98,8 +110,8 @@ export function registerDiscovery(ctx: Context) {
   ctx.discovery.register({
     id: sourceId + '/followed',
     sourceId,
-    tab: 'discover',
-    order: 30,
+    placement: 'source',
+    order: 50,
     title: locales.SUB_NEW_SONGS,
     requiresAccount: true,
     open: () => ctx.rewindUi.navigate('SubNewSongs'),
