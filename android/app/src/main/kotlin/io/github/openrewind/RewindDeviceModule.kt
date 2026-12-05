@@ -2,15 +2,20 @@ package io.github.openrewind
 
 import android.content.Intent
 import android.content.pm.ActivityInfo
+import android.os.Build
 import android.os.Handler
 import android.os.Looper
 import android.view.WindowManager
+import android.view.View
+import android.view.WindowInsetsController
 import com.facebook.react.bridge.Promise
 import com.facebook.react.bridge.ReactApplicationContext
 import com.facebook.react.bridge.ReactContextBaseJavaModule
 import com.facebook.react.bridge.ReactMethod
 import com.facebook.react.modules.core.DeviceEventManagerModule
 import com.facebook.react.ReactApplication
+import com.facebook.react.uimanager.IllegalViewOperationException
+import com.facebook.react.uimanager.UIManagerHelper
 
 class RewindDeviceModule(private val context: ReactApplicationContext) : ReactContextBaseJavaModule(context) {
     private val handler = Handler(Looper.getMainLooper())
@@ -52,6 +57,29 @@ class RewindDeviceModule(private val context: ReactApplicationContext) : ReactCo
             context.currentActivity?.window?.let {
                 if (enabled) it.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
                 else it.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+            }
+        }
+    }
+
+    @ReactMethod
+    @Suppress("DEPRECATION")
+    fun setModalAppearance(tag: Double, light: Boolean) {
+        handler.post {
+            val view = try {
+                UIManagerHelper.getUIManagerForReactTag(context, tag.toInt())?.resolveView(tag.toInt())
+            } catch (_: IllegalViewOperationException) {
+                // 主线程处理 onShow 前弹层可能已关闭。
+                null
+            } ?: return@post
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+                val flags = WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS or
+                    WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS
+                view.windowInsetsController?.setSystemBarsAppearance(if (light) flags else 0, flags)
+            } else {
+                val root = view.rootView
+                val flags = View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR or
+                    (if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR else 0)
+                root.systemUiVisibility = (root.systemUiVisibility and flags.inv()) or (if (light) flags else 0)
             }
         }
     }

@@ -4,7 +4,6 @@ import {useContext, useEffect, useRef, useState} from 'react';
 import {
   ActivityIndicator,
   Image,
-  Modal,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -12,7 +11,6 @@ import {
   TextInput,
   View,
 } from 'react-native';
-import {SafeAreaView} from 'react-native-safe-area-context';
 import Icon from '../../shared/rewind-ui/components/Icon';
 import locales from '../../shared/rewind-ui/locales';
 import {palette} from '../../shared/rewind-ui/theme/constants';
@@ -21,6 +19,7 @@ import {errorMessage, hasErrorCode} from '../../shared/rewind-ui/utils/types';
 import {sourceIds} from '../../shared/catalog-ui/services/sourceIds';
 import {type PlaylistDestination, watchPlaylistOwner} from '../destinations';
 import {getContext} from '../../shared/rewind-ui/runtime';
+import PlaylistModal from './PlaylistModal';
 
 interface Props {
   destinations: readonly Pick<PlaylistDestination, 'id' | 'name'>[];
@@ -93,105 +92,99 @@ export default function CreatePlaylist({destinations, initialSource, closeModal,
     }
   };
   return (
-    <Modal
-      visible
-      statusBarTranslucent
-      navigationBarTranslucent
+    <PlaylistModal
       animationType={reducedMotion ? 'none' : 'slide'}
       onRequestClose={() => {
         if (!busy.current) closeModal();
       }}
     >
-      <SafeAreaView style={styles.page}>
-        <View style={styles.bar}>
-          <Pressable
-            accessibilityRole="button"
-            disabled={pending}
-            onPress={closeModal}
-            style={styles.button}
-          >
-            <Text style={styles.action}>{locales.CANCEL}</Text>
-          </Pressable>
-          <Text accessibilityRole="header" style={styles.heading}>
-            {locales.NEW_PLAYLIST}
+      <View style={styles.bar}>
+        <Pressable
+          accessibilityRole="button"
+          disabled={pending}
+          onPress={closeModal}
+          style={styles.button}
+        >
+          <Text style={styles.action}>{locales.CANCEL}</Text>
+        </Pressable>
+        <Text accessibilityRole="header" style={styles.heading}>
+          {locales.NEW_PLAYLIST}
+        </Text>
+        <Pressable
+          accessibilityRole="button"
+          disabled={pending || !destination || !title.trim()}
+          onPress={() => void submit()}
+          style={styles.button}
+        >
+          {pending ? (
+            <ActivityIndicator />
+          ) : (
+            <Text style={[styles.action, (!title.trim() || !destination) && styles.muted]}>
+              {locales.CREATE_PLAYLIST}
+            </Text>
+          )}
+        </Pressable>
+      </View>
+      <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={styles.content}>
+        {destinations.length > 1 ? (
+          <View style={styles.options}>
+            {destinations.map(({id, name}) => (
+              <Pressable
+                key={id}
+                disabled={pending}
+                accessibilityRole="radio"
+                accessibilityState={{checked: destination?.id === id}}
+                onPress={() => select(id)}
+                style={[styles.option, destination?.id === id && styles.active]}
+              >
+                <Text style={destination?.id === id ? styles.selectedText : styles.text}>
+                  {name}
+                </Text>
+              </Pressable>
+            ))}
+          </View>
+        ) : (
+          <Text style={[styles.source, styles.muted]}>
+            {destination?.name ?? locales.NO_WRITABLE_SOURCE}
           </Text>
+        )}
+        {device && (
           <Pressable
+            style={styles.cover}
             accessibilityRole="button"
-            disabled={pending || !destination || !title.trim()}
-            onPress={() => void submit()}
-            style={styles.button}
+            accessibilityLabel={locales.SELECT_PLAYLIST_COVER}
+            onPress={() => void chooseImage()}
+            disabled={pending}
           >
-            {pending ? (
-              <ActivityIndicator />
+            {image ? (
+              <Image source={{uri: image}} style={styles.image} />
             ) : (
-              <Text style={[styles.action, (!title.trim() || !destination) && styles.muted]}>
-                {locales.CREATE_PLAYLIST}
-              </Text>
+              <Icon name="image" size={40} color={palette.accent} />
             )}
           </Pressable>
-        </View>
-        <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={styles.content}>
-          {destinations.length > 1 ? (
-            <View style={styles.options}>
-              {destinations.map(({id, name}) => (
-                <Pressable
-                  key={id}
-                  disabled={pending}
-                  accessibilityRole="radio"
-                  accessibilityState={{checked: destination?.id === id}}
-                  onPress={() => select(id)}
-                  style={[styles.option, destination?.id === id && styles.active]}
-                >
-                  <Text style={destination?.id === id ? styles.selectedText : styles.text}>
-                    {name}
-                  </Text>
-                </Pressable>
-              ))}
-            </View>
-          ) : (
-            <Text style={[styles.source, styles.muted]}>
-              {destination?.name ?? locales.NO_WRITABLE_SOURCE}
-            </Text>
-          )}
-          {device && (
-            <Pressable
-              style={styles.cover}
-              accessibilityRole="button"
-              accessibilityLabel={locales.SELECT_PLAYLIST_COVER}
-              onPress={() => void chooseImage()}
-              disabled={pending}
-            >
-              {image ? (
-                <Image source={{uri: image}} style={styles.image} />
-              ) : (
-                <Icon name="image" size={40} color={palette.accent} />
-              )}
-            </Pressable>
-          )}
-          <TextInput
-            accessibilityLabel={locales.PLAYLIST_NAME}
-            placeholder={locales.PLAYLIST_NAME}
-            placeholderTextColor={palette.secondaryText}
-            editable={!pending}
-            value={title}
-            onChangeText={setTitle}
-            returnKeyType="done"
-            onSubmitEditing={() => void submit()}
-            style={styles.input}
-          />
-          {!!error && (
-            <Text accessibilityRole="alert" style={styles.error}>
-              {error}
-            </Text>
-          )}
-        </ScrollView>
-      </SafeAreaView>
-    </Modal>
+        )}
+        <TextInput
+          accessibilityLabel={locales.PLAYLIST_NAME}
+          placeholder={locales.PLAYLIST_NAME}
+          placeholderTextColor={palette.secondaryText}
+          editable={!pending}
+          value={title}
+          onChangeText={setTitle}
+          returnKeyType="done"
+          onSubmitEditing={() => void submit()}
+          style={styles.input}
+        />
+        {!!error && (
+          <Text accessibilityRole="alert" style={styles.error}>
+            {error}
+          </Text>
+        )}
+      </ScrollView>
+    </PlaylistModal>
   );
 }
 
 const styles = StyleSheet.create({
-  page: {flex: 1, backgroundColor: palette.background},
   bar: {
     minHeight: 52,
     flexDirection: 'row',

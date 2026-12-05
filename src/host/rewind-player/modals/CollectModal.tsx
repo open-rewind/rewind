@@ -1,8 +1,7 @@
 // Copyright 2026 Sanjeever
 // SPDX-License-Identifier: GPL-3.0-only
 import React from 'react';
-import {ActivityIndicator, FlatList, Modal, Pressable, StyleSheet, Text, View} from 'react-native';
-import {SafeAreaView} from 'react-native-safe-area-context';
+import {ActivityIndicator, FlatList, Pressable, StyleSheet, Text, View} from 'react-native';
 import type {SourcePlaylist, Track} from '@openrewind/music';
 import {
   collectDestinations,
@@ -10,6 +9,7 @@ import {
   watchPlaylistOwner,
 } from '../../playlists/destinations';
 import CreatePlaylist from '../../playlists/rewind/CreatePlaylist';
+import PlaylistModal from '../../playlists/rewind/PlaylistModal';
 import {toTrack} from '../../shared/catalog-ui/services/cordisTracks';
 import {emitter} from '../../shared/rewind-ui/events';
 import {subscribeModal} from '../../shared/rewind-ui/modals/commands';
@@ -170,116 +170,110 @@ export default class CollectModal extends React.PureComponent<Record<string, nev
         />
       );
     return (
-      <Modal
-        visible
-        statusBarTranslucent
-        navigationBarTranslucent
+      <PlaylistModal
         animationType={this.context ? 'none' : 'slide'}
         onRequestClose={() => {
           if (!this.writing) this.close();
         }}
       >
-        <SafeAreaView style={styles.page}>
-          <View style={styles.header}>
-            <Text accessibilityRole="header" style={styles.title}>
-              加入歌单
-            </Text>
+        <View style={styles.header}>
+          <Text accessibilityRole="header" style={styles.title}>
+            加入歌单
+          </Text>
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="关闭加入歌单"
+            disabled={saving}
+            onPress={this.close}
+            style={styles.button}
+          >
+            <Icon name={icons.WINDOW_CLOSE} size={22} color={palette.text} />
+          </Pressable>
+        </View>
+        <FlatList
+          key={target.id}
+          data={items}
+          keyExtractor={(item) => item.id}
+          contentContainerStyle={styles.content}
+          ListHeaderComponent={
+            <View>
+              {targets.length > 1 ? (
+                <SourceFilters
+                  sources={targets}
+                  selected={target.id}
+                  includeAll={false}
+                  onChange={(id) => {
+                    const next = targets.find((candidate) => candidate.id === id);
+                    if (next) this.select(next, selection.tracks);
+                  }}
+                />
+              ) : (
+                <Text style={styles.source}>{target.name}</Text>
+              )}
+              {account && needsLogin ? (
+                <Pressable
+                  accessibilityRole="button"
+                  style={styles.button}
+                  onPress={() => {
+                    this.close();
+                    ctx.ui.navigate(account.page);
+                  }}
+                >
+                  <Text style={styles.action}>登录{target.name}</Text>
+                </Pressable>
+              ) : (
+                target.create && (
+                  <Pressable
+                    accessibilityRole="button"
+                    disabled={saving || loading}
+                    style={styles.button}
+                    onPress={() => this.setState({create: true, error: ''})}
+                  >
+                    <Text style={styles.action}>新建歌单</Text>
+                  </Pressable>
+                )
+              )}
+              {(loading || saving) && <ActivityIndicator />}
+              {!!error && (
+                <Text accessibilityRole="alert" style={styles.error}>
+                  {error}
+                </Text>
+              )}
+              {!loading && !!error && !items.length && (
+                <Pressable
+                  accessibilityRole="button"
+                  style={styles.button}
+                  onPress={() => void this.load(selection)}
+                >
+                  <Text style={styles.action}>重新加载</Text>
+                </Pressable>
+              )}
+            </View>
+          }
+          ListEmptyComponent={
+            !loading && !error && !needsLogin ? (
+              <Text style={styles.source}>暂无可添加歌曲的歌单</Text>
+            ) : undefined
+          }
+          renderItem={({item}) => (
             <Pressable
               accessibilityRole="button"
-              accessibilityLabel="关闭加入歌单"
-              disabled={saving}
-              onPress={this.close}
-              style={styles.button}
+              disabled={saving || loading}
+              style={styles.row}
+              onPress={() => void this.add(item, selection)}
             >
-              <Icon name={icons.WINDOW_CLOSE} size={22} color={palette.text} />
+              <Text style={styles.label}>{item.title}</Text>
+              {item.trackCount !== undefined && (
+                <Text style={styles.source}>{item.trackCount} 首</Text>
+              )}
             </Pressable>
-          </View>
-          <FlatList
-            key={target.id}
-            data={items}
-            keyExtractor={(item) => item.id}
-            contentContainerStyle={styles.content}
-            ListHeaderComponent={
-              <View>
-                {targets.length > 1 ? (
-                  <SourceFilters
-                    sources={targets}
-                    selected={target.id}
-                    includeAll={false}
-                    onChange={(id) => {
-                      const next = targets.find((candidate) => candidate.id === id);
-                      if (next) this.select(next, selection.tracks);
-                    }}
-                  />
-                ) : (
-                  <Text style={styles.source}>{target.name}</Text>
-                )}
-                {account && needsLogin ? (
-                  <Pressable
-                    accessibilityRole="button"
-                    style={styles.button}
-                    onPress={() => {
-                      this.close();
-                      ctx.ui.navigate(account.page);
-                    }}
-                  >
-                    <Text style={styles.action}>登录{target.name}</Text>
-                  </Pressable>
-                ) : (
-                  target.create && (
-                    <Pressable
-                      accessibilityRole="button"
-                      disabled={saving || loading}
-                      style={styles.button}
-                      onPress={() => this.setState({create: true, error: ''})}
-                    >
-                      <Text style={styles.action}>新建歌单</Text>
-                    </Pressable>
-                  )
-                )}
-                {(loading || saving) && <ActivityIndicator />}
-                {!!error && (
-                  <Text accessibilityRole="alert" style={styles.error}>
-                    {error}
-                  </Text>
-                )}
-                {!loading && !!error && !items.length && (
-                  <Pressable
-                    accessibilityRole="button"
-                    style={styles.button}
-                    onPress={() => void this.load(selection)}
-                  >
-                    <Text style={styles.action}>重新加载</Text>
-                  </Pressable>
-                )}
-              </View>
-            }
-            ListEmptyComponent={
-              !loading && !error && !needsLogin ? (
-                <Text style={styles.source}>暂无可添加歌曲的歌单</Text>
-              ) : undefined
-            }
-            renderItem={({item}) => (
-              <Pressable
-                accessibilityRole="button"
-                disabled={saving || loading}
-                style={styles.row}
-                onPress={() => void this.add(item, selection)}
-              >
-                <Text style={styles.label}>{item.title}</Text>
-                {item.trackCount !== undefined && (
-                  <Text style={styles.source}>{item.trackCount} 首</Text>
-                )}
-              </Pressable>
-            )}
-          />
-        </SafeAreaView>
-      </Modal>
+          )}
+        />
+      </PlaylistModal>
     );
   }
 }
 const styles = StyleSheet.create({
-  page: {flex: 1, backgroundColor: palette.background},
   content: {paddingHorizontal: 20, paddingBottom: 24},
   header: {
     paddingHorizontal: 20,

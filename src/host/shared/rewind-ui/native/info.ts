@@ -8,6 +8,7 @@ export const device = NativeModules.RewindDevice as {
   setLanguageCode(code: string): Promise<'200'>;
   setOrientation(landscape: boolean): void;
   keepScreenOn(enabled: boolean): void;
+  setModalAppearance(tag: number, light: boolean): void;
   restart(): void;
   close(): void;
   showDevMenu(): void;
