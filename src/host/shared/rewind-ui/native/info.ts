@@ -13,6 +13,7 @@ export const device = NativeModules.RewindDevice as {
   showDevMenu(): void;
   setTimeout(id: number, milliseconds: number): void;
   clearTimeout(id: number): void;
+  takeSharedText(): Promise<string | null>;
 };
 const {versionCode, versionName, isDebug, applicationId} = device;
 export {versionCode, versionName, isDebug, applicationId};

@@ -32,6 +32,8 @@ Wrapper 的换行规则见 [.gitattributes](../.gitattributes)。`gradlew` 在 G
 
 音源插件向 `ctx.sources` 注册 `MusicSource`，实现 `search` 与 `resolve` 即可参与搜索和播放。曲目引用使用音源 ID 和音源内曲目 ID，播放地址在 `resolve` 中获取。搜索可返回下一页游标。提供 `playlists` 时，宿主在资料库呈现该音源的歌单。提供 `lyrics` 时，播放器可读取对应曲目歌词。请求使用传入的 `AbortSignal`，插件停用时宿主会取消仍在执行的音源调用。
 
+音源可通过 `entities` 声明参与统一搜索的实体类型。每条结果返回来源内标识、展示字段和已注册的详情页。支持歌曲分享链接时，实现 `resolveLink`，识别链接后返回确切的 `Track`。不识别的链接返回 `undefined`，识别后无法读取歌曲时报告具体错误。[实体接口](../packages/music/entities.ts) · [音源接口](../packages/music/index.ts)
+
 支持按档位取流的音源声明 `supportsQuality: true`。宿主根据无线局域网、移动数据和下载偏好向 `resolve` 传入 `quality`，可取 `standard` 或 `high`。三项偏好均默认为标准音质。[音质选择](../src/host/shared/rewind-ui/settings/audioQuality.ts) · [网易云音源](../plugins/netease/index.ts) · [QQ 音源](../plugins/qqmusic/index.ts)
 
 [独立音源验收示例](../packages/plugin-sdk/fixtures/runtime-ui/fixture.tsx)实现注册、歌单读取、媒体资源解析和 React Native 页面。构建任务在仓库外的临时目录打包该示例，用 Android 仪器测试核对宿主接入。

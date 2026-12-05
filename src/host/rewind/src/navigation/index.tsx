@@ -1,5 +1,5 @@
 import React from 'react';
-import {View} from 'react-native';
+import {DeviceEventEmitter, View} from 'react-native';
 import {SafeAreaView} from 'react-native-safe-area-context';
 import type {Context} from '@openrewind/core';
 import {
@@ -28,6 +28,8 @@ import type {AppRoutes} from '../../../shared/rewind-ui/navigation/types';
 import {ReducedMotionContext} from '../../../shared/rewind-ui/theme/motion';
 import {displayColors} from '../../../shared/rewind-ui/theme/artworkColors';
 import {PluginPage, synchronizePluginStack, usePluginNavigation} from './PluginPages';
+import {device} from '../../../shared/rewind-ui/native/info';
+import {closePlayer} from '../../../shared/rewind-ui/player/commands';
 const Stack = createNativeStackNavigator<AppRoutes>();
 const Tabs = createBottomTabNavigator<Record<HomeTab, undefined>>();
 
@@ -47,6 +49,41 @@ export default function Navigation({
   const [ready, setReady] = React.useState(false);
   const previous = React.useRef<NavigationState>(undefined);
   usePluginNavigation(ctx, ready);
+  React.useEffect(() => {
+    if (!ready) return;
+    let active = true;
+    let reading = false;
+    let pending = false;
+    const read = async () => {
+      if (reading) {
+        pending = true;
+        return;
+      }
+      reading = true;
+      try {
+        while (active) {
+          const text = await device.takeSharedText();
+          if (!active || text == null) break;
+          closePlayer();
+          ctx.rewindUi.navigate('TrackLink', {text});
+        }
+      } catch (error) {
+        if (active) ctx.rewindUi.reportError(error);
+      } finally {
+        reading = false;
+        if (active && pending) {
+          pending = false;
+          void read();
+        }
+      }
+    };
+    const listener = DeviceEventEmitter.addListener('rewind.sharedText', read);
+    void read();
+    return () => {
+      active = false;
+      listener.remove();
+    };
+  }, [ctx, ready]);
   return (
     <NavigationContainer
       ref={navigationRef}

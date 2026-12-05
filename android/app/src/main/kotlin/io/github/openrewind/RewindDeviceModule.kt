@@ -18,6 +18,11 @@ class RewindDeviceModule(private val context: ReactApplicationContext) : ReactCo
     @Volatile private var closed = false
     private val preferences = context.getSharedPreferences(MainActivity::class.java.name, 0)
     override fun getName() = "RewindDevice"
+
+    @ReactMethod
+    fun takeSharedText(promise: Promise) {
+        handler.post { promise.resolve((context.currentActivity as? MainActivity)?.takeSharedText()) }
+    }
     override fun getConstants(): Map<String, Any> {
         val language = when (val stored = preferences.getString("code", null)) {
             "zh_CN", "zh_TW", "zh_HK", "en_US" -> stored
