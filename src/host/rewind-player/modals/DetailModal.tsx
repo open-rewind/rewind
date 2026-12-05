@@ -440,7 +440,10 @@ class DetailModal extends React.PureComponent<{ctx: Context; showLibraryActions?
                     onPress={this.back}
                     style={w.iconAction}
                   >
-                    <Index.Icon name={artistMode === 'menu' ? 'arrow-left' : 'close'} size={22} />
+                    <Index.Icon
+                      name={artistMode === 'menu' ? icons.ARROW_LEFT : icons.WINDOW_CLOSE}
+                      size={22}
+                    />
                   </Index.TouchableBorderless>
                 </ReactNative.View>
                 <ReactNative.ScrollView style={w.scroll}>
@@ -508,7 +511,7 @@ class DetailModal extends React.PureComponent<{ctx: Context; showLibraryActions?
                         onPress={this.onMV}
                         style={w.iconAction}
                       >
-                        <Index.Icon name="music-box-outline" size={22} />
+                        <Index.Icon name={icons.VIDEO_OUTLINE} size={22} />
                       </Index.TouchableBorderless>
                     ) : null}
                     <Index.TouchableBorderless
@@ -517,7 +520,7 @@ class DetailModal extends React.PureComponent<{ctx: Context; showLibraryActions?
                       onPress={this.onClose}
                       style={w.iconAction}
                     >
-                      <Index.Icon name="close" size={22} />
+                      <Index.Icon name={icons.WINDOW_CLOSE} size={22} />
                     </Index.TouchableBorderless>
                   </ReactNative.View>
                 ) : null}

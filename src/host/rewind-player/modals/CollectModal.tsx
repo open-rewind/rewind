@@ -21,6 +21,7 @@ import {ReducedMotionContext} from '../../shared/rewind-ui/theme/motion';
 import {errorMessage} from '../../shared/rewind-ui/utils/types';
 import SourceFilters from '../../rewind-library/SourceFilters';
 import {Icon} from '../../shared/rewind-ui/components';
+import icons from '../../shared/rewind-ui/theme/icons';
 
 interface Selection {
   target: PlaylistDestination;
@@ -171,6 +172,8 @@ export default class CollectModal extends React.PureComponent<Record<string, nev
     return (
       <Modal
         visible
+        statusBarTranslucent
+        navigationBarTranslucent
         animationType={this.context ? 'none' : 'slide'}
         onRequestClose={() => {
           if (!this.writing) this.close();
@@ -188,7 +191,7 @@ export default class CollectModal extends React.PureComponent<Record<string, nev
               onPress={this.close}
               style={styles.button}
             >
-              <Icon name="close" size={22} color={palette.text} />
+              <Icon name={icons.WINDOW_CLOSE} size={22} color={palette.text} />
             </Pressable>
           </View>
           <FlatList

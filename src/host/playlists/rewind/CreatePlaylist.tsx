@@ -95,6 +95,8 @@ export default function CreatePlaylist({destinations, initialSource, closeModal,
   return (
     <Modal
       visible
+      statusBarTranslucent
+      navigationBarTranslucent
       animationType={reducedMotion ? 'none' : 'slide'}
       onRequestClose={() => {
         if (!busy.current) closeModal();
