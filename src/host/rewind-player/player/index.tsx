@@ -50,12 +50,17 @@ export default class Player extends PlayerController {
     });
   };
   onNowPlaying = () => {
-    if (!this.state.expanded || this.state.commentPageKey) this.openPlayer();
-    this.props.setDisplayNowPlaying(!this.props.displayNowPlaying);
+    const reopening = !this.state.expanded || !!this.state.commentPageKey;
+    if (reopening) this.openPlayer();
+    this.props.setDisplayNowPlaying(reopening || !this.props.displayNowPlaying);
   };
   closePlayer = () => {
-    this.props.setDisplayNowPlaying(false);
     this.presentation.close();
+  };
+  onPlayerDismissed = () => {
+    if (this.state.expanded) return;
+    if (this.props.displayNowPlaying) this.props.setDisplayNowPlaying(false);
+    this.presentation.onDismissed();
   };
   toggleLyrics = () => {
     if (this.props.displayNowPlaying) {
@@ -150,6 +155,7 @@ export default class Player extends PlayerController {
         onOpen={this.openPlayer}
         onClose={this.closePlayer}
         onBack={this.onRequestClose}
+        onDismissed={this.onPlayerDismissed}
         mini={(active) => (
           <MiniPlayerView
             playback={this.state}

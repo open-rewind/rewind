@@ -237,7 +237,12 @@ export default function PlayerView({
       collapsable={false}
       style={styles.stage}
       onLayout={({nativeEvent: {layout}}) => {
-        if (!miniCover) setStage({width: layout.width, height: layout.height});
+        if (!miniCover) {
+          const {width, height} = layout;
+          setStage((previous) =>
+            previous.width === width && previous.height === height ? previous : {width, height},
+          );
+        }
       }}
     >
       {queueOpen ? (

@@ -127,12 +127,19 @@ test('展开和收起不安排延迟显示任务', () => {
   expect(presentation.onBackPress()).toBe(false);
 });
 
-test('收起取消歌词过渡，再次展开显示封面和进度条', () => {
+test('收起过程中保留歌词与封面，结束后重置歌词', () => {
   autoFinish = false;
   const {presentation, getState} = createPresentation();
   presentation.open();
   presentation.toggleLyric();
+  const {url} = getState();
   presentation.close();
+  expect(getState()).toMatchObject({expanded: false, showLyric: true, url});
+  presentation.open();
+  presentation.onDismissed();
+  expect(getState()).toMatchObject({expanded: true, showLyric: true, url});
+  presentation.close();
+  presentation.onDismissed();
   presentation.open();
   expect(getState()).toMatchObject({expanded: true, showLyric: false});
   presentation.toggleLyric();
@@ -149,6 +156,7 @@ test('减少动态效果时展开、歌词和收起立即完成', () => {
   presentation.toggleLyric();
   expect(getState()).toMatchObject({expanded: true, showLyric: true});
   presentation.close();
+  presentation.onDismissed();
   expect(getState()).toMatchObject({expanded: false, showLyric: false});
   expect(pending).toHaveLength(0);
 });

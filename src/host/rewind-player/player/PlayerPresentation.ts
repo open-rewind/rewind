@@ -74,13 +74,13 @@ export default class PlayerPresentation {
   };
   close = () => {
     this.clearSliding();
-    this.lyricProgress.stopAnimation();
-    this.lyricProgress.setValue(0);
-    this.host.update({
-      url: extractFullInfo(this.host.getSong()).img,
-      expanded: false,
-      showLyric: false,
-    });
+    this.host.update({expanded: false});
+  };
+  onDismissed = () => {
+    const state = this.host.getState();
+    if (state.expanded || !state.showLyric) return;
+    this.reset();
+    this.host.update({showLyric: false});
   };
   toggleLyric = () => {
     const showLyric = !this.host.getState().showLyric;

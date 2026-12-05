@@ -85,6 +85,7 @@ interface Props {
   onOpen(): void;
   onClose(): void;
   onBack(): void;
+  onDismissed?(): void;
   onMiniHeightChange?(height: number): void;
   onExpandedChange?(expanded: boolean): void;
   mini(active: boolean): React.ReactNode;
@@ -182,6 +183,12 @@ export default function PlayerSheet(props: Props) {
     transform: [{translateY: (1 - progress.get()) * travel}],
   }));
   const full = presented || expanded;
+  const wasFull = useRef(false);
+  useLayoutEffect(() => {
+    const dismissed = wasFull.current && !full;
+    wasFull.current = full;
+    if (dismissed) latest.current.onDismissed?.();
+  }, [full]);
   return (
     <View
       pointerEvents="box-none"

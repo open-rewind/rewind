@@ -103,8 +103,8 @@ export default class PlayerController extends React.PureComponent<PlayerProps, P
       AppState.addEventListener('change', this.handleAppStateChange),
       subscribePlaybackEvent('HidePlayer', (event) => this.setState({hidePlayer: !!event?.hide})),
       subscribePlaybackEvent('PlayerClose', () => {
-        this.props.setDisplayNowPlaying(false);
         if (this.state.expanded) this.presentation.close();
+        else this.props.setDisplayNowPlaying(false);
       }),
       subscribePlaybackEvent('Player', (command) => {
         if (command.type !== 'clearPlayingList') this.failedEntries.clear();

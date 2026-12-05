@@ -65,6 +65,7 @@ const gesture = (translationY: number, canceled = false) =>
   ({translationY, velocityY: 0, canceled}) as PanGestureActiveEvent & {canceled: boolean};
 
 test('播放器随可见性保持亮屏，进入评论或卸载时释放窗口标记', async () => {
+  const onDismissed = jest.fn();
   const sheet = (expanded: boolean) => (
     <Sheet
       expanded={expanded}
@@ -73,6 +74,7 @@ test('播放器随可见性保持亮屏，进入评论或卸载时释放窗口�
       onOpen={jest.fn()}
       onClose={jest.fn()}
       onBack={jest.fn()}
+      onDismissed={onDismissed}
       mini={() => <View />}
     >
       {() => <View />}
@@ -83,12 +85,15 @@ test('播放器随可见性保持亮屏，进入评论或卸载时释放窗口�
     tree = renderer.create(sheet(true));
   });
   expect(activate).toHaveBeenCalledTimes(1);
+  expect(onDismissed).not.toHaveBeenCalled();
   await act(async () => tree.update(sheet(false)));
   expect(deactivate).toHaveBeenCalledTimes(1);
+  expect(onDismissed).toHaveBeenCalledTimes(1);
   await act(async () => tree.update(sheet(true)));
   expect(activate).toHaveBeenCalledTimes(2);
   await act(async () => tree.unmount());
   expect(deactivate).toHaveBeenCalledTimes(2);
+  expect(onDismissed).toHaveBeenCalledTimes(1);
 });
 
 test('纵向拖动跟手、允许回拖和系统中断，横向滑动留给切歌', async () => {
