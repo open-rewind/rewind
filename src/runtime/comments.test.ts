@@ -50,7 +50,9 @@ test('网易云歌曲与电台分别读写评论，回复保留作者页面与�
   expect(p.hot?.[0]).toMatchObject({
     timestampMs: 42,
     authorPage: {id: 'UserPage', params: {sourceId: 'org.openrewind.netease', id: '4'}},
-    replies: [{authorPage: {params: {userId: 5}}}],
+    replies: [
+      {authorPage: {id: 'UserPage', params: {sourceId: 'org.openrewind.netease', id: '5'}}},
+    ],
   });
   await comments.list(song, {...options, cursor: p.cursor});
   expect(comment).toHaveBeenLastCalledWith({id: '12', offset: 1});
