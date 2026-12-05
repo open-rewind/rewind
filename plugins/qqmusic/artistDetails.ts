@@ -31,7 +31,7 @@ export function qqArtistDetails(
             id: mid,
             title,
             artwork:
-              'https://y.gtimg.cn/music/photo_new/T002R240x240M000' +
+              'https://y.gtimg.cn/music/photo_new/T002R300x300M000' +
               encodeURIComponent(mid) +
               '.jpg',
             subtitle: typeof item.pubTime === 'string' ? item.pubTime : item.publicTime,

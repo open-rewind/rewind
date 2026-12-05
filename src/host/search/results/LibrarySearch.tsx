@@ -115,14 +115,19 @@ export default function LibrarySearch({
               ]
                 .filter(Boolean)
                 .join(' · ')}
-              onPress={() =>
-                ctx.rewindUi.navigate(kind === 'artist' ? 'ArtistPage' : 'AlbumPage', {
-                  sourceId,
-                  id,
-                  title,
-                  artwork,
-                })
-              }
+              onPress={() => {
+                const source = ctx.sources.get(sourceId);
+                const details = kind === 'artist' ? source?.artistDetails : source?.albumDetails;
+                if (!details && source?.entityTracks)
+                  ctx.ui.navigate('source-entity', {sourceId, kind, id, title});
+                else
+                  ctx.rewindUi.navigate(kind === 'artist' ? 'ArtistPage' : 'AlbumPage', {
+                    sourceId,
+                    id,
+                    title,
+                    artwork,
+                  });
+              }}
             />
           ))}
         </View>

@@ -166,7 +166,9 @@ function SourceTracksPage({
             kind === 'playlist' ? (
               <CollectionHeader
                 title={local?.title ?? title}
-                artwork={local?.artwork ?? artwork}
+                artwork={
+                  local?.artwork || artwork || result.tracks.find((track) => track.artwork)?.artwork
+                }
                 subtitle={[
                   local ? '回听' : source?.name,
                   result.tracks.length + ' ' + locales.SONG_COUNT,
