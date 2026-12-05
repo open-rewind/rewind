@@ -30,10 +30,11 @@ export default function LibraryHome({ctx}: PluginViewProps) {
       <Icon name="chevron-right" size={18} color={palette.secondaryText} />
     </Pressable>
   );
-  const icons: Record<'artists' | 'albums' | 'liked', string> = {
+  const icons = {
     artists: 'account-music',
     albums: 'album',
     liked: 'star-outline',
+    downloads: 'arrow-down',
   };
   return (
     <ScrollView ref={scroll} contentContainerStyle={styles.page}>

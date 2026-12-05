@@ -153,6 +153,7 @@ export default function DiscoveryFeed({
   const homePlaylists = accounts
     .filter(isCatalogAccount)
     .filter((account) => account.home && account.snapshot().playlists?.length);
+  const sourcePages = tab === 'discover' ? ctx.ui.pages('source') : [];
   if (tab === 'home' && !visible.length && !recent.length && !homePlaylists.length) {
     const publicShelf = sections
       .filter((section) => section.tab === 'discover' && !section.requiresAccount && section.load)
@@ -218,11 +219,14 @@ export default function DiscoveryFeed({
       )}
       {tab !== 'home' && (
         <>
+          {sourcePages.map((page) =>
+            open(page.title, 'view-grid', () => ctx.ui.navigate(page.id), page.id),
+          )}
           {tab === 'radio' &&
             radio &&
             open(locales.PRIVATE_FM, 'radio-tower', () => radio.toggle())}
           {renderSections()}
-          {!visible.length && !(tab === 'radio' && radio) && (
+          {!sourcePages.length && !visible.length && !(tab === 'radio' && radio) && (
             <Text style={styles.empty}>{locales.EMPTY_FEED}</Text>
           )}
         </>

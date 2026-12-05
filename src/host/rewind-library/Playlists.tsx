@@ -18,6 +18,7 @@ import {getContext} from '../shared/rewind-ui/runtime';
 import {playlistDestination} from '../playlists/destinations';
 import {sourceIds} from '../shared/catalog-ui/services/sourceIds';
 import {emitter} from '../shared/rewind-ui/events';
+import SourceFilters from './SourceFilters';
 
 interface Props {
   create?: boolean;
@@ -299,29 +300,11 @@ export default class Playlists extends React.PureComponent<
           onRefresh={() => void this.refresh()}
           ListHeaderComponent={
             <View style={styles.header}>
-              <View style={styles.choices}>
-                <Pressable
-                  accessibilityRole="tab"
-                  accessibilityState={{selected: !selected}}
-                  onPress={() => this.setState({selected: ''})}
-                  style={[styles.choice, !selected && styles.activeChoice]}
-                >
-                  <Text style={!selected ? styles.activeLabel : styles.label}>全部</Text>
-                </Pressable>
-                {destinations.map((item) => (
-                  <Pressable
-                    key={item.id}
-                    accessibilityRole="tab"
-                    accessibilityState={{selected: selected?.id === item.id}}
-                    onPress={() => this.setState({selected: item.id})}
-                    style={[styles.choice, selected?.id === item.id && styles.activeChoice]}
-                  >
-                    <Text style={selected?.id === item.id ? styles.activeLabel : styles.label}>
-                      {item.name}
-                    </Text>
-                  </Pressable>
-                ))}
-              </View>
+              <SourceFilters
+                sources={destinations}
+                selected={selected?.id}
+                onChange={(id) => this.setState({selected: id})}
+              />
               <View style={styles.playlistHeader}>
                 {needsLogin ? (
                   <Pressable
@@ -410,17 +393,6 @@ export default class Playlists extends React.PureComponent<
 const styles = StyleSheet.create({
   content: {paddingHorizontal: 12, paddingBottom: 16},
   header: {paddingHorizontal: 8},
-  choices: {flexDirection: 'row', flexWrap: 'wrap', gap: 6},
-  choice: {
-    minHeight: 48,
-    paddingHorizontal: 12,
-    justifyContent: 'center',
-    borderRadius: 10,
-    backgroundColor: palette.surface,
-  },
-  activeChoice: {backgroundColor: palette.accent},
-  activeLabel: {fontWeight: '600', color: palette.onAccent},
-  label: {color: palette.text},
   playlistHeader: {alignItems: 'flex-end'},
   add: {minHeight: 48, justifyContent: 'center', paddingHorizontal: 6},
   action: {color: palette.accent, fontWeight: '600'},

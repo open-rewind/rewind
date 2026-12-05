@@ -54,6 +54,7 @@ export async function registerNeteaseViews(ctx: Context) {
           {[
             {title: locales.CLOUD_DRIVE, screen: 'Cloud'},
             {title: locales.INBOX, screen: 'Msg'},
+            {title: locales.RADIOS, screen: 'Radio'},
           ].map(({title, screen}) => (
             <SettingItem
               key={title}

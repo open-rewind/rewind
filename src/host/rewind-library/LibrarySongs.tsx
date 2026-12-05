@@ -1,11 +1,12 @@
 // Copyright 2026 Sanjeever
 // SPDX-License-Identifier: GPL-3.0-only
 import {useCallback, useMemo, useState, useSyncExternalStore} from 'react';
-import {FlatList} from 'react-native';
+import {FlatList, StyleSheet, View} from 'react-native';
 import type {MusicAccount, Track} from '@openrewind/music';
 import {getContext} from '../shared/rewind-ui/runtime';
 import {PageContainer} from '../shared/rewind-ui/components';
 import MediaRow from '../shared/rewind-ui/components/MediaRow';
+import Text from '../shared/rewind-ui/components/Text';
 import PagedMediaList, {
   type MediaResultSource,
 } from '../shared/rewind-ui/components/PagedMediaList';
@@ -15,6 +16,8 @@ import {fromTrack} from '../shared/catalog-ui/services/cordisTracks';
 import {emitter} from '../shared/rewind-ui/events';
 import {trackKey} from '../music-library';
 import locales from '../shared/rewind-ui/locales';
+import {palette} from '../shared/rewind-ui/theme/constants';
+import SourceFilters from './SourceFilters';
 
 export const categoryLabels = {
   artists: locales.LIBRARY_ARTISTS,
@@ -44,6 +47,7 @@ function Downloads() {
     <FlatList
       contentContainerStyle={{paddingHorizontal: 20}}
       data={tracks}
+      ListEmptyComponent={<Text style={styles.empty}>暂无下载</Text>}
       keyExtractor={(item) => trackKey(item.ref)}
       renderItem={({item, index}) => (
         <MediaRow
@@ -71,6 +75,7 @@ function Collections({
   query: string;
 }) {
   const ctx = getContext();
+  const [selection, setSelection] = useState('');
   const sources = useSyncExternalStore(
     (notify) => ctx.sources.subscribe(notify),
     () => ctx.sources.list(),
@@ -183,7 +188,18 @@ function Collections({
       }),
     [ctx, sources, accounts, category, identities],
   );
-  return <PagedMediaList sources={feeds} filter={query} />;
+  const selected = feeds.find(({id}) => id === selection);
+  const visible = useMemo(() => (selected ? [selected] : feeds), [selected, feeds]);
+  return (
+    <>
+      {feeds.length > 1 && (
+        <View style={styles.filters}>
+          <SourceFilters sources={feeds} selected={selected?.id} onChange={setSelection} />
+        </View>
+      )}
+      <PagedMediaList sources={visible} filter={query} />
+    </>
+  );
 }
 
 export default function LibrarySongs({route, navigation}: ScreenProps<'LibrarySongs'>) {
@@ -198,7 +214,16 @@ export default function LibrarySongs({route, navigation}: ScreenProps<'LibrarySo
       searchText={query}
       onChangeText={setQuery}
     >
-      {category === 'downloads' ? <Downloads /> : <Collections category={category} query={query} />}
+      {category === 'downloads' ? (
+        <Downloads />
+      ) : (
+        <Collections key={category} category={category} query={query} />
+      )}
     </PageContainer>
   );
 }
+
+const styles = StyleSheet.create({
+  filters: {paddingHorizontal: 20, paddingBottom: 8},
+  empty: {paddingVertical: 18, color: palette.secondaryText},
+});
