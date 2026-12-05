@@ -130,9 +130,9 @@ export default function Home({tab}: {tab: HomeTab}) {
               accessibilityRole="button"
               accessibilityLabel={locales.SOURCES}
               onPress={() => ctx.rewindUi.navigate('MusicAccounts')}
-              style={[styles.action, {backgroundColor: colors.bar}]}
+              style={[styles.action, styles.sourceAction, {backgroundColor: colors.bar}]}
             >
-              <Icon name="music-box-multiple" size={22} />
+              <Text style={{color: colors.text, fontSize: 14}}>{locales.SOURCES}</Text>
             </Pressable>
           )}
           {tab === 'library' && ctx.ui.pages().some(({id}) => id === 'LibraryPlaylists') && (
@@ -194,6 +194,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   option: {padding: 12, fontSize: 16},
+  sourceAction: {paddingHorizontal: 14},
   menu: {padding: 4, borderRadius: 14},
   tabs: {
     flexDirection: 'row',

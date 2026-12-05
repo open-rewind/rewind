@@ -233,7 +233,7 @@ export default function DiscoveryFeed({
         return (
           <View key={account.key}>
             <ShelfHeading
-              title={home.label}
+              title={sourceId === undefined ? home.label : locales.LIBRARY_PLAYLISTS}
               onPress={() => ctx.rewindUi.navigate('LibraryPlaylists', {sourceId: account.id})}
             />
             <ArtworkShelf>
@@ -267,8 +267,7 @@ const styles = StyleSheet.create({
   feed: {gap: 16, paddingBottom: 20},
   shortcutRow: {marginHorizontal: 20, flexDirection: 'row', flexWrap: 'wrap', gap: 8},
   shortcut: {
-    flexGrow: 1,
-    flexBasis: '29%',
+    flexBasis: '47%',
     minHeight: 64,
     alignItems: 'center',
     justifyContent: 'center',
