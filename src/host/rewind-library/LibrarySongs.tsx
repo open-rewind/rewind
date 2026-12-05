@@ -18,7 +18,7 @@ import {emitter} from '../shared/rewind-ui/events';
 import {trackKey} from '../music-library';
 import locales from '../shared/rewind-ui/locales';
 import {palette} from '../shared/rewind-ui/theme/constants';
-import SourceFilters from './SourceFilters';
+import SourceFilterMenu from './SourceFilterMenu';
 
 export const categoryLabels = {
   artists: locales.LIBRARY_ARTISTS,
@@ -256,7 +256,7 @@ export function Collections({
     <>
       {filters.length > 1 && (
         <View style={styles.filters}>
-          <SourceFilters sources={filters} selected={selected?.id} onChange={setSelection} />
+          <SourceFilterMenu sources={filters} selected={selected?.id} onChange={setSelection} />
         </View>
       )}
       <PagedMediaList sources={visible} filter={query} />
@@ -286,6 +286,6 @@ export default function LibrarySongs({route, navigation}: ScreenProps<'LibrarySo
 }
 
 const styles = StyleSheet.create({
-  filters: {paddingHorizontal: 20, paddingBottom: 8},
+  filters: {paddingHorizontal: 20},
   empty: {paddingVertical: 18, color: palette.secondaryText},
 });

@@ -18,7 +18,7 @@ import {getContext} from '../shared/rewind-ui/runtime';
 import {playlistDestination} from '../playlists/destinations';
 import {sourceIds} from '../shared/catalog-ui/services/sourceIds';
 import {emitter} from '../shared/rewind-ui/events';
-import SourceFilters from './SourceFilters';
+import SourceFilterMenu from './SourceFilterMenu';
 
 interface Props {
   create?: boolean;
@@ -305,7 +305,14 @@ export default class Playlists extends React.PureComponent<
       return item.create && (!account || !!account.snapshot().loginProfile);
     });
     return (
-      <>
+      <View style={styles.root}>
+        <View style={styles.filter}>
+          <SourceFilterMenu
+            sources={destinations}
+            selected={selected?.id}
+            onChange={(id) => this.setState({selected: id})}
+          />
+        </View>
         <FlatList
           data={rows}
           keyExtractor={({id}) => id}
@@ -314,11 +321,6 @@ export default class Playlists extends React.PureComponent<
           onRefresh={() => void this.refresh()}
           ListHeaderComponent={
             <View style={styles.header}>
-              <SourceFilters
-                sources={destinations}
-                selected={selected?.id}
-                onChange={(id) => this.setState({selected: id})}
-              />
               <View style={styles.playlistHeader}>
                 {needsLogin ? (
                   <Pressable
@@ -400,12 +402,14 @@ export default class Playlists extends React.PureComponent<
             createPL={this.createPL}
           />
         )}
-      </>
+      </View>
     );
   }
 }
 
 const styles = StyleSheet.create({
+  root: {flex: 1},
+  filter: {paddingHorizontal: 20},
   content: {paddingHorizontal: 12, paddingBottom: 16},
   header: {paddingHorizontal: 8},
   playlistHeader: {alignItems: 'flex-end'},
