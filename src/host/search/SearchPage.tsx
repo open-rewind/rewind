@@ -108,7 +108,7 @@ export default function SearchPage({
     },
     () => ctx.sources.list(),
   );
-  const [selection, setSelection] = useState<string>('all');
+  const [selection, setSelection] = useState<string>(route.params?.scope ?? 'all');
   const selected =
     selection === 'library' || available.some((source) => source.id === selection)
       ? selection
@@ -136,10 +136,7 @@ export default function SearchPage({
   const suggestionView =
     !previewSources.length &&
     ctx.ui.entries('music.search.suggestions').find(({id}) => id === selected);
-  const scopes = [
-    {id: 'all', name: locales.SEARCH_ALL_SOURCES},
-    ...available.filter(({id}) => id !== 'org.openrewind.local'),
-  ];
+  const scopes = [{id: 'all', name: locales.SEARCH_ALL_SOURCES}, ...available];
   const scopeLabel = scopes.find(({id}) => id === selected)?.name ?? locales.SEARCH_ALL_SOURCES;
   const routes = [
     {key: 'songs', title: '单曲'},

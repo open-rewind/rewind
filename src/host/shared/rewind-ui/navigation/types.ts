@@ -33,7 +33,7 @@ export type AppRoutes = {
   Home: undefined;
   Skin: undefined;
   About: undefined;
-  SearchPage: {text?: string} | undefined;
+  SearchPage: {text?: string; scope?: 'library'} | undefined;
   TrackLink: {text: string};
   Settings: undefined;
   AudioQuality: undefined;

@@ -27,6 +27,7 @@ export default function LibrarySearch({
 }) {
   const collection = useOptionalService(ctx, 'playlists');
   const library = useOptionalService(ctx, 'musicLibrary');
+  const collections = useOptionalService(ctx, 'libraryCollections');
   const entries = useSyncExternalStore(
     (listener) => library?.subscribe(listener) ?? (() => {}),
     () => library?.snapshot() ?? noEntries,
@@ -40,10 +41,22 @@ export default function LibrarySearch({
     },
     () => collection?.snapshot() ?? empty,
   );
+  const savedCollections = useSyncExternalStore(
+    (listener) => {
+      const stop = collections?.subscribe(listener);
+      return () => void stop?.();
+    },
+    () => collections?.snapshot() ?? noEntries,
+  );
   const term = query.toLocaleLowerCase();
   const matches = playlists
     .filter(({title}) => title.toLocaleLowerCase().includes(term))
     .slice(0, 8);
+  const collectionMatches = savedCollections
+    .filter(({title, byline}) =>
+      [title, byline].some((text) => text?.toLocaleLowerCase().includes(term)),
+    )
+    .slice(0, 16);
   const saved = useMemo(() => {
     const found = new Map<string, Track>();
     const include = (track: Track) => {
@@ -63,13 +76,13 @@ export default function LibrarySearch({
       query={query}
       sources={sources}
       savedTracks={saved}
-      headerHasMatches={matches.length > 0}
+      headerHasMatches={matches.length > 0 || collectionMatches.length > 0}
       emptyMessage={locales.NO_LOCAL_SEARCH_RESULTS}
       header={
         <View>
           {matches.length > 0 && (
             <Text accessibilityRole="header" style={styles.title}>
-              {locales.HOT_PLAYLISTS}
+              {locales.LIBRARY_PLAYLISTS}
             </Text>
           )}
           {matches.map((playlist) => (
@@ -85,6 +98,29 @@ export default function LibrarySearch({
                   title: playlist.title,
                   artwork: playlist.artwork,
                   management: {id: 'CustomPlaylist', params: {id: playlist.id}},
+                })
+              }
+            />
+          ))}
+          {collectionMatches.map(({kind, sourceId, id, title, artwork, byline}) => (
+            <MediaRow
+              key={JSON.stringify([kind, sourceId, id])}
+              title={title}
+              artwork={artwork}
+              round={kind === 'artist'}
+              subtitle={[
+                kind === 'artist' ? locales.LIBRARY_ARTISTS : locales.LIBRARY_ALBUMS,
+                ctx.sources.get(sourceId)?.name,
+                byline,
+              ]
+                .filter(Boolean)
+                .join(' · ')}
+              onPress={() =>
+                ctx.rewindUi.navigate(kind === 'artist' ? 'ArtistPage' : 'AlbumPage', {
+                  sourceId,
+                  id,
+                  title,
+                  artwork,
                 })
               }
             />

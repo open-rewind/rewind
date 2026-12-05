@@ -138,6 +138,16 @@ export default function Home({tab}: {tab: HomeTab}) {
           {tab === 'library' && ctx.ui.pages().some(({id}) => id === 'LibraryPlaylists') && (
             <NewPlaylistAction />
           )}
+          {tab === 'library' && ctx.ui.pages().some(({id}) => id === 'SearchPage') && (
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel={locales.SEARCH + ' · ' + locales.MUSIC_LIBRARY}
+              onPress={() => ctx.rewindUi.navigate('SearchPage', {scope: 'library'})}
+              style={[styles.action, {backgroundColor: colors.bar}]}
+            >
+              <Icon name="magnify" size={22} />
+            </Pressable>
+          )}
           <Menu>
             <MenuTrigger
               accessibilityRole="button"
