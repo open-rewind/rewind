@@ -9,6 +9,9 @@ Object.assign(globalThis, {IS_REACT_ACT_ENVIRONMENT: true});
 const createRuntime = jest.fn();
 jest.unstable_mockModule('./application', () => ({createRuntime}));
 jest.unstable_mockModule('../host/rewind/src/App', () => ({default: () => null}));
+jest.unstable_mockModule('react-native-gesture-handler', () => ({
+  GestureHandlerRootView: 'GestureHandlerRootView',
+}));
 jest.unstable_mockModule('react-native-safe-area-context', () => ({
   SafeAreaProvider: 'SafeAreaProvider',
   SafeAreaView: 'SafeAreaView',
