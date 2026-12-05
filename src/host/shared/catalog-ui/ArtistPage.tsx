@@ -382,7 +382,7 @@ class ArtistPage extends React.PureComponent<
       <ReactNative.View style={styles.container}>
         <components.Background />
         <components.HeaderBar
-          title={artistName || locales.ARTIST}
+          title={locales.LIBRARY_ARTISTS}
           goBack={this.goBack}
           onTop={this.onTop}
           rightIcon={() => (

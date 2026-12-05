@@ -49,11 +49,6 @@ export function collectionResult(
     subtitle: item.fans_title,
     artwork: item.pic?.replace(/^http:/, 'https:'),
     round: true,
-    onPress: () =>
-      navigation.navigate('WebViewPage', {
-        url:
-          'https://i.y.qq.com/n2/m/share/profile_v2/index.html?encrypt_uin=' +
-          encodeURIComponent(id),
-      }),
+    onPress: () => navigation.navigate('QQUserInfo', item),
   };
 }

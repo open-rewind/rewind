@@ -61,6 +61,7 @@ export type AppRoutes = {
   Tip: {url?: string} | undefined;
   Cloud: undefined;
   UserInfo: {userId: TrackId};
+  QQUserInfo: SearchEntity;
   FollowPage: {profile: UserProfile};
   LanguagePage: undefined;
   MusicAccounts: undefined;
