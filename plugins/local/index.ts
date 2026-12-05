@@ -125,7 +125,22 @@ export function apply(ctx: Context) {
     albumDetails: {
       async read(id, signal) {
         const tracks = await entityTracks('album', id, {signal});
-        return {tracks, title: tracks[0]?.album, artwork: tracks[0]?.artwork};
+        const first = tracks[0];
+        const artist = first?.catalogTrack?.artists?.[0];
+        return {
+          tracks,
+          title: first?.album,
+          artwork: first?.artwork,
+          artist: artist?.name,
+          artistPage:
+            artist?.id == null
+              ? undefined
+              : {
+                  sourceId: manifest.id,
+                  id: String(artist.id),
+                  title: artist.name ?? undefined,
+                },
+        };
       },
     },
     async search(query, {signal, cursor}) {

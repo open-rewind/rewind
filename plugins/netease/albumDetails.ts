@@ -25,6 +25,14 @@ export function neteaseAlbumDetails(
             ?.map(({name}) => name)
             .filter(Boolean)
             .join(' / ') || album.artist?.name,
+        artistPage:
+          album.artist?.id == null
+            ? undefined
+            : {
+                sourceId,
+                id: String(album.artist.id),
+                title: album.artist.name,
+              },
         artwork: neteaseArtwork(album.picUrl, 500),
         published: album.publishTime || null,
         company: album.company,

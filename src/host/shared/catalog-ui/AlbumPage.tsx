@@ -4,7 +4,7 @@ import {SwipeTrackRow} from '../rewind-ui/features/tracks/SwipeTrackRow';
 import type {ScreenProps, Navigation} from '../rewind-ui/navigation/types';
 import type {TrackFields} from './services/track';
 import {isOnlineProvider, type Provider} from './services/providers';
-import type {MusicSource} from '@openrewind/music';
+import type {ArtistRoute, MusicSource} from '@openrewind/music';
 import {CollectionOverview, CollectionSurface, type CollectionArtwork} from './CollectionHeader';
 import {errorMessage} from '../rewind-ui/utils/types';
 import {toast} from '../rewind-ui/native/toast';
@@ -35,6 +35,7 @@ interface State {
   followed: boolean | null;
   title?: string;
   artist?: string;
+  artistPage?: ArtistRoute;
   publishTime?: string | null;
   company?: string | null;
   description?: string | null;
@@ -77,6 +78,8 @@ class AlbumPage extends React.PureComponent<Props & {source?: MusicSource}, Stat
       loaded: false,
       followed: null,
       webUrl: undefined,
+      artist: undefined,
+      artistPage: undefined,
     });
     try {
       const adapter = this.props.source?.albumDetails;
@@ -88,6 +91,7 @@ class AlbumPage extends React.PureComponent<Props & {source?: MusicSource}, Stat
         duration: album.tracks.reduce((sum, track) => sum + (track.durationMs ?? 0), 0) / 1000,
         title: album.title || title,
         artist: album.artist ?? undefined,
+        artistPage: album.artistPage,
         albumImg: album.artwork ?? artwork ?? '',
         webUrl: album.webUrl,
         publishTime:
@@ -239,7 +243,7 @@ class AlbumPage extends React.PureComponent<Props & {source?: MusicSource}, Stat
     this.requests.abort();
   }
   renderHeader = (colors: CollectionArtwork) => {
-    const {data, albumImg, title, artist, loaded, error, duration} = this.state;
+    const {data, albumImg, title, artist, artistPage, loaded, error, duration} = this.state;
     const api = this.api;
     const {sourceId, id} = this.props.route.params;
     const subtitle = [
@@ -254,7 +258,20 @@ class AlbumPage extends React.PureComponent<Props & {source?: MusicSource}, Stat
         colors={colors}
         artwork={albumImg}
         title={title}
-        byline={artist}
+        byline={
+          artistPage && artist ? (
+            <ReactNative.Pressable
+              accessibilityRole="button"
+              onPress={() => this.props.navigation.navigate('ArtistPage', artistPage)}
+              style={E.byline}
+            >
+              <Text>{artist}</Text>
+              <components.Icon name="chevron-right" size={16} color={palette.secondaryText} />
+            </ReactNative.Pressable>
+          ) : (
+            artist
+          )
+        }
         subtitle={subtitle}
       >
         {loaded && (
@@ -370,6 +387,7 @@ const E = ReactNative.StyleSheet.create({
   list: {paddingBottom: 16},
   subtitle: {textAlign: 'center', fontSize: 14, color: palette.secondaryText},
   actions: {flexDirection: 'row', gap: 12, marginTop: 6, alignItems: 'center'},
+  byline: {minHeight: 48, flexDirection: 'row', alignItems: 'center', gap: 4},
   play: {
     minWidth: 76,
     minHeight: 48,

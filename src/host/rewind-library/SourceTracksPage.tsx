@@ -4,7 +4,7 @@ import {useEffect, useMemo, useState, useSyncExternalStore} from 'react';
 import {ActivityIndicator, FlatList, Pressable, StyleSheet, Text, View} from 'react-native';
 import {z} from 'zod';
 import type {Context, PluginViewProps} from '@openrewind/core';
-import type {CatalogPageTarget, Track} from '@openrewind/music';
+import type {CatalogPageTarget, Track, UserRoute} from '@openrewind/music';
 import {Icon, PageContainer} from '../shared/rewind-ui/components';
 import MediaRow from '../shared/rewind-ui/components/MediaRow';
 import {fromTrack} from '../shared/catalog-ui/services/cordisTracks';
@@ -49,6 +49,7 @@ function SourceTracksPage({
   title,
   artwork,
   management,
+  creator,
   goBack,
 }: {
   ctx: Context;
@@ -58,6 +59,7 @@ function SourceTracksPage({
   title: string;
   artwork?: string;
   management?: CatalogPageTarget;
+  creator?: UserRoute;
   goBack?(): void;
 }) {
   const source = useSyncExternalStore(
@@ -166,6 +168,18 @@ function SourceTracksPage({
             kind === 'playlist' ? (
               <CollectionHeader
                 title={local?.title ?? title}
+                byline={
+                  creator?.title ? (
+                    <Pressable
+                      accessibilityRole="button"
+                      style={styles.byline}
+                      onPress={() => ctx.rewindUi.navigate('UserPage', creator)}
+                    >
+                      <Text style={{color: palette.text}}>{creator.title}</Text>
+                      <Icon name="chevron-right" size={16} color={palette.secondaryText} />
+                    </Pressable>
+                  ) : undefined
+                }
                 artwork={
                   local?.artwork || artwork || result.tracks.find((track) => track.artwork)?.artwork
                 }
@@ -235,6 +249,7 @@ function SourceTracksPage({
 const styles = StyleSheet.create({
   list: {paddingHorizontal: 20, paddingBottom: 20},
   controls: {flexDirection: 'row', alignItems: 'center', gap: 12, marginTop: 4},
+  byline: {minHeight: 48, flexDirection: 'row', alignItems: 'center', gap: 4},
   button: {
     minWidth: 48,
     minHeight: 48,

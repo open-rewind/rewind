@@ -12,6 +12,13 @@ export function qqAlbumDetails(sourceId: string, catalog: QQMusicCatalog): Sourc
         tracks: response.list.map((item) => qqTrack(sourceId, item)),
         title: response.name,
         artist: response.singername,
+        artistPage: response.singermid
+          ? {
+              sourceId,
+              id: response.singermid,
+              title: response.singername,
+            }
+          : undefined,
         artwork:
           'https://y.gtimg.cn/music/photo_new/T002R500x500M000' + encodeURIComponent(id) + '.jpg',
         published: response.aDate,

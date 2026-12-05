@@ -37,14 +37,25 @@ export function playlistRoute(params: PlaylistParams): PlaylistRoute | undefined
   const id = playlist.id ?? playlist.dissid;
   const title = playlist.name || playlist.title || playlist.dissname;
   if (id == null || id === '' || !title) return;
+  const sourceId = sourceIds[api];
+  const {creator} = playlist;
   return {
-    sourceId: sourceIds[api],
+    sourceId,
     id: String(id),
     title,
     artwork: (playlist.coverImgUrl || playlist.picurl || playlist.logo || playlist.imgurl)?.replace(
       /^http:/,
       'https:',
     ),
-    management: {id: sourceIds[api] + '.Playlist', params},
+    creator:
+      creator?.userId == null
+        ? undefined
+        : {
+            sourceId,
+            id: String(creator.userId),
+            title: creator.nickname || creator.name,
+            artwork: creator.avatarUrl,
+          },
+    management: {id: sourceId + '.Playlist', params},
   };
 }

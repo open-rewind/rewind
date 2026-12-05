@@ -78,7 +78,7 @@ export function CollectionOverview({
           {title}
         </Text>
       )}
-      {!!byline && <Text style={styles.byline}>{byline}</Text>}
+      {typeof byline === 'string' ? <Text style={styles.byline}>{byline}</Text> : byline}
       {!!subtitle && <Text style={styles.subtitle}>{subtitle}</Text>}
       {children}
     </View>

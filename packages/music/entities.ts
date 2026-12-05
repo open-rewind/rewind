@@ -57,6 +57,7 @@ export interface CatalogPageTarget {
 export interface PlaylistRoute extends EntityRef {
   readonly title: string;
   readonly artwork?: string;
+  readonly creator?: UserRoute;
   readonly management?: CatalogPageTarget;
 }
 
@@ -89,6 +90,7 @@ export interface SourceAlbumDetails {
     tracks: readonly Track[];
     title?: string | null;
     artist?: string | null;
+    artistPage?: ArtistRoute;
     artwork?: string;
     published?: number | string | null;
     company?: string | null;
