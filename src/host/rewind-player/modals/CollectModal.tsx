@@ -3,9 +3,9 @@
 import React from 'react';
 import {ActivityIndicator, FlatList, Modal, Pressable, StyleSheet, Text, View} from 'react-native';
 import {SafeAreaView} from 'react-native-safe-area-context';
-import type {MusicSource, SourcePlaylist, Track} from '@openrewind/music';
+import type {SourcePlaylist, Track} from '@openrewind/music';
 import {
-  playlistDestination,
+  collectDestinations,
   type PlaylistDestination,
   watchPlaylistOwner,
 } from '../../playlists/destinations';
@@ -19,10 +19,11 @@ import {getContext} from '../../shared/rewind-ui/runtime';
 import {palette} from '../../shared/rewind-ui/theme/constants';
 import {ReducedMotionContext} from '../../shared/rewind-ui/theme/motion';
 import {errorMessage} from '../../shared/rewind-ui/utils/types';
+import SourceFilters from '../../rewind-library/SourceFilters';
+import {Icon} from '../../shared/rewind-ui/components';
 
 interface Selection {
   target: PlaylistDestination;
-  source: MusicSource;
   tracks: readonly Track[];
   request: AbortController;
 }
@@ -76,20 +77,35 @@ export default class CollectModal extends React.PureComponent<Record<string, nev
         toTrack(song, event.api),
       );
       if (!tracks.length) return;
-      const id = tracks[0].ref.sourceId;
-      if (tracks.some((track) => track.ref.sourceId !== id))
-        throw new Error('请选取同一音源的歌曲');
-      const ctx = getContext();
-      const source = ctx.sources.get(id);
-      const target = source && playlistDestination(ctx, source);
-      if (!source || !target?.add) throw new Error('该音源不支持加入歌单');
-      this.current = {source, target, tracks, request: new AbortController()};
-      this.stopOwner = watchPlaylistOwner(ctx, id, this.close);
-      this.setState({selection: this.current, loading: true});
-      void this.load(this.current);
+      const targets = this.destinations(tracks);
+      const target = targets.find(({id}) => !this.needsLogin(id)) ?? targets[0];
+      if (!target) throw new Error('没有可加入这些歌曲的歌单来源');
+      this.select(target, tracks);
     } catch (cause) {
       toast(errorMessage(cause));
     }
+  };
+  destinations = (tracks: readonly Track[]) => {
+    const id = tracks[0].ref.sourceId;
+    return collectDestinations(
+      getContext(),
+      tracks.every(({ref}) => ref.sourceId === id) ? id : undefined,
+    );
+  };
+  needsLogin = (id: string) => {
+    const account = getContext().get('catalogAccounts')?.get(id);
+    return !!account && account.snapshot().loginProfile?.userId == null;
+  };
+  select = (target: PlaylistDestination, tracks: readonly Track[]) => {
+    if (this.writing || this.current?.target.id === target.id) return;
+    const ctx = getContext();
+    this.stopOwner?.();
+    this.current?.request.abort();
+    const selection = {target, tracks, request: new AbortController()};
+    this.current = selection;
+    this.stopOwner = watchPlaylistOwner(ctx, target.id, this.close);
+    this.setState({...closed, selection});
+    if (!this.needsLogin(target.id)) void this.load(selection);
   };
   load = async (selection: Selection) => {
     this.setState({loading: true, error: ''});
@@ -101,9 +117,8 @@ export default class CollectModal extends React.PureComponent<Record<string, nev
       if (this.current === selection) this.setState({error: errorMessage(cause), loading: false});
     }
   };
-  add = async (playlist: SourcePlaylist) => {
-    const selection = this.current;
-    if (!selection || !playlist.writable || this.writing) return;
+  add = async (playlist: SourcePlaylist, selection = this.current) => {
+    if (!selection || this.current !== selection || !playlist.writable || this.writing) return;
     this.writing = true;
     this.setState({saving: true, error: ''});
     try {
@@ -135,7 +150,7 @@ export default class CollectModal extends React.PureComponent<Record<string, nev
       this.setState({error: '已创建歌单，音源未提供写入权限'});
       return;
     }
-    await this.add(item);
+    await this.add(item, selection);
   };
   render() {
     const {selection, items, loading, saving, create, error} = this.state;
@@ -143,7 +158,8 @@ export default class CollectModal extends React.PureComponent<Record<string, nev
     const {target} = selection;
     const ctx = getContext();
     const account = ctx.get('catalogAccounts')?.get(target.id);
-    const needsLogin = account && !account.snapshot().loginProfile;
+    const needsLogin = this.needsLogin(target.id);
+    const targets = this.destinations(selection.tracks);
     if (create)
       return (
         <CreatePlaylist
@@ -167,21 +183,35 @@ export default class CollectModal extends React.PureComponent<Record<string, nev
             </Text>
             <Pressable
               accessibilityRole="button"
+              accessibilityLabel="关闭加入歌单"
               disabled={saving}
               onPress={this.close}
               style={styles.button}
             >
-              <Text style={styles.action}>取消</Text>
+              <Icon name="close" size={22} color={palette.text} />
             </Pressable>
           </View>
           <FlatList
+            key={target.id}
             data={items}
             keyExtractor={(item) => item.id}
             contentContainerStyle={styles.content}
             ListHeaderComponent={
               <View>
-                <Text style={styles.source}>{target.name}</Text>
-                {needsLogin ? (
+                {targets.length > 1 ? (
+                  <SourceFilters
+                    sources={targets}
+                    selected={target.id}
+                    includeAll={false}
+                    onChange={(id) => {
+                      const next = targets.find((candidate) => candidate.id === id);
+                      if (next) this.select(next, selection.tracks);
+                    }}
+                  />
+                ) : (
+                  <Text style={styles.source}>{target.name}</Text>
+                )}
+                {account && needsLogin ? (
                   <Pressable
                     accessibilityRole="button"
                     style={styles.button}
@@ -231,7 +261,7 @@ export default class CollectModal extends React.PureComponent<Record<string, nev
                 accessibilityRole="button"
                 disabled={saving || loading}
                 style={styles.row}
-                onPress={() => void this.add(item)}
+                onPress={() => void this.add(item, selection)}
               >
                 <Text style={styles.label}>{item.title}</Text>
                 {item.trackCount !== undefined && (

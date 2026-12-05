@@ -113,7 +113,7 @@ const zhCN = {
   ACTION_SEEKBAR: '进度条',
   ACTION_STOP: '停止',
   ADDED_TO_TOGGLE_LIST: '已添加到切换列表',
-  ADD_TO_MIX: '收藏到歌单',
+  ADD_TO_MIX: '加入歌单',
   ADD_TO_QUEUE: '下一首播放',
   ALBUM: '专辑',
   ALBUM_COUNT: '张专辑',

@@ -114,7 +114,7 @@ export default {
   ACTION_SEEKBAR: '進度條',
   ACTION_STOP: '停止',
   ADDED_TO_TOGGLE_LIST: '已添加到切換列表',
-  ADD_TO_MIX: '收藏到歌單',
+  ADD_TO_MIX: '加入歌單',
   ADD_TO_QUEUE: '下一首播放',
   ALBUM: '專輯',
   ALBUM_COUNT: '張專輯',

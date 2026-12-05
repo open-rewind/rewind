@@ -4,14 +4,8 @@ import {Context, Service, type PluginManifest} from '@openrewind/core';
 import type {Track, Playlist, PlaylistCollection} from '@openrewind/music';
 export type {Playlist, PlaylistCollection} from '@openrewind/music';
 import {trackKey} from '../music-library';
-import {sourceIds} from '../shared/catalog-ui/services/sourceIds';
 
 const storageKey = 'device-playlists';
-
-function requireDeviceTracks(tracks: readonly Track[]) {
-  if (tracks.some((track) => track.ref.sourceId !== sourceIds.local))
-    throw new Error('设备歌单只能添加本地音乐');
-}
 
 export const manifest = {
   id: 'org.openrewind.playlists',
@@ -123,7 +117,6 @@ class LocalPlaylists extends Service implements PlaylistCollection {
     return this.update(() => {
       const ids = new Set<string>();
       return playlists.map((playlist) => {
-        requireDeviceTracks(playlist.tracks);
         const title = playlist.title.trim();
         if (!title) throw new Error('请输入歌单名称');
         const id = playlist.id ?? `${Date.now()}-${++this.data.sequence}`;
@@ -147,7 +140,6 @@ class LocalPlaylists extends Service implements PlaylistCollection {
 
   async add(id: string, input: Track | readonly Track[], position: 'start' | 'end' = 'end') {
     const tracks = 'ref' in input ? [input] : input;
-    requireDeviceTracks(tracks);
     const additions = new Map(tracks.map((track) => [trackKey(track.ref), track]));
     if (!additions.size) return;
     await this.editTracks(id, (current) => {

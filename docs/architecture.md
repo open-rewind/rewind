@@ -124,9 +124,9 @@ Android 接收共享文本后，将歌曲链接交给已启用的音源识别。
 
 网易云和 QQ 音乐分别在各自的命名空间保存账号展示资料、歌单和收藏。停用音源会等待已开始的写入结束，并拒绝排队中的写入。[账号存储](../src/host/shared/catalog-ui/accounts.ts) · [停用回归](../src/runtime/rewindStorage.test.ts)
 
-每份歌单属于一个音源。设备歌单服务对添加、替换等写入校验曲目来源；在线音源在向平台提交前校验来源和目标歌单的写入权限。列表浏览可展示只读歌单，选歌单时只提供当前音源可写的目标。设备歌单使用独立存储键，旧开发构建的本地歌单不迁入新格式。[歌单目标](../src/host/playlists/destinations.ts) · [网易云歌单](../plugins/netease/sourcePlaylists.ts) · [QQ 音乐歌单](../plugins/qqmusic/sourcePlaylists.ts)
+在线音源向平台提交前校验曲目来源和目标歌单的写入权限。浏览可展示只读歌单，添加时可选择设备歌单或所属音源的可写歌单。设备歌单使用独立存储键，旧开发构建的本地歌单不迁入新格式。[歌单目标](../src/host/playlists/destinations.ts) · [网易云歌单](../plugins/netease/sourcePlaylists.ts) · [QQ 音乐歌单](../plugins/qqmusic/sourcePlaylists.ts)
 
-设备歌单服务串行执行编辑。每次编辑都基于上一次成功写入的快照，目标歌单已删除时添加操作报错。批量添加按所选顺序移到歌单开头，同一首歌保留一项。筛选后的删除只提交选中曲目。[歌单服务](../src/host/playlists/index.ts) · [筛选删除回归](../src/host/playlists/rewind/CustomPlaylist.test.ts)
+设备歌单保存多个音源的曲目引用，按音源和曲目标识去重。设备歌单服务串行执行编辑，每次编辑基于上一次成功写入的快照。目标歌单已删除时添加操作报错。批量添加按所选顺序移到歌单开头。筛选后的删除只提交选中曲目。[歌单服务](../src/host/playlists/index.ts) · [筛选删除回归](../src/host/playlists/rewind/CustomPlaylist.test.ts)
 
 歌单写入成功后服务才发布新快照，失败时保留原快照并报告错误。启用「加入本地歌单时加入资料库」后，先保存歌单，再更新资料库。如果后一步失败，界面说明歌单已保存，可重试加入资料库。插件停止时拒绝新编辑，等待已接受的歌单写入完成。[并发、失败与停用回归](../src/runtime/ui.test.tsx)
 

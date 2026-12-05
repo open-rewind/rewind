@@ -5,7 +5,7 @@ import type {TrackFields} from '../../shared/catalog-ui/services/track';
 import type {PlayTracks} from '../../shared/rewind-ui/player/commands';
 import {collectTracks} from '../../shared/rewind-ui/modals/commands';
 import {Context} from '@openrewind/core';
-import type {SourcePlaylists} from '@openrewind/music';
+import type {PlaylistCollection, SourcePlaylists} from '@openrewind/music';
 import * as music from '../../music-services';
 import {bindContext} from '../../shared/rewind-ui/runtime';
 Object.assign(globalThis, {IS_REACT_ACT_ENVIRONMENT: true});
@@ -35,6 +35,7 @@ jest.unstable_mockModule('react-native', () => ({
   Pressable: Host,
   KeyboardAvoidingView: Host,
   Keyboard: {dismiss() {}},
+  useColorScheme: () => 'light',
   Animated: {
     Value: class {
       stopAnimation() {}
@@ -217,7 +218,7 @@ test('单曲歌单随机切换索引为零，空歌单不发送无效播放指�
   expect(() => modal.emit({api: 'netEase', data: []})).toThrow('歌单为空');
   expect(play).toHaveBeenCalledTimes(count);
 });
-test('加入歌单只显示所属音源的可写项，批量拒绝跨来源引用，创建后加歌失败可重试', async () => {
+test('平台歌单只显示同源可写项，创建后加歌失败可重试', async () => {
   let tree!: renderer.ReactTestRenderer;
   await act(async () => {
     tree = renderer.create(<Collect />);
@@ -250,7 +251,62 @@ test('加入歌单只显示所属音源的可写项，批量拒绝跨来源引�
     }),
   );
   expect(modal.state.selection).toBeUndefined();
-  expect(toast).toHaveBeenCalledWith('请选取同一音源的歌曲');
+  expect(toast).toHaveBeenCalledWith('没有可加入这些歌曲的歌单来源');
+  await act(async () => tree.unmount());
+});
+
+test('单首可切到回听歌单，多源批量保存保留引用且不调用平台写入', async () => {
+  const id = 'org.openrewind.local';
+  const saved = {id: 'device', title: '混合', tracks: []};
+  const save = jest.fn<PlaylistCollection['add']>().mockResolvedValue();
+  ctx.provide('playlists', {
+    snapshot: () => [saved],
+    subscribe: () => () => {},
+    create: async () => saved,
+    remove: async () => {},
+    replace: async () => {},
+    add: save,
+    removeTrack: async () => {},
+    canPlay: () => false,
+    play: async () => {},
+  });
+  ctx.sources.register({
+    id,
+    name: '本地音乐',
+    search: async () => ({tracks: []}),
+    resolve: async () => {
+      throw new Error('此回归不播放');
+    },
+  });
+  let tree!: renderer.ReactTestRenderer;
+  await act(async () => {
+    tree = renderer.create(<Collect />);
+  });
+  const modal = tree.root.findByType(Collect).instance as InstanceType<typeof Collect>;
+  await act(async () => collectTracks({api: 'netEase', song: tracks[0]}));
+  const current = modal.state.selection!;
+  const local = modal.destinations(current.tracks).find((destination) => destination.id === id)!;
+  await act(async () => modal.select(local, current.tracks));
+  expect(current.request.signal.aborted).toBe(true);
+  expect(modal.state.items[0].title).toBe('混合');
+  await act(async () =>
+    collectTracks({
+      api: 'netEase',
+      data: [
+        tracks[0],
+        {...tracks[1], sourceRef: {sourceId: 'org.openrewind.qqmusic', trackId: '1'}},
+      ],
+    }),
+  );
+  const mixed = modal.state.selection!;
+  expect(modal.destinations(mixed.tracks).map((target) => target.id)).toEqual([id]);
+  await act(async () => modal.add(modal.state.items[0]));
+  expect(save).toHaveBeenCalledWith(saved.id, mixed.tracks, 'start');
+  expect(mixed.tracks.map(({ref}) => ref)).toEqual([
+    {sourceId: 'org.openrewind.netease', trackId: '1'},
+    {sourceId: 'org.openrewind.qqmusic', trackId: '1'},
+  ]);
+  expect(add).not.toHaveBeenCalled();
   await act(async () => tree.unmount());
 });
 

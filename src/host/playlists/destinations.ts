@@ -12,6 +12,17 @@ export interface PlaylistDestination {
   add?(playlistId: string, tracks: readonly Track[], signal: AbortSignal): Promise<void>;
 }
 
+export function collectDestinations(ctx: Context, sourceId?: string): PlaylistDestination[] {
+  const ids =
+    !sourceId || sourceId === sourceIds.local ? [sourceIds.local] : [sourceId, sourceIds.local];
+  return ids.flatMap((id) => {
+    const source = ctx.sources.get(id);
+    const target = source && playlistDestination(ctx, source);
+    if (!target?.add) return [];
+    return [id === sourceIds.local ? {...target, name: '回听'} : target];
+  });
+}
+
 export function watchPlaylistOwner(ctx: Context, id: string, changed: () => void) {
   const sources = ctx.sources;
   const source = sources.get(id);

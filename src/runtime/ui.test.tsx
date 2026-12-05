@@ -274,7 +274,7 @@ test('停用歌单插件会等待已接受的持久化写入', async () => {
   await ctx.fiber.dispose();
 });
 
-test('设备歌单拒绝外部音源，批量替换保留标识并为新歌单分配独立标识', async () => {
+test('设备歌单持久化跨源同 ID 曲目，批量替换保留歌单标识', async () => {
   const writes: {owner: string; value: readonly Playlist[]}[] = [];
   const {ctx} = await playlistRuntime(async (owner, value) => {
     writes.push({owner, value: JSON.parse(JSON.stringify(value))});
@@ -288,13 +288,10 @@ test('设备歌单拒绝外部音源，批量替换保留标识并为新歌单�
     ...tracks,
     {ref: {sourceId: 'org.openrewind.qqmusic', trackId: '1'}, title: 'QQ', artists: []},
   ];
-  await expect(ctx.playlists.add(originalId, mixed)).rejects.toThrow('只能添加本地音乐');
-  await expect(ctx.playlists.replace([{title: '混合', tracks: mixed}])).rejects.toThrow(
-    '只能添加本地音乐',
-  );
-  expect(writes).toHaveLength(1);
+  await ctx.playlists.add(originalId, mixed);
+  expect(writes.at(-1)?.value[0].tracks).toEqual(mixed);
   const input = [
-    {id: originalId, title: ' 更新后 ', artwork: 'https://example.org/cover', tracks},
+    {id: originalId, title: ' 更新后 ', artwork: 'https://example.org/cover', tracks: mixed},
     {title: '新歌单一', tracks: []},
     {title: '新歌单二', tracks: []},
   ];
@@ -304,15 +301,15 @@ test('设备歌单拒绝外部音源，批量替换保留标识并为新歌单�
   expect(snapshot[0]).toMatchObject({
     id: originalId,
     artwork: 'https://example.org/cover',
-    tracks,
+    tracks: mixed,
   });
   expect(new Set(snapshot.map(({id}) => id)).size).toBe(3);
   expect(snapshot.every(({id}) => typeof id === 'string' && id.length > 0)).toBe(true);
-  expect(snapshot[0].tracks).not.toBe(tracks);
+  expect(snapshot[0].tracks).not.toBe(mixed);
   expect(input[0].title).toBe(' 更新后 ');
   expect(input[1]).not.toHaveProperty('id');
   expect(writes.at(-1)).toEqual({owner: 'org.openrewind.playlists', value: snapshot});
-  expect(writes.at(-1)?.value[0].tracks.map(({ref}) => ref)).toEqual(tracks.map(({ref}) => ref));
+  expect(writes.at(-1)?.value[0].tracks.map(({ref}) => ref)).toEqual(mixed.map(({ref}) => ref));
   await ctx.fiber.dispose();
 });
 

@@ -63,7 +63,9 @@ class CustomPlaylist extends React.PureComponent<
         index={index}
         song={l.song}
         singer={l.singer}
-        album={l.album}
+        album={[l.album, item.sourceRef && getContext().sources.get(item.sourceRef.sourceId)?.name]
+          .filter(Boolean)
+          .join(' · ')}
         onLongPress={() => {
           return this.alertDeleteItem(item);
         }}
@@ -122,21 +124,9 @@ class CustomPlaylist extends React.PureComponent<
       y: 0,
     });
   };
-  playMusic = (item: TrackFields, t: number, api?: Provider) => {
-    const state = this.state;
-    const {searching, playlist} = state;
-    let index = t;
-    if (searching === true) {
-      playlist.filter((t, a) => {
-        if (t.id === item.id) {
-          index = a;
-        }
-      });
-    }
-    this.setState({
-      index,
-    });
-    playTracks({song: item, tracks: playlist, index, api});
+  playMusic = (item: TrackFields, index: number, api?: Provider) => {
+    this.setState({index});
+    playTracks({song: item, tracks: this.state.playlist, index, api});
   };
   goBack = () => {
     this.props.navigation.goBack();

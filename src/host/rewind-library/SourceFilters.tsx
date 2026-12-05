@@ -7,16 +7,18 @@ export default function SourceFilters({
   sources,
   selected,
   onChange,
+  includeAll = true,
 }: {
   sources: readonly {id: string; name: string}[];
   selected?: string;
   onChange(id: string): void;
+  includeAll?: boolean;
 }) {
   const colors = useDisplayColors();
   if (!sources.length) return null;
   return (
     <View accessibilityRole="tablist" style={styles.choices}>
-      {[{id: '', name: '全部'}, ...sources].map(({id, name}) => {
+      {(includeAll ? [{id: '', name: '全部'}, ...sources] : sources).map(({id, name}) => {
         const active = id === (selected ?? '');
         return (
           <Pressable

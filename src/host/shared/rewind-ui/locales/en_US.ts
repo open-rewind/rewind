@@ -114,7 +114,7 @@ export default {
   ACTION_SEEKBAR: 'SeekBar',
   ACTION_STOP: 'Stop',
   ADDED_TO_TOGGLE_LIST: 'Added',
-  ADD_TO_MIX: 'Add to mix',
+  ADD_TO_MIX: 'Add to playlist',
   ADD_TO_QUEUE: 'Add to queue',
   ALBUM: 'Album',
   ALBUM_COUNT: 'albums',

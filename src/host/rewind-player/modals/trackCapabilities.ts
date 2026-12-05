@@ -9,7 +9,7 @@ import type {SourceTrackAction} from '@openrewind/music';
 import type {Context} from '@openrewind/core';
 import {sourceIds} from '../../shared/catalog-ui/services/sourceIds';
 import {officialCatalog} from '../../shared/catalog-ui/services/officialCatalog';
-import {playlistDestination} from '../../playlists/destinations';
+import {collectDestinations} from '../../playlists/destinations';
 
 export function onlineProvider(
   track: TrackFields,
@@ -92,10 +92,11 @@ export function trackActions(
   fallback?: Provider,
   ctx?: Context,
 ): readonly TrackAction[] {
-  const source = ctx?.sources.get(trackSourceId(track, fallback));
+  const id = trackSourceId(track, fallback);
+  const source = ctx?.sources.get(id);
   return [
     'queue',
-    ...(ctx && source && playlistDestination(ctx, source)?.add ? (['collect'] as const) : []),
+    ...(ctx && collectDestinations(ctx, id).length ? (['collect'] as const) : []),
     ...(source?.comments ? (['comment'] as const) : []),
     ...(source?.trackActions?.filter((action) => action !== 'comment' && action !== 'download') ??
       []),
