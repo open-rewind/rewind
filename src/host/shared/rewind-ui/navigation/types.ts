@@ -34,6 +34,7 @@ export type AppRoutes = {
   Skin: undefined;
   About: undefined;
   SearchPage: {text?: string} | undefined;
+  TrackLink: {text: string};
   Settings: undefined;
   AudioQuality: undefined;
   MusicHistory: undefined;

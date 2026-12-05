@@ -12,8 +12,10 @@ import {
 } from 'react-native';
 import {useFocusEffect, useScrollToTop} from '@react-navigation/native';
 import {SafeAreaView} from 'react-native-safe-area-context';
+import Clipboard from '@react-native-clipboard/clipboard';
 import {TabBar, TabView} from 'react-native-tab-view';
 import {PluginView} from '@openrewind/core';
+import type {CatalogEntityKind, MusicSource} from '@openrewind/music';
 import {Menu, MenuOption, MenuOptions, MenuTrigger} from 'react-native-popup-menu';
 import {Icon} from '../shared/rewind-ui/components';
 import {toast} from '../shared/rewind-ui/native/toast';
@@ -33,44 +35,53 @@ import locales from '../shared/rewind-ui/locales';
 import {fromTrack} from '../shared/catalog-ui/services/cordisTracks';
 import {playTracks} from '../shared/rewind-ui/player/commands';
 import {officialCatalog} from '../shared/catalog-ui/services/officialCatalog';
+import {sharedUrl} from '../shared/catalog-ui/services/sharedSongLink';
 import PagedMediaList, {
   type MediaResultSource,
 } from '../shared/rewind-ui/components/PagedMediaList';
-import {searchEntities} from '../shared/catalog-ui/services/searchEntities';
-import {collectionResult} from '../shared/catalog-ui/collectionSearch';
+
+const entityTabs = {
+  singers: '艺人',
+  albums: '专辑',
+  playlists: '歌单',
+  users: '用户',
+} satisfies Record<CatalogEntityKind, string>;
+const entityKinds = Object.keys(entityTabs) as CatalogEntityKind[];
 
 function CatalogMatches({
   sources,
   query,
   kind,
-  navigation,
 }: {
-  sources: readonly import('@openrewind/music').MusicSource[];
+  sources: readonly MusicSource[];
   query: string;
-  kind: 'users' | 'playlists';
-  navigation: ScreenProps<'SearchPage'>['navigation'];
+  kind: CatalogEntityKind;
 }) {
+  const {ui} = getContext();
   const feeds = useMemo(
     () =>
       sources.flatMap((source): MediaResultSource[] => {
-        const catalog = officialCatalog(source);
-        if (!catalog) return [];
-        const api = catalog.kind === 'netease' ? 'netEase' : 'qqMusic';
+        const entities = source.entities;
+        if (!entities?.kinds.includes(kind)) return [];
         return [
           {
             id: source.id,
             name: source.name,
             async read(offset, signal) {
-              const page = await searchEntities({query, api, kind, offset, signal});
+              const page = await entities.search(kind, query, {offset, signal});
               return {
-                items: page.items.map((item) => collectionResult(kind, api, item, navigation)),
-                next: page.hasMore ? page.offset : undefined,
+                items: page.items.map(({page: target, ...item}) => ({
+                  ...item,
+                  round: kind === 'singers' || kind === 'users',
+                  onPress: () => ui.navigate(target.id, target.params),
+                })),
+                next: page.next,
               };
             },
           },
         ];
       }),
-    [sources, query, kind, navigation],
+    [sources, query, kind, ui],
   );
   return <PagedMediaList sources={feeds} />;
 }
@@ -132,11 +143,10 @@ export default function SearchPage({
   const scopeLabel = scopes.find(({id}) => id === selected)?.name ?? locales.SEARCH_ALL_SOURCES;
   const routes = [
     {key: 'songs', title: '单曲'},
-    ...(selected === 'all' && sources.some((source) => officialCatalog(source))
-      ? [
-          {key: 'playlists', title: '歌单'},
-          {key: 'users', title: '用户'},
-        ]
+    ...(!library
+      ? entityKinds
+          .filter((kind) => sources.some((source) => source.entities?.kinds.includes(kind)))
+          .map((kind) => ({key: kind, title: entityTabs[kind]}))
       : []),
     ...panels.map(({id, title}) => ({key: id, title})),
   ];
@@ -153,13 +163,18 @@ export default function SearchPage({
   const input = useRef<React.ComponentRef<typeof TextInput>>(null);
   const [query, setQuery] = useState('');
   const [focusing, setFocusing] = useState(true);
-  const [index, setIndex] = useState(0);
+  const [resultType, setResultType] = useState('songs');
+  const index = Math.max(
+    0,
+    routes.findIndex(({key}) => key === resultType),
+  );
   const [historyVersion, setHistoryVersion] = useState(0);
   const endSearch = useCallback(() => {
     Keyboard.dismiss();
     latestText.current = '';
     setText('');
     setQuery('');
+    setResultType('songs');
     setEditing(false);
     setFocusing(true);
     onEditingChange?.(false);
@@ -184,12 +199,16 @@ export default function SearchPage({
       input.current?.focus();
       return;
     }
+    if (sharedUrl(trimmed)) {
+      Keyboard.dismiss();
+      navigation.navigate('TrackLink', {text: trimmed});
+      return;
+    }
     updateText(trimmed);
     setEditing(true);
     onEditingChange?.(true);
     setQuery(trimmed);
     setFocusing(false);
-    setIndex(0);
     Keyboard.dismiss();
     void searchHistory(trimmed, selected)
       .then(() => setHistoryVersion((version) => version + 1))
@@ -220,22 +239,7 @@ export default function SearchPage({
     library ? (
       <LibrarySearch key={query} ctx={ctx} query={query} sources={sources} />
     ) : (
-      <AggregateSearchResults
-        key={query}
-        query={query}
-        sources={sources}
-        header={
-          selected === 'all' && previewSources.length ? (
-            <SearchSuggestions
-              query={query}
-              sources={previewSources}
-              focusing
-              inline
-              onSuggest={onSuggest}
-            />
-          ) : undefined
-        }
-      />
+      <AggregateSearchResults key={query} query={query} sources={sources} />
     );
   return (
     <SafeAreaView edges={embedded ? [] : ['top']} style={styles.container}>
@@ -290,6 +294,20 @@ export default function SearchPage({
             </Pressable>
           )}
         </View>
+        {(!editing || !text) && (
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="粘贴链接"
+            onPress={() => {
+              void Clipboard.getString()
+                .then((value) => navigation.navigate('TrackLink', {text: value}))
+                .catch(ctx.rewindUi.reportError);
+            }}
+            style={styles.button}
+          >
+            <Icon name="link-variant" color={palette.accent} />
+          </Pressable>
+        )}
       </View>
       {editing && (
         <View style={styles.scopeRow}>
@@ -297,10 +315,7 @@ export default function SearchPage({
             accessibilityRole="tab"
             accessibilityState={{selected: !library}}
             style={[styles.scopeTab, !library && styles.scopeSelected]}
-            onPress={() => {
-              setSelection('all');
-              setIndex(0);
-            }}
+            onPress={() => setSelection('all')}
           >
             <Text style={styles.scopeText}>
               {selected === 'all' || library ? locales.SEARCH_ALL_SOURCES : scopeLabel}
@@ -310,10 +325,7 @@ export default function SearchPage({
             accessibilityRole="tab"
             accessibilityState={{selected: library}}
             style={[styles.scopeTab, library && styles.scopeSelected]}
-            onPress={() => {
-              setSelection('library');
-              setIndex(0);
-            }}
+            onPress={() => setSelection('library')}
           >
             <Text style={styles.scopeText}>{locales.MUSIC_LIBRARY}</Text>
           </Pressable>
@@ -327,13 +339,7 @@ export default function SearchPage({
             </MenuTrigger>
             <MenuOptions customStyles={{optionsContainer: styles.scopeMenu}}>
               {scopes.map(({id, name}) => (
-                <MenuOption
-                  key={id}
-                  onSelect={() => {
-                    setSelection(id);
-                    setIndex(0);
-                  }}
-                >
+                <MenuOption key={id} onSelect={() => setSelection(id)}>
                   <View style={styles.scopeOption} accessibilityState={{selected: selected === id}}>
                     <Text style={styles.optionText}>{name}</Text>
                     {selected === id && <Icon name="check" size={18} color={palette.accent} />}
@@ -385,8 +391,8 @@ export default function SearchPage({
         (routes.length > 1 ? (
           <TabView
             style={styles.container}
-            navigationState={{index: Math.min(index, routes.length - 1), routes}}
-            onIndexChange={setIndex}
+            navigationState={{index, routes}}
+            onIndexChange={(next) => setResultType(routes[next].key)}
             lazy
             renderTabBar={(props) => (
               <TabBar
@@ -399,18 +405,14 @@ export default function SearchPage({
             )}
             renderScene={({route: scene}) => {
               if (scene.key === 'songs') return results();
-              if (scene.key === 'playlists' || scene.key === 'users')
-                return (
-                  <CatalogMatches
-                    sources={sources}
-                    query={query}
-                    kind={scene.key}
-                    navigation={navigation}
-                  />
-                );
+              const kind = entityKinds.find((key) => key === scene.key);
+              if (kind) return <CatalogMatches sources={sources} query={query} kind={kind} />;
               const entry = panels.find(({id}) => id === scene.key);
               return entry ? (
-                <PluginView entry={entry} params={{query, activeIndex: index}} />
+                <PluginView
+                  entry={entry}
+                  params={{query, activeIndex: index, active: scene.key === routes[index].key}}
+                />
               ) : null;
             }}
           />

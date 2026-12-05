@@ -3,10 +3,12 @@
 export type Dispose = () => void | Promise<void>;
 import type {CatalogTrackFields} from './catalog';
 import type {SourceFavorites} from './favorites';
+import type {SourceEntities} from './entities';
 export type {FavoriteRequest, SourceFavorites} from './favorites';
 export type * from './catalog';
 export type * from './comments';
 export type * from './collections';
+export type * from './entities';
 export interface TrackRef {
   readonly sourceId: string;
   readonly trackId: string;
@@ -91,6 +93,7 @@ export interface MusicSource {
   readonly trackActions?: readonly SourceTrackAction[];
   readonly playlists?: SourcePlaylists;
   readonly favorites?: SourceFavorites;
+  readonly entities?: SourceEntities;
   entityTracks?(
     kind: 'artist' | 'album',
     id: string,
@@ -107,6 +110,7 @@ export interface MusicSource {
     trackId: string,
     options: {signal: AbortSignal; quality?: 'standard' | 'high'},
   ): Promise<PlaybackResource>;
+  resolveLink?(url: URL, options: {signal: AbortSignal}): Promise<Track | undefined>;
   lyrics?(trackId: string, options: {signal: AbortSignal}): Promise<TrackLyrics>;
 }
 export interface SourcePlaylist {

@@ -21,7 +21,7 @@ export function createQQCatalog(
   scope: RequestScope,
   sessions: QQSessionStore,
   signal?: AbortSignal,
-): QQMusicCatalog {
+): QQMusicCatalog & {trackDetail: ReturnType<typeof createQQHttp>['trackDetail']} {
   if (signal) scope = scope.withSignal(signal);
   sessions = sessions.withScope(scope);
   const qqHttp = createQQHttp(scope, sessions);
@@ -676,6 +676,7 @@ export function createQQCatalog(
   }
   return scope.guard(
     Object.assign(new QQMusicService(), {
+      trackDetail: qqHttp.trackDetail,
       getSession: sessions.getSession,
       getWebSession: sessions.getWebSession,
       beginAccountSwitch: sessions.beginAccountSwitch,

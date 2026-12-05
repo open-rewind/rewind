@@ -1,6 +1,8 @@
 // Copyright 2026 Sanjeever
 // SPDX-License-Identifier: GPL-3.0-only
 import type {Context} from '@openrewind/core';
+import {sourceEntities} from '../../src/host/shared/catalog-ui/services/sourceEntities';
+import {sharedSongId} from '../../src/host/shared/catalog-ui/services/sharedSongLink';
 import * as z from 'zod';
 import {createRequestScope} from '../../src/host/shared/requests';
 import {createQQSession} from './catalog/session';
@@ -38,6 +40,7 @@ export function apply(ctx: Context) {
     favorites: qqFavorites(manifest.id, sessionCatalog),
     playlists: qqPlaylists(manifest.id, sessionCatalog),
     catalog: {kind: 'qqmusic', api: catalog},
+    entities: sourceEntities(manifest.id, {kind: 'qqmusic', api: catalog}),
     trackActions: ['artist', 'album', 'comment', 'share', 'lyric', 'download'],
     async search(query, {signal, cursor}) {
       if (!query.trim()) return {tracks: []};
@@ -56,6 +59,13 @@ export function apply(ctx: Context) {
       );
       return {kind: 'media.uri', payload: {uri}};
     },
+    resolveLink: (url, {signal}) =>
+      scope.run(async (request) => {
+        const id = await sharedSongId('qqMusic', url, request);
+        if (!id) return;
+        const track = await createQQCatalog(scope, sessions, request).trackDetail(id);
+        return qqTrack(manifest.id, track);
+      }, signal),
   });
   ctx.inject(['ui', 'rewindUi', 'catalogAccounts'], async (owner) => {
     const {registerQQViews} = await import('./ui/views');

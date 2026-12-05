@@ -33,7 +33,6 @@ export interface SuggestionSource {
   load(
     query: string,
     signal: AbortSignal,
-    includeCatalogAlbums?: boolean,
   ): Promise<{
     songs: Suggestion[];
     albums: Suggestion[];
@@ -45,7 +44,6 @@ export interface SuggestionProps {
   source?: SuggestionSource;
   sources?: readonly SuggestionSource[];
   focusing: boolean;
-  inline?: boolean;
   historyVersion?: number;
   onSuggest(item: SuggestionItem, section: SectionKey): void;
   onSubmit?(query: string): void;
@@ -108,7 +106,7 @@ export default class SearchSuggestions extends React.PureComponent<SuggestionPro
 
   componentDidMount() {
     this.mounted = true;
-    if (!this.props.inline) this.loadHistory();
+    this.loadHistory();
     this.updateQuery();
   }
 
@@ -121,9 +119,8 @@ export default class SearchSuggestions extends React.PureComponent<SuggestionPro
     )
       this.updateQuery();
     if (
-      !this.props.inline &&
-      ((!previous.focusing && this.props.focusing) ||
-        previous.historyVersion !== this.props.historyVersion)
+      (!previous.focusing && this.props.focusing) ||
+      previous.historyVersion !== this.props.historyVersion
     )
       this.loadHistory();
   }
@@ -157,14 +154,12 @@ export default class SearchSuggestions extends React.PureComponent<SuggestionPro
     await Promise.all(
       sources.map(async (source) => {
         try {
-          const result = await source.load(query, controller.signal, this.props.inline);
+          const result = await source.load(query, controller.signal);
           if (request !== this.requestId) return;
           loaded.set(source, result);
           const suggestions = (key: 'songs' | 'artists' | 'albums') =>
             mergeSuggestions(
-              sources.flatMap(
-                (item) => loaded.get(item)?.[key].slice(0, this.props.inline ? 2 : 3) ?? [],
-              ),
+              sources.flatMap((item) => loaded.get(item)?.[key].slice(0, 3) ?? []),
               key,
             );
           this.setState({
@@ -323,7 +318,6 @@ export default class SearchSuggestions extends React.PureComponent<SuggestionPro
 
   render() {
     if (!this.props.focusing) return null;
-    if (this.props.inline) return <>{(['artists', 'albums'] as const).map(this.renderSection)}</>;
     const query = this.props.query.trim();
     const onSubmit = this.props.onSubmit;
     return (

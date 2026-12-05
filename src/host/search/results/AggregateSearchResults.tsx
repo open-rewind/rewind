@@ -13,6 +13,7 @@ import {palette} from '../../shared/rewind-ui/theme/constants';
 import {groupRecordings} from './recordings';
 import locales from '../../shared/rewind-ui/locales';
 import {trackKey} from '../../music-library';
+import timeFormatter from '../../shared/rewind-ui/utils/timeFormatter';
 
 interface ResultRow {
   track: Track;
@@ -112,11 +113,18 @@ export default function AggregateSearchResults({
         ]
           .filter(Boolean)
           .join(' · ');
+        const detail = [
+          track.album,
+          track.durationMs ? timeFormatter.parseTime(track.durationMs / 1000) : undefined,
+        ]
+          .filter(Boolean)
+          .join(' · ');
         return (
           <View>
             <MediaRow
               title={track.title}
               subtitle={subtitle}
+              detail={detail}
               artwork={track.artwork ?? options?.find((option) => option.artwork)?.artwork}
               disclosure={
                 options

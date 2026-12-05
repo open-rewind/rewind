@@ -2,35 +2,26 @@
 // SPDX-License-Identifier: GPL-3.0-only
 import type {Context} from '@openrewind/core';
 import type {OnlineProvider} from './services/providers';
-import type {EntityKind} from './services/searchEntities';
+import searchTypes from './services/searchTypes';
 import EntitySearchResults from './EntitySearchResults';
 
-const sections: readonly {kind: EntityKind; title: string}[] = [
-  {kind: 'singers', title: '歌手'},
-  {kind: 'albums', title: '专辑'},
-  {kind: 'playlists', title: '歌单'},
-  {kind: 'mvs', title: 'MV'},
-  {kind: 'users', title: '用户'},
-];
-
 export function registerCatalogSearch(ctx: Context, api: OnlineProvider) {
-  return sections.map(({kind, title}, index) =>
+  return [
     ctx.ui.registerSlot('music.search.results', {
-      id: ctx.pluginId + '.' + kind,
-      title,
-      order: index + 1,
+      id: ctx.pluginId + '.mvs',
+      title: 'MV',
       component({params}) {
-        const {query, activeIndex} = params as {query: string; activeIndex: number};
+        const {query, active} = params as {query: string; active: boolean};
         return (
           <EntitySearchResults
             api={api}
-            kind={kind}
+            kind="mvs"
             search={query}
-            index={activeIndex}
+            index={active ? searchTypes.mvs : -1}
             navigation={{navigate: ctx.rewindUi.navigate}}
           />
         );
       },
     }),
-  );
+  ];
 }

@@ -1,5 +1,6 @@
 import {Netease, QQMusic} from './index';
 import type {OnlineProvider} from './providers';
+import type {SourceCatalog} from '@openrewind/music/catalog';
 
 export type EntityKind = 'playlists' | 'albums' | 'singers' | 'mvs' | 'users';
 export interface SearchEntity {
@@ -66,24 +67,39 @@ function record(value: unknown): Record<string, unknown> {
   return value as Record<string, unknown>;
 }
 
-export async function searchEntities({
-  query,
-  api,
-  kind,
-  offset = 0,
-  signal,
-}: {
+export async function searchEntities(options: {
   query: string;
   api: OnlineProvider;
   kind: EntityKind;
   offset?: number;
   signal?: AbortSignal;
-}): Promise<{items: SearchEntity[]; offset: number; hasMore: boolean}> {
+}) {
+  if (options.api !== 'netEase' && options.api !== 'qqMusic')
+    throw new Error('该音源未提供平台实体搜索');
+  const catalog: SourceCatalog =
+    options.api === 'netEase' ? {kind: 'netease', api: Netease} : {kind: 'qqmusic', api: QQMusic};
+  return searchCatalogEntities(catalog, options);
+}
+
+export async function searchCatalogEntities(
+  catalog: SourceCatalog,
+  {
+    query,
+    kind,
+    offset = 0,
+    signal,
+  }: {
+    query: string;
+    kind: EntityKind;
+    offset?: number;
+    signal?: AbortSignal;
+  },
+): Promise<{items: SearchEntity[]; offset: number; hasMore: boolean}> {
   const type = types[kind];
   let list: unknown;
   let total: unknown;
-  if (api === 'netEase') {
-    const client = signal ? Netease.withSignal(signal) : Netease;
+  if (catalog.kind === 'netease') {
+    const client = signal ? catalog.api.withSignal(signal) : catalog.api;
     const response = record(await client.search({keywords: query, type: type.netease, offset}));
     if (response.code !== 200) throw new Error(`网易云搜索失败（${response.code}）`);
     const result = record(response.result);
@@ -99,8 +115,8 @@ export async function searchEntities({
         }[kind]
       ];
     if (total === 0 && list == null) list = [];
-  } else if (api === 'qqMusic') {
-    const client = signal ? QQMusic.withSignal(signal) : QQMusic;
+  } else {
+    const client = signal ? catalog.api.withSignal(signal) : catalog.api;
     const response: unknown =
       kind === 'users'
         ? await client.search_users({keywords: query, page: offset / 30, limit: 30})
@@ -114,12 +130,11 @@ export async function searchEntities({
     list = result.list;
     total = result.totalnum ?? result.total;
     if (total === 0 && list == null) list = [];
-  } else {
-    throw new Error('该音源未提供平台实体搜索');
   }
   if (!Array.isArray(list)) throw new Error('搜索响应缺少结果列表');
   const items = list.map((value: unknown) => record(value) as SearchEntity);
-  const next = api === 'qqMusic' ? (Math.floor(offset / 30) + 1) * 30 : offset + items.length;
+  const next =
+    catalog.kind === 'qqmusic' ? (Math.floor(offset / 30) + 1) * 30 : offset + items.length;
   return {
     items,
     offset: next,

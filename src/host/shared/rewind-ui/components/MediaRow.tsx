@@ -9,6 +9,7 @@ import {palette} from '../theme/constants';
 interface Props {
   title: string;
   subtitle?: string;
+  detail?: string;
   artwork?: string | null;
   round?: boolean;
   onPress(): void;
@@ -24,6 +25,7 @@ interface Props {
 export default function MediaRow({
   title,
   subtitle,
+  detail,
   artwork,
   round,
   onPress,
@@ -50,7 +52,7 @@ export default function MediaRow({
       )}
       <Pressable
         accessibilityRole="button"
-        accessibilityLabel={[title, subtitle, disclosure?.label].filter(Boolean).join('，')}
+        accessibilityLabel={[title, subtitle, detail, disclosure?.label].filter(Boolean).join('，')}
         accessibilityState={disclosure && {expanded: disclosure.expanded}}
         onPress={onPress}
         onLongPress={onLongPress}
@@ -68,6 +70,11 @@ export default function MediaRow({
           {!!subtitle && (
             <Text style={styles.subtitle} numberOfLines={1}>
               {subtitle}
+            </Text>
+          )}
+          {!!detail && (
+            <Text style={styles.subtitle} numberOfLines={1}>
+              {detail}
             </Text>
           )}
         </View>

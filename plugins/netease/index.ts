@@ -1,6 +1,8 @@
 // Copyright 2026 Sanjeever
 // SPDX-License-Identifier: GPL-3.0-only
 import type {Context} from '@openrewind/core';
+import {sourceEntities} from '../../src/host/shared/catalog-ui/services/sourceEntities';
+import {sharedSongId} from '../../src/host/shared/catalog-ui/services/sharedSongLink';
 import {createRequestScope} from '../../src/host/shared/requests';
 import {neteaseFavorites, neteasePlaylists, neteaseTrack} from './sourcePlaylists';
 import {createNeteaseCatalog} from './catalog';
@@ -30,6 +32,7 @@ export function apply(ctx: Context) {
     favorites: neteaseFavorites(manifest.id, sessionCatalog),
     playlists: neteasePlaylists(manifest.id, sessionCatalog),
     catalog: {kind: 'netease', api: catalog},
+    entities: sourceEntities(manifest.id, {kind: 'netease', api: catalog}),
     trackActions: ['artist', 'album', 'comment', 'share', 'lyric', 'download'],
     async search(query, {signal, cursor}) {
       if (!query.trim()) return {tracks: []};
@@ -65,6 +68,15 @@ export function apply(ctx: Context) {
         throw new Error('网易云未返回播放授权（' + item?.code + '）');
       return {kind: 'media.uri', payload: {uri: item.url.replace(/^http:/, 'https:')}};
     },
+    resolveLink: (url, {signal}) =>
+      scope.run(async (request) => {
+        const id = await sharedSongId('netEase', url, request);
+        if (!id) return;
+        const result = await createNeteaseCatalog(scope, request).song_detail([{id}]);
+        const track = result?.songs.find((item) => String(item.id) === id);
+        if (!track) throw new Error('网易云音乐未返回分享歌曲');
+        return neteaseTrack(manifest.id, track);
+      }, signal),
   });
   ctx.inject(['ui', 'rewindUi', 'storage', 'catalogAccounts'], async (owner) => {
     const {registerNeteaseViews} = await import('./ui/views');

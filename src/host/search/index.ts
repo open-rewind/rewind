@@ -6,6 +6,7 @@ import {
   registerRewindViews,
 } from '../shared/rewind-ui/navigation/contributions';
 import SearchPage from './SearchPage';
+import TrackLinkPage from './TrackLinkPage';
 
 export const name = 'org.openrewind.search';
 export const inject = ['ui', 'rewindUi', 'sources'];
@@ -15,5 +16,6 @@ export function apply(ctx: Context) {
     ctx.ui.declareSlot('music.search.results'),
     ctx.ui.declareSlot('music.search.suggestions'),
     registerRewindScreen(ctx, 'SearchPage', {title: '搜索'}, SearchPage),
+    registerRewindScreen(ctx, 'TrackLink', {title: '歌曲链接'}, TrackLinkPage),
   ]);
 }

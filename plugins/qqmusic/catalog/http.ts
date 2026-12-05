@@ -103,6 +103,23 @@ export function createQQHttp(
     }, external);
   }
 
+  async function trackDetail(mid: string, session?: Awaited<ReturnType<typeof getSession>>) {
+    const result = await call(
+      'music.pf_song_detail_svr',
+      'get_song_detail_yqq',
+      {song_mid: mid},
+      '歌曲详情',
+      detailResponse,
+      session,
+    );
+    if (result.req_0?.code !== 0)
+      throw new Error('QQ 音乐歌曲详情失败：业务码 ' + result.req_0?.code);
+    const track = result.req_0.data?.track_info;
+    if (!track || (track.mid ?? track.songmid) !== mid)
+      throw new Error('QQ 音乐歌曲详情缺少对应的曲目');
+    return track;
+  }
+
   async function getMusicUrl(mid: string, highQuality = false, track?: TrackFields) {
     return scope.run(async (signal) => {
       const session = await getSession();
@@ -111,18 +128,9 @@ export function createQQHttp(
       let media = track?.file?.media_mid;
       let songType = track?.type ?? 0;
       if (!media) {
-        const detail = await call(
-          'music.pf_song_detail_svr',
-          'get_song_detail_yqq',
-          {song_mid: mid},
-          '歌曲详情',
-          detailResponse,
-          session,
-        );
-        if (detail.req_0?.code !== 0)
-          throw new Error('QQ 音乐歌曲详情失败：业务码 ' + detail.req_0?.code);
-        media = detail.req_0.data?.track_info?.file?.media_mid;
-        songType = detail.req_0.data?.track_info?.type ?? songType;
+        const detail = await trackDetail(mid, session);
+        media = detail.file?.media_mid;
+        songType = detail.type ?? songType;
         if (!media) throw new Error('QQ 音乐歌曲详情缺少媒体标识');
       }
       const response = await call(
@@ -168,6 +176,6 @@ export function createQQHttp(
     }, external);
   }
 
-  return {call, request, getMusicUrl};
+  return {call, request, trackDetail, getMusicUrl};
 }
 export type QQHttp = ReturnType<typeof createQQHttp>;
