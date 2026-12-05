@@ -7,7 +7,6 @@ import {emitter} from '../shared/rewind-ui/events';
 import {readSettings} from '../shared/rewind-ui/settings/preferences';
 import ActionRow from '../shared/rewind-ui/modals/ActionRow';
 import ControlIcon from '../rewind-player/player/ControlIcon';
-import type {MusicLibrary} from '../music-library';
 import {useOptionalService} from '../shared/rewind-ui/useOptionalService';
 import {offerPlatformPage} from '../shared/catalog-ui/platformPage';
 import {sourceIds} from '../shared/catalog-ui/services/sourceIds';
@@ -20,8 +19,58 @@ interface Props {
   onNavigate?(): void;
 }
 
-export default function FavoriteControl(props: Props) {
-  const {ctx, track} = props;
+export default function FavoriteControl({ctx, track, player}: Props) {
+  return (
+    <LocalFavorite
+      key={JSON.stringify([track.ref.sourceId, track.ref.trackId])}
+      ctx={ctx}
+      track={track}
+      player={player}
+    />
+  );
+}
+
+function LocalFavorite({ctx, track, player}: Props) {
+  const library = useOptionalService(ctx, 'musicLibrary');
+  const liked = useSyncExternalStore(
+    library?.subscribe ?? noEvents,
+    () => !!library?.entry(track.ref)?.liked,
+  );
+  const busy = useRef(false);
+  const [saving, setSaving] = useState(false);
+  if (!library) return null;
+  const toggle = async () => {
+    if (busy.current) return;
+    busy.current = true;
+    setSaving(true);
+    try {
+      const {addFavoritesToLibrary} = await readSettings();
+      await library.setLiked(track, !liked, addFavoritesToLibrary.on);
+    } catch (error) {
+      ctx.rewindUi.reportError(error);
+    } finally {
+      busy.current = false;
+      setSaving(false);
+    }
+  };
+  const label = liked ? '取消回听收藏' : '收藏到回听';
+  const icon = liked ? 'heart' : 'heart-outline';
+  return player ? (
+    <ControlIcon
+      name={icon}
+      color="#fff"
+      accessibilityLabel={label}
+      selected={liked}
+      busy={saving}
+      onPress={() => void toggle()}
+      size={23}
+    />
+  ) : (
+    <ActionRow icon={icon} title={label} disabled={saving} onPress={() => void toggle()} />
+  );
+}
+
+export function PlatformFavoriteControl({ctx, track, onNavigate}: Omit<Props, 'player'>) {
   const id = track.ref.sourceId;
   const source = useSyncExternalStore(
     (listener) => ctx.sources.subscribe(listener),
@@ -36,13 +85,13 @@ export default function FavoriteControl(props: Props) {
     (listener) => account?.subscribe(listener) ?? noEvents(),
     () => account?.snapshot().loginProfile?.userId,
   );
-  const library = useOptionalService(ctx, 'musicLibrary');
-  if (!source || !library) return null;
+  if (!source?.favorites?.set || !account) return null;
   return (
-    <BoundFavorite
+    <PlatformFavorite
       key={JSON.stringify([id, track.ref.trackId, userId])}
-      {...props}
-      library={library}
+      ctx={ctx}
+      track={track}
+      onNavigate={onNavigate}
       source={source}
       account={account}
       userId={userId == null ? undefined : String(userId)}
@@ -50,23 +99,19 @@ export default function FavoriteControl(props: Props) {
   );
 }
 
-function BoundFavorite({
+function PlatformFavorite({
   ctx,
   track,
-  player,
   onNavigate,
   source,
   account,
   userId,
-  library,
 }: Props & {
   source: MusicSource;
   account?: MusicAccount;
   userId?: string;
-  library: MusicLibrary;
 }) {
-  const favorites = source.favorites?.set ? source.favorites : undefined;
-  const local = useSyncExternalStore(library.subscribe, () => !!library.entry(track.ref)?.liked);
+  const favorites = source.favorites!;
   const [remote, setRemote] = useState<boolean>();
   const [error, setError] = useState<string>();
   const [attempt, setAttempt] = useState(0);
@@ -74,7 +119,7 @@ function BoundFavorite({
   const writing = useRef<AbortController | null>(null);
   const trackId = track.ref.trackId;
   useEffect(() => {
-    if (!favorites || !userId) return;
+    if (!userId) return;
     const request = new AbortController();
     setRemote(undefined);
     setError(undefined);
@@ -100,11 +145,11 @@ function BoundFavorite({
     };
   }, [favorites, userId, source, track, trackId, attempt]);
   useEffect(() => () => writing.current?.abort(), [source, account]);
-  const liked = favorites ? remote : local;
-  const pending = saving || (!!favorites && !!userId && liked === undefined && !error);
+  const liked = remote;
+  const pending = saving || (!!userId && liked === undefined && !error);
   const toggle = async () => {
     if (writing.current || pending) return;
-    if (favorites && !userId) {
+    if (!userId) {
       if (account) {
         onNavigate?.();
         ctx.ui.navigate(account.page);
@@ -120,69 +165,52 @@ function BoundFavorite({
     writing.current = request;
     setSaving(true);
     try {
-      const {addFavoritesToLibrary} = await readSettings();
-      request.signal.throwIfAborted();
-      if (favorites?.set && userId) {
-        const options = {accountId: userId, signal: request.signal};
-        try {
-          await favorites.set(track, !liked, options);
-        } catch (error) {
-          const api =
-            source.id === sourceIds.qqMusic
-              ? 'qqMusic'
-              : source.id === sourceIds.netEase
-                ? 'netEase'
-                : undefined;
-          if (!api || request.signal.aborted) throw error;
-          if (!(await offerPlatformPage(api, 'song', trackId, error, request.signal))) return;
-          if ((await favorites.has(track, options)) === liked) return;
-        }
-        request.signal.throwIfAborted();
-        if (String(account?.snapshot().loginProfile?.userId) !== userId) return;
-        emitter.emit('FavoriteChanged', {
-          sourceId: source.id,
-          trackId,
-          accountId: userId,
-          liked: !liked,
-        });
-        if (!liked && addFavoritesToLibrary.on) {
-          try {
-            await library.setAdded(track, true);
-          } catch (cause) {
-            throw new Error('已加入平台喜爱，加入资料库失败：' + String(cause), {cause});
-          }
-        }
-      } else {
-        await library.setLiked(track, !liked, addFavoritesToLibrary.on);
+      const options = {accountId: userId, signal: request.signal};
+      try {
+        await favorites.set!(track, !liked, options);
+      } catch (error) {
+        const api =
+          source.id === sourceIds.qqMusic
+            ? 'qqMusic'
+            : source.id === sourceIds.netEase
+              ? 'netEase'
+              : undefined;
+        if (!api || request.signal.aborted) throw error;
+        if (!(await offerPlatformPage(api, 'song', trackId, error, request.signal))) return;
+        if ((await favorites.has(track, options)) === liked) return;
       }
+      request.signal.throwIfAborted();
+      if (String(account?.snapshot().loginProfile?.userId) !== userId) return;
+      emitter.emit('FavoriteChanged', {
+        sourceId: source.id,
+        trackId,
+        accountId: userId,
+        liked: !liked,
+      });
     } catch (cause) {
       if (!request.signal.aborted) {
         ctx.rewindUi.reportError(cause);
-        if (favorites) setAttempt((v) => v + 1);
+        setAttempt((v) => v + 1);
       }
     } finally {
       if (!request.signal.aborted) setSaving(false);
       writing.current = null;
     }
   };
-  if (favorites && !account) return null;
   const label = error
-    ? '重试读取喜爱状态'
-    : favorites && !userId
+    ? '重试读取' + source.name + '喜爱状态'
+    : !userId
       ? '登录' + source.name
       : pending
         ? '正在更新喜爱状态'
-        : (liked ? '取消' : '加入') + (favorites ? source.name + '喜爱' : '本机喜爱');
-  return player ? (
-    <ControlIcon
-      name={error ? 'reload' : liked ? 'heart' : 'heart-outline'}
-      color="#fff"
-      accessibilityLabel={label}
-      busy={pending}
+        : (liked ? '取消' : '加入') + source.name + '喜爱';
+  return (
+    <ActionRow
+      icon={error ? 'reload' : liked ? 'heart' : 'heart-outline'}
+      title={label}
+      value={error}
+      disabled={pending}
       onPress={() => void toggle()}
-      size={23}
     />
-  ) : (
-    <ActionRow title={label} value={error} onPress={() => void toggle()} />
   );
 }

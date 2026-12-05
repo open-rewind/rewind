@@ -1,67 +1,79 @@
 // Copyright 2026 Sanjeever
 // SPDX-License-Identifier: GPL-3.0-only
-import {useRef, useSyncExternalStore} from 'react';
-import {useScrollToTop} from '@react-navigation/native';
+import {useState, useSyncExternalStore} from 'react';
 import {Pressable, ScrollView, StyleSheet, View} from 'react-native';
 import type {PluginViewProps} from '@openrewind/core';
 import {Icon} from '../shared/rewind-ui/components';
 import Text from '../shared/rewind-ui/components/Text';
 import {palette} from '../shared/rewind-ui/theme/constants';
-import {categoryLabels} from './LibrarySongs';
 import locales from '../shared/rewind-ui/locales';
+import {Collections, Downloads, type LibraryCategory} from './LibrarySongs';
+import HomeContent from './HomeContent';
+import SourceFilters from './SourceFilters';
+
+const categories = [
+  {id: 'playlists', name: locales.LIBRARY_PLAYLISTS},
+  {id: 'liked', name: locales.LIBRARY_SONGS},
+  {id: 'artists', name: locales.LIBRARY_ARTISTS},
+  {id: 'albums', name: locales.LIBRARY_ALBUMS},
+  {id: 'downloads', name: locales.LIBRARY_DOWNLOADS},
+] satisfies {id: LibraryCategory | 'playlists'; name: string}[];
 
 export default function LibraryHome({ctx}: PluginViewProps) {
-  const scroll = useRef<React.ComponentRef<typeof ScrollView>>(null);
-  useScrollToTop(scroll);
+  const [category, setCategory] = useState<LibraryCategory | 'playlists'>('playlists');
   useSyncExternalStore(
     (listener) => ctx.ui.subscribe(listener),
     () => ctx.ui.getRevision(),
   );
   const navigate = ctx.rewindUi.navigate;
-  const link = (title: string, icon: string, press: () => void) => (
-    <Pressable
-      key={title}
-      accessibilityRole="button"
-      onPress={press}
-      style={({pressed}) => [styles.row, pressed && styles.pressed]}
-    >
-      <Icon name={icon} size={22} color={palette.text} />
-      <Text style={styles.label}>{title}</Text>
-      <Icon name="chevron-right" size={18} color={palette.secondaryText} />
-    </Pressable>
-  );
-  const icons = {
-    artists: 'account-music',
-    albums: 'album',
-    liked: 'star-outline',
-    downloads: 'arrow-down',
-  };
+  const local = ctx.ui.pages().some(({id}) => id === 'LocalMusic');
   return (
-    <ScrollView ref={scroll} contentContainerStyle={styles.page}>
-      <View style={styles.group}>
-        {link(locales.LIBRARY_PLAYLISTS, 'playlist-music', () => navigate('LibraryPlaylists'))}
-        {(Object.keys(icons) as (keyof typeof icons)[]).map((category) =>
-          link(categoryLabels[category], icons[category], () =>
-            navigate('LibrarySongs', {category}),
-          ),
-        )}
-        {ctx.ui.pages().some(({id}) => id === 'LocalMusic') &&
-          link(locales.DEVICE_MUSIC, 'headphones', () => navigate('LocalMusic'))}
-      </View>
-    </ScrollView>
+    <View style={styles.root}>
+      <ScrollView
+        horizontal
+        showsHorizontalScrollIndicator={false}
+        style={styles.filters}
+        contentContainerStyle={styles.filterContent}
+      >
+        <SourceFilters
+          sources={categories}
+          selected={category}
+          includeAll={false}
+          onChange={setCategory as (id: string) => void}
+        />
+      </ScrollView>
+      {category === 'playlists' && local && (
+        <Pressable
+          accessibilityRole="button"
+          onPress={() => navigate('LocalMusic')}
+          style={({pressed}) => [styles.local, pressed && {backgroundColor: palette.elevated}]}
+        >
+          <Icon name="headphones" size={21} />
+          <Text style={styles.label}>{locales.DEVICE_MUSIC}</Text>
+          <Icon name="chevron-right" size={18} color={palette.secondaryText} />
+        </Pressable>
+      )}
+      {category === 'playlists' ? (
+        <HomeContent navigation={{navigate, goBack: () => void ctx.ui.back()}} />
+      ) : category === 'downloads' ? (
+        <Downloads />
+      ) : (
+        <Collections key={category} category={category} query="" />
+      )}
+    </View>
   );
 }
+
 const styles = StyleSheet.create({
-  page: {paddingBottom: 24, gap: 24},
-  group: {paddingHorizontal: 20},
-  row: {
+  root: {flex: 1},
+  filters: {flexGrow: 0, marginBottom: 8},
+  filterContent: {paddingHorizontal: 20},
+  local: {
     minHeight: 48,
-    alignItems: 'center',
     flexDirection: 'row',
+    alignItems: 'center',
+    paddingHorizontal: 20,
     gap: 12,
-    borderBottomColor: palette.border,
-    borderBottomWidth: StyleSheet.hairlineWidth,
   },
-  label: {flex: 1, fontSize: 17, color: palette.text},
-  pressed: {opacity: 0.65},
+  label: {flex: 1, fontSize: 16},
 });

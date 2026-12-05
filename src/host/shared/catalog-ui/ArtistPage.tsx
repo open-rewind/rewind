@@ -5,7 +5,6 @@ import type {OnlineProvider} from './services/providers';
 import type {SpringScrollView} from '../rewind-ui/components/Scrolling';
 import {errorMessage} from '../rewind-ui/utils/types';
 import {toast} from '../rewind-ui/native/toast';
-import Text from '../rewind-ui/components/Text';
 import Clipboard from '@react-native-clipboard/clipboard';
 import * as React from 'react';
 import * as ReactNative from 'react-native';
@@ -13,7 +12,6 @@ import * as components from '../rewind-ui/components/index';
 import OverflowMenu from '../rewind-ui/features/tracks/OverflowMenu';
 import providers, {isOnlineProvider} from './services/providers';
 import * as constants from '../rewind-ui/theme/constants';
-import icons from '../rewind-ui/theme/icons';
 import locales from '../rewind-ui/locales/index';
 import * as services from './services/index';
 import * as sharedUrlsModule from './services/sharedUrls';
@@ -27,6 +25,7 @@ import {emitter} from '../rewind-ui/events';
 import {getContext} from '../rewind-ui/runtime';
 import {sourceIds} from './services/sourceIds';
 import {offerPlatformPage} from './platformPage';
+import CollectionFavorite from '../../rewind-library/CollectionFavorite';
 export const RELEASE_MODE = {
   all: 'all',
   albums: 'albums',
@@ -376,8 +375,19 @@ class ArtistPage extends React.PureComponent<
   }
   render() {
     const state = this.state;
-    const {index, hotSongs, followed, artistImg, artistName, subtitle, albums, mvs, releaseMode} =
-      state;
+    const {
+      index,
+      hotSongs,
+      followed,
+      artistImg,
+      artistName,
+      subtitle,
+      albums,
+      mvs,
+      releaseMode,
+      api,
+      id,
+    } = state;
     return (
       <ReactNative.View style={styles.container}>
         <components.Background />
@@ -392,6 +402,8 @@ class ArtistPage extends React.PureComponent<
               onCopy={this.onCopy}
               onOpenUrl={this.onOpenUrl}
               onShare={this.onShare}
+              onLike={followed === null || state.saving ? undefined : this.onLikeArtist}
+              favoriteSource={getContext().sources.get(sourceIds[api])?.name}
             />
           )}
           bold
@@ -412,29 +424,23 @@ class ArtistPage extends React.PureComponent<
             ]}
             animOffsetY={this._nativeOffset.y}
           />
-          <ReactNative.Pressable
-            accessibilityRole="button"
-            accessibilityState={{
-              disabled: state.saving || (followed === null && !state.followError),
-              selected: followed === true,
-            }}
-            disabled={state.saving || (followed === null && !state.followError)}
-            onPress={state.followError ? this.loadFollowed : this.onLikeArtist}
-            style={styles.followButton}
-          >
-            <components.Icon name={followed ? icons.HEART : icons.HEART_OUTLINE} size={20} />
-            <Text>
-              {state.followError
-                ? '重试收藏状态'
-                : state.saving
-                  ? '正在保存'
-                  : followed === null
-                    ? '读取收藏状态'
-                    : followed
-                      ? '已收藏'
-                      : '收藏艺人'}
-            </Text>
-          </ReactNative.Pressable>
+          {id != null && artistName && (
+            <ReactNative.View style={{alignItems: 'center', marginTop: 8}}>
+              <CollectionFavorite
+                ctx={getContext()}
+                item={{
+                  kind: 'artist',
+                  sourceId: sourceIds[api],
+                  id: String(id),
+                  title: artistName,
+                  artwork: artistImg,
+                }}
+              />
+              {state.followError && (
+                <components.TextButton text="重试平台收藏状态" onPress={this.loadFollowed} />
+              )}
+            </ReactNative.View>
+          )}
           <ReactNative.View
             style={{
               margin: 15,

@@ -20,6 +20,7 @@ import * as utils from '../rewind-ui/utils/index';
 import queue from '../rewind-ui/player/videoActions';
 import AlbumCredits from './album/AlbumCredits';
 import AlbumDownload from './album/AlbumDownload';
+import CollectionFavorite from '../../rewind-library/CollectionFavorite';
 import {emitter} from '../rewind-ui/events';
 import names from '../rewind-ui/events/names';
 import {getContext} from '../rewind-ui/runtime';
@@ -240,6 +241,7 @@ class AlbumPage extends React.PureComponent<Props & {source?: MusicSource}, Stat
   renderHeader = (colors: CollectionArtwork) => {
     const {data, albumImg, title, artist, loaded, error, duration} = this.state;
     const api = this.api;
+    const {sourceId, id} = this.props.route.params;
     const subtitle = [
       this.props.source?.name,
       loaded && `${data.length} ${locales.SONG_COUNT}`,
@@ -255,40 +257,46 @@ class AlbumPage extends React.PureComponent<Props & {source?: MusicSource}, Stat
         byline={artist}
         subtitle={subtitle}
       >
-        {data.length > 0 && (
+        {loaded && (
           <ReactNative.View style={E.actions}>
-            <ReactNative.Pressable
-              accessibilityRole="button"
-              accessibilityLabel="随机播放专辑"
-              onPress={() => {
-                const index = Math.floor(Math.random() * data.length);
-                void playTracks({song: data[index], tracks: data, index, api, mode: 'random'});
-              }}
-              style={({pressed}) => [
-                E.secondary,
-                {backgroundColor: colors.controls.bar},
-                pressed && E.pressed,
-              ]}
-            >
-              <components.Icon name="shuffle" size={22} color={palette.text} />
-            </ReactNative.Pressable>
-            <ReactNative.Pressable
-              accessibilityRole="button"
-              accessibilityLabel={locales.PLAY_ALBUM}
-              onPress={this.onPlayAll}
-              style={({pressed}) => [
-                E.play,
-                {backgroundColor: colors.controls.accent},
-                pressed && E.pressed,
-              ]}
-            >
-              <components.Icon name="play" size={22} color={palette.onAccent} />
-            </ReactNative.Pressable>
-            <AlbumDownload
-              items={data}
-              sourceId={this.props.route.params.sourceId}
-              id={this.props.route.params.id}
-            />
+            {title && (
+              <CollectionFavorite
+                ctx={getContext()}
+                item={{kind: 'album', sourceId, id, title, artwork: albumImg, byline: artist}}
+              />
+            )}
+            {data.length > 0 && (
+              <>
+                <ReactNative.Pressable
+                  accessibilityRole="button"
+                  accessibilityLabel="随机播放专辑"
+                  onPress={() => {
+                    const index = Math.floor(Math.random() * data.length);
+                    void playTracks({song: data[index], tracks: data, index, api, mode: 'random'});
+                  }}
+                  style={({pressed}) => [
+                    E.secondary,
+                    {backgroundColor: colors.controls.bar},
+                    pressed && E.pressed,
+                  ]}
+                >
+                  <components.Icon name="shuffle" size={22} color={palette.text} />
+                </ReactNative.Pressable>
+                <ReactNative.Pressable
+                  accessibilityRole="button"
+                  accessibilityLabel={locales.PLAY_ALBUM}
+                  onPress={this.onPlayAll}
+                  style={({pressed}) => [
+                    E.play,
+                    {backgroundColor: colors.controls.accent},
+                    pressed && E.pressed,
+                  ]}
+                >
+                  <components.Icon name="play" size={22} color={palette.onAccent} />
+                </ReactNative.Pressable>
+                <AlbumDownload items={data} sourceId={sourceId} id={id} />
+              </>
+            )}
           </ReactNative.View>
         )}
         {error ? (
@@ -325,6 +333,7 @@ class AlbumPage extends React.PureComponent<Props & {source?: MusicSource}, Stat
                   onInsertNext={data.length ? this.addToPlaylist : undefined}
                   followed={!!followed}
                   onLike={followed === null ? undefined : this.onLikeAlbum}
+                  favoriteSource={this.props.source?.name}
                   onWebview={webUrl ? this.onWebview : undefined}
                   onCopy={title ? this.onCopy : undefined}
                   onOpenUrl={webUrl ? this.onOpenUrl : undefined}

@@ -14,6 +14,7 @@ import {errorMessage} from '../shared/rewind-ui/utils/types';
 import {toast} from '../shared/rewind-ui/native/toast';
 import {emitter} from '../shared/rewind-ui/events';
 import {sourceIds} from '../shared/catalog-ui/services/sourceIds';
+import CollectionFavorite from './CollectionFavorite';
 
 const route = z.object({
   sourceId: z.string(),
@@ -122,6 +123,13 @@ function SourceTracksPage({
             JSON.stringify([track.ref.sourceId, track.ref.trackId, index])
           }
           contentContainerStyle={{paddingHorizontal: 20, paddingBottom: 20}}
+          ListHeaderComponent={
+            kind === 'artist' ? (
+              <View style={{alignItems: 'flex-start', paddingBottom: 8}}>
+                <CollectionFavorite ctx={ctx} item={{kind, sourceId, id, title}} />
+              </View>
+            ) : undefined
+          }
           ListEmptyComponent={
             <Text style={{color: palette.secondaryText, padding: 20}}>暂无歌曲</Text>
           }

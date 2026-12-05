@@ -13,6 +13,7 @@ export default function OverflowMenu({
   followed,
   onLike,
   onInsertNext,
+  favoriteSource,
 }: {
   onWebview?(): void;
   onOpenUrl?(): void;
@@ -21,12 +22,17 @@ export default function OverflowMenu({
   followed: boolean;
   onLike?(): void;
   onInsertNext?(): void;
+  favoriteSource?: string;
 }) {
   const colors = useDisplayColors();
   const actions = [
     {title: locales.ADD_TO_QUEUE, icon: icons.PLAYLIST_PLUS, run: onInsertNext},
     {
-      title: followed ? locales.UNFAVORITE : locales.FAVS,
+      title: favoriteSource
+        ? (followed ? locales.UNFAVORITE : locales.FAVS) + ' · ' + favoriteSource
+        : followed
+          ? locales.UNFAVORITE
+          : locales.FAVS,
       icon: followed ? icons.HEART : icons.HEART_OUTLINE,
       run: onLike,
     },

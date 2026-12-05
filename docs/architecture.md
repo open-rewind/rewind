@@ -90,7 +90,7 @@
 
 本地音源通过 Android 媒体权限读取 MediaStore，以媒体记录 ID 定位歌曲。关键词查询按歌名、艺人和专辑筛选，每页最多返回 50 首，使用最后一首的记录 ID 续查。设备歌曲浏览和本地匹配仍可读取完整列表。停用音源会撤回设备音乐页面、封面读取和媒体文件删除服务，设备文件保留。[本地音源](../plugins/local/index.ts) · [媒体查询](../android/app/src/main/kotlin/io/github/openrewind/RewindMediaStoreModule.kt)
 
-宿主按原始曲目引用保存入库时间、本机喜爱状态和离线文件索引。账号喜爱区分读取和写入。网易云和 QQ 音源分别向当前账号提交变更，宿主等待平台确认后更新状态。歌曲、艺人和歌单收藏失败时，用户可以打开平台原页。返回回听后重新读取收藏状态。离线下载写入应用专用目录，完成后登记索引。播放时优先使用该文件，仍检查来源是否启用。清理播放缓存、移除应用下载和删除设备媒体是三个独立操作。[资料库](../src/host/music-library/index.ts) · [喜爱控件](../src/host/rewind-library/FavoriteControl.tsx) · [平台页面](../src/host/shared/catalog-ui/platformPage.ts) · [离线下载](../src/host/music-library/offline.ts)
+宿主按原始曲目引用保存入库时间、回听收藏和离线文件索引，也按来源与标识保存收藏的艺人和专辑。平台收藏通过带来源名的操作提交，宿主等待平台确认后更新对应账号状态。歌曲、艺人和歌单收藏失败时，用户可以打开平台原页，返回后重新读取状态。离线下载写入应用专用目录，完成后登记索引。播放时优先使用该文件，仍检查来源是否启用。清理播放缓存、移除应用下载和删除设备媒体是三个独立操作。[资料库](../src/host/music-library/index.ts) · [收藏控件](../src/host/rewind-library/FavoriteControl.tsx) · [平台页面](../src/host/shared/catalog-ui/platformPage.ts) · [离线下载](../src/host/music-library/offline.ts)
 
 专辑下载按曲序逐首保存，跳过已有离线副本。遇到正在下载的单曲时，等待该任务完成。取消整张下载会停止本批发起的当前下载，保留已完成的曲目和其它页面先前发起的任务。单曲失败时本批停止，再次下载从缺少的曲目继续。专辑页按离线索引显示已完成首数和总曲数。[专辑下载按钮](../src/host/shared/catalog-ui/album/AlbumDownload.tsx) · [顺序下载与取消回归](../src/host/music-library/offline.test.ts)
 
@@ -100,7 +100,7 @@
 
 每个在线音源管理一个授权账号。账号列表订阅音源的展示资料。登录与退出通知携带来源，歌单和平台收藏据此刷新对应账号。退出会清除该平台的会话、本人歌单、喜欢记录和歌单缓存。歌单刷新在保存结果前再次核对登录身份，避免旧请求覆盖新账号。[账号存储](../src/host/shared/catalog-ui/storage/users.ts) · [账号列表](../src/host/rewind/src/screens/MusicAccounts.tsx) · [歌单刷新](../src/host/rewind-library/HomeContent.tsx)
 
-资料库按来源交替展示已登录账号的艺人、专辑和喜欢的歌曲。各来源保留平台顺序、分页游标和错误状态。切换账号、停用音源或离开页面时取消待处理的读取。设备歌曲的歌手和专辑详情通过 MediaStore 标识读取曲目。[收藏列表](../src/host/rewind-library/LibrarySongs.tsx) · [本地音源](../plugins/local/index.ts)
+资料库统一展示回听和已登录账号收藏的歌曲、艺人及专辑。相同引用在「全部」里优先显示回听条目，来源筛选仍可查看平台收藏。各来源保留顺序、分页游标和错误状态。切换账号、停用音源或离开页面时取消待处理的读取。设备歌曲的艺人和专辑详情通过 MediaStore 标识读取曲目。[收藏列表](../src/host/rewind-library/LibrarySongs.tsx) · [本地音源](../plugins/local/index.ts)
 
 第三方响应先作为 `unknown`接收并校验，HTTP 与平台拒绝原因应保留。网易云取流拒绝试听地址。账号、会员和整曲授权由平台决定，客户端不内置账号 Cookie 或云凭据。评论列表由宿主按音源游标续页，音源实现 `post` 后才显示输入框。[评论页](../src/host/shared/catalog-ui/CommentPage.tsx)
 

@@ -9,6 +9,7 @@ class ActionRow extends React.PureComponent<{
   value?: string | null;
   destructive?: boolean;
   icon?: string;
+  disabled?: boolean;
 }> {
   render() {
     const props = this.props;
@@ -18,6 +19,7 @@ class ActionRow extends React.PureComponent<{
       <ReactNative.Pressable
         accessibilityRole="button"
         accessibilityLabel={value ? `${title} · ${value}` : title}
+        disabled={props.disabled}
         onPress={onPress}
         style={({pressed}) => [u.row, pressed && {backgroundColor: palette.elevated}]}
       >

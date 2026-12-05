@@ -19,9 +19,9 @@ jest.unstable_mockModule('../rewind-player/player/ControlIcon', () => ({default:
 jest.unstable_mockModule('../shared/rewind-ui/settings/preferences', () => ({
   readSettings: async () => ({addFavoritesToLibrary: {on: true}}),
 }));
-const {default: FavoriteControl} = await import('./FavoriteControl');
+const {default: FavoriteControl, PlatformFavoriteControl} = await import('./FavoriteControl');
 
-test('播放器和歌曲菜单共享平台确认状态，退出账号后收起旧状态', async () => {
+test('播放器收藏归回听，平台菜单确认状态随账号变化', async () => {
   const ctx = new Context();
   await ctx.use(music);
   const library = new MusicLibrary([], async () => {});
@@ -66,7 +66,7 @@ test('播放器和歌曲菜单共享平台确认状态，退出账号后收起�
       view = renderer.create(
         <>
           <FavoriteControl ctx={ctx} track={track} player />
-          <FavoriteControl ctx={ctx} track={track} />
+          <PlatformFavoriteControl ctx={ctx} track={track} />
         </>,
       );
     });
@@ -75,14 +75,16 @@ test('播放器和歌曲菜单共享平台确认状态，退出账号后收起�
       view.root.findByType(Row).props.onPress();
     });
     expect(set).toHaveBeenCalledWith(track, true, expect.objectContaining({accountId: '42'}));
-    expect(view.root.findByType(Icon).props.accessibilityLabel).toContain('取消');
-    expect(library.entry(track.ref)).toMatchObject({liked: false, addedAt: expect.any(Number)});
+    expect(view.root.findByType(Icon).props.accessibilityLabel).toBe('收藏到回听');
+    expect(library.entry(track.ref)).toBeUndefined();
+    await act(async () => view.root.findByType(Icon).props.onPress());
+    expect(library.entry(track.ref)).toMatchObject({liked: true, addedAt: expect.any(Number)});
     await act(async () => {
       state = {};
       for (const listener of listeners) listener();
     });
     expect(view.root.findByType(Row).props.title).toBe('登录测试音源');
-    expect(view.root.findByType(Icon).props.accessibilityLabel).toBe('登录测试音源');
+    expect(view.root.findByType(Icon).props.accessibilityLabel).toBe('取消回听收藏');
   } finally {
     await act(async () => view?.unmount());
     await ctx.fiber.dispose();
@@ -119,14 +121,15 @@ test('平台喜爱只读时，歌曲菜单与播放器明确编辑本机喜爱',
         <>
           <FavoriteControl ctx={ctx} track={track} player />
           <FavoriteControl ctx={ctx} track={track} />
+          <PlatformFavoriteControl ctx={ctx} track={track} />
         </>,
       );
     });
-    expect(view.root.findByType(Row).props.title).toBe('加入本机喜爱');
+    expect(view.root.findByType(Row).props.title).toBe('收藏到回听');
     await act(async () => {
       view.root.findByType(Row).props.onPress();
     });
-    expect(view.root.findByType(Icon).props.accessibilityLabel).toBe('取消本机喜爱');
+    expect(view.root.findByType(Icon).props.accessibilityLabel).toBe('取消回听收藏');
     expect(
       library
         .snapshot()

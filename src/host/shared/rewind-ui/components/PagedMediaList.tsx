@@ -9,6 +9,7 @@ import {errorMessage} from '../utils/types';
 
 export interface MediaResult extends React.ComponentProps<typeof MediaRow> {
   id: string;
+  identity?: string;
 }
 export interface MediaResultSource {
   id: string;
@@ -79,17 +80,25 @@ export default function PagedMediaList({
     };
   }, [pages]);
   const term = filter.trim().toLocaleLowerCase();
+  const seen = new Set<string>();
   const entries = pages.map((page) =>
-    [...page.items.values()].filter(
-      (item) =>
-        !term ||
-        [item.title, item.subtitle].some((value) => value?.toLocaleLowerCase().includes(term)),
-    ),
+    [...page.items.values()].filter((item) => {
+      if (
+        term &&
+        ![item.title, item.subtitle].some((value) => value?.toLocaleLowerCase().includes(term))
+      )
+        return false;
+      if (!item.identity) return true;
+      if (seen.has(item.identity)) return false;
+      seen.add(item.identity);
+      return true;
+    }),
   );
   const data: {item: MediaResult; source: MediaResultSource}[] = [];
   for (let row = 0; entries.some((items) => row < items.length); row++) {
     entries.forEach((items, group) => {
-      if (items[row]) data.push({item: items[row], source: pages[group].source});
+      const item = items[row];
+      if (item) data.push({item, source: pages[group].source});
     });
   }
   const more = () => {

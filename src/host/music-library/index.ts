@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 import type {Context} from '@openrewind/core';
 import type {Track, TrackRef} from '@openrewind/music';
+import {LibraryCollections, type LibraryCollection} from './collections';
 
 export interface LibraryEntry {
   readonly track: Track;
@@ -85,14 +86,24 @@ export class MusicLibrary {
 declare module 'cordis' {
   interface Context {
     musicLibrary: MusicLibrary;
+    libraryCollections: LibraryCollections;
   }
 }
 
 export const name = 'org.openrewind.music-library';
 export const inject = ['storage'];
 export async function apply(ctx: Context) {
-  const entries = await ctx.storage.get<LibraryEntry[]>('tracks', []);
+  const [entries, saved] = await Promise.all([
+    ctx.storage.get<LibraryEntry[]>('tracks', []),
+    ctx.storage.get<LibraryCollection[]>('collections', []),
+  ]);
   const library = new MusicLibrary(entries, (value) => ctx.storage.set('tracks', value));
+  const collections = new LibraryCollections(saved, (value) =>
+    ctx.storage.set('collections', value),
+  );
   ctx.provide('musicLibrary', library);
-  ctx.effect(() => () => library.close());
+  ctx.provide('libraryCollections', collections);
+  ctx.effect(() => async () => {
+    await Promise.all([library.close(), collections.close()]);
+  });
 }

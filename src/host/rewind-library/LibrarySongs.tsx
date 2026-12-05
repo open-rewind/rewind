@@ -8,6 +8,7 @@ import {PageContainer} from '../shared/rewind-ui/components';
 import MediaRow from '../shared/rewind-ui/components/MediaRow';
 import Text from '../shared/rewind-ui/components/Text';
 import PagedMediaList, {
+  type MediaResult,
   type MediaResultSource,
 } from '../shared/rewind-ui/components/PagedMediaList';
 import type {ScreenProps} from '../shared/rewind-ui/navigation/types';
@@ -18,6 +19,7 @@ import {trackKey} from '../music-library';
 import locales from '../shared/rewind-ui/locales';
 import {palette} from '../shared/rewind-ui/theme/constants';
 import SourceFilters from './SourceFilters';
+import {sourceIds} from '../shared/catalog-ui/services/sourceIds';
 
 export const categoryLabels = {
   artists: locales.LIBRARY_ARTISTS,
@@ -32,7 +34,7 @@ function details(track: Track) {
   showTrackDetails({song, api: song.api});
 }
 
-function Downloads() {
+export function Downloads() {
   const ctx = getContext();
   const entries = useSyncExternalStore(ctx.musicLibrary.subscribe, ctx.musicLibrary.snapshot);
   const tracks = useMemo(
@@ -67,7 +69,7 @@ function Downloads() {
   );
 }
 
-function Collections({
+export function Collections({
   category,
   query,
 }: {
@@ -93,6 +95,65 @@ function Collections({
   );
   const owner = (account: MusicAccount) => account.snapshot().loginProfile?.userId;
   const identities = useSyncExternalStore(subscribe, () => JSON.stringify(accounts.map(owner)));
+  const library = ctx.musicLibrary;
+  const saved = ctx.get('libraryCollections');
+  const rewind = useMemo<MediaResultSource>(
+    () => ({
+      id: 'rewind',
+      name: '回听',
+      subscribe: (notify) =>
+        category === 'liked' ? library.subscribe(notify) : (saved?.subscribe(notify) ?? (() => {})),
+      async read() {
+        if (category === 'liked') {
+          const tracks = library
+            .snapshot()
+            .filter(({liked}) => liked)
+            .map(({track}) => track);
+          return {
+            items: tracks.map((track, index): MediaResult => ({
+              id: trackKey(track.ref),
+              identity: trackKey(track.ref),
+              title: track.title,
+              subtitle: [track.artists.join(' / '), ctx.sources.get(track.ref.sourceId)?.name]
+                .filter(Boolean)
+                .join(' · '),
+              artwork: track.artwork,
+              onMorePress: () => details(track),
+              onPress: () => {
+                ctx.queue.replace(tracks, index);
+                void ctx.playback.play().catch(ctx.rewindUi.reportError);
+              },
+            })),
+          };
+        }
+        const kind = category === 'albums' ? 'album' : 'artist';
+        return {
+          items: (saved?.snapshot() ?? [])
+            .filter((item) => item.kind === kind)
+            .map((item): MediaResult => {
+              const {sourceId, id, title, artwork, byline} = item;
+              return {
+                id: JSON.stringify([sourceId, id]),
+                identity: JSON.stringify([sourceId, id]),
+                title,
+                artwork,
+                subtitle: [byline, ctx.sources.get(sourceId)?.name].filter(Boolean).join(' · '),
+                round: kind === 'artist',
+                onPress: () => {
+                  if (kind === 'album')
+                    ctx.rewindUi.navigate('AlbumPage', {sourceId, id, title, artwork});
+                  else if (sourceId === sourceIds.netEase || sourceId === sourceIds.qqMusic) {
+                    const api = sourceId === sourceIds.netEase ? 'netEase' : 'qqMusic';
+                    ctx.rewindUi.navigate('ArtistPage', {item: {id, mid: id, name: title}, api});
+                  } else ctx.ui.navigate('source-entity', {sourceId, kind, id, title});
+                },
+              };
+            }),
+        };
+      },
+    }),
+    [category, ctx, library, saved, sources],
+  );
   const feeds = useMemo(
     () =>
       sources.flatMap((source): MediaResultSource[] => {
@@ -122,6 +183,7 @@ function Collections({
                   tracks.set(id, track);
                   return {
                     id,
+                    identity: id,
                     title: track.title,
                     subtitle: track.artists.join(' / '),
                     artwork: track.artwork,
@@ -157,6 +219,7 @@ function Collections({
               return {
                 items: page.items.map((item) => ({
                   id: item.id,
+                  identity: JSON.stringify([source.id, item.id]),
                   title: item.title,
                   artwork: item.artwork,
                   round: kind === 'artist',
@@ -188,13 +251,14 @@ function Collections({
       }),
     [ctx, sources, accounts, category, identities],
   );
-  const selected = feeds.find(({id}) => id === selection);
-  const visible = useMemo(() => (selected ? [selected] : feeds), [selected, feeds]);
+  const filters = useMemo(() => [rewind, ...feeds], [rewind, feeds]);
+  const selected = filters.find(({id}) => id === selection);
+  const visible = useMemo(() => (selected ? [selected] : filters), [selected, filters]);
   return (
     <>
-      {feeds.length > 1 && (
+      {filters.length > 1 && (
         <View style={styles.filters}>
-          <SourceFilters sources={feeds} selected={selected?.id} onChange={setSelection} />
+          <SourceFilters sources={filters} selected={selected?.id} onChange={setSelection} />
         </View>
       )}
       <PagedMediaList sources={visible} filter={query} />

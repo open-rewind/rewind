@@ -14,7 +14,7 @@ export type ControlIconProps = Pick<
   | 'onPress'
   | 'onLongPress'
   | 'accessibilityLabel'
-> & {type?: string; busy?: boolean};
+> & {type?: string; busy?: boolean; selected?: boolean};
 const SComponent = function (e: ControlIconProps) {
   const {name, size} = e;
   const size_1 = size === undefined ? 28 : size;
@@ -29,7 +29,11 @@ const SComponent = function (e: ControlIconProps) {
       onLongPress={onLongPress}
       accessibilityRole="button"
       accessibilityLabel={e.accessibilityLabel}
-      accessibilityState={{disabled: !!(disabled_1 || e.busy), busy: !!e.busy}}
+      accessibilityState={{
+        disabled: !!(disabled_1 || e.busy),
+        busy: !!e.busy,
+        selected: e.selected,
+      }}
       style={[
         {
           minHeight: Math.max(48, size_1 + 12),

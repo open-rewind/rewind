@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 import {jest} from '@jest/globals';
 import {MusicLibrary} from './index';
+import {LibraryCollections, type LibraryCollection} from './collections';
 
 test('资料库串行保存来源身份、入库和喜爱，失败保留上次快照', async () => {
   const persist = jest.fn<() => Promise<void>>().mockResolvedValue(undefined);
@@ -46,4 +47,28 @@ test('喜爱自动入库与批量入库各写一次，重启后可独立移除�
   expect(restarted.entry(one.ref)).toBeUndefined();
   await restarted.close();
   await expect(restarted.setAdded(one, true)).rejects.toThrow('资料库已关闭');
+});
+
+test('收藏按来源和类型保留，失败写入后重新加载已保存的集合', async () => {
+  let stored: readonly LibraryCollection[] = [];
+  const persist = jest.fn(async (next: readonly LibraryCollection[]) => {
+    stored = next;
+  });
+  const library = new LibraryCollections(stored, persist);
+  const album = {kind: 'album', sourceId: 'a', id: '1', title: '同名'} as const;
+  const otherAlbum = {...album, sourceId: 'b'};
+  const artist = {...album, kind: 'artist'} as const;
+  await Promise.all([
+    library.set(album, true),
+    library.set(otherAlbum, true),
+    library.set(artist, true),
+  ]);
+  persist.mockRejectedValueOnce(new Error('写入失败'));
+  await expect(library.set(album, false)).rejects.toThrow('写入失败');
+  await library.close();
+  const restarted = new LibraryCollections(stored, persist);
+  expect(restarted.snapshot()).toEqual([artist, otherAlbum, album]);
+  await restarted.set(artist, false);
+  expect(restarted.has('album', album)).toBe(true);
+  expect(restarted.has('artist', artist)).toBe(false);
 });

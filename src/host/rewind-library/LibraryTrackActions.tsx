@@ -6,7 +6,7 @@ import ActionRow from '../shared/rewind-ui/modals/ActionRow';
 import type {Context} from '@openrewind/core';
 import {useLibraryActions} from '../shared/rewind-ui/features/tracks/useLibraryActions';
 import locales from '../shared/rewind-ui/locales';
-import FavoriteControl from './FavoriteControl';
+import FavoriteControl, {PlatformFavoriteControl} from './FavoriteControl';
 import {closePlayer} from '../shared/rewind-ui/player/commands';
 
 export default function LibraryTrackActions({
@@ -38,7 +38,8 @@ export default function LibraryTrackActions({
           onPress={downloadAction.run}
         />
       )}
-      <FavoriteControl
+      <FavoriteControl ctx={ctx} track={track} />
+      <PlatformFavoriteControl
         ctx={ctx}
         track={track}
         onNavigate={() => {

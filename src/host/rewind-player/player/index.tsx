@@ -177,7 +177,6 @@ export default class Player extends PlayerController {
               favoriteControl={
                 fullscreen && (
                   <FavoriteControl
-                    onNavigate={this.closePlayer}
                     ctx={this.services}
                     track={this.services.queue.snapshot().entries[playingIndex].track}
                     player
