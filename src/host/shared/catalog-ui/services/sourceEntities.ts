@@ -21,7 +21,16 @@ function describe(
         title: item.nickname,
         artwork: item.avatarUrl,
         subtitle: item.signature,
-        page: {id: 'UserInfo', params: {userId: item.userId}},
+        page: {
+          id: 'UserPage',
+          params: {
+            sourceId,
+            id: String(item.userId),
+            title: item.nickname,
+            artwork: item.avatarUrl,
+            subtitle: item.signature,
+          },
+        },
       };
     }
     if (!netease && item.encrypt_uin && item.title) {
@@ -30,7 +39,16 @@ function describe(
         title: item.title,
         artwork: item.pic?.replace(/^http:/, 'https:'),
         subtitle: item.fans_title,
-        page: {id: 'QQUserInfo', params: item},
+        page: {
+          id: 'UserPage',
+          params: {
+            sourceId,
+            id: item.encrypt_uin,
+            title: item.title,
+            artwork: item.pic?.replace(/^http:/, 'https:'),
+            subtitle: item.fans_title,
+          },
+        },
       };
     }
     return;

@@ -9,7 +9,18 @@ function formatAuthor({user}: Pick<Item, 'user'>) {
   return {
     author: user.nickname,
     avatar: user.avatarUrl ? user.avatarUrl + '?param=100y100' : undefined,
-    authorPage: {id: 'UserInfo', params: {userId: user.userId}},
+    authorPage:
+      user.userId == null
+        ? undefined
+        : {
+            id: 'UserPage',
+            params: {
+              sourceId: 'org.openrewind.netease',
+              id: String(user.userId),
+              title: user.nickname,
+              artwork: user.avatarUrl,
+            },
+          },
   };
 }
 function format(item: Item): MusicComment {

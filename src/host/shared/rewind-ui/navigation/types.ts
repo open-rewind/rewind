@@ -1,5 +1,5 @@
 import type {RouteProp} from '@react-navigation/native';
-import type {AlbumRoute} from '@openrewind/music';
+import type {AlbumRoute, UserRoute} from '@openrewind/music';
 import type {Provider} from '../../catalog-ui/services/providers';
 import type {TrackFields, TrackId} from '../../catalog-ui/services/track';
 import type {SearchEntity} from '../../catalog-ui/services/searchEntities';
@@ -62,8 +62,7 @@ export type AppRoutes = {
   WebViewPage: {url: string};
   Tip: {url?: string} | undefined;
   Cloud: undefined;
-  UserInfo: {userId: TrackId};
-  QQUserInfo: SearchEntity;
+  UserPage: UserRoute;
   FollowPage: {profile: UserProfile};
   LanguagePage: undefined;
   MusicAccounts: undefined;

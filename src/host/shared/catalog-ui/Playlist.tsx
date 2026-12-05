@@ -403,8 +403,9 @@ class Playlist extends React.PureComponent<
     if (api === providers.netEase) {
       const userId = creator?.userId;
       if (userId) {
-        this.props.navigation.navigate('UserInfo', {
-          userId,
+        this.props.navigation.navigate('UserPage', {
+          sourceId: 'org.openrewind.netease',
+          id: String(userId),
         });
       }
     }

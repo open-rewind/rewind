@@ -12,6 +12,38 @@ export interface AlbumRoute extends EntityRef {
   readonly artwork?: string;
 }
 
+export interface UserRoute extends EntityRef {
+  readonly title?: string;
+  readonly artwork?: string;
+  readonly subtitle?: string;
+}
+
+export interface CatalogPageTarget {
+  readonly id: string;
+  readonly params?: unknown;
+}
+
+export interface SourceUserDetails {
+  read?(
+    id: string,
+    signal: AbortSignal,
+  ): Promise<{
+    title?: string | null;
+    artwork?: string;
+    subtitle?: string;
+    actions?: readonly {title: string; page: CatalogPageTarget; subtitle?: string}[];
+  }>;
+  playlists?(
+    id: string,
+    signal: AbortSignal,
+  ): Promise<
+    readonly (CatalogEntity & {
+      action?: {title: string; page: CatalogPageTarget};
+    })[]
+  >;
+  webUrl?(id: string): string;
+}
+
 export interface SourceAlbumDetails {
   read(
     id: string,
@@ -38,7 +70,7 @@ export interface CatalogEntity {
   readonly title: string;
   readonly artwork?: string;
   readonly subtitle?: string;
-  readonly page: {readonly id: string; readonly params?: unknown};
+  readonly page: CatalogPageTarget;
 }
 
 export interface SourceEntities {

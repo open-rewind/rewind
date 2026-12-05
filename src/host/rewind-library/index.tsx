@@ -14,6 +14,7 @@ import OrderPage from './OrderPage';
 import locales from '../shared/rewind-ui/locales';
 import {SourceEntityPage, SourcePlaylistPage} from './SourceTracksPage';
 import {AlbumScreen} from '../shared/catalog-ui/AlbumPage';
+import UserPage from '../shared/catalog-ui/UserPage';
 import {withSwipeTrackList} from '../shared/rewind-ui/features/tracks/SwipeTrackRow';
 
 export const name = 'org.openrewind.rewind-library';
@@ -64,6 +65,7 @@ export function apply(ctx: Context) {
         );
       }).dispose,
       registerRewindScreen(ctx, 'LibrarySongs', {title: '资料库'}, LibrarySongs),
+      registerRewindScreen(ctx, 'UserPage', {title: '用户资料'}, UserPage),
       registerRewindScreen(
         ctx,
         'LibraryPlaylists',

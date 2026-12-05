@@ -4,6 +4,7 @@ import type {MediaResult} from '../rewind-ui/components/PagedMediaList';
 import type {Navigation} from '../rewind-ui/navigation/types';
 import type {OnlineProvider} from './services/providers';
 import type {SearchEntity} from './services/searchEntities';
+import {sourceIds} from './services/sourceIds';
 
 export function collectionResult(
   kind: 'playlists' | 'users',
@@ -38,7 +39,14 @@ export function collectionResult(
       subtitle: item.signature,
       artwork: item.avatarUrl,
       round: true,
-      onPress: () => navigation.navigate('UserInfo', {userId}),
+      onPress: () =>
+        navigation.navigate('UserPage', {
+          sourceId: sourceIds.netEase,
+          id: String(userId),
+          title: nickname,
+          artwork: item.avatarUrl,
+          subtitle: item.signature,
+        }),
     };
   }
   const {encrypt_uin: id, title} = item;
@@ -49,6 +57,13 @@ export function collectionResult(
     subtitle: item.fans_title,
     artwork: item.pic?.replace(/^http:/, 'https:'),
     round: true,
-    onPress: () => navigation.navigate('QQUserInfo', item),
+    onPress: () =>
+      navigation.navigate('UserPage', {
+        sourceId: sourceIds.qqMusic,
+        id,
+        title,
+        artwork: item.pic?.replace(/^http:/, 'https:'),
+        subtitle: item.fans_title,
+      }),
   };
 }

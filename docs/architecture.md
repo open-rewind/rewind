@@ -96,6 +96,8 @@
 
 网易云与 QQ 音源在空查询时不联网。两家音源各自管理授权会话和目录请求，并注册账号、目录详情与搜索分类。停用音源会撤回其页面和分类。网易云使用扫码登录，QQ 音乐使用网页授权。界面等对应音源的 `acceptWebSession()` 成功后保存头像、昵称等展示资料。[网易云界面](../plugins/netease/ui/views.tsx) · [QQ 音乐界面](../plugins/qqmusic/ui/views.ts)
 
+用户页按音源和来源内用户标识加载资料。音源可提供公开歌单、专属操作或平台主页链接。网易云提供公开歌单和用户操作，QQ 音乐使用搜索资料和平台主页链接。搜索结果、评论作者和歌单创建者进入同一页面。[用户详情契约](../packages/music/entities.ts) · [用户页](../src/host/shared/catalog-ui/UserPage.tsx)
+
 宿主与内置音源共用应用语言偏好。首次启动使用简体中文。语言设置保存成功后重启进程，独立加载的音源包在启动时读取同一个原生语言值。[语言桥接](../android/app/src/main/kotlin/io/github/openrewind/RewindDeviceModule.kt)
 
 每个在线音源管理一个授权账号。账号列表订阅音源的展示资料。登录与退出通知携带来源，歌单和平台收藏据此刷新对应账号。退出会清除该平台的会话、本人歌单、喜欢记录和歌单缓存。歌单刷新在保存结果前再次核对登录身份，避免旧请求覆盖新账号。[账号存储](../src/host/shared/catalog-ui/storage/users.ts) · [账号列表](../src/host/rewind/src/screens/MusicAccounts.tsx) · [歌单刷新](../src/host/rewind-library/HomeContent.tsx)

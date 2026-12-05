@@ -49,7 +49,7 @@ test('网易云歌曲与电台分别读写评论，回复保留作者页面与�
   expect(p.cursor).toBe('1');
   expect(p.hot?.[0]).toMatchObject({
     timestampMs: 42,
-    authorPage: {id: 'UserInfo', params: {userId: 4}},
+    authorPage: {id: 'UserPage', params: {sourceId: 'org.openrewind.netease', id: '4'}},
     replies: [{authorPage: {params: {userId: 5}}}],
   });
   await comments.list(song, {...options, cursor: p.cursor});

@@ -11,7 +11,6 @@ import {openCatalogAccount} from '../../../src/host/shared/catalog-ui/accounts';
 import {qqHome} from './home';
 import QQMusicLogin from './QQMusicLogin';
 import image from './qqmusic.png';
-import QQUserProfile from './QQUserProfile';
 
 export async function registerQQViews(ctx: Context) {
   const account = await openCatalogAccount(ctx, {
@@ -22,7 +21,6 @@ export async function registerQQViews(ctx: Context) {
   ctx.catalogAccounts.register(account);
   registerRewindViews(ctx, () => [
     ...registerCatalogViews(ctx, 'qqMusic'),
-    registerRewindScreen(ctx, 'QQUserInfo', {title: '用户资料'}, QQUserProfile),
     registerRewindScreen(
       ctx,
       'QQMusicLogin',

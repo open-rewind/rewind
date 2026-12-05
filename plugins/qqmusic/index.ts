@@ -42,6 +42,10 @@ export function apply(ctx: Context) {
     playlists: qqPlaylists(manifest.id, sessionCatalog),
     catalog: {kind: 'qqmusic', api: catalog},
     albumDetails: qqAlbumDetails(manifest.id, catalog),
+    userDetails: {
+      webUrl: (id) =>
+        'https://i.y.qq.com/n2/m/share/profile_v2/index.html?encrypt_uin=' + encodeURIComponent(id),
+    },
     entities: sourceEntities(manifest.id, {kind: 'qqmusic', api: catalog}),
     trackActions: ['artist', 'album', 'comment', 'share', 'lyric', 'download'],
     async search(query, {signal, cursor}) {

@@ -208,8 +208,11 @@ class FollowPage extends React.PureComponent<ScreenProps<'FollowPage'>, State> {
     });
   };
   onUserInfo = (e: UserProfile) => {
-    this.props.navigation.navigate('UserInfo', {
-      userId: e.userId,
+    this.props.navigation.navigate('UserPage', {
+      sourceId: 'org.openrewind.netease',
+      id: String(e.userId),
+      title: e.nickname,
+      artwork: e.avatarUrl,
     });
   };
   renderItem = ({item}: {item: UserProfile; index?: number}) => {

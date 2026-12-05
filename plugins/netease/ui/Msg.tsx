@@ -62,8 +62,11 @@ class Msg extends React.PureComponent<ScreenProps<'Msg'>, State> {
   onUserInfo = (e: Message) => {
     const userId = e.fromUser.userId;
     if (typeof userId === 'number') {
-      this.props.navigation.navigate('UserInfo', {
-        userId,
+      this.props.navigation.navigate('UserPage', {
+        sourceId: 'org.openrewind.netease',
+        id: String(userId),
+        title: e.fromUser.nickname,
+        artwork: e.fromUser.avatarUrl,
       });
     }
   };

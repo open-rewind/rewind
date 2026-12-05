@@ -26,7 +26,6 @@ import PlaylistIntersection from './PlaylistIntersection';
 import Radio from './Radio';
 import RadioDetail from './RadioDetail';
 import SubNewSongs from './SubNewSongs';
-import UserInfo from './UserInfo';
 
 export async function registerNeteaseViews(ctx: Context) {
   const account = await openCatalogAccount(ctx, {
@@ -64,6 +63,5 @@ export async function registerNeteaseViews(ctx: Context) {
       <RadioDetail {...props} />
     )),
     registerRewindScreen(ctx, 'SubNewSongs', {title: locales.SUB_NEW_SONGS}, SubNewSongs),
-    registerRewindScreen(ctx, 'UserInfo', {title: '用户资料'}, UserInfo),
   ]);
 }

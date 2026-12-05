@@ -3,7 +3,7 @@
 export type Dispose = () => void | Promise<void>;
 import type {CatalogTrackFields} from './catalog';
 import type {SourceFavorites} from './favorites';
-import type {SourceAlbumDetails, SourceEntities} from './entities';
+import type {SourceAlbumDetails, SourceEntities, SourceUserDetails} from './entities';
 export type {FavoriteRequest, SourceFavorites} from './favorites';
 export type * from './catalog';
 export type * from './comments';
@@ -95,6 +95,7 @@ export interface MusicSource {
   readonly favorites?: SourceFavorites;
   readonly entities?: SourceEntities;
   readonly albumDetails?: SourceAlbumDetails;
+  readonly userDetails?: SourceUserDetails;
   entityTracks?(
     kind: 'artist' | 'album',
     id: string,
