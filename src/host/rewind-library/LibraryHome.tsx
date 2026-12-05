@@ -66,7 +66,7 @@ export default function LibraryHome({ctx}: PluginViewProps) {
 
 const styles = StyleSheet.create({
   root: {flex: 1},
-  filters: {flexGrow: 0, marginBottom: 8},
+  filters: {flexGrow: 0, flexShrink: 0, marginBottom: 8},
   filterContent: {paddingHorizontal: 20},
   local: {
     minHeight: 48,
