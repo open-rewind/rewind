@@ -271,12 +271,14 @@ function ArtistDetails({
                       artwork: item.artwork,
                     });
             return (
-              <MediaRow
-                title={item.title}
-                artwork={item.artwork}
-                subtitle={item.subtitle}
-                onPress={open}
-              />
+              <View style={styles.media}>
+                <MediaRow
+                  title={item.title}
+                  artwork={item.artwork}
+                  subtitle={item.subtitle}
+                  onPress={open}
+                />
+              </View>
             );
           }}
           ListEmptyComponent={
@@ -303,5 +305,6 @@ function ArtistDetails({
 
 const styles = StyleSheet.create({
   filters: {paddingHorizontal: 20, paddingBottom: 8},
+  media: {paddingHorizontal: 20},
   status: {alignItems: 'center', padding: 20, gap: 8},
 });
