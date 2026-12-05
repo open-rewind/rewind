@@ -19,7 +19,7 @@ export function collectDestinations(ctx: Context, sourceId?: string): PlaylistDe
     const source = ctx.sources.get(id);
     const target = source && playlistDestination(ctx, source);
     if (!target?.add) return [];
-    return [id === sourceIds.local ? {...target, name: '回听'} : target];
+    return [target];
   });
 }
 
@@ -62,7 +62,7 @@ export function playlistDestination(
     if (!collection) return;
     return {
       id,
-      name,
+      name: '回听',
       async list() {
         return collection
           .snapshot()
