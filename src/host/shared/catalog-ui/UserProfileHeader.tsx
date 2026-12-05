@@ -5,6 +5,7 @@ import {Pressable, StyleSheet, View} from 'react-native';
 import Artwork from '../rewind-ui/components/Artwork';
 import Text from '../rewind-ui/components/Text';
 import {palette} from '../rewind-ui/theme/constants';
+import {useDisplayColors} from '../rewind-ui/theme/useDisplayColors';
 
 export function UserProfileAction({
   label,
@@ -15,11 +16,16 @@ export function UserProfileAction({
   link?: boolean;
   onPress(): void;
 }) {
+  const colors = useDisplayColors();
   return (
     <Pressable
       accessibilityRole={link ? 'link' : 'button'}
       onPress={onPress}
-      style={({pressed}) => [styles.action, pressed && styles.pressed]}
+      style={({pressed}) => [
+        styles.action,
+        {backgroundColor: colors.bar},
+        pressed && styles.pressed,
+      ]}
     >
       <Text style={styles.actionLabel}>{label}</Text>
     </Pressable>
@@ -58,7 +64,6 @@ const styles = StyleSheet.create({
     minHeight: 48,
     justifyContent: 'center',
     borderRadius: 12,
-    backgroundColor: palette.surface,
     paddingHorizontal: 20,
   },
   pressed: {opacity: 0.7},

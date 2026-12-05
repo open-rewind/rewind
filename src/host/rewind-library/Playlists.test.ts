@@ -44,6 +44,7 @@ jest.unstable_mockModule('react-native', () => ({
   Pressable: undefined,
   Text: undefined,
   View: undefined,
+  useColorScheme: () => 'light',
   StyleSheet: {create: <T>(value: T) => value},
 }));
 const {default: Playlists} = await import('./Playlists');

@@ -7,6 +7,7 @@ import {PageContainer, TextButton} from '../shared/rewind-ui/components';
 import Artwork from '../shared/rewind-ui/components/Artwork';
 import Text from '../shared/rewind-ui/components/Text';
 import {palette} from '../shared/rewind-ui/theme/constants';
+import {useDisplayColors} from '../shared/rewind-ui/theme/useDisplayColors';
 import {getContext} from '../shared/rewind-ui/runtime';
 import type {ScreenProps} from '../shared/rewind-ui/navigation/types';
 import {sharedUrl} from '../shared/catalog-ui/services/sharedSongLink';
@@ -16,6 +17,7 @@ type Result = {track: Track; source: string} | {error: string; canRetry?: boolea
 
 export default function TrackLinkPage({route, navigation}: ScreenProps<'TrackLink'>) {
   const ctx = getContext();
+  const colors = useDisplayColors();
   const sources = useSyncExternalStore(
     (notify) => {
       const stop = ctx.sources.subscribe(notify);
@@ -89,7 +91,11 @@ export default function TrackLinkPage({route, navigation}: ScreenProps<'TrackLin
               accessibilityState={{disabled: playing, busy: playing}}
               disabled={playing}
               onPress={() => void play(result.track)}
-              style={({pressed}) => [styles.play, (pressed || playing) && styles.dimmed]}
+              style={({pressed}) => [
+                styles.play,
+                {backgroundColor: colors.accent},
+                (pressed || playing) && styles.dimmed,
+              ]}
             >
               <Text style={styles.playLabel}>{playing ? '正在准备' : '播放'}</Text>
             </Pressable>
@@ -124,7 +130,6 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     alignItems: 'center',
     borderRadius: 24,
-    backgroundColor: palette.accent,
   },
   playLabel: {color: palette.onAccent, fontWeight: '700'},
   dimmed: {opacity: 0.7},

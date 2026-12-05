@@ -1,7 +1,7 @@
 // Copyright 2026 Sanjeever
 // SPDX-License-Identifier: GPL-3.0-only
 import {Pressable, StyleSheet, Text, View} from 'react-native';
-import {palette} from '../shared/rewind-ui/theme/constants';
+import {useDisplayColors} from '../shared/rewind-ui/theme/useDisplayColors';
 
 export default function SourceFilters({
   sources,
@@ -12,6 +12,7 @@ export default function SourceFilters({
   selected?: string;
   onChange(id: string): void;
 }) {
+  const colors = useDisplayColors();
   if (!sources.length) return null;
   return (
     <View accessibilityRole="tablist" style={styles.choices}>
@@ -23,9 +24,16 @@ export default function SourceFilters({
             accessibilityRole="tab"
             accessibilityState={{selected: active}}
             onPress={() => onChange(id)}
-            style={[styles.choice, active && styles.activeChoice]}
+            style={[styles.choice, {backgroundColor: active ? colors.accent : colors.bar}]}
           >
-            <Text style={active ? styles.activeLabel : styles.label}>{name}</Text>
+            <Text
+              style={[
+                active && styles.activeLabel,
+                {color: active ? colors.onAccent : colors.text},
+              ]}
+            >
+              {name}
+            </Text>
           </Pressable>
         );
       })}
@@ -40,9 +48,6 @@ const styles = StyleSheet.create({
     paddingHorizontal: 12,
     justifyContent: 'center',
     borderRadius: 10,
-    backgroundColor: palette.surface,
   },
-  activeChoice: {backgroundColor: palette.accent},
-  activeLabel: {fontWeight: '600', color: palette.onAccent},
-  label: {color: palette.text},
+  activeLabel: {fontWeight: '600'},
 });
