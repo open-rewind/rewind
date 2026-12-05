@@ -1,6 +1,6 @@
 // Copyright 2026 Sanjeever
 // SPDX-License-Identifier: GPL-3.0-only
-import React, {useEffect, useState, useSyncExternalStore} from 'react';
+import React, {useEffect, useMemo, useState, useSyncExternalStore} from 'react';
 import {
   ActivityIndicator,
   Keyboard,
@@ -79,7 +79,7 @@ export default function App({ctx}: {ctx: Context}) {
       settingsSubscription.remove();
     };
   }, [attempt]);
-  const values = extractKeyValue(settings, 'on');
+  const values = useMemo(() => extractKeyValue(settings, 'on'), [settings]);
   if (!ready || failure)
     return (
       <View

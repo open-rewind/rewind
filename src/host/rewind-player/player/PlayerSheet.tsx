@@ -145,12 +145,12 @@ export default function PlayerSheet(props: Props) {
   }, [expanded, settle]);
   useLayoutEffect(() => {
     onMiniHeightChange?.(showMini ? MINI_PLAYER_HEIGHT : 0);
-    return () => onMiniHeightChange?.(0);
   }, [onMiniHeightChange, showMini]);
   useLayoutEffect(() => {
     onExpandedChange?.(presented || expanded);
-    return () => onExpandedChange?.(false);
   }, [onExpandedChange, presented, expanded]);
+  useLayoutEffect(() => () => onMiniHeightChange?.(0), [onMiniHeightChange]);
+  useLayoutEffect(() => () => onExpandedChange?.(false), [onExpandedChange]);
   useEffect(() => {
     if (!presented && !expanded) return;
     const back = BackHandler.addEventListener('hardwareBackPress', () => {

@@ -33,7 +33,7 @@ import {closePlayer} from '../../../shared/rewind-ui/player/commands';
 const Stack = createNativeStackNavigator<AppRoutes>();
 const Tabs = createBottomTabNavigator<Record<HomeTab, undefined>>();
 
-export default function Navigation({
+function Navigation({
   ctx,
   onBottomInset,
   showBottomBar,
@@ -137,6 +137,8 @@ export default function Navigation({
     </NavigationContainer>
   );
 }
+
+export default React.memo(Navigation);
 
 function TabStack({tab, light}: {tab: HomeTab; light: boolean}) {
   const reducedMotion = React.useContext(ReducedMotionContext);
