@@ -1,29 +1,83 @@
 // Copyright 2026 Sanjeever
 // SPDX-License-Identifier: GPL-3.0-only
-import React, {
-  useCallback,
-  useContext,
-  useEffect,
-  useLayoutEffect,
-  useMemo,
-  useRef,
-  useState,
-} from 'react';
-import {
-  Animated,
-  BackHandler,
+import React, {useCallback, useContext, useEffect, useLayoutEffect, useRef, useState} from 'react';
+import {BackHandler, StyleSheet, View, useWindowDimensions} from 'react-native';
+import {GestureDetector, usePanGesture} from 'react-native-gesture-handler';
+import Animated, {
+  cancelAnimation,
   Easing,
-  PanResponder,
-  StyleSheet,
-  View,
-  useAnimatedValue,
-  useWindowDimensions,
-  type GestureResponderHandlers,
-} from 'react-native';
+  interpolate,
+  useAnimatedStyle,
+  useSharedValue,
+  withSpring,
+  withTiming,
+  type SharedValue,
+} from 'react-native-reanimated';
+import {scheduleOnRN} from 'react-native-worklets';
 import {motion, ReducedMotionContext} from '../../shared/rewind-ui/theme/motion';
 import wakeLock from '../../shared/rewind-ui/native/wakeLock';
 
 export const MINI_PLAYER_HEIGHT = 64;
+export type PlayerDrag = (child: React.ReactElement) => React.ReactElement;
+
+function DragRegion({
+  children,
+  progress,
+  expanded,
+  reduced,
+  travel,
+  showPanel,
+  commitDrag,
+  finishClose,
+}: React.PropsWithChildren<{
+  progress: SharedValue<number>;
+  expanded: boolean;
+  reduced: boolean;
+  travel: number;
+  showPanel(): void;
+  commitDrag(open: boolean): void;
+  finishClose(): void;
+}>) {
+  const origin = useSharedValue(0);
+  const gesture = usePanGesture({
+    activeOffsetY: expanded ? 8 : -8,
+    failOffsetX: [-10, 10],
+    onActivate: () => {
+      cancelAnimation(progress);
+      origin.set(progress.get());
+      scheduleOnRN(showPanel);
+    },
+    onUpdate: ({translationY}) => {
+      if (!reduced) progress.set(Math.max(0, Math.min(1, origin.get() - translationY / travel)));
+    },
+    onDeactivate: ({canceled, translationY, velocityY}) => {
+      const projected = origin.get() - (translationY + velocityY * 0.16) / travel;
+      const open = canceled ? expanded : projected > (expanded ? 0.65 : 0.35);
+      scheduleOnRN(commitDrag, open);
+      if (reduced) {
+        progress.set(Number(open));
+        if (!open) scheduleOnRN(finishClose);
+        return;
+      }
+      progress.set(
+        withSpring(
+          Number(open),
+          {
+            stiffness: 330,
+            damping: 34,
+            velocity: canceled ? 0 : -velocityY / travel,
+            overshootClamping: true,
+          },
+          (finished) => {
+            if (finished && !open) scheduleOnRN(finishClose);
+          },
+        ),
+      );
+    },
+  });
+  return <GestureDetector gesture={gesture}>{children}</GestureDetector>;
+}
+
 interface Props {
   expanded: boolean;
   showMini: boolean;
@@ -34,7 +88,7 @@ interface Props {
   onMiniHeightChange?(height: number): void;
   onExpandedChange?(expanded: boolean): void;
   mini(active: boolean): React.ReactNode;
-  children(progress: Animated.Value, drag: GestureResponderHandlers): React.ReactNode;
+  children(progress: SharedValue<number>, drag: PlayerDrag): React.ReactNode;
 }
 
 export default function PlayerSheet(props: Props) {
@@ -43,11 +97,20 @@ export default function PlayerSheet(props: Props) {
   const [height, setHeight] = useState(windowHeight);
   const travel = Math.max(1, height - bottomInset - MINI_PLAYER_HEIGHT);
   const reduced = useContext(ReducedMotionContext);
-  const progress = useAnimatedValue(0);
+  const progress = useSharedValue(0);
   const [presented, setPresented] = useState(expanded);
   const latest = useRef(props);
   latest.current = props;
-  const drag = useRef<{origin?: number; distance: number; target: boolean} | null>(null);
+  const gestureTarget = useRef<boolean | undefined>(undefined);
+  const showPanel = useCallback(() => setPresented(true), []);
+  const finishClose = useCallback(() => setPresented(false), []);
+  const commitDrag = useCallback((open: boolean) => {
+    const current = latest.current;
+    if (open === current.expanded) return;
+    gestureTarget.current = open;
+    if (open) current.onOpen();
+    else current.onClose();
+  }, []);
   useEffect(() => {
     if (!expanded) return;
     wakeLock.activate();
@@ -57,29 +120,29 @@ export default function PlayerSheet(props: Props) {
   }, [expanded]);
   const settle = useCallback(
     (open: boolean) => {
-      progress.stopAnimation();
+      cancelAnimation(progress);
       if (open) setPresented(true);
       if (reduced) {
-        progress.setValue(Number(open));
+        progress.set(Number(open));
         setPresented(open);
         return;
       }
-      Animated.timing(progress, {
-        toValue: Number(open),
-        duration: motion.panel,
-        easing: Easing.out(Easing.cubic),
-        useNativeDriver: true,
-      }).start(({finished}) => {
-        if (finished && !open) setPresented(false);
-      });
+      progress.set(
+        withTiming(
+          Number(open),
+          {duration: motion.panel, easing: Easing.out(Easing.cubic)},
+          (finished) => {
+            if (finished && !open) scheduleOnRN(finishClose);
+          },
+        ),
+      );
     },
-    [progress, reduced],
+    [finishClose, progress, reduced],
   );
   useLayoutEffect(() => {
-    drag.current = null;
-    settle(expanded);
-    return () => progress.stopAnimation();
-  }, [expanded, progress, settle]);
+    if (gestureTarget.current !== expanded) settle(expanded);
+    gestureTarget.current = undefined;
+  }, [expanded, settle]);
   useLayoutEffect(() => {
     onMiniHeightChange?.(showMini ? MINI_PLAYER_HEIGHT : 0);
     return () => onMiniHeightChange?.(0);
@@ -92,70 +155,32 @@ export default function PlayerSheet(props: Props) {
     if (!presented && !expanded) return;
     const back = BackHandler.addEventListener('hardwareBackPress', () => {
       if (latest.current.expanded) latest.current.onBack();
-      else {
-        drag.current = null;
-        settle(false);
-      }
+      else settle(false);
       return true;
     });
     return () => back.remove();
   }, [presented, expanded, settle]);
-  const responders = useMemo(() => {
-    const position = (origin: number, distance: number) =>
-      Math.min(1, Math.max(0, origin - distance / travel));
-    return PanResponder.create({
-      onMoveShouldSetPanResponderCapture: (_, {dx, dy}) =>
-        Math.abs(dy) > 6 &&
-        Math.abs(dy) > Math.abs(dx) * 1.3 &&
-        (latest.current.expanded ? dy > 0 : dy < 0),
-      onPanResponderGrant: () => {
-        const gesture: NonNullable<typeof drag.current> = {
-          distance: 0,
-          target: latest.current.expanded,
-        };
-        drag.current = gesture;
-        setPresented(true);
-        progress.stopAnimation((value) => {
-          if (gesture !== drag.current) return;
-          gesture.origin = value;
-          progress.setValue(position(value, gesture.distance));
-        });
-      },
-      onPanResponderMove: (_, {dy}) => {
-        if (!drag.current) return;
-        drag.current.distance = dy;
-        if (drag.current.origin !== undefined) progress.setValue(position(drag.current.origin, dy));
-      },
-      onPanResponderRelease: (_, {dy, vy}) => {
-        const gesture = drag.current;
-        if (!gesture) return;
-        drag.current = null;
-        const projected = position(gesture.origin ?? Number(gesture.target), dy + vy * 160);
-        const open = projected > (gesture.target ? 0.65 : 0.35);
-        if (open === latest.current.expanded) settle(open);
-        else if (open) latest.current.onOpen();
-        else latest.current.onClose();
-      },
-      onPanResponderTerminate: () => {
-        drag.current = null;
-        settle(latest.current.expanded);
-      },
-    });
-  }, [progress, settle, travel]);
-  const translateY = useMemo(
-    () => progress.interpolate({inputRange: [0, 1], outputRange: [travel, 0]}),
-    [progress, travel],
+  const drag: PlayerDrag = (child) => (
+    <DragRegion
+      progress={progress}
+      expanded={expanded}
+      reduced={reduced}
+      travel={travel}
+      showPanel={showPanel}
+      commitDrag={commitDrag}
+      finishClose={finishClose}
+    >
+      {child}
+    </DragRegion>
   );
-  const miniOpacity = useMemo(
-    () =>
-      progress.interpolate({
-        inputRange: [0, 0.16, 1],
-        outputRange: [1, 0, 0],
-        extrapolate: 'clamp',
-      }),
-    [progress],
-  );
-  const panelOpacity = useMemo(() => Animated.subtract(1, miniOpacity), [miniOpacity]);
+  const backdrop = useAnimatedStyle(() => ({opacity: progress.get()}));
+  const miniStyle = useAnimatedStyle(() => ({
+    opacity: interpolate(progress.get(), [0, 0.16], [1, 0], 'clamp'),
+  }));
+  const panelStyle = useAnimatedStyle(() => ({
+    opacity: interpolate(progress.get(), [0, 0.16], [0, 1], 'clamp'),
+    transform: [{translateY: (1 - progress.get()) * travel}],
+  }));
   const full = presented || expanded;
   return (
     <View
@@ -167,30 +192,27 @@ export default function PlayerSheet(props: Props) {
         <>
           <Animated.View
             pointerEvents="auto"
-            style={[
-              StyleSheet.absoluteFill,
-              {opacity: progress, backgroundColor: 'rgba(0,0,0,0.42)'},
-            ]}
+            style={[StyleSheet.absoluteFill, {backgroundColor: 'rgba(0,0,0,0.42)'}, backdrop]}
           />
           <Animated.View
             accessibilityViewIsModal
             importantForAccessibility={expanded ? 'yes' : 'no-hide-descendants'}
-            style={[StyleSheet.absoluteFill, {opacity: panelOpacity, transform: [{translateY}]}]}
+            style={[StyleSheet.absoluteFill, panelStyle]}
           >
-            {props.children(progress, responders.panHandlers)}
+            {props.children(progress, drag)}
           </Animated.View>
         </>
       )}
-      {showMini && (
-        <Animated.View
-          {...responders.panHandlers}
-          pointerEvents={expanded ? 'none' : 'auto'}
-          importantForAccessibility={expanded ? 'no-hide-descendants' : 'auto'}
-          style={[styles.mini, {bottom: bottomInset + 4, opacity: miniOpacity}]}
-        >
-          {props.mini(!full)}
-        </Animated.View>
-      )}
+      {showMini &&
+        drag(
+          <Animated.View
+            pointerEvents={expanded ? 'none' : 'auto'}
+            importantForAccessibility={expanded ? 'no-hide-descendants' : 'auto'}
+            style={[styles.mini, {bottom: bottomInset + 4}, miniStyle]}
+          >
+            {props.mini(!full)}
+          </Animated.View>,
+        )}
     </View>
   );
 }

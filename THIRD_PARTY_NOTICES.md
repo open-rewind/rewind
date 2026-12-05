@@ -52,6 +52,8 @@ SOFTWARE.
 
 底部导航使用 `@react-navigation/bottom-tabs`，版权归 React Navigation Contributors，采用 MIT 许可。[许可证正文](LICENSES/ReactNavigation.txt)
 
+播放器手势使用 Gesture Handler、Reanimated 和 Worklets，均采用 MIT 许可。前两者的随包许可文本相同。[Gesture Handler 与 Reanimated 许可](LICENSES/SoftwareMansionGestures.txt) · [Worklets 许可](LICENSES/ReactNativeWorklets.txt)
+
 专辑资料使用 `@nodable/entities` 3.1.0 解码 HTML 实体，版权归 Nodable，采用 MIT 许可。[对应版本源码](https://github.com/nodable/val-parsers/tree/ac48e7ea591da372be023a481875c747535812b3/Entity) · [许可证正文](LICENSES/Nodable.txt)
 
 Android 构建从锁定的 `react-native-vector-icons` 包取用 Material Design Icons 字体。Pictogrammers 以 Apache-2.0 分发字体，品牌标识另适用相应权利声明。[上游许可](https://pictogrammers.com/docs/general/license/)与[许可正文](LICENSES/Apache-2.0.txt)。

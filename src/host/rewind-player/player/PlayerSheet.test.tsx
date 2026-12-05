@@ -3,27 +3,21 @@
 import React, {useState} from 'react';
 import renderer, {act} from 'react-test-renderer';
 import {jest} from '@jest/globals';
-import type {
-  PanResponderCallbacks,
-  PanResponderGestureState,
-  GestureResponderEvent,
-} from 'react-native';
+import type {PanGestureConfig, PanGestureActiveEvent} from 'react-native-gesture-handler';
+import type {SharedValue} from 'react-native-reanimated';
 
 Object.assign(globalThis, {IS_REACT_ACT_ENVIRONMENT: true});
 class Value {
   constructor(public value: number) {}
-  setValue(value: number) {
+  set(value: number) {
     this.value = value;
   }
-  stopAnimation(callback?: (value: number) => void) {
-    callback?.(this.value);
-  }
-  interpolate() {
-    return 0;
+  get() {
+    return this.value;
   }
 }
-let handlers: PanResponderCallbacks;
-let progress: Value;
+let handlers: PanGestureConfig;
+let progress: SharedValue<number>;
 let back: () => boolean;
 const activate = jest.fn();
 const deactivate = jest.fn();
@@ -32,31 +26,9 @@ jest.unstable_mockModule('../../shared/rewind-ui/native/wakeLock', () => ({
 }));
 const View = ({children}: React.PropsWithChildren) => React.createElement('View', {}, children);
 jest.unstable_mockModule('react-native', () => ({
-  Animated: {
-    View,
-    subtract: (first: number, second: number) => first - second,
-    timing: (value: Value, {toValue}: {toValue: number}) => ({
-      start(done: (state: {finished: boolean}) => void) {
-        value.setValue(toValue);
-        done({finished: true});
-      },
-    }),
-  },
   View,
   StyleSheet: {create: <T,>(styles: T) => styles},
-  useAnimatedValue: (initial: number) => {
-    const [value] = useState(() => new Value(initial));
-    progress = value;
-    return value;
-  },
   useWindowDimensions: () => ({height: 800, width: 400}),
-  PanResponder: {
-    create(value: PanResponderCallbacks) {
-      handlers = value;
-      return {panHandlers: {}};
-    },
-  },
-  Easing: {out: jest.fn(), cubic: jest.fn()},
   BackHandler: {
     addEventListener: (_: string, callback: () => boolean) => {
       back = callback;
@@ -64,9 +36,33 @@ jest.unstable_mockModule('react-native', () => ({
     },
   },
 }));
+const finish = (target: number, _: unknown, done: (finished: boolean) => void) => {
+  done(true);
+  return target;
+};
+jest.unstable_mockModule('react-native-reanimated', () => ({
+  default: {View},
+  cancelAnimation: jest.fn(),
+  Easing: {out: jest.fn(), cubic: jest.fn()},
+  interpolate: jest.fn(),
+  useAnimatedStyle: jest.fn(),
+  useSharedValue: (initial: number) => useState(() => new Value(initial))[0],
+  withSpring: finish,
+  withTiming: finish,
+}));
+jest.unstable_mockModule('react-native-worklets', () => ({
+  scheduleOnRN: (callback: (...args: unknown[]) => void, ...args: unknown[]) => callback(...args),
+}));
+jest.unstable_mockModule('react-native-gesture-handler', () => ({
+  GestureDetector: View,
+  usePanGesture(config: PanGestureConfig) {
+    handlers = config;
+    return config;
+  },
+}));
 const {default: Sheet} = await import('./PlayerSheet');
-const event = {} as GestureResponderEvent;
-const gesture = (dy: number, vy = 0, dx = 0) => ({dy, vy, dx}) as PanResponderGestureState;
+const gesture = (translationY: number, canceled = false) =>
+  ({translationY, velocityY: 0, canceled}) as PanGestureActiveEvent & {canceled: boolean};
 
 test('播放器随可见性保持亮屏，进入评论或卸载时释放窗口标记', async () => {
   const sheet = (expanded: boolean) => (
@@ -117,7 +113,10 @@ test('纵向拖动跟手、允许回拖和系统中断，横向滑动留给切�
         onBack={onBack}
         mini={() => <View />}
       >
-        {() => <View />}
+        {(value) => {
+          progress = value;
+          return <View />;
+        }}
       </Sheet>
     );
   }
@@ -125,45 +124,47 @@ test('纵向拖动跟手、允许回拖和系统中断，横向滑动留给切�
   await act(async () => {
     tree = renderer.create(<Surface />);
   });
-  expect(handlers.onMoveShouldSetPanResponderCapture?.(event, gesture(-10, 0, 30))).toBe(false);
-  expect(handlers.onMoveShouldSetPanResponderCapture?.(event, gesture(-12))).toBe(true);
+  expect(handlers.failOffsetX).toEqual([-10, 10]);
+  expect(handlers.activeOffsetY).toBe(-8);
   await act(async () => {
-    handlers.onPanResponderGrant?.(event, gesture(-12));
+    handlers.onActivate?.(gesture(-12));
   });
-  handlers.onPanResponderMove?.(event, gesture(-350));
-  expect(progress.value).toBe(0.5);
-  handlers.onPanResponderMove?.(event, gesture(-50));
-  expect(progress.value).toBeCloseTo(0.0714, 3);
+  const move = handlers.onUpdate as (event: PanGestureActiveEvent) => void;
+  move(gesture(-350));
+  expect(progress.get()).toBe(0.5);
+  move(gesture(-50));
+  expect(progress.get()).toBeCloseTo(0.0714, 3);
   await act(async () => {
-    handlers.onPanResponderRelease?.(event, gesture(-50));
+    handlers.onDeactivate?.(gesture(-50));
   });
-  expect(progress.value).toBe(0);
+  expect(progress.get()).toBe(0);
   expect(onOpen).not.toHaveBeenCalled();
   await act(async () => {
-    handlers.onPanResponderGrant?.(event, gesture(-12));
-    handlers.onPanResponderRelease?.(event, gesture(-350));
+    handlers.onActivate?.(gesture(-12));
+    handlers.onDeactivate?.(gesture(-350));
   });
   expect(onOpen).toHaveBeenCalledTimes(1);
-  expect(progress.value).toBe(1);
+  expect(progress.get()).toBe(1);
+  expect(handlers.activeOffsetY).toBe(8);
   await act(async () => {
-    handlers.onPanResponderGrant?.(event, gesture(8));
-    handlers.onPanResponderMove?.(event, gesture(350));
-    expect(progress.value).toBe(0.5);
-    handlers.onPanResponderMove?.(event, gesture(1));
-    handlers.onPanResponderRelease?.(event, gesture(1));
+    handlers.onActivate?.(gesture(8));
+    move(gesture(350));
+    expect(progress.get()).toBe(0.5);
+    move(gesture(1));
+    handlers.onDeactivate?.(gesture(1));
   });
-  expect(progress.value).toBe(1);
+  expect(progress.get()).toBe(1);
   expect(onClose).not.toHaveBeenCalled();
-  progress.setValue(0.8);
+  progress.set(0.8);
   await act(async () => {
-    handlers.onPanResponderGrant?.(event, gesture(12));
+    handlers.onActivate?.(gesture(12));
   });
-  handlers.onPanResponderMove?.(event, gesture(140));
-  expect(progress.value).toBeCloseTo(0.6);
+  move(gesture(140));
+  expect(progress.get()).toBeCloseTo(0.6);
   await act(async () => {
-    handlers.onPanResponderTerminate?.(event, gesture(140));
+    handlers.onDeactivate?.(gesture(140, true));
   });
-  expect(progress.value).toBe(1);
+  expect(progress.get()).toBe(1);
   expect(onClose).not.toHaveBeenCalled();
   back();
   expect(onBack).toHaveBeenCalledTimes(1);

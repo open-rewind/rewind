@@ -2,16 +2,22 @@
 // SPDX-License-Identifier: GPL-3.0-only
 import React, {useContext, useEffect, useLayoutEffect, useMemo, useRef, useState} from 'react';
 import {
-  Animated,
   AccessibilityInfo,
   Pressable,
   StyleSheet,
   View,
-  useAnimatedValue,
   useColorScheme,
   useWindowDimensions,
-  type GestureResponderHandlers,
+  type Animated as NativeAnimated,
 } from 'react-native';
+import Animated, {
+  cancelAnimation,
+  interpolate,
+  useAnimatedStyle,
+  useSharedValue,
+  withTiming,
+  type SharedValue,
+} from 'react-native-reanimated';
 import {useSafeAreaInsets} from 'react-native-safe-area-context';
 import LinearGradient from 'react-native-linear-gradient';
 import {Icon} from '../../shared/rewind-ui/components';
@@ -28,6 +34,7 @@ import ControlIcon from './ControlIcon';
 import LyricsView from './LyricsView';
 import MiniPlayer from './MiniPlayer';
 import PlaybackControls from './PlaybackControls';
+import type {PlayerDrag} from './PlayerSheet';
 import type Player from './index';
 import buttons from './buttons';
 
@@ -42,9 +49,9 @@ interface Props {
   queueOpen: boolean;
   queueView: React.ReactNode;
   onComments?: () => void;
-  progress: Animated.Value;
-  drag: GestureResponderHandlers;
-  lyricProgress: Animated.Value;
+  progress: SharedValue<number>;
+  drag: PlayerDrag;
+  lyricProgress: NativeAnimated.Value;
   lyric: PlayerProps['lyric'];
   hasTrans: boolean;
 }
@@ -142,89 +149,45 @@ export default function PlayerView({
   const reduced = useContext(ReducedMotionContext);
   const [stage, setStage] = useState({width, height: Math.max(1, height - 330)});
   const miniCover = queueOpen || playback.showLyric;
-  const thumbnail = useAnimatedValue(miniCover ? 1 : 0);
+  const thumbnail = useSharedValue(Number(miniCover));
   const [thumbnailY, setThumbnailY] = useState(31);
   useLayoutEffect(() => {
-    const toValue = Number(miniCover);
-    if (reduced) {
-      thumbnail.setValue(toValue);
-      return;
-    }
-    const animation = Animated.timing(thumbnail, {
-      toValue,
-      duration: motion.panel,
-      useNativeDriver: true,
-    });
-    animation.start();
-    return () => animation.stop();
+    const target = Number(miniCover);
+    thumbnail.set(reduced ? target : withTiming(target, {duration: motion.panel}));
+    return () => cancelAnimation(thumbnail);
   }, [thumbnail, miniCover, reduced]);
   const coverSize = Math.max(1, Math.min(stage.width * 0.87, stage.height, 484));
   const playing = playback.playState === 'playing';
-  const coverScale = useAnimatedValue(playing ? 1 : 0.75 / 0.87);
+  const coverScale = useSharedValue(playing ? 1 : 0.75 / 0.87);
   useLayoutEffect(() => {
-    const toValue = playing ? 1 : 0.75 / 0.87;
-    if (reduced) {
-      coverScale.setValue(toValue);
-      return;
-    }
-    const change = Animated.timing(coverScale, {
-      toValue,
-      duration: motion.panel,
-      useNativeDriver: true,
-    });
-    change.start();
-    return () => change.stop();
+    const target = playing ? 1 : 0.75 / 0.87;
+    coverScale.set(reduced ? target : withTiming(target, {duration: motion.panel}));
+    return () => cancelAnimation(coverScale);
   }, [playing, reduced, coverScale]);
   const centerX = insets.left + stage.width / 2;
   const centerY = insets.top + HANDLE_HEIGHT + stage.height / 2;
   const startX = 43 - centerX;
   const startY = 32 - centerY;
-  const artworkTransform = useMemo(() => {
-    const thumbnailProgress = Animated.multiply(progress, thumbnail);
-    const fullScale = Animated.add(
-      coverScale,
-      Animated.multiply(thumbnail, Animated.subtract(54 / coverSize, coverScale)),
-    );
-    return [
-      {
-        translateX: Animated.add(
-          progress.interpolate({inputRange: [0, 1], outputRange: [startX, 0]}),
-          Animated.multiply(thumbnailProgress, insets.left + 51 - centerX),
-        ),
-      },
-      {
-        translateY: Animated.add(
-          progress.interpolate({inputRange: [0, 1], outputRange: [startY, 0]}),
-          Animated.multiply(thumbnailProgress, insets.top + HANDLE_HEIGHT + thumbnailY - centerY),
-        ),
-      },
-      {
-        scale: Animated.add(
-          42 / coverSize,
-          Animated.multiply(progress, Animated.subtract(fullScale, 42 / coverSize)),
-        ),
-      },
-    ];
-  }, [
-    thumbnail,
-    progress,
-    coverScale,
-    coverSize,
-    startX,
-    startY,
-    centerX,
-    centerY,
-    thumbnailY,
-    insets.top,
-    insets.left,
-  ]);
+  const thumbnailX = insets.left + 51 - centerX;
+  const thumbnailOffsetY = insets.top + HANDLE_HEIGHT + thumbnailY - centerY;
+  const artworkStyle = useAnimatedStyle(() => {
+    const open = progress.get();
+    const compact = thumbnail.get();
+    const scale = interpolate(compact, [0, 1], [coverScale.get(), 54 / coverSize]);
+    return {
+      transform: [
+        {translateX: startX * (1 - open) + open * compact * thumbnailX},
+        {translateY: startY * (1 - open) + open * compact * thumbnailOffsetY},
+        {scale: interpolate(open, [0, 1], [42 / coverSize, scale])},
+      ],
+    };
+  });
   const {song, singer} = queue.songItemInfo;
-  const contentOpacity = useMemo(
-    () => progress.interpolate({inputRange: [0, 0.35, 1], outputRange: [0, 0, 1]}),
-    [progress],
-  );
+  const transportStyle = useAnimatedStyle(() => ({
+    opacity: interpolate(progress.get(), [0.35, 1], [0, 1], 'clamp'),
+  }));
   const metadata = (
-    <View style={[styles.track, miniCover && styles.smallTrack]} {...(miniCover ? drag : {})}>
+    <View collapsable={false} style={[styles.track, miniCover && styles.smallTrack]}>
       {miniCover && (
         <View
           style={styles.thumbnail}
@@ -253,6 +216,44 @@ export default function PlayerView({
       />
     </View>
   );
+  const stageContent = (
+    <View
+      collapsable={false}
+      style={styles.stage}
+      onLayout={({nativeEvent: {layout}}) => {
+        if (!miniCover) setStage({width: layout.width, height: layout.height});
+      }}
+    >
+      {queueOpen ? (
+        queueView
+      ) : playback.showLyric ? (
+        <LyricsView
+          animatedOpacity={lyricProgress}
+          lyric={lyric}
+          hasTrans={hasTrans}
+          playState={playback.playState}
+          currentTime={playback.currentTime}
+          onTap={actions.toggleLyric}
+          seekTo={actions.seek}
+          highContrast={highContrast}
+          reducedMotion={reduced}
+          showTrans={playback.showTrans}
+          changeShowTrans={actions.toggleTranslation}
+          changeFontSize={actions.changeFontSize}
+          lyricFontSize={playback.lyricFontSize}
+          getLyricIndex={actions.getLyricIndex}
+        />
+      ) : (
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel="显示歌词"
+          onPress={actions.toggleLyric}
+          onLongPress={actions.detail}
+          style={{width: coverSize, height: coverSize}}
+        />
+      )}
+    </View>
+  );
   return (
     <LinearGradient
       colors={colors}
@@ -266,62 +267,30 @@ export default function PlayerView({
         },
       ]}
     >
-      <View {...drag} collapsable={false}>
-        <Pressable
-          ref={handle}
-          accessibilityRole="button"
-          accessibilityLabel="收起播放器"
-          onPress={actions.close}
-          style={styles.handle}
-        >
-          <View style={styles.grip} />
-        </Pressable>
-      </View>
+      {drag(
+        <View collapsable={false}>
+          <Pressable
+            ref={handle}
+            accessibilityRole="button"
+            accessibilityLabel="收起播放器"
+            onPress={actions.close}
+            style={styles.handle}
+          >
+            <View style={styles.grip} />
+          </Pressable>
+        </View>,
+      )}
       <View style={[styles.body, landscape && styles.columns]}>
         <View style={styles.body}>
-          {miniCover && metadata}
-          <View
-            style={styles.stage}
-            {...(!miniCover ? drag : {})}
-            onLayout={({nativeEvent: {layout}}) => {
-              if (!miniCover) setStage({width: layout.width, height: layout.height});
-            }}
-          >
-            {queueOpen ? (
-              queueView
-            ) : playback.showLyric ? (
-              <LyricsView
-                animatedOpacity={lyricProgress}
-                lyric={lyric}
-                hasTrans={hasTrans}
-                playState={playback.playState}
-                currentTime={playback.currentTime}
-                onTap={actions.toggleLyric}
-                seekTo={actions.seek}
-                highContrast={highContrast}
-                reducedMotion={reduced}
-                showTrans={playback.showTrans}
-                changeShowTrans={actions.toggleTranslation}
-                changeFontSize={actions.changeFontSize}
-                lyricFontSize={playback.lyricFontSize}
-                getLyricIndex={actions.getLyricIndex}
-              />
-            ) : (
-              <Pressable
-                accessibilityRole="button"
-                accessibilityLabel="显示歌词"
-                onPress={actions.toggleLyric}
-                onLongPress={actions.detail}
-                style={{width: coverSize, height: coverSize}}
-              />
-            )}
-          </View>
+          {miniCover && drag(metadata)}
+          {miniCover ? stageContent : drag(stageContent)}
         </View>
         {!hideTransport && (
           <Animated.View
             style={[
-              {opacity: contentOpacity, paddingBottom: height < 580 ? 0 : 8},
+              {paddingBottom: height < 580 ? 0 : 8},
               landscape && styles.landscapeTransport,
+              transportStyle,
             ]}
           >
             {!miniCover && metadata}
@@ -383,12 +352,14 @@ export default function PlayerView({
       <Animated.View
         pointerEvents="none"
         importantForAccessibility="no-hide-descendants"
-        style={{
-          position: 'absolute',
-          left: centerX - coverSize / 2,
-          top: centerY - coverSize / 2,
-          transform: artworkTransform,
-        }}
+        style={[
+          {
+            position: 'absolute',
+            left: centerX - coverSize / 2,
+            top: centerY - coverSize / 2,
+          },
+          artworkStyle,
+        ]}
       >
         <Artwork
           uri={playback.url}

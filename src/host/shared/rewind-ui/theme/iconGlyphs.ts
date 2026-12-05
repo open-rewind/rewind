@@ -75,6 +75,8 @@ export default {
   'repeat-once': 984152,
   'dots-horizontal-circle': 985027,
   'comment-text': 983432,
+  'comment-text-outline': 983433,
+  'text-box-outline': 985581,
   'format-quote-close': 983678,
   'volume-high': 984446,
   'numeric-positive-1': 988619,

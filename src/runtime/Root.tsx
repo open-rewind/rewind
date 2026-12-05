@@ -3,6 +3,7 @@
 import {Component, useEffect, useState, useSyncExternalStore} from 'react';
 import type {ReactNode} from 'react';
 import {ActivityIndicator, Linking, Pressable, ScrollView, Text, View} from 'react-native';
+import {GestureHandlerRootView} from 'react-native-gesture-handler';
 import {SafeAreaProvider, SafeAreaView} from 'react-native-safe-area-context';
 import App from '../host/rewind/src/App';
 import {createRuntime} from './application';
@@ -144,7 +145,7 @@ export default function Root() {
   }, []);
   return (
     <SafeAreaProvider>
-      <View style={{flex: 1}}>
+      <GestureHandlerRootView style={{flex: 1}}>
         {error && runtime ? (
           <Recovery runtime={runtime} error={error} retry={() => setError(undefined)} />
         ) : !ready || !runtime ? (
@@ -154,7 +155,7 @@ export default function Root() {
             <App ctx={runtime.context} />
           </Boundary>
         )}
-      </View>
+      </GestureHandlerRootView>
     </SafeAreaProvider>
   );
 }
