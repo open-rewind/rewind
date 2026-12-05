@@ -28,7 +28,7 @@ export function scopeSource(source: MusicSource) {
     }
   }
 
-  const {lyrics, playlists, entityTracks, favorites} = source;
+  const {lyrics, playlists, entityTracks, entities, albumDetails, favorites} = source;
   function playlistEdit(edit: SourcePlaylists['add']): SourcePlaylists['add'] {
     return (
       edit &&
@@ -42,6 +42,19 @@ export function scopeSource(source: MusicSource) {
   }
   const value: MusicSource = {
     ...source,
+    entities: entities && {
+      kinds: entities.kinds,
+      search: (kind, query, options) =>
+        run(options.signal, (signal) => entities.search(kind, query, {...options, signal})),
+    },
+    albumDetails: albumDetails && {
+      read: (id, signal) => run(signal, (request) => albumDetails.read(id, request)),
+      favorite: albumDetails.favorite && {
+        has: (id, signal) => run(signal, (request) => albumDetails.favorite!.has(id, request)),
+        set: (id, liked, signal) =>
+          run(signal, (request) => albumDetails.favorite!.set(id, liked, request)),
+      },
+    },
     savedCollections:
       source.savedCollections &&
       ((kind, options) =>

@@ -5,30 +5,29 @@ import {Pressable, StyleSheet, Text} from 'react-native';
 import Icon from '../../rewind-ui/components/Icon';
 import {useCatalogTrackContext} from '../../rewind-ui/features/tracks/useLibraryActions';
 import {useDisplayColors} from '../../rewind-ui/theme/useDisplayColors';
-import {toTrack, sourceIds} from '../services/cordisTracks';
-import type {OnlineProvider} from '../services/providers';
-import type {TrackFields, TrackId} from '../services/track';
+import {toTrack} from '../services/cordisTracks';
+import type {TrackFields} from '../services/track';
 import locales from '../../rewind-ui/locales';
 
 export default function AlbumDownload({
   items,
-  api,
+  sourceId,
   id,
 }: {
   items: TrackFields[];
-  api: OnlineProvider;
-  id: TrackId;
+  sourceId: string;
+  id: string;
 }) {
   const colors = useDisplayColors();
   const ctx = useCatalogTrackContext();
   const offline = ctx.offlineMusic;
-  const key = JSON.stringify([sourceIds[api], String(id)]);
-  const tracks = useMemo(() => items.map((song) => toTrack(song, api)), [items, api]);
+  const key = JSON.stringify([sourceId, id]);
+  const tracks = useMemo(() => items.map((song) => toTrack(song)), [items]);
   const running = useSyncExternalStore(offline.subscribe, () => offline.albumPending(key));
   const count = useSyncExternalStore(ctx.musicLibrary.subscribe, () =>
     tracks.reduce((total, {ref}) => total + Number(Boolean(offline.uri(ref))), 0),
   );
-  if (!ctx.sources.get(sourceIds[api])?.trackActions?.includes('download')) return null;
+  if (!ctx.sources.get(sourceId)?.trackActions?.includes('download')) return null;
   const complete = count === tracks.length;
   const label = running
     ? locales.CANCEL_DOWNLOAD

@@ -158,10 +158,9 @@ class SubNewSongs extends React.PureComponent<
     ));
   };
   onAlbum = ({songLists}: NewWork) => {
-    this.props.navigation.navigate('AlbumPage', {
-      item: songLists[0].al!,
-      api: 'netEase',
-    });
+    const item = songLists[0]?.al;
+    const album = item && albumRoute('netEase', item);
+    if (album) this.props.navigation.navigate('AlbumPage', album);
   };
   onArtist = ({songLists}: NewWork) => {
     const item = songLists[0].ar![0];
@@ -241,3 +240,4 @@ const v = ReactNative.StyleSheet.create({
   laterSection: {marginTop: 18},
 });
 export default SubNewSongs;
+import {albumRoute} from '../../../src/host/shared/catalog-ui/services/albumRoute';

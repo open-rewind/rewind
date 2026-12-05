@@ -1,10 +1,9 @@
 // Copyright 2026 Sanjeever
 // SPDX-License-Identifier: GPL-3.0-only
-import type {QQMusicCatalog} from '@openrewind/music';
-import type {OfficialAlbumDetails} from '../../src/host/shared/catalog-ui/services/officialCatalog';
+import type {QQMusicCatalog, SourceAlbumDetails} from '@openrewind/music';
 import {qqTrack} from './sourcePlaylists';
 
-export function qqAlbumDetails(sourceId: string, catalog: QQMusicCatalog): OfficialAlbumDetails {
+export function qqAlbumDetails(sourceId: string, catalog: QQMusicCatalog): SourceAlbumDetails {
   return {
     async read(id, signal) {
       const response = await catalog.withSignal(signal).album_song(id);
@@ -13,9 +12,12 @@ export function qqAlbumDetails(sourceId: string, catalog: QQMusicCatalog): Offic
         tracks: response.list.map((item) => qqTrack(sourceId, item)),
         title: response.name,
         artist: response.singername,
+        artwork:
+          'https://y.gtimg.cn/music/photo_new/T002R500x500M000' + encodeURIComponent(id) + '.jpg',
         published: response.aDate,
         company: response.company,
         description: response.desc,
+        webUrl: 'https://y.qq.com/n/yqq/album/' + encodeURIComponent(id),
       };
     },
   };

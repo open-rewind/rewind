@@ -51,10 +51,8 @@ class MsgHistory extends React.Component<
     };
   };
   Album = (e: SearchEntity) => {
-    this.props.navigation.navigate('AlbumPage', {
-      item: e,
-      api: providers.netEase,
-    });
+    const album = albumRoute(providers.netEase, e);
+    if (album) this.props.navigation.navigate('AlbumPage', album);
   };
   _renderItem = ({item, index}: {item: Message; index: number}) => {
     const n = this.formatRow(item);
@@ -128,3 +126,4 @@ class MsgHistory extends React.Component<
   }
 }
 export default MsgHistory;
+import {albumRoute} from '../../../src/host/shared/catalog-ui/services/albumRoute';

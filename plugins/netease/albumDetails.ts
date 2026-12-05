@@ -1,7 +1,6 @@
 // Copyright 2026 Sanjeever
 // SPDX-License-Identifier: GPL-3.0-only
-import type {NeteaseCatalog} from '@openrewind/music';
-import type {OfficialAlbumDetails} from '../../src/host/shared/catalog-ui/services/officialCatalog';
+import type {NeteaseCatalog, SourceAlbumDetails} from '@openrewind/music';
 import {neteaseArtwork} from '../../src/host/shared/catalog-ui/services/netease/artwork';
 import {neteaseTrack} from './sourcePlaylists';
 import {neteaseSavedCollections} from './savedCollections';
@@ -10,7 +9,7 @@ export function neteaseAlbumDetails(
   sourceId: string,
   catalog: NeteaseCatalog,
   sessionCatalog: (signal: AbortSignal) => NeteaseCatalog,
-): OfficialAlbumDetails {
+): SourceAlbumDetails {
   return {
     async read(id, signal) {
       const response = await catalog.withSignal(signal).album(id);
@@ -30,6 +29,7 @@ export function neteaseAlbumDetails(
         published: album.publishTime || null,
         company: album.company,
         description: album.description,
+        webUrl: 'https://music.163.com/m/album?id=' + encodeURIComponent(id),
       };
     },
     favorite: {

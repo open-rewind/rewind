@@ -54,8 +54,8 @@ export function qqSavedCollections(
           (typeof item.pic === 'string' && item.pic) ||
           'https://y.gtimg.cn/music/photo_new/T002R150x150M000' + mid + '.jpg',
         page: {
-          id: 'org.openrewind.qqmusic.AlbumPage',
-          params: {api: 'qqMusic', item: {...item, name, mid}},
+          id: 'AlbumPage',
+          params: {sourceId: 'org.openrewind.qqmusic', id: mid, title: name},
         },
       };
     });

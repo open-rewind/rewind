@@ -64,7 +64,7 @@ jest.unstable_mockModule('../../rewind-ui/features/tracks/useLibraryActions', ()
 const {default: AlbumDownload} = await import('./AlbumDownload');
 
 test('专辑下载按钮按音源能力、进度与离线索引展示状态', async () => {
-  const element = () => <AlbumDownload api="netEase" id={8} items={[{id: '1'}, {id: '2'}]} />;
+  const element = () => <AlbumDownload sourceId="net" id="8" items={[{id: '1'}, {id: '2'}]} />;
   let tree!: renderer.ReactTestRenderer;
   supported = false;
   await act(async () => {

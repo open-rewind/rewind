@@ -99,8 +99,10 @@ export default class EntitySearchResults extends React.PureComponent<Props, Stat
     const {kind, api, navigation} = this.props;
     if (kind === 'mvs') queue.playMV((api === 'netEase' ? item.id : item.v_id)!, api);
     else if (kind === 'playlists') navigation.navigate('Playlist', {playlist: item, api});
-    else if (kind === 'albums') navigation.navigate('AlbumPage', {item, api});
-    else navigation.navigate('ArtistPage', {item, api});
+    else if (kind === 'albums') {
+      const album = albumRoute(api, item);
+      if (album) navigation.navigate('AlbumPage', album);
+    } else navigation.navigate('ArtistPage', {item, api});
   };
   renderItem = ({row}: {row: number}) => {
     const item = this.state.data[row];
@@ -154,3 +156,4 @@ const styles = StyleSheet.create({
   list: {paddingHorizontal: 20, paddingBottom: 16},
   status: {paddingVertical: 20, alignItems: 'center'},
 });
+import {albumRoute} from './services/albumRoute';

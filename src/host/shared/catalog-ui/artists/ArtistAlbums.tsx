@@ -55,10 +55,8 @@ class ArtistAlbums extends React.PureComponent<{
     );
   };
   albumPage = (e: SearchEntity, api: Provider) => {
-    this.props.navigation.navigate('AlbumPage', {
-      item: e,
-      api,
-    });
+    const album = albumRoute(api, e);
+    if (album) this.props.navigation.navigate('AlbumPage', album);
   };
   render() {
     return this.props.albums.map((t, index) =>
@@ -70,3 +68,4 @@ class ArtistAlbums extends React.PureComponent<{
   }
 }
 export default ArtistAlbums;
+import {albumRoute} from '../services/albumRoute';

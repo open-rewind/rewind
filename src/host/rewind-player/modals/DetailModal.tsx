@@ -32,6 +32,7 @@ import type {Subscription} from '../../shared/rewind-ui/events/Emitter';
 import type {NavigateArgs} from '../../shared/rewind-ui/navigation/types';
 import {errorMessage} from '../../shared/rewind-ui/utils/types';
 import {getApi} from '../../shared/catalog-ui/services/trackFields';
+import {albumRoute} from '../../shared/catalog-ui/services/albumRoute';
 import type {Context} from '@openrewind/core';
 import {
   onlineProvider,
@@ -339,12 +340,19 @@ class DetailModal extends React.PureComponent<{ctx: Context; showLibraryActions?
       return;
     }
     const api = this.onlineApi();
-    if (state.onlineAlbum && api) this.navigateTo('AlbumPage', {item: state.onlineAlbum, api});
+    const album = state.onlineAlbum && api && albumRoute(api, state.onlineAlbum);
+    if (album) this.navigateTo('AlbumPage', album);
   };
   openSourceAlbum = ({id, name}: NonNullable<State['sourceAlbum']>) => {
     const {entitySourceId: sourceId} = this.state;
     const {ctx} = this.props;
-    if (!sourceId || !ctx.sources.get(sourceId)?.entityTracks) return toast('音源不可用');
+    if (!sourceId) return toast('音源不可用');
+    const source = ctx.sources.get(sourceId);
+    if (source?.albumDetails && ctx.ui.pages().some(({id}) => id === 'AlbumPage')) {
+      this.navigateTo('AlbumPage', {sourceId, id, title: name});
+      return;
+    }
+    if (!source?.entityTracks) return toast('音源不可用');
     ctx.ui.navigate('source-entity', {sourceId, kind: 'album', id, title: name});
     closePlayer();
     closeNowPlaying();

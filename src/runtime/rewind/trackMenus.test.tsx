@@ -185,8 +185,9 @@ test('回听歌单中的 QQ 曲目保留旧专辑标识，可从歌曲菜单打�
   detail.getData({song, api: 'local'});
   detail.onAlbum();
   expect(navigate).toHaveBeenCalledWith('AlbumPage', {
-    api: 'qqMusic',
-    item: {mid: 'album-mid', name: 'YOUNG'},
+    sourceId: 'org.openrewind.qqmusic',
+    id: 'album-mid',
+    title: 'YOUNG',
   });
 });
 

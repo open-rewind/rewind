@@ -1,10 +1,16 @@
 import {jest} from '@jest/globals';
 import {displayColors} from '../rewind-ui/theme/artworkColors';
-import type {OfficialAlbumDetails} from './services/officialCatalog';
-const read = jest.fn<OfficialAlbumDetails['read']>();
-jest.unstable_mockModule('../rewind-ui/runtime', () => ({
-  getContext: () => ({sources: {get: () => ({albumDetails: {read}})}}),
-}));
+import type {MusicSource, SourceAlbumDetails} from '@openrewind/music';
+const read = jest.fn<SourceAlbumDetails['read']>();
+const source: MusicSource = {
+  id: 'org.openrewind.qqmusic',
+  name: 'QQ 音乐',
+  albumDetails: {read},
+  search: async () => ({tracks: []}),
+  resolve: async () => {
+    throw new Error('此回归不播放');
+  },
+};
 jest.unstable_mockModule('react-native', () => ({
   Animated: {Value: class {}},
   Pressable: undefined,
@@ -53,7 +59,8 @@ test('专辑以音源曲目标识和统一时长显示曲目', async () => {
     ],
   });
   const page = new AlbumPage({
-    route: {key: 'album', name: 'AlbumPage', params: {item: {mid: 'album'}, api: 'qqMusic'}},
+    source,
+    route: {key: 'album', name: 'AlbumPage', params: {sourceId: source.id, id: 'album'}},
     navigation: {goBack() {}, navigate() {}},
   });
   jest.spyOn(page, 'setState').mockImplementation((update) => Object.assign(page.state, update));
@@ -65,7 +72,11 @@ test('专辑以音源曲目标识和统一时长显示曲目', async () => {
 
 test('专辑状态栏安全区与封面渐变共用同一首色', () => {
   const page = new AlbumPage({
-    route: {key: 'album', name: 'AlbumPage', params: {item: {id: 1}, api: 'netEase'}},
+    route: {
+      key: 'album',
+      name: 'AlbumPage',
+      params: {sourceId: 'org.openrewind.netease', id: '1'},
+    },
     navigation: {goBack() {}, navigate() {}},
   });
   for (const colors of [

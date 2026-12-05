@@ -67,6 +67,14 @@ function toTrack(item: MediaTrack): Track {
   };
 }
 
+async function entityTracks(kind: 'artist' | 'album', id: string, {signal}: {signal: AbortSignal}) {
+  if (!/^[1-9]\d*$/.test(id)) throw new Error('本地媒体分组标识无效');
+  await permission(signal);
+  const {data} = await media.getEntityTracks(kind, id);
+  signal.throwIfAborted();
+  return data.map(toTrack);
+}
+
 async function writePermission(signal: AbortSignal) {
   signal.throwIfAborted();
   if (Number(Platform.Version) > 28) return;
@@ -107,12 +115,12 @@ export function apply(ctx: Context) {
     id: manifest.id,
     name: manifest.name,
     trackActions: ['artist', 'album', 'deleteLocal'],
-    async entityTracks(kind, id, {signal}) {
-      if (!/^[1-9]\d*$/.test(id)) throw new Error('本地媒体分组标识无效');
-      await permission(signal);
-      const {data} = await media.getEntityTracks(kind, id);
-      signal.throwIfAborted();
-      return data.map(toTrack);
+    entityTracks,
+    albumDetails: {
+      async read(id, signal) {
+        const tracks = await entityTracks('album', id, {signal});
+        return {tracks, title: tracks[0]?.album, artwork: tracks[0]?.artwork};
+      },
     },
     async search(query, {signal, cursor}) {
       await permission(signal);

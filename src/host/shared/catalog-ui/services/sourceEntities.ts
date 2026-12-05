@@ -5,6 +5,7 @@ import type {SourceCatalog} from '@openrewind/music/catalog';
 import {searchCatalogEntities, type SearchEntity} from './searchEntities';
 import type {OnlineProvider} from './providers';
 import {neteaseArtwork} from './netease/artwork';
+import {albumRoute} from './albumRoute';
 
 function describe(
   sourceId: string,
@@ -77,7 +78,9 @@ function describe(
     title,
     artwork,
     subtitle,
-    page: {id: sourceId + (artist ? '.ArtistPage' : '.AlbumPage'), params: {api, item}},
+    page: artist
+      ? {id: sourceId + '.ArtistPage', params: {api, item}}
+      : {id: 'AlbumPage', params: {...albumRoute(api, item), sourceId, id: String(id)}},
   };
 }
 

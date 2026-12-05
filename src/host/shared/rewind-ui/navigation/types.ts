@@ -1,4 +1,5 @@
 import type {RouteProp} from '@react-navigation/native';
+import type {AlbumRoute} from '@openrewind/music';
 import type {Provider} from '../../catalog-ui/services/providers';
 import type {TrackFields, TrackId} from '../../catalog-ui/services/track';
 import type {SearchEntity} from '../../catalog-ui/services/searchEntities';
@@ -49,7 +50,7 @@ export type AppRoutes = {
   Playlist: PlaylistParams;
   LocalMusic: undefined;
   ArtistPage: {item: SearchEntity & {is_follow?: number}; api: Provider};
-  AlbumPage: {item: SearchEntity; api: Provider};
+  AlbumPage: AlbumRoute;
   Msg: undefined;
   MsgHistory: {item: {fromUser: UserProfile}};
   MusicRecommend: undefined;

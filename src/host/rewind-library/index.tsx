@@ -13,6 +13,8 @@ import MusicHistory from './MusicHistory';
 import OrderPage from './OrderPage';
 import locales from '../shared/rewind-ui/locales';
 import {SourceEntityPage, SourcePlaylistPage} from './SourceTracksPage';
+import {AlbumScreen} from '../shared/catalog-ui/AlbumPage';
+import {withSwipeTrackList} from '../shared/rewind-ui/features/tracks/SwipeTrackRow';
 
 export const name = 'org.openrewind.rewind-library';
 export const inject = [
@@ -53,6 +55,14 @@ export function apply(ctx: Context) {
         fullScreen: true,
         component: SourceEntityPage,
       }),
+      ctx.inject(['offlineMusic'], (scope) => {
+        registerRewindScreen(
+          scope,
+          'AlbumPage',
+          {title: locales.ALBUM},
+          withSwipeTrackList(scope, AlbumScreen),
+        );
+      }).dispose,
       registerRewindScreen(ctx, 'LibrarySongs', {title: '资料库'}, LibrarySongs),
       registerRewindScreen(
         ctx,

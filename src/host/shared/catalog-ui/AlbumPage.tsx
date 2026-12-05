@@ -2,8 +2,9 @@ import {playTracks, insertTracks} from '../rewind-ui/player/commands';
 import {showTrackDetails} from '../rewind-ui/modals/commands';
 import {SwipeTrackRow} from '../rewind-ui/features/tracks/SwipeTrackRow';
 import type {ScreenProps, Navigation} from '../rewind-ui/navigation/types';
-import type {TrackFields, TrackId} from './services/track';
-import type {OnlineProvider} from './services/providers';
+import type {TrackFields} from './services/track';
+import {isOnlineProvider, type Provider} from './services/providers';
+import type {MusicSource} from '@openrewind/music';
 import {CollectionOverview, CollectionSurface, type CollectionArtwork} from './CollectionHeader';
 import {errorMessage} from '../rewind-ui/utils/types';
 import {toast} from '../rewind-ui/native/toast';
@@ -13,27 +14,20 @@ import * as React from 'react';
 import * as ReactNative from 'react-native';
 import * as components from '../rewind-ui/components/index';
 import OverflowMenu from '../rewind-ui/features/tracks/OverflowMenu';
-import providers, {isOnlineProvider} from './services/providers';
 import {palette} from '../rewind-ui/theme/constants';
 import locales from '../rewind-ui/locales/index';
 import * as utils from '../rewind-ui/utils/index';
 import queue from '../rewind-ui/player/videoActions';
-import * as sharedUrlsModule from './services/sharedUrls';
 import AlbumCredits from './album/AlbumCredits';
 import AlbumDownload from './album/AlbumDownload';
-import {neteaseArtwork} from './services/netease/artwork';
-import {sourceIds} from './services/sourceIds';
 import {emitter} from '../rewind-ui/events';
 import names from '../rewind-ui/events/names';
 import {getContext} from '../rewind-ui/runtime';
-import {officialAlbumDetails} from './services/officialCatalog';
 import {fromTrack} from './services/cordisTracks';
 import {getAlias, getSinger} from './services/trackFields';
 
 interface State {
   albumImg: string;
-  api: OnlineProvider;
-  id: TrackId | null;
   data: TrackFields[];
   loaded: boolean;
   error?: string;
@@ -44,11 +38,24 @@ interface State {
   company?: string | null;
   description?: string | null;
   duration?: number;
+  webUrl?: string;
 }
-class AlbumPage extends React.PureComponent<
-  Pick<ScreenProps<'AlbumPage'>, 'route'> & {navigation: Navigation},
-  State
-> {
+type Props = Pick<ScreenProps<'AlbumPage'>, 'route'> & {navigation: Navigation};
+
+export function AlbumScreen(props: Props) {
+  const {sources} = getContext();
+  const {sourceId, id} = props.route.params;
+  const source = React.useSyncExternalStore(
+    (notify) => {
+      const stop = sources.subscribe(notify);
+      return () => void stop();
+    },
+    () => sources.get(sourceId),
+  );
+  return <AlbumPage key={JSON.stringify([sourceId, id])} {...props} source={source} />;
+}
+
+class AlbumPage extends React.PureComponent<Props & {source?: MusicSource}, State> {
   private readonly list = React.createRef<ReactNative.FlatList<TrackFields>>();
   private readonly requests = new AbortController();
   private reading?: AbortController;
@@ -56,33 +63,32 @@ class AlbumPage extends React.PureComponent<
   private savingFavorite = false;
 
   getAlbum = async () => {
-    const {item, api} = this.props.route.params;
-    if (!isOnlineProvider(api)) return;
+    const {id, title, artwork} = this.props.route.params;
     this.reading?.abort();
     const request = new AbortController();
     this.reading = request;
-    const id = api === 'netEase' ? item.id : item.albumMID || item.mid || item.albummid;
-    const title = item.albumName || item.name || item.albumname;
-    const artwork =
-      api === 'netEase'
-        ? (neteaseArtwork(item.picUrl, 500) ?? '')
-        : id
-          ? `https://y.gtimg.cn/music/photo_new/T002R500x500M000${id}.jpg`
-          : '';
-    this.setState({api, title, albumImg: artwork, error: undefined, loaded: false, followed: null});
+    this.setState({
+      title,
+      albumImg: artwork ?? '',
+      data: [],
+      duration: 0,
+      error: undefined,
+      loaded: false,
+      followed: null,
+      webUrl: undefined,
+    });
     try {
-      if (id == null || id === '') throw new Error('专辑缺少标识');
-      const adapter = officialAlbumDetails(getContext().sources.get(sourceIds[api]));
+      const adapter = this.props.source?.albumDetails;
       if (!adapter) throw new Error('当前音源未提供专辑详情');
-      const album = await adapter.read(String(id), request.signal);
+      const album = await adapter.read(id, request.signal);
       if (request.signal.aborted) return;
       this.setState({
-        id,
         data: album.tracks.map(fromTrack),
         duration: album.tracks.reduce((sum, track) => sum + (track.durationMs ?? 0), 0) / 1000,
         title: album.title || title,
         artist: album.artist ?? undefined,
-        albumImg: album.artwork ?? artwork,
+        albumImg: album.artwork ?? artwork ?? '',
+        webUrl: album.webUrl,
         publishTime:
           typeof album.published === 'number'
             ? utils.timeFormatter.localeString(album.published)
@@ -92,7 +98,7 @@ class AlbumPage extends React.PureComponent<
         loaded: true,
       });
       if (adapter.favorite) {
-        void adapter.favorite.has(String(id), request.signal).then(
+        void adapter.favorite.has(id, request.signal).then(
           (followed) => {
             if (!request.signal.aborted) this.setState({followed});
           },
@@ -108,21 +114,21 @@ class AlbumPage extends React.PureComponent<
   goBack = () => {
     this.props.navigation.goBack();
   };
+  get api(): Provider {
+    return this.state.data[0]?.api ?? this.props.route.params.sourceId;
+  }
   onPlayAll = () => {
-    const state = this.state;
-    const {api, data} = state;
+    const {data} = this.state;
+    const api = this.api;
     if (data.length) return playTracks({song: data[0], tracks: data, index: 0, api, mode: 'list'});
   };
   addToPlaylist = () => {
-    const state = this.state;
-    const {api, data} = state;
-    if (data.length) return insertTracks({tracks: data, api});
+    const {data} = this.state;
+    if (data.length) return insertTracks({tracks: data, api: this.api});
   };
   onWebview = () => {
-    const url = this.getSharedLink();
-    this.props.navigation.navigate('WebViewPage', {
-      url,
-    });
+    const {webUrl} = this.state;
+    if (webUrl) this.props.navigation.navigate('WebViewPage', {url: webUrl});
   };
   onCopy = () => {
     const title = this.state.title;
@@ -130,30 +136,27 @@ class AlbumPage extends React.PureComponent<
     toast(`${locales.COPIED} ${title}`);
   };
   onOpenUrl = () => {
-    const e = this.getSharedLink();
-    ReactNative.Linking.openURL(e);
+    const {webUrl} = this.state;
+    if (webUrl)
+      void ReactNative.Linking.openURL(webUrl).catch((error) => toast(errorMessage(error)));
   };
   onShare = () => {
-    const message = this.getSharedLink();
-    ReactNative.Share.share({
-      message,
-    });
-  };
-  getSharedLink = () => {
-    const state = this.state;
-    const {api, id} = state;
-    return sharedUrlsModule.sharedUrls[api].album + id;
+    const {webUrl} = this.state;
+    if (webUrl)
+      void ReactNative.Share.share({message: webUrl}).catch((error) => toast(errorMessage(error)));
   };
   onLikeAlbumImpl = async () => {
-    const {api, followed, id} = this.state;
-    if (id == null || followed === null || this.savingFavorite) return;
-    const favorite = officialAlbumDetails(getContext().sources.get(sourceIds[api]))?.favorite;
+    const {followed} = this.state;
+    const {id, sourceId} = this.props.route.params;
+    const source = this.props.source;
+    if (followed === null || this.savingFavorite) return;
+    const favorite = source?.albumDetails?.favorite;
     if (!favorite) return;
     this.savingFavorite = true;
     try {
-      await favorite.set(String(id), !followed, this.requests.signal);
-      if (this.mounted) this.setState({followed: !followed});
-      emitter.emit(names.AlbumCollectionChanged, sourceIds[api]);
+      await favorite.set(id, !followed, this.requests.signal);
+      if (this.mounted && this.props.source === source) this.setState({followed: !followed});
+      emitter.emit(names.AlbumCollectionChanged, sourceId);
     } catch (error) {
       if (this.mounted) toast(errorMessage(error));
     } finally {
@@ -185,7 +188,8 @@ class AlbumPage extends React.PureComponent<
     this.list.current?.scrollToOffset({offset: 0});
   };
   _renderItem = ({item, index}: {item: TrackFields; index: number}) => {
-    const {api, data} = this.state;
+    const {data} = this.state;
+    const api = item.api ?? this.api;
     const video = (typeof item.mv === 'object' ? item.mv.vid : item.mv) || item.mvid || item.vid;
     return (
       <SwipeTrackRow
@@ -204,20 +208,18 @@ class AlbumPage extends React.PureComponent<
           return showTrackDetails({song: item, index, api});
         }}
         alias={item.transNames?.[0] ?? getAlias(item)}
-        showMV={!!video}
-        onMV={() => video && queue.playMV(video, api)}
+        showMV={!!video && isOnlineProvider(api)}
+        onMV={() => video && isOnlineProvider(api) && queue.playMV(video, api)}
         songItem={item}
       />
     );
   };
   state: State = {
-    albumImg: '',
-    api: providers.netEase,
-    id: null,
+    albumImg: this.props.route.params.artwork ?? '',
     data: [],
     loaded: false,
     followed: null,
-    title: '',
+    title: this.props.route.params.title,
     publishTime: null,
     company: null,
     description: null,
@@ -227,15 +229,19 @@ class AlbumPage extends React.PureComponent<
     this.mounted = true;
     void this.getAlbum();
   }
+  componentDidUpdate(previous: Props & {source?: MusicSource}) {
+    if (previous.source !== this.props.source) void this.getAlbum();
+  }
   componentWillUnmount() {
     this.mounted = false;
     this.reading?.abort();
     this.requests.abort();
   }
   renderHeader = (colors: CollectionArtwork) => {
-    const {api, data, albumImg, title, artist, loaded, error, duration} = this.state;
+    const {data, albumImg, title, artist, loaded, error, duration} = this.state;
+    const api = this.api;
     const subtitle = [
-      api === 'netEase' ? locales.NETEASE_MUSIC : locales.QQ_MUSIC,
+      this.props.source?.name,
       loaded && `${data.length} ${locales.SONG_COUNT}`,
       !!duration && utils.timeFormatter.parseTime(duration),
     ]
@@ -268,6 +274,7 @@ class AlbumPage extends React.PureComponent<
             </ReactNative.Pressable>
             <ReactNative.Pressable
               accessibilityRole="button"
+              accessibilityLabel={locales.PLAY_ALBUM}
               onPress={this.onPlayAll}
               style={({pressed}) => [
                 E.play,
@@ -276,9 +283,12 @@ class AlbumPage extends React.PureComponent<
               ]}
             >
               <components.Icon name="play" size={22} color={palette.onAccent} />
-              <Text style={E.playText}>{locales.PLAY_ALBUM}</Text>
             </ReactNative.Pressable>
-            {this.state.id != null && <AlbumDownload items={data} api={api} id={this.state.id} />}
+            <AlbumDownload
+              items={data}
+              sourceId={this.props.route.params.sourceId}
+              id={this.props.route.params.id}
+            />
           </ReactNative.View>
         )}
         {error ? (
@@ -301,7 +311,7 @@ class AlbumPage extends React.PureComponent<
   };
 
   renderPage = (colors: CollectionArtwork) => {
-    const {followed, data, publishTime, company, loaded, description} = this.state;
+    const {followed, data, publishTime, company, loaded, description, webUrl, title} = this.state;
     return (
       <components.PageContainer
         title={locales.ALBUM}
@@ -315,10 +325,10 @@ class AlbumPage extends React.PureComponent<
                   onInsertNext={data.length ? this.addToPlaylist : undefined}
                   followed={!!followed}
                   onLike={followed === null ? undefined : this.onLikeAlbum}
-                  onWebview={this.onWebview}
-                  onCopy={this.onCopy}
-                  onOpenUrl={this.onOpenUrl}
-                  onShare={this.onShare}
+                  onWebview={webUrl ? this.onWebview : undefined}
+                  onCopy={title ? this.onCopy : undefined}
+                  onOpenUrl={webUrl ? this.onOpenUrl : undefined}
+                  onShare={webUrl ? this.onShare : undefined}
                 />
               )
             : undefined
@@ -350,9 +360,9 @@ class AlbumPage extends React.PureComponent<
 const E = ReactNative.StyleSheet.create({
   list: {paddingBottom: 16},
   subtitle: {textAlign: 'center', fontSize: 14, color: palette.secondaryText},
-  actions: {flexDirection: 'row', gap: 10, marginTop: 6, width: '100%', maxWidth: 360},
+  actions: {flexDirection: 'row', gap: 12, marginTop: 6, alignItems: 'center'},
   play: {
-    flex: 1,
+    minWidth: 76,
     minHeight: 48,
     borderRadius: 24,
     paddingHorizontal: 8,
@@ -360,13 +370,6 @@ const E = ReactNative.StyleSheet.create({
     justifyContent: 'center',
     flexDirection: 'row',
     gap: 6,
-  },
-  playText: {
-    flexShrink: 1,
-    textAlign: 'center',
-    color: palette.onAccent,
-    fontSize: 16,
-    fontWeight: '700',
   },
   secondary: {
     width: 48,

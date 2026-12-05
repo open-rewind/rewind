@@ -14,10 +14,10 @@ export default function OverflowMenu({
   onLike,
   onInsertNext,
 }: {
-  onWebview(): void;
-  onOpenUrl(): void;
-  onCopy(): void;
-  onShare(): void;
+  onWebview?(): void;
+  onOpenUrl?(): void;
+  onCopy?(): void;
+  onShare?(): void;
   followed: boolean;
   onLike?(): void;
   onInsertNext?(): void;
