@@ -42,12 +42,13 @@ export function qqHome(ctx: Context): CatalogHome {
       });
       if (route) ctx.rewindUi.navigate('PlaylistPage', route);
     },
-    displayPlaylist(item) {
+    displayPlaylist(item, owner) {
       const {title, picurl, num} = describe(item);
       return {
         title,
         img: picurl,
         subtitle: num == null ? undefined : `${num} ${locales.SONG_COUNT}`,
+        ownership: owner && (item.dirid != null ? 'owned' : 'saved'),
       };
     },
     async refresh(state, sort, signal) {

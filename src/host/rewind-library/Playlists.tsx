@@ -242,19 +242,17 @@ export default class Playlists extends React.PureComponent<
       const {home} = account;
       const {playlists = [], loginProfile: profile} = account.snapshot();
       return playlists.map((playlist, index) => {
-        const item = home.displayPlaylist(playlist);
+        const item = home.displayPlaylist(playlist, profile);
         return {
           id: account.id + '/' + (playlist.id ?? playlist.dissid ?? index),
           title: item.title || '未命名歌单',
           image: item.img,
           subtitle: [
-            account.key === 'qqMusic'
-              ? playlist.dirid != null
-                ? '我创建的'
-                : '我收藏的'
-              : String(playlist.creator?.userId ?? playlist.userId) === String(profile?.userId)
-                ? '我创建的'
-                : '我收藏的',
+            item.ownership === 'owned'
+              ? '我创建的'
+              : item.ownership === 'saved'
+                ? '我收藏的'
+                : undefined,
             item.subtitle,
           ]
             .filter(Boolean)

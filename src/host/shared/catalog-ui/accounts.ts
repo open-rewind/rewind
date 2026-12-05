@@ -31,7 +31,10 @@ export interface CatalogHome {
   readonly emptyLabel: string;
   readonly order: number;
   openPlaylist(item: Playlist, index: number, profile?: NeteaseAccount): void;
-  displayPlaylist(item: Playlist): {title?: string | null; img?: string; subtitle?: string};
+  displayPlaylist(
+    item: Playlist,
+    owner?: MusicAccountProfile,
+  ): {title?: string | null; img?: string; subtitle?: string; ownership?: 'owned' | 'saved'};
   refresh(
     state: Readonly<CatalogAccountState>,
     sort: boolean,

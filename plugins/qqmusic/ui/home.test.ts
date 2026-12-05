@@ -33,6 +33,10 @@ test('QQ 资料库从音源歌单读取，保留目录号、封面、曲数和�
   const items = result!.playlists!;
   expect(items.map(({id}) => id)).toEqual(['2', '1']);
   expect(home.displayPlaylist(items[0]).subtitle).toBe('0 首');
+  expect(items.map((item) => home.displayPlaylist(item, {userId: '123'}).ownership)).toEqual([
+    'saved',
+    'owned',
+  ]);
   home.openPlaylist(items[1], 1);
   expect(navigate).toHaveBeenCalledWith(
     'PlaylistPage',

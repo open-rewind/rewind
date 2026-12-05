@@ -156,13 +156,13 @@ export function Collections({
     () =>
       sources.flatMap((source): MediaResultSource[] => {
         const account = accounts.find((entry) => entry.id === source.id);
-        if (!account) return [];
-        const accountId = owner(account);
-        const login = accountId == null ? () => ctx.ui.navigate(account.page) : undefined;
+        const accountId = account && owner(account);
+        const login =
+          account && accountId == null ? () => ctx.ui.navigate(account.page) : undefined;
         const base = {id: source.id, name: source.name, login};
         if (category === 'liked') {
           const favorites = source.favorites;
-          if (!favorites) return [];
+          if (!account || !favorites) return [];
           const tracks = new Map<string, Track>();
           return [
             {

@@ -31,12 +31,17 @@ export function neteaseHome(ctx: Context): CatalogHome {
       });
       if (route) ctx.rewindUi.navigate('PlaylistPage', route);
     },
-    displayPlaylist(item) {
+    displayPlaylist(item, owner) {
       const title = (item.name ?? '').replace(/\s最懂你.+首$/, '');
       return {
         title: title.includes('私人雷达') ? '[私人雷达]' : title,
         img: item.coverImgUrl ? item.coverImgUrl + '?param=200y200' : undefined,
-        subtitle: `${item.trackCount} ${locales.SONG_COUNT}`,
+        subtitle: item.trackCount == null ? undefined : `${item.trackCount} ${locales.SONG_COUNT}`,
+        ownership:
+          owner &&
+          (String(item.creator?.userId ?? item.userId) === String(owner.userId)
+            ? 'owned'
+            : 'saved'),
       };
     },
     async refresh(state, sort, signal) {
