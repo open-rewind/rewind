@@ -117,6 +117,11 @@ test('社区账号注册到账号页，个人发现随登录变化，停用音�
     await act(async () => account().props.onPress?.());
     expect(ctx.ui.currentPage).toBe(id + '/login');
     await act(async () => {
+      state = {loginProfile: {userId: 7}};
+      for (const update of listeners) update();
+    });
+    expect(account().props.value).toBe('已登录');
+    await act(async () => {
       state = {loginProfile: {userId: 7, nickname: '听众'}};
       for (const update of listeners) update();
     });

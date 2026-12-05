@@ -31,7 +31,7 @@ function AccountRow({
       avatar={state.loginProfile?.avatarUrl}
       value={
         state.loginProfile
-          ? state.loginProfile.nickname || locales.SIGNED_IN_ACCOUNT
+          ? state.loginProfile.nickname?.trim() || locales.SIGNED_IN_ACCOUNT
           : locales.SIGNED_OUT
       }
       onPress={

@@ -77,7 +77,7 @@ export default {
   CONFIRM_SWITCH_LOGIN_ACCOUNT: '登出目前帳號並切換？',
   HOME_PLAYLISTS: '首頁歌單',
   SHOW_MY_PLAYLISTS: '查看本人的歌單',
-  SIGNED_IN_ACCOUNT: '登入帳號',
+  SIGNED_IN_ACCOUNT: '已登入',
   CHECKING_ACCOUNT: '正在檢查登入狀態…',
   SIGNED_OUT: '未登入',
   WEB_LOGIN: '網頁登入',

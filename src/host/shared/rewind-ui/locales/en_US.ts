@@ -77,7 +77,7 @@ export default {
   CONFIRM_SWITCH_LOGIN_ACCOUNT: 'Sign out and switch accounts?',
   HOME_PLAYLISTS: 'Home playlists',
   SHOW_MY_PLAYLISTS: 'Show my playlists',
-  SIGNED_IN_ACCOUNT: 'Signed-in account',
+  SIGNED_IN_ACCOUNT: 'Signed in',
   CHECKING_ACCOUNT: 'Checking sign-in…',
   SIGNED_OUT: 'Signed out',
   WEB_LOGIN: 'Sign in on the web',
