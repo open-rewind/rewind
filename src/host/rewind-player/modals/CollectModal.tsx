@@ -74,9 +74,10 @@ export default class CollectModal extends React.PureComponent<Record<string, nev
   open = (event: ModalEvents['CollectModal']) => {
     this.close();
     try {
-      const tracks = (event.song ? [event.song] : event.data).map((song) =>
-        toTrack(song, event.api),
-      );
+      const tracks =
+        'tracks' in event
+          ? event.tracks
+          : (event.song ? [event.song] : event.data).map((song) => toTrack(song, event.api));
       if (!tracks.length) return;
       const targets = this.destinations(tracks);
       const target = targets.find(({id}) => !this.needsLogin(id)) ?? targets[0];

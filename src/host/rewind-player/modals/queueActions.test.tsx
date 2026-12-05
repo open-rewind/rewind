@@ -293,10 +293,17 @@ test('默认选择回听歌单，切换平台取消旧请求，多源保存保�
   expect(current.request.signal.aborted).toBe(true);
   await act(async () =>
     collectTracks({
-      api: 'netEase',
-      data: [
-        tracks[0],
-        {...tracks[1], sourceRef: {sourceId: 'org.openrewind.qqmusic', trackId: '1'}},
+      tracks: [
+        {
+          title: '奥数题',
+          artists: ['3Bangz'],
+          ref: {sourceId: 'org.openrewind.netease', trackId: '1'},
+        },
+        {
+          title: 'YOUNG',
+          artists: ['蔡徐坤'],
+          ref: {sourceId: 'org.openrewind.qqmusic', trackId: '1'},
+        },
       ],
     }),
   );

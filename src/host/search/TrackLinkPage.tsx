@@ -1,9 +1,9 @@
 // Copyright 2026 Sanjeever
 // SPDX-License-Identifier: GPL-3.0-only
-import {useEffect, useState, useSyncExternalStore} from 'react';
+import {useEffect, useRef, useState, useSyncExternalStore} from 'react';
 import {ActivityIndicator, Pressable, StyleSheet, View} from 'react-native';
 import type {Track} from '@openrewind/music';
-import {PageContainer, TextButton} from '../shared/rewind-ui/components';
+import {Icon, PageContainer, TextButton} from '../shared/rewind-ui/components';
 import Artwork from '../shared/rewind-ui/components/Artwork';
 import Text from '../shared/rewind-ui/components/Text';
 import {palette} from '../shared/rewind-ui/theme/constants';
@@ -12,6 +12,11 @@ import {getContext} from '../shared/rewind-ui/runtime';
 import type {ScreenProps} from '../shared/rewind-ui/navigation/types';
 import {sharedUrl} from '../shared/catalog-ui/services/sharedSongLink';
 import {errorMessage} from '../shared/rewind-ui/utils/types';
+import {collectTracks} from '../shared/rewind-ui/modals/commands';
+import {insertQueueTracks} from '../shared/rewind-ui/player/commands';
+import {collectDestinations} from '../playlists/destinations';
+import {useOptionalService} from '../shared/rewind-ui/useOptionalService';
+import locales from '../shared/rewind-ui/locales';
 
 type Result = {track: Track; source: string} | {error: string; canRetry?: boolean};
 
@@ -30,6 +35,18 @@ export default function TrackLinkPage({route, navigation}: ScreenProps<'TrackLin
   const [result, setResult] = useState<Result>();
   const [playing, setPlaying] = useState(false);
   const [playError, setPlayError] = useState<string>();
+  const pendingPlay = useRef(false);
+  const playback = useOptionalService(ctx, 'playback');
+  const queue = useOptionalService(ctx, 'queue');
+  const canInsert = useSyncExternalStore(
+    (notify) => {
+      const stop = queue?.subscribe(notify);
+      return () => void stop?.();
+    },
+    () => !!queue?.snapshot().currentId,
+  );
+  const track = result && 'track' in result ? result.track : undefined;
+  const canCollect = track && collectDestinations(ctx, track.ref.sourceId).length > 0;
   useEffect(() => {
     const request = new AbortController();
     const url = sharedUrl(text);
@@ -55,14 +72,16 @@ export default function TrackLinkPage({route, navigation}: ScreenProps<'TrackLin
     return () => request.abort();
   }, [text, sources, attempt]);
   const play = async (track: Track) => {
-    if (playing || !ctx.sources.get(track.ref.sourceId)) return;
+    if (pendingPlay.current || !playback || !ctx.sources.get(track.ref.sourceId)) return;
+    pendingPlay.current = true;
     setPlaying(true);
     setPlayError(undefined);
     try {
-      await ctx.playback.playTrack(track);
+      await playback.playTrack(track);
     } catch (error) {
       setPlayError(errorMessage(error));
     } finally {
+      pendingPlay.current = false;
       setPlaying(false);
     }
   };
@@ -86,19 +105,61 @@ export default function TrackLinkPage({route, navigation}: ScreenProps<'TrackLin
                 </Text>
               </View>
             </View>
-            <Pressable
-              accessibilityRole="button"
-              accessibilityState={{disabled: playing, busy: playing}}
-              disabled={playing}
-              onPress={() => void play(result.track)}
-              style={({pressed}) => [
-                styles.play,
-                {backgroundColor: colors.accent},
-                (pressed || playing) && styles.dimmed,
-              ]}
-            >
-              <Text style={styles.playLabel}>{playing ? '正在准备' : '播放'}</Text>
-            </Pressable>
+            <View style={styles.actions}>
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel={locales.PLAY}
+                accessibilityState={{disabled: !playback || playing, busy: playing}}
+                disabled={!playback || playing}
+                onPress={() => void play(result.track)}
+                style={({pressed}) => [
+                  styles.action,
+                  styles.primary,
+                  {backgroundColor: colors.accent},
+                  (pressed || playing || !playback) && styles.dimmed,
+                ]}
+              >
+                {playing ? (
+                  <ActivityIndicator color={colors.onAccent} />
+                ) : (
+                  <Icon name="play" color={colors.onAccent} />
+                )}
+              </Pressable>
+              {playback && canInsert && (
+                <Pressable
+                  accessibilityRole="button"
+                  accessibilityLabel={locales.ADD_TO_QUEUE}
+                  disabled={playing}
+                  onPress={() => {
+                    setPlayError(undefined);
+                    void insertQueueTracks(ctx, [result.track]).catch((error: unknown) =>
+                      setPlayError(errorMessage(error)),
+                    );
+                  }}
+                  style={({pressed}) => [
+                    styles.action,
+                    {backgroundColor: colors.bar},
+                    (pressed || playing) && styles.dimmed,
+                  ]}
+                >
+                  <Icon name="skip-next" color={colors.text} />
+                </Pressable>
+              )}
+              {!!canCollect && (
+                <Pressable
+                  accessibilityRole="button"
+                  accessibilityLabel={locales.ADD_TO_MIX}
+                  onPress={() => collectTracks({tracks: [result.track]})}
+                  style={({pressed}) => [
+                    styles.action,
+                    {backgroundColor: colors.bar},
+                    pressed && styles.dimmed,
+                  ]}
+                >
+                  <Icon name="playlist-plus" color={colors.text} />
+                </Pressable>
+              )}
+            </View>
             {playError && (
               <Text accessibilityRole="alert" style={styles.error}>
                 {playError}
@@ -125,13 +186,15 @@ const styles = StyleSheet.create({
   trackText: {flex: 1, gap: 4},
   title: {fontSize: 19, fontWeight: '700'},
   byline: {color: palette.secondaryText, fontSize: 14},
-  play: {
+  actions: {flexDirection: 'row', gap: 10},
+  action: {
     minHeight: 48,
+    minWidth: 48,
     justifyContent: 'center',
     alignItems: 'center',
     borderRadius: 24,
   },
-  playLabel: {color: palette.onAccent, fontWeight: '700'},
+  primary: {flexGrow: 1},
   dimmed: {opacity: 0.7},
   error: {color: palette.danger},
 });

@@ -1,5 +1,6 @@
 import createEmitter from '../events/Emitter';
 import type {Context} from '@openrewind/core';
+import type {Track} from '@openrewind/music';
 import {getContext} from '../runtime';
 import {toTrack, type RewindTrack} from '../../catalog-ui/services/cordisTracks';
 import type {PlaybackEvents} from './commandTypes';
@@ -73,18 +74,29 @@ export function insertTracks({
   api?: Provider;
   onInserted?(): void;
 }) {
-  return run(async (ctx) => {
-    if (!tracks.length) return;
-    const queue = ctx.get('queue');
-    const playback = ctx.get('playback');
-    if (!queue || !playback) throw new Error('播放服务未启用');
-    const empty = queue.snapshot().entries.length === 0;
-    const additions = tracks.map((track) => toTrack(track, api));
-    queue.insertNext(additions);
-    onInserted?.();
-    commands.emit('QueueInserted', additions[0].title);
-    if (empty) await playback.play();
-  });
+  return run((ctx) =>
+    insertQueueTracks(
+      ctx,
+      tracks.map((track) => toTrack(track, api)),
+      onInserted,
+    ),
+  );
+}
+
+export async function insertQueueTracks(
+  ctx: Context,
+  tracks: readonly Track[],
+  onInserted?: () => void,
+) {
+  if (!tracks.length) return;
+  const queue = ctx.get('queue');
+  const playback = ctx.get('playback');
+  if (!queue || !playback) throw new Error('播放服务未启用');
+  const empty = queue.snapshot().entries.length === 0;
+  queue.insertNext(tracks);
+  onInserted?.();
+  commands.emit('QueueInserted', tracks[0].title);
+  if (empty) await playback.play();
 }
 
 export function clearQueue() {
