@@ -17,6 +17,7 @@ export interface DiscoverySection {
   readonly order: number;
   readonly requiresAccount?: boolean;
   readonly featured?: boolean;
+  readonly shortcutIcon?: string;
   open(): void;
   load?(signal: AbortSignal): Promise<readonly DiscoveryCard[]>;
 }

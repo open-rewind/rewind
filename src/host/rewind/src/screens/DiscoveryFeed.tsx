@@ -135,7 +135,9 @@ export default function DiscoveryFeed({
   const visible = sections
     .filter(
       (section) =>
-        section.tab === tab && (!section.requiresAccount || profiles.get(section.sourceId)),
+        section.tab === tab &&
+        !(tab === 'discover' && section.shortcutIcon) &&
+        (!section.requiresAccount || profiles.get(section.sourceId)?.userId != null),
     )
     .sort((a, b) => a.order - b.order);
   const renderSections = () =>
@@ -153,7 +155,19 @@ export default function DiscoveryFeed({
   const homePlaylists = accounts
     .filter(isCatalogAccount)
     .filter((account) => account.home && account.snapshot().playlists?.length);
-  const sourcePages = tab === 'discover' ? ctx.ui.pages('source') : [];
+  const shortcuts = new Map<string, DiscoverySection[]>();
+  if (tab === 'discover') {
+    for (const section of sections) {
+      if (section.tab !== 'discover' || !section.shortcutIcon) continue;
+      const group = shortcuts.get(section.sourceId);
+      if (group) group.push(section);
+      else shortcuts.set(section.sourceId, [section]);
+    }
+  }
+  const sourcePages =
+    tab === 'discover'
+      ? ctx.ui.pages('source').filter(({ctx: owner}) => !shortcuts.has(owner.pluginId))
+      : [];
   if (tab === 'home' && !visible.length && !recent.length && !homePlaylists.length) {
     const publicShelf = sections
       .filter((section) => section.tab === 'discover' && !section.requiresAccount && section.load)
@@ -219,6 +233,36 @@ export default function DiscoveryFeed({
       )}
       {tab !== 'home' && (
         <>
+          {[...shortcuts].map(([id, entries]) => (
+            <View key={id} style={styles.shortcutGroup}>
+              <Text accessibilityRole="header" style={styles.shortcutTitle}>
+                {ctx.sources.get(id)?.name ?? id}
+              </Text>
+              <View style={styles.shortcutRow}>
+                {entries
+                  .sort((a, b) => a.order - b.order)
+                  .map((entry) => {
+                    const account = accounts.find((candidate) => candidate.id === entry.sourceId);
+                    const needsLogin =
+                      entry.requiresAccount && profiles.get(entry.sourceId)?.userId == null;
+                    if (needsLogin && !account) return null;
+                    return (
+                      <Pressable
+                        key={entry.id}
+                        accessibilityRole="button"
+                        onPress={
+                          needsLogin && account ? () => ctx.ui.navigate(account.page) : entry.open
+                        }
+                        style={({pressed}) => [styles.shortcut, pressed && styles.pressed]}
+                      >
+                        <Icon name={entry.shortcutIcon!} size={22} color={palette.accent} />
+                        <Text style={styles.shortcutLabel}>{entry.title}</Text>
+                      </Pressable>
+                    );
+                  })}
+              </View>
+            </View>
+          ))}
           {sourcePages.map((page) =>
             open(page.title, 'view-grid', () => ctx.ui.navigate(page.id), page.id),
           )}
@@ -226,9 +270,10 @@ export default function DiscoveryFeed({
             radio &&
             open(locales.PRIVATE_FM, 'radio-tower', () => radio.toggle())}
           {renderSections()}
-          {!sourcePages.length && !visible.length && !(tab === 'radio' && radio) && (
-            <Text style={styles.empty}>{locales.EMPTY_FEED}</Text>
-          )}
+          {!shortcuts.size &&
+            !sourcePages.length &&
+            !visible.length &&
+            !(tab === 'radio' && radio) && <Text style={styles.empty}>{locales.EMPTY_FEED}</Text>}
         </>
       )}
     </ScrollView>
@@ -236,6 +281,21 @@ export default function DiscoveryFeed({
 }
 const styles = StyleSheet.create({
   feed: {gap: 16, paddingBottom: 20},
+  shortcutGroup: {marginHorizontal: 20, gap: 8},
+  shortcutTitle: {color: palette.text, fontSize: 17, fontWeight: '600'},
+  shortcutRow: {flexDirection: 'row', flexWrap: 'wrap', gap: 8},
+  shortcut: {
+    flexGrow: 1,
+    flexBasis: '29%',
+    minHeight: 64,
+    alignItems: 'center',
+    justifyContent: 'center',
+    padding: 8,
+    gap: 4,
+    backgroundColor: palette.surface,
+    borderRadius: 12,
+  },
+  shortcutLabel: {color: palette.text, fontSize: 14, textAlign: 'center'},
   action: {
     marginHorizontal: 20,
     padding: 12,

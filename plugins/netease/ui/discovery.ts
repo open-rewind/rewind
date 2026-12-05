@@ -10,6 +10,22 @@ export function registerDiscovery(ctx: Context) {
   const source = officialCatalog(ctx.sources.get(ctx.pluginId));
   if (source?.kind !== 'netease') throw new Error('网易云目录不可用');
   const sourceId = ctx.pluginId;
+  for (const [screen, title, shortcutIcon, order] of [
+    ['Cloud', locales.CLOUD_DRIVE, 'cloud-outline', 10],
+    ['Msg', locales.INBOX, 'email-outline', 20],
+    ['Radio', locales.RADIOS, 'radio-tower', 30],
+  ] as const) {
+    ctx.discovery.register({
+      id: `${sourceId}/shortcut/${screen}`,
+      sourceId,
+      title,
+      tab: 'discover',
+      order,
+      shortcutIcon,
+      requiresAccount: true,
+      open: () => ctx.rewindUi.navigate(screen),
+    });
+  }
   for (const [key, title, page, tab, order] of [
     ['recommended', locales.RECOMMEND, 'MusicRecommend', 'home', 10],
     ['popular', locales.HOT_PLAYLISTS, 'HotPlaylist', 'discover', 10],
