@@ -54,9 +54,11 @@ function DragRegion({
       const projected = origin.get() - (translationY + velocityY * 0.16) / travel;
       const open = canceled ? expanded : projected > (expanded ? 0.65 : 0.35);
       scheduleOnRN(commitDrag, open);
+      const done = (finished?: boolean) => {
+        if (finished && !open) scheduleOnRN(finishClose);
+      };
       if (reduced) {
-        progress.set(Number(open));
-        if (!open) scheduleOnRN(finishClose);
+        progress.set(withTiming(Number(open), {duration: motion.state}, done));
         return;
       }
       progress.set(
@@ -68,9 +70,7 @@ function DragRegion({
             velocity: canceled ? 0 : -velocityY / travel,
             overshootClamping: true,
           },
-          (finished) => {
-            if (finished && !open) scheduleOnRN(finishClose);
-          },
+          done,
         ),
       );
     },
@@ -98,7 +98,7 @@ export default function PlayerSheet(props: Props) {
   const [height, setHeight] = useState(windowHeight);
   const travel = Math.max(1, height - bottomInset - MINI_PLAYER_HEIGHT);
   const reduced = useContext(ReducedMotionContext);
-  const progress = useSharedValue(0);
+  const progress = useSharedValue(Number(expanded));
   const [presented, setPresented] = useState(expanded);
   const latest = useRef(props);
   latest.current = props;
@@ -123,15 +123,10 @@ export default function PlayerSheet(props: Props) {
     (open: boolean) => {
       cancelAnimation(progress);
       if (open) setPresented(true);
-      if (reduced) {
-        progress.set(Number(open));
-        setPresented(open);
-        return;
-      }
       progress.set(
         withTiming(
           Number(open),
-          {duration: motion.panel, easing: Easing.out(Easing.cubic)},
+          {duration: reduced ? motion.state : motion.panel, easing: Easing.out(Easing.cubic)},
           (finished) => {
             if (finished && !open) scheduleOnRN(finishClose);
           },
@@ -176,11 +171,11 @@ export default function PlayerSheet(props: Props) {
   );
   const backdrop = useAnimatedStyle(() => ({opacity: progress.get()}));
   const miniStyle = useAnimatedStyle(() => ({
-    opacity: interpolate(progress.get(), [0, 0.16], [1, 0], 'clamp'),
+    opacity: reduced ? 1 - progress.get() : interpolate(progress.get(), [0, 0.16], [1, 0], 'clamp'),
   }));
   const panelStyle = useAnimatedStyle(() => ({
-    opacity: interpolate(progress.get(), [0, 0.16], [0, 1], 'clamp'),
-    transform: [{translateY: (1 - progress.get()) * travel}],
+    opacity: reduced ? progress.get() : interpolate(progress.get(), [0, 0.16], [0, 1], 'clamp'),
+    transform: [{translateY: reduced ? 0 : (1 - progress.get()) * travel}],
   }));
   const full = presented || expanded;
   const wasFull = useRef(false);

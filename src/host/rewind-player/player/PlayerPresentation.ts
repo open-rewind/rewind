@@ -38,7 +38,7 @@ export default class PlayerPresentation {
   }
   dispose() {
     this.reset();
-    this.clearSliding();
+    this.cancelScrub();
   }
   slidingTimer: number | null = null;
   sliding = false;
@@ -73,7 +73,7 @@ export default class PlayerPresentation {
     });
   };
   close = () => {
-    this.clearSliding();
+    this.cancelScrub();
     this.host.update({expanded: false});
   };
   onDismissed = () => {
@@ -100,22 +100,19 @@ export default class PlayerPresentation {
       () => lyricPreferences.save(keys.showTrans, this.host.getState().showTrans),
     );
   };
-  private clearSliding() {
+  cancelScrub() {
     if (this.slidingTimer !== null) timer.clearTimeout(this.slidingTimer);
     this.slidingTimer = null;
     this.sliding = false;
   }
   slidingStart = () => {
-    this.clearSliding();
+    this.cancelScrub();
     this.sliding = true;
-  };
-  slide = (currentTime: number) => {
-    this.sliding = true;
-    this.host.update({
-      currentTime,
-    });
   };
   slidingEnd = (seconds: number) => {
+    this.cancelScrub();
+    this.sliding = true;
+    this.host.update({currentTime: seconds});
     this.host.seek(seconds);
     this.slidingTimer = timer.setTimeout(() => {
       this.sliding = false;

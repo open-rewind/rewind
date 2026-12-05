@@ -157,6 +157,7 @@ export default class PlayerController extends React.PureComponent<PlayerProps, P
     const entry = currentIndex == null ? undefined : queue.entries[currentIndex];
     const changed = this.selectedId !== queue.currentId;
     if (changed) {
+      this.presentation.cancelScrub();
       this.selectedId = queue.currentId;
       this.playbackRequest++;
       this.resources.cancelLyrics();

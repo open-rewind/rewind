@@ -177,15 +177,15 @@ test('返回优先关闭歌词，显示偏好在状态提交后保存', () => {
 });
 
 test('短距离拖动进度条发送定位，新一轮拖动取消旧计时', () => {
-  const {presentation, seek} = createPresentation();
+  const {presentation, seek, getState} = createPresentation();
   presentation.slidingStart();
-  presentation.slide(32);
+  expect(getState().currentTime).toBe(10);
   presentation.slidingEnd(32);
+  expect(getState().currentTime).toBe(32);
   expect(seek).toHaveBeenCalledWith(32);
   expect(tasks.size).toBe(1);
   presentation.slidingStart();
   expect(tasks.size).toBe(0);
-  presentation.slide(40);
   presentation.slidingEnd(40);
   expect(seek).toHaveBeenCalledWith(40);
   presentation.close();

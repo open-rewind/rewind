@@ -136,7 +136,7 @@ Android 接收共享文本后，将歌曲链接交给已启用的音源识别。
 
 界面通过数据和命令连接服务，React 组件管理输入、展开状态等本地交互。异步操作在所属控件反馈等待与失败，避免重复提交。页面离开或当前歌曲切换后，旧请求不能覆盖当前反馈。动画必须可中断，遵循系统减少动态效果设置；动画完成不代表网络、播放或持久化已经完成。
 
-播放器面板与封面共享界面线程上的展开进度。竖向手势释放时按位移和速度选择停靠位置，手势取消时回到原位置。收起完成后才重置歌词和队列视图，过渡期间可反向展开。播放器的展开状态、返回和播放命令由 React 管理。[播放面板](../src/host/rewind-player/player/PlayerSheet.tsx)
+播放器面板与封面共享界面线程上的展开进度。竖向手势释放时按位移和速度选择停靠位置，手势取消时回到原位置。收起完成后才重置歌词和队列视图，过渡期间可反向展开。减少动态效果时停用面板位移和封面变形。拖动播放进度时，原生滑块跟手，时间预览在滑块区域更新，松手后按当前队列项提交定位。[播放面板](../src/host/rewind-player/player/PlayerSheet.tsx) · [进度控件](../src/host/rewind-player/player/SeekBar.tsx)
 
 专辑、歌单和电台详情共用封面、标题与元数据布局，播放及排序命令由各页提供。媒体行使用方形封面，歌手和用户头像使用圆形。共用封面组件在图片缺失或加载失败时显示占位图。[详情头部](../src/host/shared/catalog-ui/CollectionHeader.tsx) · [媒体行](../src/host/shared/rewind-ui/components/MediaRow.tsx) · [封面组件](../src/host/shared/rewind-ui/components/Artwork.tsx)
 

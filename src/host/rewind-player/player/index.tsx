@@ -112,9 +112,13 @@ export default class Player extends PlayerController {
     toggleTranslation: this.presentation.toggleTranslation,
     changeFontSize: this.presentation.changeFontSize,
     getLyricIndex,
-    slidingStart: this.presentation.slidingStart,
-    slide: this.presentation.slide,
-    slidingEnd: this.presentation.slidingEnd,
+    slidingStart: (entryId?: string) => {
+      if (this.services.queue.snapshot().currentId === entryId) this.presentation.slidingStart();
+    },
+    slidingEnd: (seconds: number, entryId?: string) => {
+      if (this.services.queue.snapshot().currentId === entryId)
+        this.presentation.slidingEnd(seconds);
+    },
   };
 
   render() {

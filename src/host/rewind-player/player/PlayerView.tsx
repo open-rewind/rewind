@@ -173,7 +173,7 @@ export default function PlayerView({
   const thumbnailX = insets.left + 51 - centerX;
   const thumbnailOffsetY = insets.top + HANDLE_HEIGHT + thumbnailY - centerY;
   const artworkStyle = useAnimatedStyle(() => {
-    const open = progress.get();
+    const open = reduced ? 1 : progress.get();
     const compact = thumbnail.get();
     const scale = interpolate(compact, [0, 1], [coverScale.get(), 54 / coverSize]);
     return {
@@ -185,8 +185,9 @@ export default function PlayerView({
     };
   });
   const {song, singer} = queue.songItemInfo;
+  const entryId = queue.tracks[queue.playingIndex]?.queueEntryId;
   const transportStyle = useAnimatedStyle(() => ({
-    opacity: interpolate(progress.get(), [0.35, 1], [0, 1], 'clamp'),
+    opacity: reduced ? 1 : interpolate(progress.get(), [0.35, 1], [0, 1], 'clamp'),
   }));
   const metadata = (
     <View collapsable={false} style={[styles.track, miniCover && styles.smallTrack]}>
@@ -322,11 +323,11 @@ export default function PlayerView({
             )}
             <View style={styles.transport}>
               <PlaybackControls
+                entryId={entryId}
                 duration={playback.duration}
                 currentTime={playback.currentTime}
-                slidingStart={actions.slidingStart}
-                onSliderValueChange={actions.slide}
-                slidingEnd={actions.slidingEnd}
+                slidingStart={() => actions.slidingStart(entryId)}
+                slidingEnd={(value) => actions.slidingEnd(value, entryId)}
                 playState={playback.playState}
                 changeSong={actions.changeSong}
                 togglePlay={actions.togglePlay}
