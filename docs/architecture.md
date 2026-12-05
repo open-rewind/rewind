@@ -138,7 +138,7 @@ Android 接收共享文本后，将歌曲链接交给已启用的音源识别。
 
 专辑、歌单和电台详情共用封面、标题与元数据布局，播放及排序命令由各页提供。媒体行使用方形封面，歌手和用户头像使用圆形。共用封面组件在图片缺失或加载失败时显示占位图。[详情头部](../src/host/shared/catalog-ui/CollectionHeader.tsx) · [媒体行](../src/host/shared/rewind-ui/components/MediaRow.tsx) · [封面组件](../src/host/shared/rewind-ui/components/Artwork.tsx)
 
-专辑导航栏与封面区顶部共用封面取色，封面区向下渐变至主题底色。发行日期、发行公司和简介随音源数据展示在曲目列表之后。简介在当前宽度与字号下超过四行时可展开和收起。[专辑布局](../src/host/shared/catalog-ui/AlbumPage.tsx) · [专辑资料](../src/host/shared/catalog-ui/album/AlbumCredits.tsx)
+网易云与 QQ 音乐的专辑适配器返回曲目引用、毫秒时长与专辑资料，详情页共用曲目列表和操作。专辑导航栏与封面区顶部共用封面取色，封面区向下渐变至主题底色。发行日期、发行公司和简介展示在曲目列表之后。简介在当前宽度与字号下超过四行时可展开和收起。[专辑布局](../src/host/shared/catalog-ui/AlbumPage.tsx) · [专辑资料](../src/host/shared/catalog-ui/album/AlbumCredits.tsx)
 
 在线专辑、歌手歌曲及平台歌单的曲目行支持左滑，同一列表同时展开一行。资料库操作根据入库状态显示加入或移除。下载操作根据音源能力、下载任务和离线副本显示下载、取消或移除。[曲目侧滑](../src/host/shared/rewind-ui/features/tracks/SwipeTrackRow.tsx) · [资料库与下载操作](../src/host/shared/rewind-ui/features/tracks/useLibraryActions.ts)
 

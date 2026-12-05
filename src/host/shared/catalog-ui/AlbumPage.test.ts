@@ -1,5 +1,10 @@
 import {jest} from '@jest/globals';
 import {displayColors} from '../rewind-ui/theme/artworkColors';
+import type {OfficialAlbumDetails} from './services/officialCatalog';
+const read = jest.fn<OfficialAlbumDetails['read']>();
+jest.unstable_mockModule('../rewind-ui/runtime', () => ({
+  getContext: () => ({sources: {get: () => ({albumDetails: {read}})}}),
+}));
 jest.unstable_mockModule('react-native', () => ({
   Animated: {Value: class {}},
   Pressable: undefined,
@@ -29,15 +34,33 @@ jest.unstable_mockModule('../rewind-ui/features/tracks/OverflowMenu', () => ({
 }));
 jest.unstable_mockModule('./album/AlbumCredits', () => ({default: undefined}));
 const {default: AlbumPage} = await import('./AlbumPage');
-test('专辑总时长分别读取网易云毫秒与 QQ 秒数', () => {
+test('专辑以音源曲目标识和统一时长显示曲目', async () => {
+  read.mockResolvedValue({
+    title: 'YOUNG',
+    tracks: [
+      {
+        ref: {sourceId: 'org.openrewind.qqmusic', trackId: 'first'},
+        title: 'YOUNG',
+        artists: [],
+        durationMs: 120000,
+      },
+      {
+        ref: {sourceId: 'org.openrewind.qqmusic', trackId: 'second'},
+        title: '蒙着眼',
+        artists: [],
+        durationMs: 65000,
+      },
+    ],
+  });
   const page = new AlbumPage({
-    route: {key: 'album', name: 'AlbumPage', params: {item: {id: 1}, api: 'qqMusic'}},
+    route: {key: 'album', name: 'AlbumPage', params: {item: {mid: 'album'}, api: 'qqMusic'}},
     navigation: {goBack() {}, navigate() {}},
   });
-  page.state = {...page.state, api: 'qqMusic'};
-  expect(page.getDurationSum([{interval: 120}, {interval: 65}])).toBe(185);
-  page.state = {...page.state, api: 'netEase'};
-  expect(page.getDurationSum([{duration: 9000}, {duration: 1000}])).toBe(10);
+  jest.spyOn(page, 'setState').mockImplementation((update) => Object.assign(page.state, update));
+  await page.getAlbum();
+  expect(read).toHaveBeenCalledWith('album', expect.any(AbortSignal));
+  expect(page.state).toMatchObject({title: 'YOUNG', duration: 185, loaded: true});
+  expect(page.state.data.map((track) => track.sourceRef?.trackId)).toEqual(['first', 'second']);
 });
 
 test('专辑状态栏安全区与封面渐变共用同一首色', () => {

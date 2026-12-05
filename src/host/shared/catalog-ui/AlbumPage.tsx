@@ -2,7 +2,7 @@ import {playTracks, insertTracks} from '../rewind-ui/player/commands';
 import {showTrackDetails} from '../rewind-ui/modals/commands';
 import {SwipeTrackRow} from '../rewind-ui/features/tracks/SwipeTrackRow';
 import type {ScreenProps, Navigation} from '../rewind-ui/navigation/types';
-import type {TrackFields, TrackId, Artist} from './services/track';
+import type {TrackFields, TrackId} from './services/track';
 import type {OnlineProvider} from './services/providers';
 import {CollectionOverview, CollectionSurface, type CollectionArtwork} from './CollectionHeader';
 import {errorMessage} from '../rewind-ui/utils/types';
@@ -16,7 +16,6 @@ import OverflowMenu from '../rewind-ui/features/tracks/OverflowMenu';
 import providers, {isOnlineProvider} from './services/providers';
 import {palette} from '../rewind-ui/theme/constants';
 import locales from '../rewind-ui/locales/index';
-import * as services from './services/index';
 import * as utils from '../rewind-ui/utils/index';
 import queue from '../rewind-ui/player/videoActions';
 import * as sharedUrlsModule from './services/sharedUrls';
@@ -26,6 +25,10 @@ import {neteaseArtwork} from './services/netease/artwork';
 import {sourceIds} from './services/sourceIds';
 import {emitter} from '../rewind-ui/events';
 import names from '../rewind-ui/events/names';
+import {getContext} from '../rewind-ui/runtime';
+import {officialAlbumDetails} from './services/officialCatalog';
+import {fromTrack} from './services/cordisTracks';
+import {getAlias, getSinger} from './services/trackFields';
 
 interface State {
   albumImg: string;
@@ -48,84 +51,58 @@ class AlbumPage extends React.PureComponent<
 > {
   private readonly list = React.createRef<ReactNative.FlatList<TrackFields>>();
   private readonly requests = new AbortController();
+  private reading?: AbortController;
   private mounted = false;
   private savingFavorite = false;
 
-  getDurationSum = (e: TrackFields[], api = this.state.api) => {
-    if (api == providers.netEase) {
-      return e.reduce((acc, item) => acc + (item.duration ?? item.dt ?? 0), 0) / 1000;
-    }
-    if (api === providers.qqMusic) {
-      return e.reduce((acc, item) => acc + (item.interval ?? 0), 0);
-    }
-  };
-  netEaseAlbum = async (id: TrackId) => {
-    const response = await services.Netease.withSignal(this.requests.signal).album(id);
-    if (!this.mounted) return;
-    if (response?.code !== 200) throw new Error(response?.message || locales.ERROR);
-    const album = response.album;
-    if (!album) throw new Error('专辑响应缺少专辑信息');
-    const songs = response.songs ?? album.songs;
-    if (!songs) throw new Error('专辑响应缺少曲目列表');
-    this.setState({
-      data: songs,
-      loaded: true,
-      id,
-      title: album.name ?? this.state.title,
-      artist:
-        album.artists
-          ?.map(({name}) => name)
-          .filter(Boolean)
-          .join(' / ') || album.artist?.name,
-      albumImg: neteaseArtwork(album.picUrl, 500) ?? this.state.albumImg,
-      publishTime: album.publishTime ? utils.timeFormatter.localeString(album.publishTime) : null,
-      company: album.company,
-      description: album.description,
-      duration: this.getDurationSum(songs, 'netEase'),
-    });
-    void this.netEaseIsLikedAlbum(id).catch((error) => {
-      if (this.mounted) toast(errorMessage(error));
-    });
-  };
-  qqMusicAlbum = async (id: TrackId) => {
-    const response = await services.QQMusic.withSignal(this.requests.signal).album_song(id);
-    if (!this.mounted) return;
-    if (!response) throw new Error('专辑响应缺少专辑信息');
-    const {aDate, company, desc, list, name, singername} = response;
-    if (!list) throw new Error('专辑响应缺少曲目列表');
-    this.setState({
-      data: list,
-      loaded: true,
-      id,
-      title: name || this.state.title,
-      artist: singername,
-      publishTime: aDate,
-      company,
-      description: desc,
-      duration: this.getDurationSum(list, 'qqMusic'),
-    });
-  };
   getAlbum = async () => {
     const {item, api} = this.props.route.params;
     if (!isOnlineProvider(api)) return;
-    this.setState({api, error: undefined, loaded: false});
+    this.reading?.abort();
+    const request = new AbortController();
+    this.reading = request;
+    const id = api === 'netEase' ? item.id : item.albumMID || item.mid || item.albummid;
+    const title = item.albumName || item.name || item.albumname;
+    const artwork =
+      api === 'netEase'
+        ? (neteaseArtwork(item.picUrl, 500) ?? '')
+        : id
+          ? `https://y.gtimg.cn/music/photo_new/T002R500x500M000${id}.jpg`
+          : '';
+    this.setState({api, title, albumImg: artwork, error: undefined, loaded: false, followed: null});
     try {
-      if (api === 'netEase') {
-        if (item.id == null) throw new Error('专辑缺少标识');
-        this.setState({
-          title: item.name,
-          albumImg: neteaseArtwork(item.picUrl, 500) ?? '',
-        });
-        await this.netEaseAlbum(item.id);
-      } else {
-        const mid = item.albumMID || item.mid || item.albummid;
-        if (!mid) throw new Error('专辑缺少标识');
-        const albumImg = `https://y.gtimg.cn/music/photo_new/T002R500x500M000${mid}.jpg`;
-        this.setState({title: item.albumName || item.name || item.albumname, albumImg});
-        await this.qqMusicAlbum(mid);
+      if (id == null || id === '') throw new Error('专辑缺少标识');
+      const adapter = officialAlbumDetails(getContext().sources.get(sourceIds[api]));
+      if (!adapter) throw new Error('当前音源未提供专辑详情');
+      const album = await adapter.read(String(id), request.signal);
+      if (request.signal.aborted) return;
+      this.setState({
+        id,
+        data: album.tracks.map(fromTrack),
+        duration: album.tracks.reduce((sum, track) => sum + (track.durationMs ?? 0), 0) / 1000,
+        title: album.title || title,
+        artist: album.artist ?? undefined,
+        albumImg: album.artwork ?? artwork,
+        publishTime:
+          typeof album.published === 'number'
+            ? utils.timeFormatter.localeString(album.published)
+            : album.published,
+        company: album.company,
+        description: album.description,
+        loaded: true,
+      });
+      if (adapter.favorite) {
+        void adapter.favorite.has(String(id), request.signal).then(
+          (followed) => {
+            if (!request.signal.aborted) this.setState({followed});
+          },
+          (error: unknown) => {
+            if (!request.signal.aborted) toast(errorMessage(error));
+          },
+        );
       }
     } catch (error) {
-      if (this.mounted) this.setState({error: errorMessage(error)});
+      if (!request.signal.aborted) this.setState({error: errorMessage(error)});
     }
   };
   goBack = () => {
@@ -169,14 +146,12 @@ class AlbumPage extends React.PureComponent<
   };
   onLikeAlbumImpl = async () => {
     const {api, followed, id} = this.state;
-    if (api !== 'netEase' || id == null || followed === null || this.savingFavorite) return;
+    if (id == null || followed === null || this.savingFavorite) return;
+    const favorite = officialAlbumDetails(getContext().sources.get(sourceIds[api]))?.favorite;
+    if (!favorite) return;
     this.savingFavorite = true;
     try {
-      const response = await services.Netease.sublist_album_add({
-        id,
-        op: followed ? 'unsub' : 'sub',
-      });
-      if (response?.code !== 200) throw new Error(response?.message || locales.ERROR);
+      await favorite.set(String(id), !followed, this.requests.signal);
       if (this.mounted) this.setState({followed: !followed});
       emitter.emit(names.AlbumCollectionChanged, sourceIds[api]);
     } catch (error) {
@@ -206,64 +181,19 @@ class AlbumPage extends React.PureComponent<
       this.onLikeAlbumImpl();
     }
   };
-  netEaseIsLikedAlbum = async (id: TrackId) => {
-    const response = await services.Netease.withSignal(this.requests.signal).sublist_album({
-      limit: 1000,
-    });
-    if (this.mounted && response?.code === 200 && Array.isArray(response.data)) {
-      this.setState({
-        followed: response.data.some((album) => String(album.id) === String(id)),
-      });
-    }
-  };
   onTop = () => {
     this.list.current?.scrollToOffset({offset: 0});
   };
-  formatListItem = (e: TrackFields) => {
-    const t: {
-      song?: string;
-      singer?: string | Artist[];
-      duration?: string;
-      alias?: string;
-      showMV?: boolean;
-    } = {};
-    const api = this.state.api;
-    if (api === providers.netEase) {
-      t.song = e.name;
-      t.singer = e.artists ?? e.ar;
-      t.duration = utils.timeFormatter.parseTime((e.duration ?? e.dt ?? 0) / 1000);
-      t.alias = e.transNames?.[0];
-      t.showMV = !!(e.mvid || e.mv);
-    } else if (api === providers.qqMusic) {
-      t.song = e.songname ?? e.name;
-      t.singer = e.singer;
-      t.duration = utils.timeFormatter.parseTime(e.interval);
-      const o = (typeof e.mv === 'object' ? e.mv?.vid : undefined) || e.vid;
-      t.showMV = typeof o === 'string' && o.length > 0;
-    }
-    return t;
-  };
-  onMV = (e: TrackFields) => {
-    let t;
-    const api = this.state.api;
-    if (api === providers.netEase) {
-      t = (typeof e.mv === 'number' ? e.mv : undefined) || e.mvid;
-    } else if (api === providers.qqMusic) {
-      t = (typeof e.mv === 'object' ? e.mv?.vid : undefined) || e.vid;
-    }
-    queue.playMV(t!, api);
-  };
   _renderItem = ({item, index}: {item: TrackFields; index: number}) => {
-    const state = this.state;
-    const {api, data} = state;
-    const s = this.formatListItem(item);
+    const {api, data} = this.state;
+    const video = (typeof item.mv === 'object' ? item.mv.vid : item.mv) || item.mvid || item.vid;
     return (
       <SwipeTrackRow
         api={api}
         index={index}
-        song={s.song}
-        album={s.duration}
-        singer={s.singer}
+        song={item.name}
+        album={utils.timeFormatter.parseTime((item.dt ?? 0) / 1000)}
+        singer={getSinger(item)}
         onPress={function () {
           return playTracks({song: item, tracks: data, index, api, mode: 'list'});
         }}
@@ -273,11 +203,9 @@ class AlbumPage extends React.PureComponent<
         detail={function () {
           return showTrackDetails({song: item, index, api});
         }}
-        alias={s.alias}
-        showMV={s.showMV}
-        onMV={() => {
-          return this.onMV(item);
-        }}
+        alias={item.transNames?.[0] ?? getAlias(item)}
+        showMV={!!video}
+        onMV={() => video && queue.playMV(video, api)}
         songItem={item}
       />
     );
@@ -301,6 +229,7 @@ class AlbumPage extends React.PureComponent<
   }
   componentWillUnmount() {
     this.mounted = false;
+    this.reading?.abort();
     this.requests.abort();
   }
   renderHeader = (colors: CollectionArtwork) => {
@@ -399,7 +328,7 @@ class AlbumPage extends React.PureComponent<
           ref={this.list}
           data={data}
           keyExtractor={(item, index) =>
-            `${item.id ?? item.mid ?? item.songmid ?? 'track'}:${index}`
+            `${item.sourceRef?.trackId ?? item.id ?? 'track'}:${index}`
           }
           renderItem={this._renderItem}
           ListHeaderComponent={this.renderHeader(colors)}

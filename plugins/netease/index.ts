@@ -8,6 +8,7 @@ import {neteaseFavorites, neteasePlaylists, neteaseTrack} from './sourcePlaylist
 import {createNeteaseCatalog} from './catalog';
 import {neteaseComments} from './sourceComments';
 import {neteaseSavedCollections} from './savedCollections';
+import {neteaseAlbumDetails} from './albumDetails';
 
 export const manifest = {
   id: 'org.openrewind.netease',
@@ -32,6 +33,7 @@ export function apply(ctx: Context) {
     favorites: neteaseFavorites(manifest.id, sessionCatalog),
     playlists: neteasePlaylists(manifest.id, sessionCatalog),
     catalog: {kind: 'netease', api: catalog},
+    albumDetails: neteaseAlbumDetails(manifest.id, catalog, sessionCatalog),
     entities: sourceEntities(manifest.id, {kind: 'netease', api: catalog}),
     trackActions: ['artist', 'album', 'comment', 'share', 'lyric', 'download'],
     async search(query, {signal, cursor}) {
