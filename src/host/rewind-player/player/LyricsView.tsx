@@ -4,12 +4,19 @@ import LyricLine from './LyricLine';
 import {Menu, MenuTrigger, MenuOptions, MenuOption} from 'react-native-popup-menu';
 import Text from '../../shared/rewind-ui/components/Text';
 import type {LyricLineProps} from './LyricLine';
-type Props = Omit<LyricLineProps, 'fontSize' | 'getIndex'> & {
+import type {PlaybackPosition} from './PlayerPresentation';
+type PositionedLyrics = Omit<LyricLineProps, 'currentTime'> & {position: PlaybackPosition};
+type Props = Omit<PositionedLyrics, 'fontSize' | 'getIndex'> & {
   animatedOpacity: ReactNative.Animated.Value | ReactNative.Animated.AnimatedInterpolation<number>;
   changeFontSize(size: number): void;
   lyricFontSize: number;
   getLyricIndex: LyricLineProps['getIndex'];
 };
+function PositionedLyricLine({position, ...props}: PositionedLyrics) {
+  const currentTime = React.useSyncExternalStore(position.subscribe, position.snapshot);
+  return <LyricLine {...props} currentTime={currentTime} />;
+}
+
 class LyricsView extends React.PureComponent<Props> {
   render() {
     const props = this.props;
@@ -18,7 +25,7 @@ class LyricsView extends React.PureComponent<Props> {
       animatedOpacity,
       lyric,
       hasTrans,
-      currentTime,
+      position,
       onTap,
       seekTo,
       showTrans,
@@ -66,11 +73,11 @@ class LyricsView extends React.PureComponent<Props> {
           </Menu>
         </ReactNative.View>
         <ReactNative.View style={{flex: 1}}>
-          <LyricLine
+          <PositionedLyricLine
             playState={playState}
             lyric={lyric}
             hasTrans={hasTrans}
-            currentTime={currentTime}
+            position={position}
             onTap={onTap}
             seekTo={seekTo}
             highContrast={highContrast}

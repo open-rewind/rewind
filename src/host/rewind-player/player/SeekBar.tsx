@@ -1,14 +1,15 @@
 // Copyright 2026 Sanjeever
 // SPDX-License-Identifier: GPL-3.0-only
-import {useRef, useState} from 'react';
+import {useRef, useState, useSyncExternalStore} from 'react';
 import {StyleSheet, View} from 'react-native';
 import Slider from '../../shared/rewind-ui/components/Slider';
 import Text from '../../shared/rewind-ui/components/Text';
 import timeFormatter from '../../shared/rewind-ui/utils/timeFormatter';
+import type {PlaybackPosition} from './PlayerPresentation';
 
 export interface SeekBarProps {
   duration: number;
-  currentTime: number;
+  position: PlaybackPosition;
   loaded: boolean;
   slidingStart(value: number): void;
   slidingEnd(value: number): void;
@@ -16,11 +17,12 @@ export interface SeekBarProps {
 
 export default function SeekBar({
   duration,
-  currentTime,
+  position,
   loaded,
   slidingStart,
   slidingEnd,
 }: SeekBarProps) {
+  const currentTime = useSyncExternalStore(position.subscribe, position.snapshot);
   const active = useRef(false);
   const [preview, setPreview] = useState<{elapsed: number; remaining: number}>();
   const showPosition = (position: number) => {

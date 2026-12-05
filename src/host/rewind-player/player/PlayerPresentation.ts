@@ -17,8 +17,12 @@ export function onReturnFromComment(ui: UserInterface, key: string, restore: () 
 
 type PresentationState = Pick<
   PlayerState,
-  'expanded' | 'url' | 'showLyric' | 'currentTime' | 'duration' | 'lyricFontSize' | 'showTrans'
+  'expanded' | 'url' | 'showLyric' | 'lyricFontSize' | 'showTrans'
 >;
+export interface PlaybackPosition {
+  snapshot(): number;
+  subscribe(listener: () => void): () => void;
+}
 interface Host {
   reduceMotion(): boolean;
   getState(): PresentationState;
@@ -32,6 +36,25 @@ interface Host {
 
 export default class PlayerPresentation {
   constructor(private readonly host: Host) {}
+  private nativePosition = 0;
+  private visiblePosition = 0;
+  private readonly positionListeners = new Set<() => void>();
+  readonly position: PlaybackPosition = {
+    snapshot: () => this.visiblePosition,
+    subscribe: (listener) => {
+      this.positionListeners.add(listener);
+      return () => this.positionListeners.delete(listener);
+    },
+  };
+  syncPosition(seconds: number) {
+    this.nativePosition = seconds;
+    if (!this.sliding) this.publishPosition(seconds);
+  }
+  private publishPosition(seconds: number) {
+    if (this.visiblePosition === seconds) return;
+    this.visiblePosition = seconds;
+    for (const listener of this.positionListeners) listener();
+  }
   reset() {
     this.lyricProgress.stopAnimation();
     this.lyricProgress.setValue(0);
@@ -39,6 +62,7 @@ export default class PlayerPresentation {
   dispose() {
     this.reset();
     this.cancelScrub();
+    this.positionListeners.clear();
   }
   slidingTimer: number | null = null;
   sliding = false;
@@ -112,11 +136,12 @@ export default class PlayerPresentation {
   slidingEnd = (seconds: number) => {
     this.cancelScrub();
     this.sliding = true;
-    this.host.update({currentTime: seconds});
+    this.publishPosition(seconds);
     this.host.seek(seconds);
     this.slidingTimer = timer.setTimeout(() => {
       this.sliding = false;
       this.slidingTimer = null;
+      this.publishPosition(this.nativePosition);
     }, 500);
   };
 }

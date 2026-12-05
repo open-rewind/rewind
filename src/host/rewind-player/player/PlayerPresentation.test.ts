@@ -91,8 +91,6 @@ function createPresentation(reducedMotion = false) {
     expanded: false,
     url: '',
     showLyric: false,
-    currentTime: 10,
-    duration: 100,
     lyricFontSize: 15,
     showTrans: true,
   };
@@ -107,6 +105,7 @@ function createPresentation(reducedMotion = false) {
     },
     seek,
   });
+  presentation.syncPosition(10);
   return {presentation, seek, getState: () => state};
 }
 beforeEach(() => {
@@ -177,11 +176,16 @@ test('返回优先关闭歌词，显示偏好在状态提交后保存', () => {
 });
 
 test('短距离拖动进度条发送定位，新一轮拖动取消旧计时', () => {
-  const {presentation, seek, getState} = createPresentation();
+  const {presentation, seek} = createPresentation();
+  const listener = jest.fn();
+  const stop = presentation.position.subscribe(listener);
   presentation.slidingStart();
-  expect(getState().currentTime).toBe(10);
+  presentation.syncPosition(11);
+  expect(presentation.position.snapshot()).toBe(10);
+  expect(listener).not.toHaveBeenCalled();
   presentation.slidingEnd(32);
-  expect(getState().currentTime).toBe(32);
+  expect(presentation.position.snapshot()).toBe(32);
+  expect(listener).toHaveBeenCalledTimes(1);
   expect(seek).toHaveBeenCalledWith(32);
   expect(tasks.size).toBe(1);
   presentation.slidingStart();
@@ -190,6 +194,10 @@ test('短距离拖动进度条发送定位，新一轮拖动取消旧计时', ()
   expect(seek).toHaveBeenCalledWith(40);
   presentation.close();
   expect(presentation.sliding).toBe(false);
+  stop();
+  presentation.syncPosition(41);
+  expect(presentation.position.snapshot()).toBe(41);
+  expect(listener).toHaveBeenCalledTimes(2);
   presentation.dispose();
   expect(tasks.size).toBe(0);
 });

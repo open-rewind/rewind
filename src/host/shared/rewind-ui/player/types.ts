@@ -44,7 +44,6 @@ export interface PlayerProps extends QueueSnapshot {
 export interface PlayerState {
   url: string;
   playState: PlayState;
-  currentTime: number;
   duration: number;
   expanded: boolean;
   commentPageKey?: string;

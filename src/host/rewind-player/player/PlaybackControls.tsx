@@ -19,7 +19,6 @@ interface Props extends Omit<SeekBarProps, 'loaded'> {
 export default function PlaybackControls({
   entryId,
   duration,
-  currentTime,
   changeSong,
   togglePlay,
   playState,
@@ -29,13 +28,7 @@ export default function PlaybackControls({
   const {height} = useWindowDimensions();
   return (
     <>
-      <SeekBar
-        key={entryId}
-        {...seek}
-        duration={duration}
-        currentTime={currentTime}
-        loaded={loadState === 'ready'}
-      />
+      <SeekBar key={entryId} {...seek} duration={duration} loaded={loadState === 'ready'} />
       <View style={[styles.controls, {height: Math.min(140, Math.max(54, height * 0.15))}]}>
         <ControlIcon
           accessibilityLabel="上一首"

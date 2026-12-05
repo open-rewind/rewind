@@ -172,6 +172,7 @@ export default class Player extends PlayerController {
           <MenuProvider ref={this.modalMenu} skipInstanceCheck>
             <PlayerView
               playback={this.state}
+              position={this.presentation.position}
               queue={queue}
               actions={this.actions}
               highContrast={this.props.settings.increasePlayerContrast}

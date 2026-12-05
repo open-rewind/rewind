@@ -34,6 +34,7 @@ import ControlIcon from './ControlIcon';
 import LyricsView from './LyricsView';
 import MiniPlayer from './MiniPlayer';
 import PlaybackControls from './PlaybackControls';
+import type {PlaybackPosition} from './PlayerPresentation';
 import type {PlayerDrag} from './PlayerSheet';
 import type Player from './index';
 import buttons from './buttons';
@@ -43,6 +44,7 @@ interface Props {
   expanded: boolean;
   keyboardVisible: boolean;
   playback: PlayerState;
+  position: PlaybackPosition;
   queue: Pick<QueueSnapshot, 'tracks' | 'songItemInfo'> & {playingIndex: number};
   actions: Player['actions'];
   favoriteControl: React.ReactNode;
@@ -111,6 +113,7 @@ function coverGradient(swatch?: string): string[] {
 
 export default function PlayerView({
   playback,
+  position,
   queue,
   actions,
   favoriteControl,
@@ -254,7 +257,7 @@ export default function PlayerView({
           lyric={lyric}
           hasTrans={hasTrans}
           playState={playback.playState}
-          currentTime={playback.currentTime}
+          position={position}
           onTap={actions.toggleLyric}
           seekTo={actions.seek}
           highContrast={highContrast}
@@ -325,7 +328,7 @@ export default function PlayerView({
               <PlaybackControls
                 entryId={entryId}
                 duration={playback.duration}
-                currentTime={playback.currentTime}
+                position={position}
                 slidingStart={() => actions.slidingStart(entryId)}
                 slidingEnd={(value) => actions.slidingEnd(value, entryId)}
                 playState={playback.playState}

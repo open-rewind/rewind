@@ -70,7 +70,6 @@ export default class PlayerController extends React.PureComponent<PlayerProps, P
   state: PlayerState = {
     url: '',
     playState: 'paused',
-    currentTime: 0,
     duration: 0,
     expanded: false,
     playMode: 'list',
@@ -169,7 +168,8 @@ export default class PlayerController extends React.PureComponent<PlayerProps, P
         void this.resources.loadLyrics(info.api, info, song);
       }
     }
-    const position = playback.positionMs / 1000;
+    const position = playback.entry?.entryId === entry?.entryId ? playback.positionMs / 1000 : 0;
+    this.presentation.syncPosition(position);
     const failed = playback.status === 'error' || playback.status === 'unavailable';
     const playbackError = failed
       ? playback.error === 'Source error'
@@ -188,7 +188,6 @@ export default class PlayerController extends React.PureComponent<PlayerProps, P
       playState: playback.status === 'playing' ? 'playing' : 'paused',
       loadState: failed ? 'failed' : playback.status === 'loading' ? 'loading' : 'ready',
       playbackError,
-      currentTime: this.presentation.sliding ? this.state.currentTime : position,
       duration: (playback.durationMs ?? entry?.track.durationMs ?? 0) / 1000,
       playMode: queue.mode,
       randomArray: randomArray ?? state.randomArray,
