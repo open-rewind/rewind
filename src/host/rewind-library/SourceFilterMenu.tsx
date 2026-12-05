@@ -58,5 +58,5 @@ const styles = StyleSheet.create({
   trigger: {minHeight: 48, flexDirection: 'row', alignItems: 'center', gap: 4, paddingRight: 8},
   name: {flexShrink: 1, fontSize: 14, fontWeight: '600'},
   options: {width: 224, padding: 4, borderRadius: 12},
-  option: {minHeight: 44, paddingHorizontal: 8, flexDirection: 'row', alignItems: 'center', gap: 8},
+  option: {minHeight: 48, paddingHorizontal: 8, flexDirection: 'row', alignItems: 'center', gap: 8},
 });

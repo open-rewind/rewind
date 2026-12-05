@@ -52,6 +52,7 @@ interface Props {
   playMode: PlayMode;
   onSetMode?(mode: PlayMode): void;
   history?: ListeningHistory;
+  getSourceName?(sourceId: string): string | undefined;
   playHistory?(track: Track): void;
   setDisplayNowPlaying(show: boolean): void;
 }
@@ -285,6 +286,7 @@ class NowPlayingModal extends React.PureComponent<
     const o = b.extractFullInfo(item);
     const i = this.getSongRowExtra(item, index);
     const api = getApi(item);
+    const source = item.sourceRef && this.props.getSourceName?.(item.sourceRef.sourceId);
     if (i.deleteBtn) {
       const title = o.song ?? '';
       const id = entryId(item);
@@ -329,7 +331,7 @@ class NowPlayingModal extends React.PureComponent<
               {o.song}
             </Text>
             <Text style={E.subtitle} numberOfLines={1}>
-              {parseArtist(o.singer)}
+              {[parseArtist(o.singer), source].filter(Boolean).join(' · ')}
             </Text>
           </ReactNative.View>
         </ReactNative.Pressable>

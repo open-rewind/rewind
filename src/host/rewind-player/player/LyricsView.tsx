@@ -3,6 +3,7 @@ import * as ReactNative from 'react-native';
 import LyricLine from './LyricLine';
 import {Menu, MenuTrigger, MenuOptions, MenuOption} from 'react-native-popup-menu';
 import Text from '../../shared/rewind-ui/components/Text';
+import Icon from '../../shared/rewind-ui/components/Icon';
 import type {LyricLineProps} from './LyricLine';
 import type {PlaybackPosition} from './PlayerPresentation';
 type PositionedLyrics = Omit<LyricLineProps, 'currentTime'> & {position: PlaybackPosition};
@@ -42,9 +43,16 @@ class LyricsView extends React.PureComponent<Props> {
             <MenuTrigger
               accessibilityLabel="歌词设置"
               accessibilityRole="button"
-              customStyles={{triggerWrapper: {minHeight: 48, justifyContent: 'center'}}}
+              customStyles={{
+                triggerWrapper: {
+                  minWidth: 48,
+                  minHeight: 48,
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                },
+              }}
             >
-              <Text style={{fontSize: 13, color: '#fff'}}>歌词设置</Text>
+              <Icon name="cog-outline" color="#fff" size={20} />
             </MenuTrigger>
             <MenuOptions
               customStyles={{

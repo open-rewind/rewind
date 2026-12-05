@@ -90,6 +90,7 @@ export default function PlayerLayer({ctx, params}: {ctx: Context; params?: unkno
               show={displayNowPlaying}
               order={queue.order}
               playMode={queue.mode}
+              getSourceName={(sourceId) => ctx.sources.get(sourceId)?.name}
               onSetMode={(mode) => ctx.queue.setMode(mode)}
               history={ctx.get('history')}
               playHistory={(track) => {
