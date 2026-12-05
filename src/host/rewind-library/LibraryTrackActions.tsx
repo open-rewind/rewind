@@ -23,6 +23,21 @@ export default function LibraryTrackActions({
   const {track, libraryAction, downloadAction} = useLibraryActions(ctx, song, api);
   return (
     <>
+      <ActionRow
+        title={locales.APPEND_QUEUE}
+        icon="format-list-bulleted"
+        onPress={() => {
+          ctx.queue.append([track]);
+          onClose?.();
+        }}
+      />
+      {downloadAction && (
+        <ActionRow
+          icon={downloadAction.icon}
+          title={downloadAction.title}
+          onPress={downloadAction.run}
+        />
+      )}
       <FavoriteControl
         ctx={ctx}
         track={track}
@@ -31,15 +46,11 @@ export default function LibraryTrackActions({
           closePlayer();
         }}
       />
-      <ActionRow title={libraryAction.title} onPress={libraryAction.run} />
       <ActionRow
-        title={locales.APPEND_QUEUE}
-        onPress={() => {
-          ctx.queue.append([track]);
-          onClose?.();
-        }}
+        title={libraryAction.title}
+        icon={libraryAction.icon}
+        onPress={libraryAction.run}
       />
-      {downloadAction && <ActionRow title={downloadAction.title} onPress={downloadAction.run} />}
     </>
   );
 }

@@ -14,7 +14,7 @@ export interface PlaylistDestination {
 
 export function collectDestinations(ctx: Context, sourceId?: string): PlaylistDestination[] {
   const ids =
-    !sourceId || sourceId === sourceIds.local ? [sourceIds.local] : [sourceId, sourceIds.local];
+    !sourceId || sourceId === sourceIds.local ? [sourceIds.local] : [sourceIds.local, sourceId];
   return ids.flatMap((id) => {
     const source = ctx.sources.get(id);
     const target = source && playlistDestination(ctx, source);

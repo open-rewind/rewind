@@ -46,6 +46,7 @@ import {
 interface Tool {
   action: TrackAction;
   title: string;
+  icon: string;
   value?: string;
   needCheck?: boolean;
 }
@@ -162,6 +163,8 @@ class DetailModal extends React.PureComponent<{ctx: Context; showLibraryActions?
           key={e.action}
           title={e.title}
           value={e.value}
+          icon={e.icon}
+          destructive={e.action === 'deleteLocal'}
           onPress={() => {
             return this.onListItem(e.action);
           }}
@@ -405,9 +408,8 @@ class DetailModal extends React.PureComponent<{ctx: Context; showLibraryActions?
   render() {
     const state = this.state;
     const {song, removeFromPlaylist, mvid, mainModalShow, artistMode, tools, artists} = state;
-    const album = tools.filter(({action}) => action === 'album');
     const primary = tools.filter(({action}) => action === 'queue' || action === 'collect');
-    const secondary = tools.filter(({action}) => !['album', 'queue', 'collect'].includes(action));
+    const secondary = tools.filter(({action}) => action !== 'queue' && action !== 'collect');
     const source = state.songItem && this.props.ctx.sources.get(trackSourceId(state.songItem));
     const byline =
       song && [utils.parseArtist(song.singer), source?.name].filter(Boolean).join(' · ');
@@ -523,7 +525,6 @@ class DetailModal extends React.PureComponent<{ctx: Context; showLibraryActions?
                   </ReactNative.View>
                 ) : null}
                 <ReactNative.View style={w.tool}>
-                  {this.renderTools(album)}
                   {this.renderTools(primary)}
                   {state.songItem && state.api && this.props.showLibraryActions && (
                     <LibraryTrackActions

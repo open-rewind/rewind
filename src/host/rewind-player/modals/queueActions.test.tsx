@@ -256,7 +256,7 @@ test('平台歌单只显示同源可写项，创建后加歌失败可重试', as
   await act(async () => tree.unmount());
 });
 
-test('单首可切到回听歌单，多源批量保存保留引用且不调用平台写入', async () => {
+test('默认选择回听歌单，切换平台取消旧请求，多源保存保留引用', async () => {
   const id = 'org.openrewind.local';
   const saved = {id: 'device', title: '混合', tracks: []};
   const save = jest.fn<PlaylistCollection['add']>().mockResolvedValue();
@@ -286,10 +286,11 @@ test('单首可切到回听歌单，多源批量保存保留引用且不调用�
   const modal = tree.root.findByType(Collect).instance as InstanceType<typeof Collect>;
   await act(async () => collectTracks({api: 'netEase', song: tracks[0]}));
   const current = modal.state.selection!;
-  const local = modal.destinations(current.tracks).find((destination) => destination.id === id)!;
-  await act(async () => modal.select(local, current.tracks));
-  expect(current.request.signal.aborted).toBe(true);
+  expect(current.target.id).toBe(id);
   expect(modal.state.items[0].title).toBe('混合');
+  const online = modal.destinations(current.tracks).find((target) => target.id !== id)!;
+  await act(async () => modal.select(online, current.tracks));
+  expect(current.request.signal.aborted).toBe(true);
   await act(async () =>
     collectTracks({
       api: 'netEase',

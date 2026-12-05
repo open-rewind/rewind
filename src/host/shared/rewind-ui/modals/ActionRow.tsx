@@ -1,36 +1,28 @@
 import Text from '../components/Text';
 import * as React from 'react';
 import * as ReactNative from 'react-native';
-import TouchableScale from '../components/TouchableScale';
+import {Icon} from '../components';
+import {palette} from '../theme/constants';
 class ActionRow extends React.PureComponent<{
   onPress?: () => void;
   title: string;
   value?: string | null;
   destructive?: boolean;
+  icon?: string;
 }> {
   render() {
     const props = this.props;
-    const {onPress, title, value} = props;
+    const {onPress, title, value, icon, destructive} = props;
+    const color = destructive ? palette.danger : palette.text;
     return (
-      <TouchableScale
+      <ReactNative.Pressable
         accessibilityRole="button"
-        onPress={function () {
-          onPress?.();
-        }}
-        style={{
-          width: '100%',
-        }}
-        activeScale={0.98}
+        accessibilityLabel={value ? `${title} · ${value}` : title}
+        onPress={onPress}
+        style={({pressed}) => [u.row, pressed && {backgroundColor: palette.elevated}]}
       >
-        <ReactNative.View
-          style={{
-            width: '100%',
-            minHeight: 48,
-            paddingVertical: 10,
-            paddingHorizontal: 24,
-            justifyContent: 'center',
-          }}
-        >
+        {icon && <Icon name={icon} size={22} color={color} />}
+        <ReactNative.View style={u.copy}>
           {value ? (
             <Text
               style={[
@@ -45,23 +37,25 @@ class ActionRow extends React.PureComponent<{
               {value}
             </Text>
           ) : null}
-          <Text
-            style={[
-              u.text,
-              u.listItemText,
-              value && u.mini,
-              props.destructive && {color: '#ff9090'},
-            ]}
-          >
+          <Text style={[u.text, u.listItemText, value && u.mini, destructive && {color}]}>
             {title}
           </Text>
         </ReactNative.View>
-      </TouchableScale>
+      </ReactNative.Pressable>
     );
   }
 }
 export default ActionRow;
 const u = ReactNative.StyleSheet.create({
+  row: {
+    minHeight: 48,
+    paddingVertical: 10,
+    paddingHorizontal: 24,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 14,
+  },
+  copy: {flex: 1},
   text: {
     fontSize: 16,
     textAlign: 'left',
