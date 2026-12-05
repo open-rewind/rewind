@@ -17,7 +17,7 @@ import {sourceIds} from '../shared/catalog-ui/services/sourceIds';
 import CollectionFavorite from './CollectionFavorite';
 import {getContext} from '../shared/rewind-ui/runtime';
 import type {ScreenProps} from '../shared/rewind-ui/navigation/types';
-import CollectionHeader from '../shared/catalog-ui/CollectionHeader';
+import {CollectionOverview, useCollectionArtwork} from '../shared/catalog-ui/CollectionHeader';
 import OverflowMenu from '../shared/rewind-ui/features/tracks/OverflowMenu';
 import locales from '../shared/rewind-ui/locales';
 
@@ -119,6 +119,11 @@ function SourceTracksPage({
     return () => request.abort();
   }, [attempt, load]);
   const tracks = result?.load === load ? result?.tracks : undefined;
+  const cover =
+    kind === 'playlist'
+      ? local?.artwork || artwork || tracks?.find((track) => track.artwork)?.artwork
+      : undefined;
+  const colors = useCollectionArtwork(cover);
   const play = (mode: 'list' | 'random', index: number) => {
     if (!tracks?.length) return;
     ctx.queue.replace(tracks, index, mode);
@@ -128,6 +133,9 @@ function SourceTracksPage({
     <PageContainer
       title={kind === 'playlist' ? locales.LIBRARY_PLAYLISTS : title}
       largeTitle={kind !== 'playlist'}
+      headerStyle={
+        kind === 'playlist' ? {backgroundColor: colors.top, borderBottomWidth: 0} : undefined
+      }
       goBack={goBack ?? (() => void ctx.ui.back())}
       rightIcon={
         management
@@ -166,7 +174,8 @@ function SourceTracksPage({
           contentContainerStyle={styles.list}
           ListHeaderComponent={
             kind === 'playlist' ? (
-              <CollectionHeader
+              <CollectionOverview
+                colors={colors}
                 title={local?.title ?? title}
                 byline={
                   creator?.title ? (
@@ -180,9 +189,7 @@ function SourceTracksPage({
                     </Pressable>
                   ) : undefined
                 }
-                artwork={
-                  local?.artwork || artwork || result.tracks.find((track) => track.artwork)?.artwork
-                }
+                artwork={cover}
                 subtitle={[
                   local ? '回听' : source?.name,
                   result.tracks.length + ' ' + locales.SONG_COUNT,
@@ -212,9 +219,9 @@ function SourceTracksPage({
                     </Pressable>
                   </View>
                 )}
-              </CollectionHeader>
+              </CollectionOverview>
             ) : kind === 'artist' ? (
-              <View style={{alignItems: 'flex-start', paddingBottom: 8}}>
+              <View style={[styles.row, {alignItems: 'flex-start', paddingBottom: 8}]}>
                 <CollectionFavorite ctx={ctx} item={{kind, sourceId, id, title}} />
               </View>
             ) : undefined
@@ -223,22 +230,24 @@ function SourceTracksPage({
             <Text style={{color: palette.secondaryText, padding: 20}}>暂无歌曲</Text>
           }
           renderItem={({item, index}) => (
-            <MediaRow
-              title={item.title}
-              subtitle={[
-                item.artists.join(' / '),
-                local && ctx.sources.get(item.ref.sourceId)?.name,
-              ]
-                .filter(Boolean)
-                .join(' · ')}
-              artwork={item.artwork}
-              moreLabel={'更多操作 · ' + item.title}
-              onMorePress={() => {
-                const song = fromTrack(item);
-                showTrackDetails({song, api: song.api});
-              }}
-              onPress={() => play('list', index)}
-            />
+            <View style={styles.row}>
+              <MediaRow
+                title={item.title}
+                subtitle={[
+                  item.artists.join(' / '),
+                  local && ctx.sources.get(item.ref.sourceId)?.name,
+                ]
+                  .filter(Boolean)
+                  .join(' · ')}
+                artwork={item.artwork}
+                moreLabel={'更多操作 · ' + item.title}
+                onMorePress={() => {
+                  const song = fromTrack(item);
+                  showTrackDetails({song, api: song.api});
+                }}
+                onPress={() => play('list', index)}
+              />
+            </View>
           )}
         />
       )}
@@ -247,7 +256,8 @@ function SourceTracksPage({
 }
 
 const styles = StyleSheet.create({
-  list: {paddingHorizontal: 20, paddingBottom: 20},
+  list: {paddingBottom: 20},
+  row: {paddingHorizontal: 20},
   controls: {flexDirection: 'row', alignItems: 'center', gap: 12, marginTop: 4},
   byline: {minHeight: 48, flexDirection: 'row', alignItems: 'center', gap: 4},
   button: {
