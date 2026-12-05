@@ -7,7 +7,7 @@ import renderer, {act} from 'react-test-renderer';
 
 Object.assign(globalThis, {IS_REACT_ACT_ENVIRONMENT: true});
 const save = jest.fn(),
-  add = jest.fn();
+  favorite = jest.fn();
 const provided = createContext<Context | null>(null);
 jest.unstable_mockModule('react-native', () => ({
   View: 'View',
@@ -24,8 +24,14 @@ jest.unstable_mockModule('./useLibraryActions', () => ({
   CatalogTrackContext: provided,
   useCatalogTrackContext: () => useContext(provided),
   useLibraryActions: (_ctx: Context, {id}: {id: number}) => ({
-    libraryAction: {title: id === 1 ? '从资料库移除' : '加入资料库', run: add},
+    track: {ref: {trackId: String(id)}},
     downloadAction: {title: id === 1 ? '移除下载' : '下载到应用', run: save},
+  }),
+}));
+jest.unstable_mockModule('../../../../rewind-library/useRewindFavorite', () => ({
+  useRewindFavorite: (_ctx: Context, track: {ref: {trackId: string}}) => ({
+    title: track.ref.trackId === '1' ? '取消回听收藏' : '收藏到回听',
+    run: favorite,
   }),
 }));
 const {SwipeTrackRow, withSwipeTrackList} = await import('./SwipeTrackRow');
@@ -51,7 +57,7 @@ test('左滑露出可访问操作，切换到另一行会收起前一行', async
   try {
     const [first, second] = tree.root.findAllByProps({horizontal: true});
     expect(first.props.snapToOffsets).toEqual([0, 376]);
-    for (const title of ['从资料库移除', '移除下载']) {
+    for (const title of ['取消回听收藏', '移除下载']) {
       const action = first.findByProps({accessibilityLabel: title});
       expect(action.findByProps({children: title}).children).toEqual([title]);
     }
@@ -71,7 +77,7 @@ test('左滑露出可访问操作，切换到另一行会收起前一行', async
       second.findByProps({accessibilityLabel: '下载到应用'}).props.onPress();
     });
     expect(save).toHaveBeenCalledTimes(1);
-    expect(add).not.toHaveBeenCalled();
+    expect(favorite).not.toHaveBeenCalled();
     expect(scrolls[1]).toHaveBeenCalledWith({x: 0, animated: false});
   } finally {
     await act(async () => tree.unmount());

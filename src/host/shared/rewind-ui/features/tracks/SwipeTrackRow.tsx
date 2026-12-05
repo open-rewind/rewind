@@ -17,6 +17,7 @@ import type {Context} from '@openrewind/core';
 import type {TrackFields} from '../../../catalog-ui/services/track';
 import type {Provider} from '../../../catalog-ui/services/providers';
 import SongRow from './SongRow';
+import {useRewindFavorite} from '../../../../rewind-library/useRewindFavorite';
 
 const OpenRow = createContext<RefObject<(() => void) | undefined> | null>(null);
 export function withSwipeTrackList<P extends object>(ctx: Context, Page: React.ComponentType<P>) {
@@ -44,15 +45,17 @@ export function SwipeTrackRow({
   const reduced = useContext(ReducedMotionContext);
   const close = useCallback(() => list.current?.scrollTo({x: 0, animated: !reduced}), [reduced]);
   const ctx = useCatalogTrackContext();
-  const {libraryAction, downloadAction} = useLibraryActions(ctx, props.songItem, api);
-  const actions = [libraryAction, ...(downloadAction ? [downloadAction] : [])];
-  const actionWidth = Math.min(Math.ceil(94 * Math.max(1, fontScale)), width / actions.length);
+  const {track, downloadAction} = useLibraryActions(ctx, props.songItem, api);
+  const favorite = useRewindFavorite(ctx, track);
+  const actions = [favorite, downloadAction].filter((action) => action !== undefined);
   useEffect(
     () => () => {
       if (opened?.current === close) opened.current = undefined;
     },
     [opened, close],
   );
+  if (!actions.length) return <SongRow {...props} />;
+  const actionWidth = Math.min(Math.ceil(94 * Math.max(1, fontScale)), width / actions.length);
   return (
     <View onLayout={({nativeEvent}) => setWidth(nativeEvent.layout.width)}>
       <ScrollView
@@ -86,14 +89,14 @@ export function SwipeTrackRow({
               key={action.title}
               accessibilityRole="button"
               accessibilityLabel={action.title}
+              disabled={action === favorite && favorite.busy}
               onPress={() => {
-                action.run();
+                void action.run();
                 close();
               }}
               style={({pressed}) => [
                 styles.action,
                 {width: actionWidth},
-                action === libraryAction && libraryAction.destructive && styles.destructive,
                 pressed && styles.pressed,
               ]}
             >
@@ -117,6 +120,5 @@ const styles = StyleSheet.create({
     gap: 2,
   },
   title: {fontSize: 12, fontWeight: '600', color: '#fff', textAlign: 'center'},
-  destructive: {backgroundColor: '#bd2c35'},
   pressed: {opacity: 0.7},
 });

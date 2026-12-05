@@ -104,7 +104,7 @@
 
 每个在线音源管理一个授权账号。账号列表订阅音源的展示资料。登录与退出通知携带来源，歌单和平台收藏据此刷新对应账号。退出会清除该平台的会话、本人歌单、喜欢记录和歌单缓存。歌单刷新在保存结果前再次核对登录身份，避免旧请求覆盖新账号。[账号存储](../src/host/shared/catalog-ui/storage/users.ts) · [账号列表](../src/host/rewind/src/screens/MusicAccounts.tsx) · [歌单刷新](../src/host/rewind-library/HomeContent.tsx)
 
-资料库统一展示回听和已登录账号收藏的歌曲、艺人及专辑。相同引用在「全部」里优先显示回听条目，来源筛选仍可查看平台收藏。各来源保留顺序、分页游标和错误状态。切换账号、停用音源或离开页面时取消待处理的读取。设备歌曲的艺人和专辑详情通过 MediaStore 标识读取曲目。[收藏列表](../src/host/rewind-library/LibrarySongs.tsx) · [本地音源](../plugins/local/index.ts)
+资料库统一展示回听和已登录账号收藏的歌曲、艺人及专辑。回听收藏会直接出现在「歌曲」，历史入库记录和按设置随设备歌单入库的歌曲也在此显示。取消回听收藏保留独立的入库记录和下载文件。相同引用在「全部」里优先显示回听条目，来源筛选仍可查看平台收藏。各来源保留顺序、分页游标和错误状态。切换账号、停用音源或离开页面时取消待处理的读取。设备歌曲的艺人和专辑详情通过 MediaStore 标识读取曲目。[收藏列表](../src/host/rewind-library/LibrarySongs.tsx) · [本地音源](../plugins/local/index.ts)
 
 第三方响应先作为 `unknown`接收并校验，HTTP 与平台拒绝原因应保留。网易云取流拒绝试听地址。账号、会员和整曲授权由平台决定，客户端不内置账号 Cookie 或云凭据。评论列表由宿主按音源游标续页，音源实现 `post` 后才显示输入框。[评论页](../src/host/shared/catalog-ui/CommentPage.tsx)
 
@@ -146,7 +146,7 @@ Android 接收共享文本后，将歌曲链接交给已启用的音源识别。
 
 宿主按音源 ID 和来源内专辑 ID 打开统一专辑页。音源通过公开的 `albumDetails` 接口返回有序曲目、专辑资料和可选的平台链接或收藏操作。本地音乐从 MediaStore 读取专辑，网易云与 QQ 音乐在各自的插件内解析平台响应。导航栏与封面区顶部共用封面取色。发行日期、发行公司和简介位于曲目列表之后。简介超过四行时可展开和收起。[专辑接口](../packages/music/entities.ts) · [专辑布局](../src/host/shared/catalog-ui/AlbumPage.tsx) · [专辑资料](../src/host/shared/catalog-ui/album/AlbumCredits.tsx)
 
-在线专辑、歌手歌曲及平台歌单的曲目行支持左滑，同一列表同时展开一行。资料库操作根据入库状态显示加入或移除。下载操作根据音源能力、下载任务和离线副本显示下载、取消或移除。[曲目侧滑](../src/host/shared/rewind-ui/features/tracks/SwipeTrackRow.tsx) · [资料库与下载操作](../src/host/shared/rewind-ui/features/tracks/useLibraryActions.ts)
+在线专辑、歌手歌曲及平台歌单的曲目行支持左滑，同一列表同时展开一行。左滑可切换回听收藏。未收藏的已入库歌曲可从歌曲菜单移除入库记录。下载操作根据音源能力、下载任务和离线副本显示下载、取消或移除。[曲目侧滑](../src/host/shared/rewind-ui/features/tracks/SwipeTrackRow.tsx) · [资料库与下载操作](../src/host/shared/rewind-ui/features/tracks/useLibraryActions.ts)
 
 界面配色跟随 Android 明暗主题。切换主题时重绘界面，当前页面与播放会话保留。全屏播放器、迷你播放条和专辑详情在封面加载后通过图片管线取色，在线封面复用图片缓存。背景色与副标题文本的对比度至少为 4.5:1，封面缺失时使用主题底色。[封面取色桥](../android/app/src/main/kotlin/io/github/openrewind/RewindArtworkModule.kt) · [配色与对比度回归](../src/host/shared/rewind-ui/theme/artworkColors.test.ts)
 

@@ -16,9 +16,6 @@ jest.unstable_mockModule('../shared/catalog-ui/platformPage', () => ({
 }));
 jest.unstable_mockModule('../shared/rewind-ui/modals/ActionRow', () => ({default: Row}));
 jest.unstable_mockModule('../rewind-player/player/ControlIcon', () => ({default: Icon}));
-jest.unstable_mockModule('../shared/rewind-ui/settings/preferences', () => ({
-  readSettings: async () => ({addFavoritesToLibrary: {on: true}}),
-}));
 const {default: FavoriteControl, PlatformFavoriteControl} = await import('./FavoriteControl');
 
 test('播放器收藏归回听，平台菜单确认状态随账号变化', async () => {
@@ -78,7 +75,7 @@ test('播放器收藏归回听，平台菜单确认状态随账号变化', async
     expect(view.root.findByType(Icon).props.accessibilityLabel).toBe('收藏到回听');
     expect(library.entry(track.ref)).toBeUndefined();
     await act(async () => view.root.findByType(Icon).props.onPress());
-    expect(library.entry(track.ref)).toMatchObject({liked: true, addedAt: expect.any(Number)});
+    expect(library.entry(track.ref)).toEqual({track, liked: true});
     await act(async () => {
       state = {};
       for (const listener of listeners) listener();

@@ -19,17 +19,14 @@ export function useLibraryActions(ctx: Context, song: TrackFields, api: Provider
   const track = useMemo(() => toTrack(song, api), [song, api]);
   const entry = useSyncExternalStore(library.subscribe, () => library.entry(track.ref));
   const pending = useSyncExternalStore(offline.subscribe, () => offline.pending(track.ref));
-  const added = entry?.addedAt !== undefined;
   const report = ctx.rewindUi.reportError;
   const canDownload = ctx.sources.get(track.ref.sourceId)?.trackActions?.includes('download');
   return {
     track,
-    libraryAction: {
-      title: added ? locales.REMOVE_FROM_LIBRARY : locales.ADD_TO_LIBRARY,
-      icon: added ? 'playlist-remove' : 'playlist-plus',
-      destructive: added,
-      run: () => void library.setAdded(track, !added).catch(report),
-    },
+    removeAdded:
+      entry?.addedAt !== undefined && !entry.liked
+        ? () => void library.setAdded(track, false).catch(report)
+        : undefined,
     downloadAction:
       entry?.offlineFile || canDownload
         ? {

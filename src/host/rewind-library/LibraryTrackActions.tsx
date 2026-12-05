@@ -20,7 +20,7 @@ export default function LibraryTrackActions({
   api: Provider;
   onClose?(): void;
 }) {
-  const {track, libraryAction, downloadAction} = useLibraryActions(ctx, song, api);
+  const {track, removeAdded, downloadAction} = useLibraryActions(ctx, song, api);
   return (
     <>
       <ActionRow
@@ -47,11 +47,13 @@ export default function LibraryTrackActions({
           closePlayer();
         }}
       />
-      <ActionRow
-        title={libraryAction.title}
-        icon={libraryAction.icon}
-        onPress={libraryAction.run}
-      />
+      {removeAdded && (
+        <ActionRow
+          title={locales.REMOVE_FROM_LIBRARY}
+          icon="playlist-remove"
+          onPress={removeAdded}
+        />
+      )}
     </>
   );
 }

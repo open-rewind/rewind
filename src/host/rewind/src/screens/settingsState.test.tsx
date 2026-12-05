@@ -89,14 +89,14 @@ test('资料库偏好落盘后更新，停用在线音源后隐藏音质入口',
     tree = renderer.create(<Settings navigation={{goBack() {}}} />);
   });
   expect(tree.root.findAllByProps({title: zhCN.AUDIO_QUALITY})).toHaveLength(0);
-  const row = () => tree.root.findByProps({title: zhCN.ADD_FAVORITES_TO_LIBRARY});
+  const row = () => tree.root.findByProps({title: zhCN.ADD_PLAYLIST_SONGS_TO_LIBRARY});
   expect(row().props.checked).toBe(false);
   await act(async () => row().props.onPress());
   expect(save).toHaveBeenLastCalledWith({
     key: 'settings',
     data: {
       ...defaultSettings,
-      addFavoritesToLibrary: {...defaultSettings.addFavoritesToLibrary, on: true},
+      addPlaylistSongsToLibrary: {...defaultSettings.addPlaylistSongsToLibrary, on: true},
     },
   });
   expect(row().props.checked).toBe(true);

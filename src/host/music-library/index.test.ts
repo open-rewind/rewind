@@ -28,13 +28,13 @@ test('资料库串行保存来源身份、入库和喜爱，失败保留上次�
   expect(library.snapshot()).toEqual([{track: other, liked: true}]);
 });
 
-test('喜爱自动入库与批量入库各写一次，重启后可独立移除喜爱或下载', async () => {
+test('收藏与批量入库各写一次，重启后可独立移除收藏或下载', async () => {
   const persist = jest.fn<() => Promise<void>>().mockResolvedValue(undefined);
   const library = new MusicLibrary([], persist);
   const one = {ref: {sourceId: 'a', trackId: '1'}, title: '歌曲一', artists: []};
   const two = {...one, ref: {...one.ref, trackId: '2'}};
-  await library.setLiked(one, true, true);
-  expect(library.entry(one.ref)?.addedAt).toEqual(expect.any(Number));
+  await library.setLiked(one, true);
+  expect(library.entry(one.ref)).toEqual({track: one, liked: true});
   await library.setAdded([one, two, two], true);
   expect(persist).toHaveBeenCalledTimes(2);
   await library.setOfflineFile(one, 'audio-1-1');

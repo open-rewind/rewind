@@ -24,7 +24,7 @@ export const categoryLabels = {
   artists: locales.LIBRARY_ARTISTS,
   albums: locales.LIBRARY_ALBUMS,
   downloads: locales.LIBRARY_DOWNLOADS,
-  liked: locales.LIBRARY_LIKED,
+  liked: locales.LIBRARY_SONGS,
 };
 export type LibraryCategory = keyof typeof categoryLabels;
 
@@ -106,7 +106,7 @@ export function Collections({
         if (category === 'liked') {
           const tracks = library
             .snapshot()
-            .filter(({liked}) => liked)
+            .filter(({liked, addedAt}) => liked || addedAt !== undefined)
             .map(({track}) => track);
           return {
             items: tracks.map((track, index): MediaResult => ({

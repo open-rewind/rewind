@@ -57,7 +57,6 @@ export default function Settings({navigation}: {navigation: Pick<Navigation, 'go
       )}
       <Group title={locales.MUSIC_LIBRARY}>
         {toggle('addPlaylistSongsToLibrary')}
-        {toggle('addFavoritesToLibrary')}
         {toggle('autoSetPlaylistOrder')}
         {ctx.ui.pages().some(({id}) => id === 'OrderPage') && (
           <Row title={locales.PLAYLIST_SOURCE_ORDER} onPress={() => navigate('OrderPage')} />

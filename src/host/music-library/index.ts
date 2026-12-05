@@ -58,12 +58,8 @@ export class MusicLibrary {
     this.pending = write.catch(() => {});
     return write;
   }
-  setLiked(track: Track, liked: boolean, addToLibrary = false) {
-    return this.update([track], (entry) => {
-      if (liked && addToLibrary && entry.addedAt === undefined)
-        return {...entry, liked, addedAt: Date.now()};
-      return entry.liked === liked ? entry : {...entry, liked};
-    });
+  setLiked(track: Track, liked: boolean) {
+    return this.update([track], (entry) => (entry.liked === liked ? entry : {...entry, liked}));
   }
   setAdded(track: Track | readonly Track[], added: boolean) {
     return this.update('ref' in track ? [track] : track, (entry) =>

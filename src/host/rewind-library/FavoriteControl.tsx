@@ -4,12 +4,11 @@ import {useEffect, useRef, useState, useSyncExternalStore} from 'react';
 import type {Context} from '@openrewind/core';
 import type {MusicAccount, MusicSource, Track} from '@openrewind/music';
 import {emitter} from '../shared/rewind-ui/events';
-import {readSettings} from '../shared/rewind-ui/settings/preferences';
 import ActionRow from '../shared/rewind-ui/modals/ActionRow';
 import ControlIcon from '../rewind-player/player/ControlIcon';
-import {useOptionalService} from '../shared/rewind-ui/useOptionalService';
 import {offerPlatformPage} from '../shared/catalog-ui/platformPage';
 import {sourceIds} from '../shared/catalog-ui/services/sourceIds';
+import {useRewindFavorite} from './useRewindFavorite';
 
 const noEvents = () => () => {};
 interface Props {
@@ -31,42 +30,21 @@ export default function FavoriteControl({ctx, track, player}: Props) {
 }
 
 function LocalFavorite({ctx, track, player}: Props) {
-  const library = useOptionalService(ctx, 'musicLibrary');
-  const liked = useSyncExternalStore(
-    library?.subscribe ?? noEvents,
-    () => !!library?.entry(track.ref)?.liked,
-  );
-  const busy = useRef(false);
-  const [saving, setSaving] = useState(false);
-  if (!library) return null;
-  const toggle = async () => {
-    if (busy.current) return;
-    busy.current = true;
-    setSaving(true);
-    try {
-      const {addFavoritesToLibrary} = await readSettings();
-      await library.setLiked(track, !liked, addFavoritesToLibrary.on);
-    } catch (error) {
-      ctx.rewindUi.reportError(error);
-    } finally {
-      busy.current = false;
-      setSaving(false);
-    }
-  };
-  const label = liked ? '取消回听收藏' : '收藏到回听';
-  const icon = liked ? 'heart' : 'heart-outline';
+  const action = useRewindFavorite(ctx, track);
+  if (!action) return null;
+  const {icon, title, liked, busy, run} = action;
   return player ? (
     <ControlIcon
       name={icon}
       color="#fff"
-      accessibilityLabel={label}
+      accessibilityLabel={title}
       selected={liked}
-      busy={saving}
-      onPress={() => void toggle()}
+      busy={busy}
+      onPress={() => void run()}
       size={23}
     />
   ) : (
-    <ActionRow icon={icon} title={label} disabled={saving} onPress={() => void toggle()} />
+    <ActionRow icon={icon} title={title} disabled={busy} onPress={() => void run()} />
   );
 }
 
