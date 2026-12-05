@@ -33,6 +33,7 @@ import type {NavigateArgs} from '../../shared/rewind-ui/navigation/types';
 import {errorMessage} from '../../shared/rewind-ui/utils/types';
 import {getApi} from '../../shared/catalog-ui/services/trackFields';
 import {albumRoute} from '../../shared/catalog-ui/services/albumRoute';
+import {toTrack} from '../../shared/catalog-ui/services/cordisTracks';
 import type {Context} from '@openrewind/core';
 import {
   onlineProvider,
@@ -371,10 +372,7 @@ class DetailModal extends React.PureComponent<{ctx: Context; showLibraryActions?
       state.player.openComments();
       return;
     }
-    this.navigateTo('CommentPage', {
-      api,
-      song: songItem,
-    });
+    this.navigateTo('CommentPage', {track: toTrack(songItem, api)});
     this.onClose();
   };
   insertToQueue = async () => {

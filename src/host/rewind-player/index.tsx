@@ -52,7 +52,7 @@ export function apply(ctx: Context) {
       scope.ui.registerSlot('rewind.player', {id: 'rewind.player', component: PlaybackView});
     });
     return [
-      registerRewindScreen(ctx, 'CommentPage', {title: '评论', accepts: () => true}, CommentPage),
+      registerRewindScreen(ctx, 'CommentPage', {title: '评论'}, CommentPage),
       menus.dispose,
       async () => {
         await player.dispose();

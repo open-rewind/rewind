@@ -18,10 +18,6 @@ jest.unstable_mockModule('../rewind-ui/components', () => ({
 jest.unstable_mockModule('../rewind-ui/locales', () => ({default: {}}));
 jest.unstable_mockModule('../rewind-ui/utils', () => ({emojiStrip: (text: string) => text}));
 jest.unstable_mockModule('./comments/commentSegmentation', () => ({default: {nlp: segment}}));
-jest.unstable_mockModule('./services/cordisTracks', () => ({
-  toTrack: () => ({ref: {sourceId: 'source', trackId: '1'}, title: '歌', artists: []}),
-}));
-jest.unstable_mockModule('./services/trackInfo', () => ({extractFullInfo: () => ({})}));
 jest.unstable_mockModule('./comments/CommentCard', () => ({default: undefined}));
 jest.unstable_mockModule('./comments/CommentAnalysis', () => ({default: undefined}));
 jest.unstable_mockModule('../rewind-ui/theme/constants', () => ({palette: {}}));
@@ -39,7 +35,11 @@ const {default: CommentPage} = await import('./CommentPage');
 const item: MusicComment = {id: 'one', content: 'Hello world'};
 async function open() {
   const page = new CommentPage({
-    route: {key: 'comment', name: 'CommentPage', params: {song: {id: 1}, api: 'source'}},
+    route: {
+      key: 'comment',
+      name: 'CommentPage',
+      params: {track: {ref: {sourceId: 'source', trackId: '1'}, title: '歌', artists: []}},
+    },
     navigation: {goBack() {}, navigate() {}},
   });
   page.setState = (update) => {

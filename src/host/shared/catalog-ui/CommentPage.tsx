@@ -20,8 +20,6 @@ import locales from '../rewind-ui/locales';
 import {errorMessage} from '../rewind-ui/utils/types';
 import {toast} from '../rewind-ui/native/toast';
 import {emojiStrip} from '../rewind-ui/utils';
-import {toTrack} from './services/cordisTracks';
-import {extractFullInfo} from './services/trackInfo';
 import commentSegmentation from './comments/commentSegmentation';
 import CommentCard from './comments/CommentCard';
 import CommentAnalysis from './comments/CommentAnalysis';
@@ -55,8 +53,7 @@ export default class CommentPage extends React.PureComponent<ScreenProps<'Commen
 
   componentDidMount() {
     try {
-      const {song, api} = this.props.route.params;
-      this.track = toTrack(song, api);
+      this.track = this.props.route.params.track;
       this.unsubscribe = getContext().sources.subscribe(this.bind);
       this.bind();
     } catch (error) {
@@ -171,7 +168,7 @@ export default class CommentPage extends React.PureComponent<ScreenProps<'Commen
     const {items, hot, cursor, loading, error, total, text, posting, webUrl, words, analysis} =
       this.state;
     const comments = this.source?.comments;
-    const info = extractFullInfo(this.props.route.params.song);
+    const {track} = this.props.route.params;
     return (
       <PageContainer
         largeTitle
@@ -204,10 +201,10 @@ export default class CommentPage extends React.PureComponent<ScreenProps<'Commen
               <SongRow
                 disabled
                 showArtwork
-                song={info.song}
-                album={info.album === '空' ? '' : info.album}
-                singer={info.singer}
-                img={info.img}
+                song={track.title}
+                album={track.album}
+                singer={track.artists.join(' / ')}
+                img={track.artwork}
               />
               {comments?.post && total !== undefined && (
                 <View style={styles.composer}>
@@ -291,7 +288,7 @@ export default class CommentPage extends React.PureComponent<ScreenProps<'Commen
           <CommentAnalysis
             hotComments={hot}
             wordscloud={words ?? []}
-            song={info}
+            song={track}
             loadWordsCloudDone={words !== undefined}
             onClose={() => this.setState({analysis: false})}
           />

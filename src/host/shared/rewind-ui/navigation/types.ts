@@ -1,5 +1,5 @@
 import type {RouteProp} from '@react-navigation/native';
-import type {AlbumRoute, ArtistRoute, UserRoute} from '@openrewind/music';
+import type {AlbumRoute, ArtistRoute, Track, UserRoute} from '@openrewind/music';
 import type {Provider} from '../../catalog-ui/services/providers';
 import type {TrackFields, TrackId} from '../../catalog-ui/services/track';
 import type {SearchEntity} from '../../catalog-ui/services/searchEntities';
@@ -70,7 +70,7 @@ export type AppRoutes = {
   FeaturePage: undefined;
   OrderPage: undefined;
   MusicNotificationPage: undefined;
-  CommentPage: {song: TrackFields; api: Provider};
+  CommentPage: {track: Track};
   ListenRecord: {profile: UserProfile};
   PlaylistIntersection: {item?: Playlist} | undefined;
   LyricPage: {id: TrackId; api: Provider; item: TrackFields};

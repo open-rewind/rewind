@@ -7,16 +7,14 @@ import Text from '../../rewind-ui/components/Text';
 import Spinkit from '../../rewind-ui/components/Spinkit';
 import locales from '../../rewind-ui/locales';
 import {palette} from '../../rewind-ui/theme/constants';
-import {parseArtist} from '../../rewind-ui/utils';
 import CommentBubble from './CommentBubble';
-import type {MusicComment} from '@openrewind/music';
-import type {extractFullInfo} from '../services/trackInfo';
+import type {MusicComment, Track} from '@openrewind/music';
 
 interface Props {
   hotComments: readonly MusicComment[];
   wordscloud: string[];
   loadWordsCloudDone: boolean;
-  song?: ReturnType<typeof extractFullInfo> | null;
+  song?: Pick<Track, 'title' | 'artists'>;
   onClose(): void;
 }
 
@@ -64,8 +62,8 @@ export default function CommentAnalysis({
             >
               {song && (
                 <View style={styles.track}>
-                  <Text style={styles.trackTitle}>{song.song}</Text>
-                  <Text style={styles.artist}>{parseArtist(song.singer)}</Text>
+                  <Text style={styles.trackTitle}>{song.title}</Text>
+                  <Text style={styles.artist}>{song.artists.join(' / ')}</Text>
                 </View>
               )}
               {wordscloud.length ? (

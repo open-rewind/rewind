@@ -1,5 +1,5 @@
 import {showTrackDetails} from '../../shared/rewind-ui/modals/commands';
-import type {TrackDetails} from '../../shared/rewind-ui/modals/types';
+import type {Track} from '@openrewind/music';
 import stopTimer from '../../shared/rewind-ui/utils/stopTimer';
 import {toast} from '../../shared/rewind-ui/native/toast';
 import {getLyricIndex} from './lyricPosition';
@@ -40,7 +40,7 @@ export default class Player extends PlayerController {
       song,
       index,
       player: {
-        openComments: () => this.openComments({api, song}),
+        openComments: () => this.openComments(track),
         openTimer: () => void stopTimer.open(),
         recordPlay:
           this.props.settings.recordPlayCount && statistics?.sourceId === track.ref.sourceId
@@ -77,13 +77,14 @@ export default class Player extends PlayerController {
     }
     this.presentation.open();
   };
-  openComments = (params: Pick<TrackDetails, 'api' | 'song'>) => {
+  openComments = (track: Track) => {
     const ui = this.services.ui;
-    const page = ui
-      .pages()
-      .find(({route}) => route?.name === 'CommentPage' && route.accepts(params));
-    if (!page) return toast('当前音源未提供评论');
-    ui.navigate(page.id, params);
+    if (
+      !this.services.sources.get(track.ref.sourceId)?.comments ||
+      !ui.pages().some(({id}) => id === 'CommentPage')
+    )
+      return toast('当前音源未提供评论');
+    ui.navigate('CommentPage', {track});
     const instance = ui.stack().at(-1);
     if (!instance) return;
     this.props.setDisplayNowPlaying(false);
@@ -145,10 +146,8 @@ export default class Player extends PlayerController {
             this.closePlayer();
         }
       : undefined;
-    const commentParams = {api, song};
-    const hasComments = this.services.ui
-      .pages()
-      .some(({route}) => route?.name === 'CommentPage' && route.accepts(commentParams));
+    const {track} = this.services.queue.snapshot().entries[playingIndex];
+    const hasComments = !!this.services.sources.get(track.ref.sourceId)?.comments;
     return (
       <PlayerSheet
         expanded={fullscreen}
@@ -179,18 +178,12 @@ export default class Player extends PlayerController {
               expanded={fullscreen}
               keyboardVisible={!showMiniPlayer}
               favoriteControl={
-                fullscreen && (
-                  <FavoriteControl
-                    ctx={this.services}
-                    track={this.services.queue.snapshot().entries[playingIndex].track}
-                    player
-                  />
-                )
+                fullscreen && <FavoriteControl ctx={this.services} track={track} player />
               }
               queueOpen={this.props.displayNowPlaying}
               queueView={this.props.queueView}
               onArtist={onArtist}
-              onComments={hasComments ? () => this.openComments(commentParams) : undefined}
+              onComments={hasComments ? () => this.openComments(track) : undefined}
               progress={progress}
               drag={drag}
               lyricProgress={this.presentation.lyricProgress}

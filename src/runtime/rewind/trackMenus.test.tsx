@@ -260,7 +260,9 @@ test('同一歌曲菜单从播放器打开时保留评论返回位置，音源�
   expect(navigate).not.toHaveBeenCalled();
   detail.getData({song, api: 'netEase'});
   detail.onComment();
-  expect(navigate).toHaveBeenCalledWith('CommentPage', {song, api: 'netEase'});
+  expect(navigate).toHaveBeenCalledWith('CommentPage', {
+    track: expect.objectContaining({ref: {sourceId: 'org.openrewind.netease', trackId: '42'}}),
+  });
   navigate.mockClear();
   detail.getData({song, api: 'netEase'});
   await source.dispose();
