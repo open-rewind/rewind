@@ -38,6 +38,7 @@ export default function TrackLinkPage({route, navigation}: ScreenProps<'TrackLin
   const pendingPlay = useRef(false);
   const playback = useOptionalService(ctx, 'playback');
   const queue = useOptionalService(ctx, 'queue');
+  const playlistStore = useOptionalService(ctx, 'playlists');
   const canInsert = useSyncExternalStore(
     (notify) => {
       const stop = queue?.subscribe(notify);
@@ -46,7 +47,8 @@ export default function TrackLinkPage({route, navigation}: ScreenProps<'TrackLin
     () => !!queue?.snapshot().currentId,
   );
   const track = result && 'track' in result ? result.track : undefined;
-  const canCollect = track && collectDestinations(ctx, track.ref.sourceId).length > 0;
+  const canCollect =
+    track && (playlistStore || collectDestinations(ctx, track.ref.sourceId).length > 0);
   useEffect(() => {
     const request = new AbortController();
     const url = sharedUrl(text);

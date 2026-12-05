@@ -15,7 +15,7 @@ import type {Navigation} from '../shared/rewind-ui/navigation/types';
 import type {CustomPlaylist} from '../shared/rewind-ui/storage/models';
 import {isCatalogAccount, type CatalogAccount} from '../shared/catalog-ui/accounts';
 import {getContext} from '../shared/rewind-ui/runtime';
-import {playlistDestination} from '../playlists/destinations';
+import {devicePlaylistDestination, sourcePlaylistDestination} from '../playlists/destinations';
 import {sourceIds} from '../shared/catalog-ui/services/sourceIds';
 import {emitter} from '../shared/rewind-ui/events';
 import SourceFilterMenu from './SourceFilterMenu';
@@ -184,12 +184,8 @@ export default class Playlists extends React.PureComponent<
       key === 'custom' ? sourceIds.local : builtins.find((account) => account.key === key)?.id,
     );
     const rank = (id: string) => (order.includes(id) ? order.indexOf(id) : order.length);
-    return ctx.sources
-      .list()
-      .flatMap((source) => {
-        const target = playlistDestination(ctx, source);
-        return target ? [target] : [];
-      })
+    return [devicePlaylistDestination(ctx), ...ctx.sources.list().map(sourcePlaylistDestination)]
+      .filter((item) => item !== undefined)
       .sort((a, b) => rank(a.id) - rank(b.id));
   }
 

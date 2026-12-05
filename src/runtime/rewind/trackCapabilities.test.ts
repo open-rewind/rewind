@@ -44,7 +44,7 @@ test('sourceRef优先于平台外观字段，第三方曲目只暴露通用菜�
   });
 });
 
-test('本地曲目须有设备音源和本地歌单服务才显示收藏入口', async () => {
+test('停用本地音源后，已有本地曲目仍可加入回听歌单', async () => {
   const ctx = new Context();
   contexts.push(ctx);
   await ctx.use(music).await();
@@ -65,7 +65,7 @@ test('本地曲目须有设备音源和本地歌单服务才显示收藏入口',
   ctx.provide('playlists', {add: jest.fn()} as unknown as PlaylistCollection);
   expect(trackActions(song, undefined, ctx)).toEqual(['queue', 'collect']);
   await local.dispose();
-  expect(trackActions(song, undefined, ctx)).toEqual(['queue']);
+  expect(trackActions(song, undefined, ctx)).toEqual(['queue', 'collect']);
 });
 
 test('平台操作在执行时读取当前注册表，停用后的旧菜单得到明确错误', async () => {

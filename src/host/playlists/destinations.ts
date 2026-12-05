@@ -13,17 +13,17 @@ export interface PlaylistDestination {
 }
 
 export function collectDestinations(ctx: Context, sourceId?: string): PlaylistDestination[] {
-  const ids =
-    !sourceId || sourceId === sourceIds.local ? [sourceIds.local] : [sourceIds.local, sourceId];
-  return ids.flatMap((id) => {
-    const source = ctx.sources.get(id);
-    const target = source && playlistDestination(ctx, source);
-    if (!target?.add) return [];
-    return [target];
-  });
+  const device = devicePlaylistDestination(ctx);
+  const source = sourceId && ctx.sources.get(sourceId);
+  const remote = source ? sourcePlaylistDestination(source) : undefined;
+  return [device, remote?.add ? remote : undefined].filter((item) => item !== undefined);
 }
 
 export function watchPlaylistOwner(ctx: Context, id: string, changed: () => void) {
+  if (id === sourceIds.local)
+    return ctx.on('internal/service', (name) => {
+      if (name === 'playlists') changed();
+    });
   const sources = ctx.sources;
   const source = sources.get(id);
   const accounts = ctx.get('catalogAccounts');
@@ -37,49 +37,38 @@ export function watchPlaylistOwner(ctx: Context, id: string, changed: () => void
     )
       changed();
   };
-  const stops = [
-    sources.subscribe(check),
-    accounts?.subscribe(check),
-    account?.subscribe(check),
-    id === sourceIds.local
-      ? ctx.on('internal/service', (name) => {
-          if (name === 'playlists') changed();
-        })
-      : undefined,
-  ];
+  const stops = [sources.subscribe(check), accounts?.subscribe(check), account?.subscribe(check)];
   return () => {
     for (const stop of stops) void stop?.();
   };
 }
 
-export function playlistDestination(
-  ctx: Context,
-  source: MusicSource,
-): PlaylistDestination | undefined {
+export function devicePlaylistDestination(ctx: Context): PlaylistDestination | undefined {
+  const collection = ctx.get('playlists');
+  if (!collection) return;
+  return {
+    id: sourceIds.local,
+    name: '回听',
+    async list() {
+      return collection
+        .snapshot()
+        .map((item) => ({...item, trackCount: item.tracks.length, writable: true}));
+    },
+    async create(title, signal, artwork) {
+      signal.throwIfAborted();
+      const playlist = await collection.create(title, artwork);
+      return {...playlist, writable: true};
+    },
+    async add(playlistId, tracks, signal) {
+      signal.throwIfAborted();
+      await collection.add(playlistId, tracks, 'start');
+    },
+  };
+}
+
+export function sourcePlaylistDestination(source: MusicSource): PlaylistDestination | undefined {
   const {id, name, playlists} = source;
-  if (id === sourceIds.local) {
-    const collection = ctx.get('playlists');
-    if (!collection) return;
-    return {
-      id,
-      name: '回听',
-      async list() {
-        return collection
-          .snapshot()
-          .map((item) => ({...item, trackCount: item.tracks.length, writable: true}));
-      },
-      async create(title, signal, artwork) {
-        signal.throwIfAborted();
-        const playlist = await collection.create(title, artwork);
-        return {...playlist, writable: true};
-      },
-      async add(playlistId, tracks, signal) {
-        signal.throwIfAborted();
-        await collection.add(playlistId, tracks, 'start');
-      },
-    };
-  }
-  if (!playlists) return;
+  if (id === sourceIds.local || !playlists) return;
   return {
     id,
     name,
@@ -87,11 +76,13 @@ export function playlistDestination(
     create: playlists.create && ((title, signal) => playlists.create!(title, {signal})),
     add:
       playlists.add &&
-      ((playlistId, tracks, signal) =>
-        playlists.add!(
+      (async (playlistId, tracks, signal) => {
+        if (tracks.some(({ref}) => ref.sourceId !== id)) throw new Error('歌单只能加入同源歌曲');
+        await playlists.add!(
           playlistId,
           tracks.map(({ref}) => ref),
           {signal},
-        )),
+        );
+      }),
   };
 }

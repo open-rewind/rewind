@@ -256,7 +256,7 @@ test('平台歌单只显示同源可写项，创建后加歌失败可重试', as
   await act(async () => tree.unmount());
 });
 
-test('默认选择回听歌单，切换平台取消旧请求，多源保存保留引用', async () => {
+test('本地音源未启用时仍能写回听歌单，切换平台取消旧请求，多源保存保留引用', async () => {
   const id = 'org.openrewind.local';
   const saved = {id: 'device', title: '混合', tracks: []};
   const save = jest.fn<PlaylistCollection['add']>().mockResolvedValue();
@@ -270,14 +270,6 @@ test('默认选择回听歌单，切换平台取消旧请求，多源保存保�
     removeTrack: async () => {},
     canPlay: () => false,
     play: async () => {},
-  });
-  ctx.sources.register({
-    id,
-    name: '本地音乐',
-    search: async () => ({tracks: []}),
-    resolve: async () => {
-      throw new Error('此回归不播放');
-    },
   });
   let tree!: renderer.ReactTestRenderer;
   await act(async () => {
