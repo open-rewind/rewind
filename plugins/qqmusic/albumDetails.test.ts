@@ -1,6 +1,6 @@
 // Copyright 2026 Sanjeever
 // SPDX-License-Identifier: GPL-3.0-only
-import {afterEach, expect, jest, test} from '@jest/globals';
+import {expect, jest, test} from '@jest/globals';
 import {Context} from '@openrewind/core';
 import {createRequestScope} from '../../src/host/shared/requests';
 import {qqAlbumDetails} from './albumDetails';
@@ -16,18 +16,22 @@ const session = {
   token: 1,
   loginType: 2,
 };
-const sessions = {
+const sessions: QQSessionStore = {
+  getGuid: jest.fn<QQSessionStore['getGuid']>(),
   getSession: async () => session,
+  getWebSession: jest.fn<QQSessionStore['getWebSession']>(),
+  beginAccountSwitch: jest.fn<QQSessionStore['beginAccountSwitch']>(),
+  parseSession: jest.fn<QQSessionStore['parseSession']>(),
+  acceptWebSession: jest.fn<QQSessionStore['acceptWebSession']>(),
+  logout: jest.fn<QQSessionStore['logout']>(),
   withScope: () => sessions,
-} as QQSessionStore;
+};
 
 function albumFavorite() {
   const scope = createRequestScope(new Context());
   const catalog = (signal?: AbortSignal) => createQQCatalog(scope, sessions, signal);
   return qqAlbumDetails('org.openrewind.qqmusic', catalog(), catalog).favorite!;
 }
-
-afterEach(() => jest.restoreAllMocks());
 
 test.each([
   [true, 'FavAlbum'],
