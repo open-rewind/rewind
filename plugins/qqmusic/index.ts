@@ -42,7 +42,7 @@ export function apply(ctx: Context) {
     favorites: qqFavorites(manifest.id, sessionCatalog),
     playlists: qqPlaylists(manifest.id, sessionCatalog),
     catalog: {kind: 'qqmusic', api: catalog},
-    albumDetails: qqAlbumDetails(manifest.id, catalog),
+    albumDetails: qqAlbumDetails(manifest.id, catalog, sessionCatalog),
     artistDetails: qqArtistDetails(manifest.id, catalog, sessionCatalog),
     userDetails: {
       webUrl: (id) =>

@@ -440,6 +440,28 @@ export function createQQCatalog(
           .then((e) => e.data);
       }
     }
+    async setAlbumFavorite(mid: string, liked: boolean) {
+      const session = await sessions.getSession();
+      if (!session.musicKey || !session.musicId) throw new Error('请先登录 QQ 音乐');
+      const album = await this.album_song(mid);
+      const albumId = Number(album?.id);
+      if (album?.mid !== mid || !Number.isSafeInteger(albumId) || albumId <= 0)
+        throw new Error('QQ 音乐专辑详情缺少对应的数字标识');
+      const {req_0: result} = await qqHttp.call(
+        'music.musicasset.AlbumFavWrite',
+        liked ? 'FavAlbum' : 'CancelFavAlbum',
+        {v_albumId: [albumId]},
+        '专辑收藏',
+        responses.albumFavoriteWrite,
+        session,
+      );
+      const code = result.code || result.data?.result;
+      if (code || result.data?.v_failedAlbumId?.length)
+        throw new Error(
+          result.message || result.msg || 'QQ 音乐专辑收藏失败（' + (code || albumId) + '）',
+        );
+      if (!result.data) throw new Error('QQ 音乐未确认专辑收藏变更');
+    }
     user_created_list(userId: TrackId) {
       if (userId) {
         return fetch(

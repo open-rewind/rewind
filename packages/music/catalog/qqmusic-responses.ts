@@ -165,6 +165,16 @@ export const responses = {
   user_subed_album: response({
     data: optional(z.looseObject({albumlist: optional(z.array(entity))})),
   }),
+  albumFavoriteWrite: response({
+    req_0: response({
+      data: optional(
+        z.looseObject({
+          result: number,
+          v_failedAlbumId: optional(z.array(id)),
+        }),
+      ),
+    }),
+  }),
   artistWrite: response({req_0: response({})}),
   artistStatus: response({
     req_0: response({
@@ -209,6 +219,8 @@ export const responses = {
   album: response({data: page}),
   album_song: response({
     data: z.looseObject({
+      id: optional(id),
+      mid: string,
       list: z.array(qqTrack),
       name: string,
       desc: string,
