@@ -18,12 +18,15 @@ import {getContext} from '../shared/rewind-ui/runtime';
 import {devicePlaylistDestination, sourcePlaylistDestination} from '../playlists/destinations';
 import {sourceIds} from '../shared/catalog-ui/services/sourceIds';
 import {emitter} from '../shared/rewind-ui/events';
-import SourceFilterMenu from './SourceFilterMenu';
+import SourceFilterBar from './SourceFilterBar';
+import SourceMark from '../shared/catalog-ui/SourceMark';
 
 interface Props {
   create?: boolean;
   hideCreate?: boolean;
   sourceId?: string;
+  onSourceChange?(id: string): void;
+  header?: React.ReactNode;
   apisOrder: readonly string[];
   accounts: readonly MusicAccount[];
   errors: ReadonlyMap<string, string>;
@@ -173,6 +176,7 @@ export default class Playlists extends React.PureComponent<
     const created = await target.create(title, signal, artwork);
     if (signal.aborted || this.lifetime.signal.aborted) return;
     this.setState({showModal: false, selected: sourceId});
+    this.props.onSourceChange?.(sourceId);
     if (sourceId !== sourceIds.local)
       emitter.emit('SourcePlaylistChanged', {sourceId, playlistId: created.id});
   };
@@ -281,13 +285,12 @@ export default class Playlists extends React.PureComponent<
 
   render() {
     const destinations = this.destinations();
-    const selected = destinations.find((item) => item.id === this.state.selected);
+    const selection = this.props.onSourceChange ? this.props.sourceId : this.state.selected;
+    const selected = destinations.find((item) => item.id === selection);
     const rows = (selected ? [selected] : destinations).flatMap((source) =>
       this.rows(source.id).map((row) => ({
         ...row,
-        subtitle: [source.id === sourceIds.local ? '回听' : source.name, row.subtitle]
-          .filter(Boolean)
-          .join(' · '),
+        source,
       })),
     );
     const account = this.props.accounts.find((item) => item.id === selected?.id);
@@ -300,14 +303,14 @@ export default class Playlists extends React.PureComponent<
     });
     return (
       <View style={styles.root}>
-        <View style={styles.filter}>
-          <SourceFilterMenu
-            sources={destinations}
-            selected={selected?.id}
-            onChange={(id) => this.setState({selected: id})}
-          />
-        </View>
+        <SourceFilterBar
+          sources={destinations}
+          selected={selected?.id}
+          onChange={this.props.onSourceChange ?? ((id) => this.setState({selected: id}))}
+        />
+        {this.props.header}
         <FlatList
+          key={selected?.id ?? ''}
           data={rows}
           keyExtractor={({id}) => id}
           contentContainerStyle={styles.content}
@@ -381,6 +384,14 @@ export default class Playlists extends React.PureComponent<
             <ListItem
               title={item.title}
               subtitle={item.subtitle}
+              trailing={
+                selected
+                  ? undefined
+                  : {
+                      label: item.source.name,
+                      content: <SourceMark id={item.source.id} name={item.source.name} size={18} />,
+                    }
+              }
               img={item.image}
               errorIconName={icons.DISC}
               onPress={item.open}
@@ -403,7 +414,6 @@ export default class Playlists extends React.PureComponent<
 
 const styles = StyleSheet.create({
   root: {flex: 1},
-  filter: {paddingHorizontal: 20},
   content: {paddingHorizontal: 12, paddingBottom: 16},
   header: {paddingHorizontal: 8},
   playlistHeader: {alignItems: 'flex-end'},

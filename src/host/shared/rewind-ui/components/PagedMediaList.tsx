@@ -63,9 +63,13 @@ class SourcePage {
 export default function PagedMediaList({
   sources,
   filter = '',
+  rowSource,
+  emptyLabel = '暂无内容',
 }: {
   sources: readonly MediaResultSource[];
   filter?: string;
+  rowSource?(source: MediaResultSource): MediaResult['trailing'];
+  emptyLabel?: string;
 }) {
   const [, changed] = useReducer((n: number) => n + 1, 0);
   const pages = useMemo(() => sources.map((source) => new SourcePage(source, changed)), [sources]);
@@ -113,13 +117,19 @@ export default function PagedMediaList({
       onRefresh={() => pages.forEach((page) => page.refresh())}
       onEndReached={term ? undefined : more}
       renderItem={({item: {item, source}}) => (
-        <MediaRow {...item} subtitle={[source.name, item.subtitle].filter(Boolean).join(' · ')} />
+        <MediaRow
+          {...item}
+          subtitle={
+            rowSource ? item.subtitle : [source.name, item.subtitle].filter(Boolean).join(' · ')
+          }
+          trailing={rowSource ? rowSource(source) : item.trailing}
+        />
       )}
       ListEmptyComponent={
         pages.every(
           (page) => !page.request && !page.source.login && !page.error && page.next === undefined,
         ) ? (
-          <Text style={styles.status}>暂无内容</Text>
+          <Text style={styles.status}>{emptyLabel}</Text>
         ) : undefined
       }
       ListFooterComponent={

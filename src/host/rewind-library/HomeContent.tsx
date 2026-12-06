@@ -31,7 +31,14 @@ function ordered<T>(items: readonly T[], order: readonly string[], key: (item: T
 }
 
 export default class HomeContent extends React.PureComponent<
-  {navigation: Navigation; create?: boolean; sourceId?: string; hideCreate?: boolean},
+  {
+    navigation: Navigation;
+    create?: boolean;
+    sourceId?: string;
+    hideCreate?: boolean;
+    onSourceChange?(id: string): void;
+    header?: React.ReactNode;
+  },
   State
 > {
   state: State = {
@@ -196,6 +203,8 @@ export default class HomeContent extends React.PureComponent<
             create={this.props.create}
             hideCreate={this.props.hideCreate}
             sourceId={this.props.sourceId}
+            onSourceChange={this.props.onSourceChange}
+            header={this.props.header}
             apisOrder={apisOrder}
             accounts={accounts}
             errors={this.state.errors}

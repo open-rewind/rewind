@@ -18,6 +18,7 @@ interface Props {
   onLongPress?: ReactNative.TouchableNativeFeedbackProps['onLongPress'];
   onPressImg?: ReactNative.TouchableNativeFeedbackProps['onPress'];
   rightIcon?: IconProps;
+  trailing?: {label: string; content: React.ReactNode};
 }
 const d = '6y-UleORITEDbvrOLV0Q8A==/5639395138885805';
 class ListItem extends React.PureComponent<Props, {imgError: boolean}> {
@@ -114,9 +115,18 @@ class ListItem extends React.PureComponent<Props, {imgError: boolean}> {
   };
   render() {
     const props = this.props;
-    const {onLongPress, onPress, subtitle, onPressImg, rightIcon} = props;
+    const {onLongPress, onPress, title, subtitle, onPressImg, rightIcon, trailing} = props;
     return (
-      <ReactNative.TouchableNativeFeedback onPress={onPress} onLongPress={onLongPress}>
+      <ReactNative.TouchableNativeFeedback
+        onPress={onPress}
+        onLongPress={onLongPress}
+        accessibilityLabel={
+          trailing &&
+          [title, subtitle, trailing.label]
+            .filter((value) => typeof value === 'string' && value)
+            .join('，')
+        }
+      >
         <ReactNative.View style={[b.container]}>
           <TouchableScale disabled={!onPressImg} onPress={onPressImg}>
             {this.renderImg()}
@@ -129,6 +139,7 @@ class ListItem extends React.PureComponent<Props, {imgError: boolean}> {
               </Text>
             ) : null}
           </ReactNative.View>
+          {trailing?.content}
           {rightIcon && (
             <components.Icon
               style={{

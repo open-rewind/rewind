@@ -1,6 +1,7 @@
 // Copyright 2026 Sanjeever
 // SPDX-License-Identifier: GPL-3.0-only
 import {Pressable, StyleSheet, View} from 'react-native';
+import type {ReactNode} from 'react';
 import Artwork from './Artwork';
 import Icon from './Icon';
 import Text from './Text';
@@ -10,6 +11,7 @@ interface Props {
   title: string;
   subtitle?: string;
   detail?: string;
+  trailing?: {label: string; content: ReactNode};
   artwork?: string | null;
   round?: boolean;
   onPress(): void;
@@ -26,6 +28,7 @@ export default function MediaRow({
   title,
   subtitle,
   detail,
+  trailing,
   artwork,
   round,
   onPress,
@@ -52,7 +55,9 @@ export default function MediaRow({
       )}
       <Pressable
         accessibilityRole="button"
-        accessibilityLabel={[title, subtitle, detail, disclosure?.label].filter(Boolean).join('，')}
+        accessibilityLabel={[title, subtitle, detail, trailing?.label, disclosure?.label]
+          .filter(Boolean)
+          .join('，')}
         accessibilityState={disclosure && {expanded: disclosure.expanded}}
         onPress={onPress}
         onLongPress={onLongPress}
@@ -78,6 +83,7 @@ export default function MediaRow({
             </Text>
           )}
         </View>
+        {trailing?.content}
         {disclosure && (
           <View style={styles.disclosure} importantForAccessibility="no-hide-descendants">
             <Text numberOfLines={1} style={styles.disclosureLabel}>

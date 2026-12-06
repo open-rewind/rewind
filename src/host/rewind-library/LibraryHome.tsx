@@ -21,6 +21,7 @@ const categories = [
 
 export default function LibraryHome({ctx}: PluginViewProps) {
   const [category, setCategory] = useState<LibraryCategory | 'playlists'>('playlists');
+  const [selection, setSelection] = useState('');
   useSyncExternalStore(
     (listener) => ctx.ui.subscribe(listener),
     () => ctx.ui.getRevision(),
@@ -42,23 +43,39 @@ export default function LibraryHome({ctx}: PluginViewProps) {
           onChange={setCategory as (id: string) => void}
         />
       </ScrollView>
-      {category === 'playlists' && local && (
-        <Pressable
-          accessibilityRole="button"
-          onPress={() => navigate('LocalMusic')}
-          style={({pressed}) => [styles.local, pressed && {backgroundColor: palette.elevated}]}
-        >
-          <Icon name="headphones" size={21} />
-          <Text style={styles.label}>{locales.DEVICE_MUSIC}</Text>
-          <Icon name="chevron-right" size={18} color={palette.secondaryText} />
-        </Pressable>
-      )}
       {category === 'playlists' ? (
-        <HomeContent hideCreate navigation={{navigate, goBack: () => void ctx.ui.back()}} />
+        <HomeContent
+          hideCreate
+          sourceId={selection}
+          onSourceChange={setSelection}
+          navigation={{navigate, goBack: () => void ctx.ui.back()}}
+          header={
+            local && (
+              <Pressable
+                accessibilityRole="button"
+                onPress={() => navigate('LocalMusic')}
+                style={({pressed}) => [
+                  styles.local,
+                  pressed && {backgroundColor: palette.elevated},
+                ]}
+              >
+                <Icon name="headphones" size={21} />
+                <Text style={styles.label}>{locales.DEVICE_MUSIC}</Text>
+                <Icon name="chevron-right" size={18} color={palette.secondaryText} />
+              </Pressable>
+            )
+          }
+        />
       ) : category === 'downloads' ? (
         <Downloads />
       ) : (
-        <Collections key={category} category={category} query="" />
+        <Collections
+          key={category}
+          category={category}
+          query=""
+          selection={selection}
+          onSourceChange={setSelection}
+        />
       )}
     </View>
   );

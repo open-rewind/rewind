@@ -1,7 +1,7 @@
 // Copyright 2026 Sanjeever
 // SPDX-License-Identifier: GPL-3.0-only
 import {useCallback, useMemo, useState, useSyncExternalStore} from 'react';
-import {FlatList, StyleSheet, View} from 'react-native';
+import {FlatList, StyleSheet} from 'react-native';
 import type {MusicAccount, Track} from '@openrewind/music';
 import {getContext} from '../shared/rewind-ui/runtime';
 import {PageContainer} from '../shared/rewind-ui/components';
@@ -18,7 +18,9 @@ import {emitter} from '../shared/rewind-ui/events';
 import {trackKey} from '../music-library';
 import locales from '../shared/rewind-ui/locales';
 import {palette} from '../shared/rewind-ui/theme/constants';
-import SourceFilterMenu from './SourceFilterMenu';
+import SourceFilterBar from './SourceFilterBar';
+import SourceMark from '../shared/catalog-ui/SourceMark';
+import {sourceIds} from '../shared/catalog-ui/services/sourceIds';
 
 export const categoryLabels = {
   artists: locales.LIBRARY_ARTISTS,
@@ -50,20 +52,27 @@ export function Downloads() {
       data={tracks}
       ListEmptyComponent={<Text style={styles.empty}>暂无下载</Text>}
       keyExtractor={(item) => trackKey(item.ref)}
-      renderItem={({item, index}) => (
-        <MediaRow
-          title={item.title}
-          subtitle={[item.artists.join(' / '), ctx.sources.get(item.ref.sourceId)?.name]
-            .filter(Boolean)
-            .join(' · ')}
-          artwork={item.artwork}
-          onMorePress={() => details(item)}
-          onPress={() => {
-            ctx.queue.replace(tracks, index);
-            void ctx.playback.play().catch(ctx.rewindUi.reportError);
-          }}
-        />
-      )}
+      renderItem={({item, index}) => {
+        const source = ctx.sources.get(item.ref.sourceId);
+        return (
+          <MediaRow
+            title={item.title}
+            subtitle={item.artists.join(' / ')}
+            trailing={
+              source && {
+                label: source.name,
+                content: <SourceMark id={source.id} name={source.name} size={18} />,
+              }
+            }
+            artwork={item.artwork}
+            onMorePress={() => details(item)}
+            onPress={() => {
+              ctx.queue.replace(tracks, index);
+              void ctx.playback.play().catch(ctx.rewindUi.reportError);
+            }}
+          />
+        );
+      }}
     />
   );
 }
@@ -71,12 +80,15 @@ export function Downloads() {
 export function Collections({
   category,
   query,
+  selection,
+  onSourceChange,
 }: {
   category: Exclude<LibraryCategory, 'downloads'>;
   query: string;
+  selection: string;
+  onSourceChange(id: string): void;
 }) {
   const ctx = getContext();
-  const [selection, setSelection] = useState('');
   const sources = useSyncExternalStore(
     (notify) => ctx.sources.subscribe(notify),
     () => ctx.sources.list(),
@@ -98,7 +110,7 @@ export function Collections({
   const saved = ctx.get('libraryCollections');
   const rewind = useMemo<MediaResultSource>(
     () => ({
-      id: 'rewind',
+      id: sourceIds.local,
       name: '回听',
       subscribe: (notify) =>
         category === 'liked' ? library.subscribe(notify) : (saved?.subscribe(notify) ?? (() => {})),
@@ -113,9 +125,7 @@ export function Collections({
               id: trackKey(track.ref),
               identity: trackKey(track.ref),
               title: track.title,
-              subtitle: [track.artists.join(' / '), ctx.sources.get(track.ref.sourceId)?.name]
-                .filter(Boolean)
-                .join(' · '),
+              subtitle: track.artists.join(' / '),
               artwork: track.artwork,
               onMorePress: () => details(track),
               onPress: () => {
@@ -136,7 +146,7 @@ export function Collections({
                 identity: JSON.stringify([sourceId, id]),
                 title,
                 artwork,
-                subtitle: [byline, ctx.sources.get(sourceId)?.name].filter(Boolean).join(' · '),
+                subtitle: byline,
                 round: kind === 'artist',
                 onPress: () => {
                   if (kind === 'album')
@@ -150,7 +160,7 @@ export function Collections({
         };
       },
     }),
-    [category, ctx, library, saved, sources],
+    [category, ctx, library, saved],
   );
   const feeds = useMemo(
     () =>
@@ -253,15 +263,27 @@ export function Collections({
   );
   const filters = useMemo(() => [rewind, ...feeds], [rewind, feeds]);
   const selected = filters.find(({id}) => id === selection);
-  const visible = useMemo(() => (selected ? [selected] : filters), [selected, filters]);
+  const visible = useMemo(
+    () => (selected ? [selected] : category === 'albums' ? [...feeds, rewind] : filters),
+    [category, selected, feeds, rewind, filters],
+  );
   return (
     <>
-      {filters.length > 1 && (
-        <View style={styles.filters}>
-          <SourceFilterMenu sources={filters} selected={selected?.id} onChange={setSelection} />
-        </View>
-      )}
-      <PagedMediaList sources={visible} filter={query} />
+      <SourceFilterBar sources={filters} selected={selected?.id} onChange={onSourceChange} />
+      <PagedMediaList
+        key={selected?.id ?? ''}
+        sources={visible}
+        filter={query}
+        emptyLabel={category === 'albums' ? locales.NO_FAVORITE_ALBUMS : locales.EMPTY_FEED}
+        rowSource={({id, name}) =>
+          selected
+            ? undefined
+            : {
+                label: name,
+                content: <SourceMark id={id} name={name} size={18} />,
+              }
+        }
+      />
     </>
   );
 }
@@ -269,6 +291,7 @@ export function Collections({
 export default function LibrarySongs({route, navigation}: ScreenProps<'LibrarySongs'>) {
   const {category} = route.params;
   const [query, setQuery] = useState('');
+  const [selection, setSelection] = useState('');
   return (
     <PageContainer
       largeTitle
@@ -281,13 +304,18 @@ export default function LibrarySongs({route, navigation}: ScreenProps<'LibrarySo
       {category === 'downloads' ? (
         <Downloads />
       ) : (
-        <Collections key={category} category={category} query={query} />
+        <Collections
+          key={category}
+          category={category}
+          query={query}
+          selection={selection}
+          onSourceChange={setSelection}
+        />
       )}
     </PageContainer>
   );
 }
 
 const styles = StyleSheet.create({
-  filters: {paddingHorizontal: 20},
   empty: {paddingVertical: 18, color: palette.secondaryText},
 });

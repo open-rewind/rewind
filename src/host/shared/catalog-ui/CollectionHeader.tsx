@@ -13,7 +13,7 @@ interface Props {
   artwork?: string | null;
   title?: string;
   byline?: ReactNode;
-  subtitle?: string;
+  subtitle?: ReactNode;
   onArtworkPress?(): void;
 }
 
@@ -79,7 +79,8 @@ export function CollectionOverview({
         </Text>
       )}
       {typeof byline === 'string' ? <Text style={styles.byline}>{byline}</Text> : byline}
-      {!!subtitle && <Text style={styles.subtitle}>{subtitle}</Text>}
+      {!!subtitle &&
+        (typeof subtitle === 'string' ? <Text style={styles.subtitle}>{subtitle}</Text> : subtitle)}
       {children}
     </View>
   );

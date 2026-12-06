@@ -22,6 +22,7 @@ import AlbumCredits from './album/AlbumCredits';
 import AlbumDownload from './album/AlbumDownload';
 import CollectionFavorite from '../../rewind-library/CollectionFavorite';
 import AlbumFavorite from './album/AlbumFavorite';
+import SourceMark from './SourceMark';
 import type {LibraryCollection} from '../../music-library/collections';
 import {getContext} from '../rewind-ui/runtime';
 import {useOptionalService} from '../rewind-ui/useOptionalService';
@@ -219,7 +220,6 @@ class AlbumPage extends React.PureComponent<Props & {source?: MusicSource}, Stat
     const source = this.props.source;
     const favorite = source?.albumDetails?.favorite;
     const subtitle = [
-      this.props.source?.name,
       loaded && `${data.length} ${locales.SONG_COUNT}`,
       !!duration && utils.timeFormatter.parseTime(duration),
     ]
@@ -244,7 +244,20 @@ class AlbumPage extends React.PureComponent<Props & {source?: MusicSource}, Stat
             artist
           )
         }
-        subtitle={subtitle}
+        subtitle={
+          source ? (
+            <ReactNative.View
+              accessible
+              accessibilityLabel={[source.name, subtitle].filter(Boolean).join('，')}
+              style={E.metadata}
+            >
+              <SourceMark id={sourceId} name={source.name} size={18} />
+              {!!subtitle && <Text style={E.subtitle}>{subtitle}</Text>}
+            </ReactNative.View>
+          ) : (
+            subtitle
+          )
+        }
       >
         {loaded && (
           <ReactNative.View style={E.actions}>
@@ -371,6 +384,7 @@ class AlbumPage extends React.PureComponent<Props & {source?: MusicSource}, Stat
 const E = ReactNative.StyleSheet.create({
   list: {paddingBottom: 16},
   subtitle: {textAlign: 'center', fontSize: 14, color: palette.secondaryText},
+  metadata: {flexDirection: 'row', alignItems: 'center', gap: 6},
   actions: {
     flexDirection: 'row',
     flexWrap: 'wrap',

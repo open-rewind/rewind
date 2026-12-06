@@ -34,7 +34,8 @@ jest.unstable_mockModule('../shared/rewind-ui/storage/playlistFiles', () => ({
   default: {getPlaylist: async () => document, create, remove},
 }));
 jest.unstable_mockModule('../shared/rewind-ui/components', () => ({ListItem: undefined}));
-jest.unstable_mockModule('./SourceFilterMenu', () => ({default: undefined}));
+jest.unstable_mockModule('./SourceFilterBar', () => ({default: undefined}));
+jest.unstable_mockModule('../shared/catalog-ui/SourceMark', () => ({default: undefined}));
 jest.unstable_mockModule('../shared/rewind-ui/theme/constants', () => ({palette: {}}));
 jest.unstable_mockModule('../playlists/rewind/CreatePlaylist', () => ({default: undefined}));
 jest.unstable_mockModule('../shared/rewind-ui/native/toast', () => ({toast}));
