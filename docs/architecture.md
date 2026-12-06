@@ -144,7 +144,7 @@ Android 接收共享文本后，将歌曲链接交给已启用的音源识别。
 
 专辑、歌单和电台详情共用封面、标题与元数据布局，播放及排序命令由各页提供。媒体行使用方形封面，歌手和用户头像使用圆形。共用封面组件在图片缺失或加载失败时显示占位图。[详情头部](../src/host/shared/catalog-ui/CollectionHeader.tsx) · [媒体行](../src/host/shared/rewind-ui/components/MediaRow.tsx) · [封面组件](../src/host/shared/rewind-ui/components/Artwork.tsx)
 
-宿主按音源 ID 和来源内专辑 ID 打开统一专辑页。音源通过公开的 `albumDetails` 接口返回有序曲目、专辑资料和可选的平台链接或收藏操作。本地音乐从 MediaStore 读取专辑，网易云与 QQ 音乐在各自的插件内解析平台响应。导航栏与封面区顶部共用封面取色。发行日期、发行公司和简介位于曲目列表之后。简介超过四行时可展开和收起。[专辑接口](../packages/music/entities.ts) · [专辑布局](../src/host/shared/catalog-ui/AlbumPage.tsx) · [专辑资料](../src/host/shared/catalog-ui/album/AlbumCredits.tsx)
+宿主按音源 ID 和来源内专辑 ID 打开统一专辑页。音源通过公开的 `albumDetails` 接口返回有序曲目、专辑资料和可选的平台链接或收藏操作。本地音乐从 MediaStore 读取专辑，网易云与 QQ 音乐在各自的插件内解析平台响应。在线专辑的收藏按钮写入当前平台账号。平台确认后刷新该来源与账号的收藏列表。此前保存到回听的记录仍可查看，也可从专辑菜单移除。导航栏与封面区顶部共用封面取色。发行日期、发行公司和简介位于曲目列表之后。简介超过四行时可展开和收起。[专辑接口](../packages/music/entities.ts) · [专辑布局](../src/host/shared/catalog-ui/AlbumPage.tsx) · [专辑收藏](../src/host/shared/catalog-ui/album/AlbumFavorite.tsx) · [专辑资料](../src/host/shared/catalog-ui/album/AlbumCredits.tsx)
 
 在线专辑、歌手歌曲及平台歌单的曲目行支持左滑，同一列表同时展开一行。左滑可切换回听收藏。未收藏的已入库歌曲可从歌曲菜单移除入库记录。下载操作根据音源能力、下载任务和离线副本显示下载、取消或移除。[曲目侧滑](../src/host/shared/rewind-ui/features/tracks/SwipeTrackRow.tsx) · [资料库与下载操作](../src/host/shared/rewind-ui/features/tracks/useLibraryActions.ts)
 

@@ -22,6 +22,7 @@ jest.unstable_mockModule('../rewind-ui/features/tracks/SwipeTrackRow', () => ({
   SwipeTrackRow: undefined,
 }));
 jest.unstable_mockModule('./album/AlbumDownload', () => ({default: undefined}));
+jest.unstable_mockModule('./album/AlbumFavorite', () => ({default: undefined}));
 jest.unstable_mockModule('../../rewind-library/CollectionFavorite', () => ({default: undefined}));
 jest.unstable_mockModule('../rewind-ui/components/Text', () => ({default: undefined}));
 jest.unstable_mockModule('./CollectionHeader', () => ({

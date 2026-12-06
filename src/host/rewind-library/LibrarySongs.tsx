@@ -205,12 +205,14 @@ export function Collections({
           {
             ...base,
             subscribe: (refresh) =>
-              emitter.addListener(
-                kind === 'artist' ? 'ArtistCollectionChanged' : 'AlbumCollectionChanged',
-                (id) => {
-                  if (id === source.id) refresh();
-                },
-              ).remove,
+              kind === 'artist'
+                ? emitter.addListener('ArtistCollectionChanged', (id) => {
+                    if (id === source.id) refresh();
+                  }).remove
+                : emitter.addListener('AlbumCollectionChanged', (event) => {
+                    if (event.sourceId === source.id && event.accountId === String(accountId))
+                      refresh();
+                  }).remove,
             async read(offset, signal) {
               const page = await read(kind, {offset, limit: 30, signal});
               if (page.signedOut) throw new Error('请重新登录' + source.name);

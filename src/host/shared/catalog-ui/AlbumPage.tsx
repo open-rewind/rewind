@@ -21,9 +21,10 @@ import queue from '../rewind-ui/player/videoActions';
 import AlbumCredits from './album/AlbumCredits';
 import AlbumDownload from './album/AlbumDownload';
 import CollectionFavorite from '../../rewind-library/CollectionFavorite';
-import {emitter} from '../rewind-ui/events';
-import names from '../rewind-ui/events/names';
+import AlbumFavorite from './album/AlbumFavorite';
+import type {LibraryCollection} from '../../music-library/collections';
 import {getContext} from '../rewind-ui/runtime';
+import {useOptionalService} from '../rewind-ui/useOptionalService';
 import {fromTrack} from './services/cordisTracks';
 import {getAlias, getSinger} from './services/trackFields';
 
@@ -32,7 +33,6 @@ interface State {
   data: TrackFields[];
   loaded: boolean;
   error?: string;
-  followed: boolean | null;
   title?: string;
   artist?: string;
   artistPage?: ArtistRoute;
@@ -43,6 +43,33 @@ interface State {
   webUrl?: string;
 }
 type Props = Pick<ScreenProps<'AlbumPage'>, 'route'> & {navigation: Navigation};
+const noEvents = () => () => {};
+
+function AlbumOverflow({
+  legacy,
+  ...actions
+}: React.ComponentProps<typeof OverflowMenu> & {legacy?: LibraryCollection}) {
+  const ctx = getContext();
+  const library = useOptionalService(ctx, 'libraryCollections');
+  const saved = React.useSyncExternalStore(
+    library?.subscribe ?? noEvents,
+    () => !!legacy && library?.has('album', legacy),
+  );
+  return (
+    <OverflowMenu
+      {...actions}
+      extra={
+        legacy && library && saved
+          ? {
+              title: locales.REMOVE_REWIND_ALBUM,
+              icon: 'heart-off-outline',
+              run: () => void library.set(legacy, false).catch(ctx.rewindUi.reportError),
+            }
+          : undefined
+      }
+    />
+  );
+}
 
 export function AlbumScreen(props: Props) {
   const {sources} = getContext();
@@ -59,10 +86,7 @@ export function AlbumScreen(props: Props) {
 
 class AlbumPage extends React.PureComponent<Props & {source?: MusicSource}, State> {
   private readonly list = React.createRef<ReactNative.FlatList<TrackFields>>();
-  private readonly requests = new AbortController();
   private reading?: AbortController;
-  private mounted = false;
-  private savingFavorite = false;
 
   getAlbum = async () => {
     const {id, title, artwork} = this.props.route.params;
@@ -76,7 +100,6 @@ class AlbumPage extends React.PureComponent<Props & {source?: MusicSource}, Stat
       duration: 0,
       error: undefined,
       loaded: false,
-      followed: null,
       webUrl: undefined,
       artist: undefined,
       artistPage: undefined,
@@ -102,16 +125,6 @@ class AlbumPage extends React.PureComponent<Props & {source?: MusicSource}, Stat
         description: album.description,
         loaded: true,
       });
-      if (adapter.favorite) {
-        void adapter.favorite.has(id, request.signal).then(
-          (followed) => {
-            if (!request.signal.aborted) this.setState({followed});
-          },
-          (error: unknown) => {
-            if (!request.signal.aborted) toast(errorMessage(error));
-          },
-        );
-      }
     } catch (error) {
       if (!request.signal.aborted) this.setState({error: errorMessage(error)});
     }
@@ -150,45 +163,6 @@ class AlbumPage extends React.PureComponent<Props & {source?: MusicSource}, Stat
     if (webUrl)
       void ReactNative.Share.share({message: webUrl}).catch((error) => toast(errorMessage(error)));
   };
-  onLikeAlbumImpl = async () => {
-    const {followed} = this.state;
-    const {id, sourceId} = this.props.route.params;
-    const source = this.props.source;
-    if (followed === null || this.savingFavorite) return;
-    const favorite = source?.albumDetails?.favorite;
-    if (!favorite) return;
-    this.savingFavorite = true;
-    try {
-      await favorite.set(id, !followed, this.requests.signal);
-      if (this.mounted && this.props.source === source) this.setState({followed: !followed});
-      emitter.emit(names.AlbumCollectionChanged, sourceId);
-    } catch (error) {
-      if (this.mounted) toast(errorMessage(error));
-    } finally {
-      this.savingFavorite = false;
-    }
-  };
-  onLikeAlbum = () => {
-    if (this.state.followed) {
-      ReactNative.Alert.alert('', '取消收藏？', [
-        {
-          text: locales.CANCEL,
-          onPress: function () {
-            return null;
-          },
-          style: 'cancel',
-        },
-        {
-          text: locales.CONFIRM,
-          onPress: () => {
-            this.onLikeAlbumImpl();
-          },
-        },
-      ]);
-    } else {
-      this.onLikeAlbumImpl();
-    }
-  };
   onTop = () => {
     this.list.current?.scrollToOffset({offset: 0});
   };
@@ -223,7 +197,6 @@ class AlbumPage extends React.PureComponent<Props & {source?: MusicSource}, Stat
     albumImg: this.props.route.params.artwork ?? '',
     data: [],
     loaded: false,
-    followed: null,
     title: this.props.route.params.title,
     publishTime: null,
     company: null,
@@ -231,21 +204,20 @@ class AlbumPage extends React.PureComponent<Props & {source?: MusicSource}, Stat
     duration: 0,
   };
   componentDidMount() {
-    this.mounted = true;
     void this.getAlbum();
   }
   componentDidUpdate(previous: Props & {source?: MusicSource}) {
     if (previous.source !== this.props.source) void this.getAlbum();
   }
   componentWillUnmount() {
-    this.mounted = false;
     this.reading?.abort();
-    this.requests.abort();
   }
   renderHeader = (colors: CollectionArtwork) => {
     const {data, albumImg, title, artist, artistPage, loaded, error, duration} = this.state;
     const api = this.api;
     const {sourceId, id} = this.props.route.params;
+    const source = this.props.source;
+    const favorite = source?.albumDetails?.favorite;
     const subtitle = [
       this.props.source?.name,
       loaded && `${data.length} ${locales.SONG_COUNT}`,
@@ -276,12 +248,20 @@ class AlbumPage extends React.PureComponent<Props & {source?: MusicSource}, Stat
       >
         {loaded && (
           <ReactNative.View style={E.actions}>
-            {title && (
+            {favorite && source ? (
+              <AlbumFavorite
+                sourceId={sourceId}
+                sourceName={source.name}
+                id={id}
+                favorite={favorite}
+                colors={colors.controls}
+              />
+            ) : title ? (
               <CollectionFavorite
                 ctx={getContext()}
                 item={{kind: 'album', sourceId, id, title, artwork: albumImg, byline: artist}}
               />
-            )}
+            ) : null}
             {data.length > 0 && (
               <>
                 <ReactNative.Pressable
@@ -336,7 +316,9 @@ class AlbumPage extends React.PureComponent<Props & {source?: MusicSource}, Stat
   };
 
   renderPage = (colors: CollectionArtwork) => {
-    const {followed, data, publishTime, company, loaded, description, webUrl, title} = this.state;
+    const {data, publishTime, company, loaded, description, webUrl, title, albumImg, artist} =
+      this.state;
+    const {sourceId, id} = this.props.route.params;
     return (
       <components.PageContainer
         title={locales.ALBUM}
@@ -346,11 +328,14 @@ class AlbumPage extends React.PureComponent<Props & {source?: MusicSource}, Stat
         rightIcon={
           loaded
             ? () => (
-                <OverflowMenu
+                <AlbumOverflow
+                  legacy={
+                    title && this.props.source?.albumDetails?.favorite
+                      ? {kind: 'album', sourceId, id, title, artwork: albumImg, byline: artist}
+                      : undefined
+                  }
                   onInsertNext={data.length ? this.addToPlaylist : undefined}
-                  followed={!!followed}
-                  onLike={followed === null ? undefined : this.onLikeAlbum}
-                  favoriteSource={this.props.source?.name}
+                  followed={false}
                   onWebview={webUrl ? this.onWebview : undefined}
                   onCopy={title ? this.onCopy : undefined}
                   onOpenUrl={webUrl ? this.onOpenUrl : undefined}
@@ -386,7 +371,14 @@ class AlbumPage extends React.PureComponent<Props & {source?: MusicSource}, Stat
 const E = ReactNative.StyleSheet.create({
   list: {paddingBottom: 16},
   subtitle: {textAlign: 'center', fontSize: 14, color: palette.secondaryText},
-  actions: {flexDirection: 'row', gap: 12, marginTop: 6, alignItems: 'center'},
+  actions: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 12,
+    marginTop: 6,
+    alignItems: 'flex-start',
+    justifyContent: 'center',
+  },
   byline: {minHeight: 48, flexDirection: 'row', alignItems: 'center', gap: 4},
   play: {
     minWidth: 76,
