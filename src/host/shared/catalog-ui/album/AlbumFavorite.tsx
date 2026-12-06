@@ -76,19 +76,32 @@ function AccountFavorite({
     const controller = new AbortController();
     request.current = controller;
     const {signal} = controller;
+    let changed = false;
+    const subscription = emitter.addListener('AlbumCollectionChanged', (event) => {
+      if (
+        event.sourceId === sourceId &&
+        event.accountId === String(userId) &&
+        event.albumId === id
+      ) {
+        changed = true;
+        setLiked(event.liked);
+        setError(undefined);
+      }
+    });
     void favorite.has(id, signal).then(
       (value) => {
-        if (!signal.aborted) setLiked(value);
+        if (!signal.aborted && !changed) setLiked(value);
       },
       (cause: unknown) => {
-        if (!signal.aborted) setError(errorMessage(cause));
+        if (!signal.aborted && !changed) setError(errorMessage(cause));
       },
     );
     return () => {
       controller.abort();
+      subscription.remove();
       request.current = undefined;
     };
-  }, [account, attempt, favorite, id, userId]);
+  }, [account, attempt, favorite, id, sourceId, userId]);
 
   async function toggle() {
     if (signedOut) {
@@ -110,8 +123,12 @@ function AccountFavorite({
     try {
       await favorite.set(id, !liked, signal);
       if (signal.aborted || account.snapshot().loginProfile?.userId !== userId) return;
-      setLiked(!liked);
-      emitter.emit('AlbumCollectionChanged', {sourceId, accountId: String(userId)});
+      emitter.emit('AlbumCollectionChanged', {
+        sourceId,
+        accountId: String(userId),
+        albumId: id,
+        liked: !liked,
+      });
     } catch (cause) {
       if (!signal.aborted) setError(errorMessage(cause));
     } finally {

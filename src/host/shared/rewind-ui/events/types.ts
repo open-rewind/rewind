@@ -4,7 +4,7 @@ export interface AppEvents {
   SourcePlaylistChanged: {sourceId: string; playlistId: string};
   DeleteFromLocal: {trackId: string};
   UserLogined: OnlineProvider;
-  AlbumCollectionChanged: {sourceId: string; accountId: string};
+  AlbumCollectionChanged: {sourceId: string; accountId: string; albumId: string; liked: boolean};
   ArtistCollectionChanged: string;
   SettingsChanged: undefined;
   LyricFontSizeChanged: number;
