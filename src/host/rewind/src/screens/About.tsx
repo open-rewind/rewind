@@ -17,6 +17,42 @@ import LinkList from './about/LinkList';
 import styles from './about/styles';
 import _loading from '../../../shared/rewind-ui/assets/animations/loading';
 import type {ScreenProps} from '../../../shared/rewind-ui/navigation/types';
+import {useDisplayColors} from '../../../shared/rewind-ui/theme/useDisplayColors';
+import {ReducedMotionContext} from '../../../shared/rewind-ui/theme/motion';
+
+function AboutLogo({speed, onPress}: {speed: number; onPress(): void}) {
+  const colors = useDisplayColors();
+  const reducedMotion = React.useContext(ReducedMotionContext);
+  const [playing, setPlaying] = React.useState(false);
+  const animate = playing && !reducedMotion;
+  return (
+    <TouchableScale
+      accessible={!reducedMotion}
+      accessibilityRole="button"
+      accessibilityLabel={locales.PLAY_REWIND_LOGO}
+      disabled={reducedMotion}
+      onPress={() => {
+        setPlaying(true);
+        onPress();
+      }}
+    >
+      <LottieView
+        key={animate ? speed : 'still'}
+        source={_loading}
+        loop={false}
+        autoPlay={animate}
+        progress={animate ? undefined : 0.5}
+        colorFilters={[{keypath: 'loading.Shape 1', color: colors.text}]}
+        style={styles.lottieView}
+        speed={speed}
+        onAnimationFinish={(cancelled) => {
+          if (!cancelled) setPlaying(false);
+        }}
+      />
+    </TouchableScale>
+  );
+}
+
 class About extends React.PureComponent<ScreenProps<'About'>, {speed: number; ended: boolean}> {
   _scrollView: Scrolling.SpringScrollView | null = null;
   ICON_SIZE = 27;
@@ -128,15 +164,7 @@ class About extends React.PureComponent<ScreenProps<'About'>, {speed: number; en
           }}
         >
           <ReactNative.View style={styles.lottieContainer}>
-            <TouchableScale onPress={this.onSpeedUp}>
-              <LottieView
-                source={_loading}
-                loop={true}
-                autoPlay={true}
-                style={styles.lottieView}
-                speed={speed}
-              />
-            </TouchableScale>
+            <AboutLogo speed={speed} onPress={this.onSpeedUp} />
             {ended ? (
               <Placeholders.Text style={[styles.text, styles.version]} numbers={3} />
             ) : (

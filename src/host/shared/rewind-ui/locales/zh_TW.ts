@@ -111,6 +111,7 @@ export default {
   SEARCH_NETEASE_NICKNAME: '輸入網易雲暱稱',
   SEARCH_NO_USERS: '找不到使用者',
   ABOUT: '關於',
+  PLAY_REWIND_LOGO: '播放回聽標誌動畫',
   ACTION_NEXT: '下一首',
   ACTION_PLAY_PAUSE: '播放/暫停',
   ACTION_PREVIOUS: '上一首',

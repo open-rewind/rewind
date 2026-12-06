@@ -97,6 +97,7 @@ const zhCN = {
   NO_ACCOUNT_SOURCES: '暂无支持登录的音源',
   PLAYLIST_USER: '歌单用户',
   ABOUT: '关于',
+  PLAY_REWIND_LOGO: '播放回听标志动画',
   CLOSE_ACCOUNT_DIALOG: '关闭',
   FETCHING_PLAYLIST: '正在获取歌单…',
   QR_LOADING: '正在获取二维码',

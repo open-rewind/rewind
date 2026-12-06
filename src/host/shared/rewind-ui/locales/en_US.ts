@@ -111,6 +111,7 @@ export default {
   SEARCH_NETEASE_NICKNAME: 'Enter NetEase nickname',
   SEARCH_NO_USERS: 'No users found',
   ABOUT: 'About',
+  PLAY_REWIND_LOGO: 'Animate the Rewind logo',
   ACTION_NEXT: 'Next',
   ACTION_PLAY_PAUSE: 'Play/Pause',
   ACTION_PREVIOUS: 'Previous',
