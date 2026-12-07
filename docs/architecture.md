@@ -50,6 +50,8 @@
 
 首页、搜索和资料库各有独立的原生导航栈。切换标签保留详情和浏览位置。撤回插件页面时，宿主按实例键清理对应标签的导航记录。首页「音源」按已启用音源展示账号、目录和专属入口。音源可注册首页推荐和音源页栏目，账号专属栏目随当前登录状态刷新。[主界面](../src/host/rewind/src/screens/Home.tsx) · [音源入口](../src/host/rewind/src/screens/MusicAccounts.tsx) · [导航适配](../src/host/rewind/src/navigation/PluginPages.tsx)
 
+资料库用同一排来源图标筛选歌单、歌曲、艺人、专辑和下载。来源选中状态随资料库页面保留。回听代表设备管理的歌单与收藏，平台 Logo 代表该账号的数据。下载按曲目的原始来源筛选，仍有离线副本的停用音源可在「已下载」中筛选。[资料库首页](../src/host/rewind-library/LibraryHome.tsx) · [来源选项](../src/host/rewind-library/useLibrarySources.ts)
+
 应用布局、底部播放器和插件管理由宿主提供。Android 重建界面时，新运行时等旧运行时释放界面服务与存储绑定后启动。启动或渲染失败时，恢复界面提供启停、安装与恢复预装插件的操作。[应用布局](../src/host/rewind/src/App.tsx) · [恢复入口](../src/runtime/Root.tsx)
 
 宿主在主导航上方承载播放面板。迷你条与全屏面板共用展开进度，歌词和队列在面板内切换。菜单弹层先接收系统返回。弹层关闭后，播放面板按当前视图处理队列、歌词和全屏返回。从全屏打开评论后保留原播放视图，退出评论可恢复。进度条和歌词定位保持播放或暂停状态。[播放器](../src/host/rewind-player/player/index.tsx)

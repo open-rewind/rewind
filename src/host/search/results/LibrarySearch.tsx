@@ -6,12 +6,18 @@ import type {Context} from '@openrewind/core';
 import type {MusicSource, Playlist, Track} from '@openrewind/music';
 import MediaRow from '../../shared/rewind-ui/components/MediaRow';
 import Text from '../../shared/rewind-ui/components/Text';
-import {sourceIds} from '../../shared/catalog-ui/services/sourceIds';
+import {rewindSource, sourceIds} from '../../shared/catalog-ui/services/sourceIds';
 import {palette} from '../../shared/rewind-ui/theme/constants';
 import locales from '../../shared/rewind-ui/locales';
 import {useOptionalService} from '../../shared/rewind-ui/useOptionalService';
 import AggregateSearchResults from './AggregateSearchResults';
 import {trackKey} from '../../music-library';
+import SourceMark from '../../shared/catalog-ui/SourceMark';
+
+const rewindMark = {
+  label: rewindSource.name,
+  content: <SourceMark {...rewindSource} size={18} />,
+};
 
 const empty: readonly Playlist[] = [];
 
@@ -89,6 +95,7 @@ export default function LibrarySearch({
             <MediaRow
               key={playlist.id}
               title={playlist.title}
+              trailing={rewindMark}
               artwork={playlist.artwork}
               subtitle={`${playlist.tracks.length} ${locales.SONG_COUNT}`}
               onPress={() =>
@@ -108,9 +115,9 @@ export default function LibrarySearch({
               title={title}
               artwork={artwork}
               round={kind === 'artist'}
+              trailing={rewindMark}
               subtitle={[
                 kind === 'artist' ? locales.LIBRARY_ARTISTS : locales.LIBRARY_ALBUMS,
-                ctx.sources.get(sourceId)?.name,
                 byline,
               ]
                 .filter(Boolean)

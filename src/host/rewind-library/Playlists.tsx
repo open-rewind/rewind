@@ -23,9 +23,8 @@ import SourceMark from '../shared/catalog-ui/SourceMark';
 
 interface Props {
   create?: boolean;
-  hideCreate?: boolean;
   sourceId?: string;
-  onSourceChange?(id: string): void;
+  sourceFilter?: string;
   header?: React.ReactNode;
   apisOrder: readonly string[];
   accounts: readonly MusicAccount[];
@@ -66,7 +65,7 @@ export default class Playlists extends React.PureComponent<
   private active = false;
   private unsubscribe?: Dispose;
   private unsubscribeSources?: Dispose;
-  private sourceRequest?: AbortController;
+  private sourceRequests = new Map<string, AbortController>();
   private lifetime = new AbortController();
   private changes?: {remove(): void};
   private stopAccounts: (() => void)[] = [];
@@ -95,7 +94,7 @@ export default class Playlists extends React.PureComponent<
       if (sourceId === sourceIds.local) return;
       const account = this.props.accounts.find((item) => item.id === sourceId);
       if (account && isCatalogAccount(account) && account.home) void this.props.onRefresh(account);
-      else void this.loadSourcePlaylists();
+      else void this.loadSourcePlaylists(false, sourceId);
     });
     void this.loadLocalPlaylist();
     void this.loadSourcePlaylists();
@@ -104,7 +103,8 @@ export default class Playlists extends React.PureComponent<
   componentWillUnmount() {
     for (const stop of this.stopAccounts) stop();
     this.active = false;
-    this.sourceRequest?.abort();
+    this.sourceRequests.forEach((request) => request.abort());
+    this.sourceRequests.clear();
     this.lifetime.abort();
     this.changes?.remove();
     void this.unsubscribe?.();
@@ -130,11 +130,11 @@ export default class Playlists extends React.PureComponent<
     }
   }
 
-  loadSourcePlaylists = async (reset = false) => {
-    this.sourceRequest?.abort();
-    const request = new AbortController();
-    this.sourceRequest = request;
-    const {signal} = request;
+  loadSourcePlaylists = async (reset = false, sourceId?: string) => {
+    if (sourceId === undefined) {
+      this.sourceRequests.forEach((request) => request.abort());
+      this.sourceRequests.clear();
+    }
     const sources = getContext()
       .sources.list()
       .filter(({id, playlists}) => {
@@ -145,23 +145,42 @@ export default class Playlists extends React.PureComponent<
           ((!isCatalogAccount(account) || !account.home) && !!account.snapshot().loginProfile)
         );
       });
-    this.setState(({remote}) => ({
-      remote: reset
-        ? new Map()
-        : new Map([...remote].filter(([source]) => sources.includes(source))),
-    }));
+    if (sourceId === undefined) {
+      this.setState(({remote}) => ({
+        remote: reset
+          ? new Map()
+          : new Map([...remote].filter(([source]) => sources.includes(source))),
+      }));
+    }
     await Promise.all(
-      sources.map(async (source) => {
-        this.props.onError(source.id);
-        try {
-          const playlists = await source.playlists!.list({signal});
-          signal.throwIfAborted();
-          this.setState(({remote}) => ({remote: new Map(remote).set(source, playlists)}));
-        } catch (error) {
-          if (!signal.aborted) this.props.onError(source.id, errorMessage(error));
-        }
-      }),
+      sources
+        .filter(({id}) => sourceId === undefined || id === sourceId)
+        .map(async (source) => {
+          this.sourceRequests.get(source.id)?.abort();
+          const request = new AbortController();
+          this.sourceRequests.set(source.id, request);
+          const {signal} = request;
+          this.props.onError(source.id);
+          try {
+            const playlists = await source.playlists!.list({signal});
+            signal.throwIfAborted();
+            this.setState(({remote}) => ({remote: new Map(remote).set(source, playlists)}));
+          } catch (error) {
+            if (!signal.aborted) this.props.onError(source.id, errorMessage(error));
+          } finally {
+            if (this.sourceRequests.get(source.id) === request) {
+              this.sourceRequests.delete(source.id);
+            }
+          }
+        }),
     );
+  };
+
+  retrySource = async (sourceId: string) => {
+    if (sourceId === sourceIds.local) return this.loadLocalPlaylist();
+    const account = this.props.accounts.find((item) => item.id === sourceId);
+    if (account && isCatalogAccount(account) && account.home) return this.props.onRefresh(account);
+    await this.loadSourcePlaylists(false, sourceId);
   };
 
   createPL = async (
@@ -176,7 +195,6 @@ export default class Playlists extends React.PureComponent<
     const created = await target.create(title, signal, artwork);
     if (signal.aborted || this.lifetime.signal.aborted) return;
     this.setState({showModal: false, selected: sourceId});
-    this.props.onSourceChange?.(sourceId);
     if (sourceId !== sourceIds.local)
       emitter.emit('SourcePlaylistChanged', {sourceId, playlistId: created.id});
   };
@@ -285,9 +303,11 @@ export default class Playlists extends React.PureComponent<
 
   render() {
     const destinations = this.destinations();
-    const selection = this.props.onSourceChange ? this.props.sourceId : this.state.selected;
+    const {sourceFilter} = this.props;
+    const selection = sourceFilter ?? this.state.selected;
     const selected = destinations.find((item) => item.id === selection);
-    const rows = (selected ? [selected] : destinations).flatMap((source) =>
+    const visible = selection ? destinations.filter(({id}) => id === selection) : destinations;
+    const rows = visible.flatMap((source) =>
       this.rows(source.id).map((row) => ({
         ...row,
         source,
@@ -303,14 +323,16 @@ export default class Playlists extends React.PureComponent<
     });
     return (
       <View style={styles.root}>
-        <SourceFilterBar
-          sources={destinations}
-          selected={selected?.id}
-          onChange={this.props.onSourceChange ?? ((id) => this.setState({selected: id}))}
-        />
+        {sourceFilter === undefined && (
+          <SourceFilterBar
+            sources={destinations}
+            selected={selected?.id}
+            onChange={(id) => this.setState({selected: id})}
+          />
+        )}
         {this.props.header}
         <FlatList
-          key={selected?.id ?? ''}
+          key={selection ?? ''}
           data={rows}
           keyExtractor={({id}) => id}
           contentContainerStyle={styles.content}
@@ -328,7 +350,7 @@ export default class Playlists extends React.PureComponent<
                     <Text style={styles.action}>登录{selected?.name}</Text>
                   </Pressable>
                 ) : (
-                  !this.props.hideCreate &&
+                  sourceFilter === undefined &&
                   (selected ? selected.create : creatable.length > 0) && (
                     <Pressable
                       accessibilityRole="button"
@@ -340,7 +362,7 @@ export default class Playlists extends React.PureComponent<
                   )
                 )}
               </View>
-              {!!error && (
+              {error && selected && (
                 <View>
                   <Text accessibilityRole="alert" style={styles.error}>
                     {error}
@@ -348,18 +370,13 @@ export default class Playlists extends React.PureComponent<
                   <Pressable
                     accessibilityRole="button"
                     style={styles.add}
-                    onPress={() => {
-                      if (selected?.id === sourceIds.local) void this.loadLocalPlaylist();
-                      else if (account && isCatalogAccount(account) && account.home)
-                        void this.props.onRefresh(account);
-                      else void this.loadSourcePlaylists();
-                    }}
+                    onPress={() => void this.retrySource(selected.id)}
                   >
                     <Text style={styles.action}>{locales.RETRY_ACCOUNT}</Text>
                   </Pressable>
                 </View>
               )}
-              {!selected &&
+              {!selection &&
                 destinations.map((source) => {
                   const reason = this.props.errors.get(source.id);
                   if (!reason) return null;
@@ -367,7 +384,7 @@ export default class Playlists extends React.PureComponent<
                     <Pressable
                       key={source.id}
                       accessibilityRole="button"
-                      onPress={() => void this.refresh()}
+                      onPress={() => void this.retrySource(source.id)}
                     >
                       <Text style={styles.error}>
                         {source.name} · {reason} · 重试

@@ -5,3 +5,5 @@ export const sourceIds = {
   qqMusic: 'org.openrewind.qqmusic',
   local: 'org.openrewind.local',
 } as const;
+
+export const rewindSource = {id: sourceIds.local, name: '回听'};

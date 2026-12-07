@@ -20,7 +20,8 @@ import locales from '../shared/rewind-ui/locales';
 import {palette} from '../shared/rewind-ui/theme/constants';
 import SourceFilterBar from './SourceFilterBar';
 import SourceMark from '../shared/catalog-ui/SourceMark';
-import {sourceIds} from '../shared/catalog-ui/services/sourceIds';
+import {rewindSource} from '../shared/catalog-ui/services/sourceIds';
+import {downloadSourceName, useLibrarySources} from './useLibrarySources';
 
 export const categoryLabels = {
   artists: locales.LIBRARY_ARTISTS,
@@ -35,34 +36,41 @@ function details(track: Track) {
   showTrackDetails({song, api: song.api});
 }
 
-export function Downloads() {
+export function Downloads({sourceId}: {sourceId: string}) {
   const ctx = getContext();
   const entries = useSyncExternalStore(ctx.musicLibrary.subscribe, ctx.musicLibrary.snapshot);
   const tracks = useMemo(
     () =>
       entries
-        .filter((item) => item.offlineFile)
+        .filter((item) => item.offlineFile && (!sourceId || item.track.ref.sourceId === sourceId))
         .sort((a, b) => (b.addedAt ?? 0) - (a.addedAt ?? 0))
         .map((item) => item.track),
-    [entries],
+    [entries, sourceId],
   );
   return (
     <FlatList
+      key={sourceId}
       contentContainerStyle={{paddingHorizontal: 20}}
       data={tracks}
       ListEmptyComponent={<Text style={styles.empty}>暂无下载</Text>}
       keyExtractor={(item) => trackKey(item.ref)}
       renderItem={({item, index}) => {
-        const source = ctx.sources.get(item.ref.sourceId);
+        const id = item.ref.sourceId;
+        const name =
+          id === rewindSource.id
+            ? rewindSource.name
+            : (ctx.sources.get(id)?.name ?? downloadSourceName(id));
         return (
           <MediaRow
             title={item.title}
             subtitle={item.artists.join(' / ')}
             trailing={
-              source && {
-                label: source.name,
-                content: <SourceMark id={source.id} name={source.name} size={18} />,
-              }
+              !sourceId
+                ? {
+                    label: name,
+                    content: <SourceMark id={id} name={name} size={18} />,
+                  }
+                : undefined
             }
             artwork={item.artwork}
             onMorePress={() => details(item)}
@@ -81,12 +89,10 @@ export function Collections({
   category,
   query,
   selection,
-  onSourceChange,
 }: {
   category: Exclude<LibraryCategory, 'downloads'>;
   query: string;
   selection: string;
-  onSourceChange(id: string): void;
 }) {
   const ctx = getContext();
   const sources = useSyncExternalStore(
@@ -110,8 +116,7 @@ export function Collections({
   const saved = ctx.get('libraryCollections');
   const rewind = useMemo<MediaResultSource>(
     () => ({
-      id: sourceIds.local,
-      name: '回听',
+      ...rewindSource,
       subscribe: (notify) =>
         category === 'liked' ? library.subscribe(notify) : (saved?.subscribe(notify) ?? (() => {})),
       async read() {
@@ -261,37 +266,34 @@ export function Collections({
       }),
     [ctx, sources, accounts, category, identities],
   );
-  const filters = useMemo(() => [rewind, ...feeds], [rewind, feeds]);
-  const selected = filters.find(({id}) => id === selection);
-  const visible = useMemo(
-    () => (selected ? [selected] : category === 'albums' ? [...feeds, rewind] : filters),
-    [category, selected, feeds, rewind, filters],
-  );
+  const visible = useMemo(() => {
+    const ordered = category === 'albums' ? [...feeds, rewind] : [rewind, ...feeds];
+    return selection ? ordered.filter(({id}) => id === selection) : ordered;
+  }, [category, selection, feeds, rewind]);
   return (
-    <>
-      <SourceFilterBar sources={filters} selected={selected?.id} onChange={onSourceChange} />
-      <PagedMediaList
-        key={selected?.id ?? ''}
-        sources={visible}
-        filter={query}
-        emptyLabel={category === 'albums' ? locales.NO_FAVORITE_ALBUMS : locales.EMPTY_FEED}
-        rowSource={({id, name}) =>
-          selected
-            ? undefined
-            : {
-                label: name,
-                content: <SourceMark id={id} name={name} size={18} />,
-              }
-        }
-      />
-    </>
+    <PagedMediaList
+      key={selection}
+      sources={visible}
+      filter={query}
+      emptyLabel={category === 'albums' ? locales.NO_FAVORITE_ALBUMS : locales.EMPTY_FEED}
+      rowSource={({id, name}) =>
+        selection
+          ? undefined
+          : {
+              label: name,
+              content: <SourceMark id={id} name={name} size={18} />,
+            }
+      }
+    />
   );
 }
 
 export default function LibrarySongs({route, navigation}: ScreenProps<'LibrarySongs'>) {
   const {category} = route.params;
   const [query, setQuery] = useState('');
-  const [selection, setSelection] = useState('');
+  const [sourceId, setSourceId] = useState('');
+  const sources = useLibrarySources(getContext(), category === 'downloads');
+  const selection = sources.some(({id}) => id === sourceId) ? sourceId : '';
   return (
     <PageContainer
       largeTitle
@@ -301,16 +303,11 @@ export default function LibrarySongs({route, navigation}: ScreenProps<'LibrarySo
       searchText={query}
       onChangeText={setQuery}
     >
+      <SourceFilterBar sources={sources} selected={selection} onChange={setSourceId} />
       {category === 'downloads' ? (
-        <Downloads />
+        <Downloads sourceId={selection} />
       ) : (
-        <Collections
-          key={category}
-          category={category}
-          query={query}
-          selection={selection}
-          onSourceChange={setSelection}
-        />
+        <Collections key={category} category={category} query={query} selection={selection} />
       )}
     </PageContainer>
   );

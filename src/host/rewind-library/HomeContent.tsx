@@ -35,8 +35,7 @@ export default class HomeContent extends React.PureComponent<
     navigation: Navigation;
     create?: boolean;
     sourceId?: string;
-    hideCreate?: boolean;
-    onSourceChange?(id: string): void;
+    sourceFilter?: string;
     header?: React.ReactNode;
   },
   State
@@ -201,9 +200,8 @@ export default class HomeContent extends React.PureComponent<
         <FadingEdge top={0}>
           <Playlists
             create={this.props.create}
-            hideCreate={this.props.hideCreate}
             sourceId={this.props.sourceId}
-            onSourceChange={this.props.onSourceChange}
+            sourceFilter={this.props.sourceFilter}
             header={this.props.header}
             apisOrder={apisOrder}
             accounts={accounts}
