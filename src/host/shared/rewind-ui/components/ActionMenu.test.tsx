@@ -12,9 +12,15 @@ const Container = ({children}: React.PropsWithChildren) =>
 const Modal = ({visible, children}: React.PropsWithChildren<{visible: boolean}>) =>
   visible ? children : null;
 const alert = jest.fn<(title: string, message?: string, buttons?: AlertButton[]) => void>();
+const keyboard = {
+  isVisible: jest.fn(() => false),
+  addListener: jest.fn<(_event: string, onHide: () => void) => {remove(): void}>(),
+  dismiss: jest.fn(),
+};
 jest.unstable_mockModule('react-native', () => ({
   Alert: {alert},
   findNodeHandle: () => null,
+  Keyboard: keyboard,
   Modal,
   Pressable: Container,
   ScrollView: Container,
@@ -60,6 +66,35 @@ test('菜单关闭后由确认按钮执行危险操作', async () => {
     expect(buttons?.[0].style).toBe('cancel');
     buttons?.[1].onPress?.();
     expect(run).toHaveBeenCalledTimes(1);
+  } finally {
+    await act(async () => view.unmount());
+  }
+});
+
+test('键盘收起事件到达后才打开菜单', async () => {
+  const remove = jest.fn();
+  keyboard.isVisible.mockReturnValueOnce(true);
+  keyboard.addListener.mockReturnValueOnce({remove});
+  let view!: renderer.ReactTestRenderer;
+  await act(async () => {
+    view = renderer.create(
+      <ActionMenu label="搜索范围" actions={[]}>
+        <Container />
+      </ActionMenu>,
+    );
+  });
+  try {
+    const trigger = view.root
+      .findAllByType(Container)
+      .find((node) => node.props.accessibilityLabel === '搜索范围')!;
+    await act(async () => trigger.props.onPress());
+    expect(keyboard.dismiss).toHaveBeenCalledTimes(1);
+    expect(view.root.findByType(Modal).props.visible).toBe(false);
+    const [event, onHide] = keyboard.addListener.mock.calls[0];
+    expect(event).toBe('keyboardDidHide');
+    await act(async () => onHide());
+    expect(view.root.findByType(Modal).props.visible).toBe(true);
+    expect(remove).toHaveBeenCalledTimes(1);
   } finally {
     await act(async () => view.unmount());
   }

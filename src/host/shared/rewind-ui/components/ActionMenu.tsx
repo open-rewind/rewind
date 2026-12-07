@@ -4,6 +4,7 @@ import {useEffect, useRef, useState, type ComponentRef, type ReactNode} from 're
 import {
   Alert,
   findNodeHandle,
+  Keyboard,
   Modal,
   Pressable,
   ScrollView,
@@ -21,10 +22,12 @@ import {useDisplayColors} from '../theme/useDisplayColors';
 import Icon from './Icon';
 
 interface Action {
+  id?: string;
   title: string;
   icon: string;
   run(): void;
   confirmation?: string;
+  selected?: boolean;
 }
 
 export default function ActionMenu({
@@ -32,17 +35,20 @@ export default function ActionMenu({
   children,
   actions,
   disabled = false,
+  selected,
   triggerStyle,
 }: {
   label: string;
   children: ReactNode;
   actions: readonly Action[];
   disabled?: boolean;
+  selected?: boolean;
   triggerStyle?: StyleProp<ViewStyle>;
 }) {
   const colors = useDisplayColors();
   const light = useColorScheme() === 'light';
   const sheet = useRef<ComponentRef<typeof SafeAreaView>>(null);
+  const keyboardListener = useRef<ReturnType<typeof Keyboard.addListener> | null>(null);
   const [open, setOpen] = useState(false);
   const close = () => setOpen(false);
 
@@ -51,6 +57,21 @@ export default function ActionMenu({
     if (tag != null) device.setModalAppearance(tag, light);
   }
   useEffect(updateBars, [light]);
+  useEffect(() => () => keyboardListener.current?.remove(), []);
+
+  function show() {
+    if (keyboardListener.current) return;
+    if (!Keyboard.isVisible()) {
+      setOpen(true);
+      return;
+    }
+    keyboardListener.current = Keyboard.addListener('keyboardDidHide', () => {
+      keyboardListener.current?.remove();
+      keyboardListener.current = null;
+      setOpen(true);
+    });
+    Keyboard.dismiss();
+  }
 
   function select(action: Action) {
     close();
@@ -69,9 +90,9 @@ export default function ActionMenu({
       <Pressable
         accessibilityRole="button"
         accessibilityLabel={label}
-        accessibilityState={{disabled, expanded: open}}
+        accessibilityState={{disabled, expanded: open, selected}}
         disabled={disabled}
-        onPress={() => setOpen(true)}
+        onPress={show}
         style={({pressed}) => [
           styles.trigger,
           triggerStyle,
@@ -107,14 +128,16 @@ export default function ActionMenu({
                 const color = action.confirmation ? colors.danger : colors.text;
                 return (
                   <Pressable
-                    key={action.title}
+                    key={action.id ?? action.title}
                     accessibilityRole="button"
                     accessibilityLabel={action.title}
+                    accessibilityState={{selected: action.selected}}
                     onPress={() => select(action)}
                     style={({pressed}) => [styles.row, pressed && {backgroundColor: colors.bar}]}
                   >
                     <Icon name={action.icon} size={22} color={color} />
                     <Text style={[styles.title, {color}]}>{action.title}</Text>
+                    {action.selected && <Icon name="check" size={20} color={colors.accent} />}
                   </Pressable>
                 );
               })}

@@ -16,11 +16,12 @@ import Clipboard from '@react-native-clipboard/clipboard';
 import {TabBar, TabView} from 'react-native-tab-view';
 import {PluginView} from '@openrewind/core';
 import type {CatalogEntityKind, MusicSource} from '@openrewind/music';
-import {Menu, MenuOption, MenuOptions, MenuTrigger} from 'react-native-popup-menu';
 import {Icon} from '../shared/rewind-ui/components';
+import ActionMenu from '../shared/rewind-ui/components/ActionMenu';
 import {toast} from '../shared/rewind-ui/native/toast';
 import {getContext} from '../shared/rewind-ui/runtime';
 import {palette} from '../shared/rewind-ui/theme/constants';
+import {radius} from '../shared/rewind-ui/theme/tokens';
 import {displayColors} from '../shared/rewind-ui/theme/artworkColors';
 import icons from '../shared/rewind-ui/theme/icons';
 import AggregateSearchResults from './results/AggregateSearchResults';
@@ -311,29 +312,21 @@ export default function SearchPage({
       </View>
       {editing && (
         <View style={styles.scopeRow}>
-          <Menu style={styles.scopeGroup}>
-            <MenuTrigger
-              accessibilityRole="button"
-              accessibilityLabel={`${locales.SEARCH_SCOPE} · ${scopeLabel}`}
-              customStyles={{
-                triggerWrapper: [styles.scopeTab, !library && styles.scopeSelected],
-                triggerTouchable: {accessibilityState: {selected: !library}},
-              }}
-            >
-              <Text style={styles.scopeText}>{scopeLabel}</Text>
-              <Icon name="chevron-down" size={18} color={palette.secondaryText} />
-            </MenuTrigger>
-            <MenuOptions customStyles={{optionsContainer: styles.scopeMenu}}>
-              {scopes.map(({id, name}) => (
-                <MenuOption key={id} onSelect={() => setSelection(id)}>
-                  <View style={styles.scopeOption} accessibilityState={{selected: selected === id}}>
-                    <Text style={styles.optionText}>{name}</Text>
-                    {selected === id && <Icon name="check" size={18} color={palette.accent} />}
-                  </View>
-                </MenuOption>
-              ))}
-            </MenuOptions>
-          </Menu>
+          <ActionMenu
+            label={`${locales.SEARCH_SCOPE} · ${scopeLabel}`}
+            selected={!library}
+            triggerStyle={[styles.scopeGroup, styles.scopeTab, !library && styles.scopeSelected]}
+            actions={scopes.map(({id, name}) => ({
+              id,
+              title: name,
+              icon: id === 'all' ? 'layers-outline' : 'music-note',
+              selected: selected === id,
+              run: () => setSelection(id),
+            }))}
+          >
+            <Text style={styles.scopeText}>{scopeLabel}</Text>
+            <Icon name="chevron-down" size={18} color={palette.secondaryText} />
+          </ActionMenu>
           <Pressable
             accessibilityRole="button"
             accessibilityState={{selected: library}}
@@ -445,19 +438,20 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     backgroundColor: palette.surface,
-    borderRadius: 12,
+    borderRadius: radius.pill,
   },
   scopeGroup: {flex: 1},
   scopeTab: {
+    minWidth: 48,
     minHeight: 48,
     flexDirection: 'row',
     gap: 4,
     alignItems: 'center',
     justifyContent: 'center',
-    borderRadius: 10,
+    borderRadius: radius.pill,
   },
   scopeSelected: {backgroundColor: palette.elevated},
-  scopeText: {color: palette.text, fontSize: 14, fontWeight: '600'},
+  scopeText: {color: palette.text, fontSize: 14, fontWeight: '600', flexShrink: 1},
   categories: {
     flexDirection: 'row',
     flexWrap: 'wrap',
@@ -473,15 +467,6 @@ const styles = StyleSheet.create({
     padding: 12,
   },
   categoryText: {fontSize: 17, fontWeight: '700', color: '#fff'},
-  scopeMenu: {backgroundColor: palette.elevated, borderRadius: 12, padding: 4, width: 210},
-  scopeOption: {
-    minHeight: 48,
-    paddingHorizontal: 10,
-    gap: 8,
-    flexDirection: 'row',
-    alignItems: 'center',
-  },
-  optionText: {color: palette.text, fontSize: 15, flex: 1},
   tabBar: {backgroundColor: 'transparent', elevation: 0},
   indicator: {backgroundColor: palette.accent},
 });
