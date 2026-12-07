@@ -3,9 +3,7 @@ import type {Track} from '@openrewind/music';
 import stopTimer from '../../shared/rewind-ui/utils/stopTimer';
 import {toast} from '../../shared/rewind-ui/native/toast';
 import {getLyricIndex} from './lyricPosition';
-import React from 'react';
 import PlayerSheet from './PlayerSheet';
-import {MenuProvider, type MenuContext} from 'react-native-popup-menu';
 import PlayerView, {MiniPlayerView} from './PlayerView';
 import PlayerController from './PlayerController';
 import {onReturnFromComment} from './PlayerPresentation';
@@ -16,17 +14,8 @@ import {openTrackArtist, trackArtists, trackArtistSource} from '../modals/trackC
 
 export default class Player extends PlayerController {
   private stopWatchingComment?: () => void;
-  private readonly modalMenu = React.createRef<
-    React.ComponentRef<typeof MenuProvider> &
-      Pick<MenuContext['menuActions'], 'isMenuOpen' | 'closeMenu'>
-  >();
 
   private onRequestClose = () => {
-    const menu = this.modalMenu.current;
-    if (menu?.isMenuOpen()) {
-      void menu.closeMenu();
-      return;
-    }
     if (this.props.displayNowPlaying) this.props.onQueueBack();
     else this.presentation.onBackPress();
   };
@@ -169,29 +158,27 @@ export default class Player extends PlayerController {
         )}
       >
         {(progress, drag) => (
-          <MenuProvider ref={this.modalMenu} skipInstanceCheck>
-            <PlayerView
-              playback={this.state}
-              position={this.presentation.position}
-              queue={queue}
-              actions={this.actions}
-              highContrast={this.props.settings.increasePlayerContrast}
-              expanded={fullscreen}
-              keyboardVisible={!showMiniPlayer}
-              favoriteControl={
-                fullscreen && <FavoriteControl ctx={this.services} track={track} player />
-              }
-              queueOpen={this.props.displayNowPlaying}
-              queueView={this.props.queueView}
-              onArtist={onArtist}
-              onComments={hasComments ? () => this.openComments(track) : undefined}
-              progress={progress}
-              drag={drag}
-              lyricProgress={this.presentation.lyricProgress}
-              lyric={lyric}
-              hasTrans={hasTrans}
-            />
-          </MenuProvider>
+          <PlayerView
+            playback={this.state}
+            position={this.presentation.position}
+            queue={queue}
+            actions={this.actions}
+            highContrast={this.props.settings.increasePlayerContrast}
+            expanded={fullscreen}
+            keyboardVisible={!showMiniPlayer}
+            favoriteControl={
+              fullscreen && <FavoriteControl ctx={this.services} track={track} player />
+            }
+            queueOpen={this.props.displayNowPlaying}
+            queueView={this.props.queueView}
+            onArtist={onArtist}
+            onComments={hasComments ? () => this.openComments(track) : undefined}
+            progress={progress}
+            drag={drag}
+            lyricProgress={this.presentation.lyricProgress}
+            lyric={lyric}
+            hasTrans={hasTrans}
+          />
         )}
       </PlayerSheet>
     );

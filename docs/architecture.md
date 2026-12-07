@@ -20,7 +20,7 @@
 
 应用与测试使用严格 TypeScript/TSX，工程配置和工具脚本使用 ESM。Metro 和 React Native Gradle 插件打包宿主；[插件打包器](../packages/plugin-sdk/pack-plugin.mjs)用 TypeScript 读取静态清单、esbuild 生成完整模块，再用 Babel 转换块级绑定后签名为 `.orp` 包。转换覆盖插件源码和 esbuild 导出 getter，保持当前 Hermes 动态加载路径中的循环闭包语义。[打包回归](../packages/plugin-sdk/pack-plugin.test.mjs)
 
-插件可打入自己的纯 JS 依赖，共享模块以打包器和宿主模块表为准。根布局的 `MenuProvider` 和各插件的菜单组件通过宿主共享同一个 `react-native-popup-menu` 实例，以便读取同一个 React Context。Android 原生代码须纳入 APK 构建，或由已安装的独立 Android 服务提供。[宿主模块表](../src/runtime/nativeModules.ts) · [菜单打包回归](../packages/plugin-sdk/pack-plugin.test.mjs)
+插件可打入自己的纯 JS 依赖，共享模块以打包器和宿主模块表为准。宿主用 `ActionMenu` 提供底部操作菜单。根布局的 `MenuProvider` 与宿主共享的 `react-native-popup-menu` 为引用该模块的社区插件菜单提供同一个 React Context。Android 原生代码须纳入 APK 构建，或由已安装的独立 Android 服务提供。[宿主模块表](../src/runtime/nativeModules.ts) · [菜单打包回归](../packages/plugin-sdk/pack-plugin.test.mjs)
 
 项目尚未发布首个稳定版。当前使用 `apiVersion: 1`，允许接口和数据格式发生破坏性变更，不提供旧单文件音源、JSON 页面扩展和业务数据的兼容迁移。
 
@@ -52,7 +52,7 @@
 
 应用布局、底部播放器和插件管理由宿主提供。Android 重建界面时，新运行时等旧运行时释放界面服务与存储绑定后启动。启动或渲染失败时，恢复界面提供启停、安装与恢复预装插件的操作。[应用布局](../src/host/rewind/src/App.tsx) · [恢复入口](../src/runtime/Root.tsx)
 
-宿主在主导航上方承载播放面板。迷你条与全屏面板共用展开进度，歌词和队列在面板内切换。系统返回先处理当前菜单或队列。从全屏打开评论后保留原播放视图，退出评论可恢复。进度条和歌词定位保持播放或暂停状态。[播放器](../src/host/rewind-player/player/index.tsx)
+宿主在主导航上方承载播放面板。迷你条与全屏面板共用展开进度，歌词和队列在面板内切换。菜单弹层先接收系统返回。弹层关闭后，播放面板按当前视图处理队列、歌词和全屏返回。从全屏打开评论后保留原播放视图，退出评论可恢复。进度条和歌词定位保持播放或暂停状态。[播放器](../src/host/rewind-player/player/index.tsx)
 
 ## 播放归属与生命周期
 
