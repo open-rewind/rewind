@@ -116,7 +116,18 @@ test('ESM 插件读取共享原生模块的默认与具名导出', async (t) => 
   assert.deepEqual(module.exports.apply(), ['icon', view, view]);
 });
 
-test('在线音源包使用宿主的菜单上下文', async () => {
+test('社区插件引用宿主共享的菜单模块', async (t) => {
+  const directory = await fixture(t);
+  const entry = path.join(directory, 'plugin.ts');
+  await writeFile(
+    entry,
+    declaration + "export {Menu} from 'react-native-popup-menu'; export function apply() {}",
+  );
+  const {code} = await buildPlugin(entry);
+  assert.match(code, /require\("react-native-popup-menu"\)/);
+});
+
+test('在线音源包使用原生弹层菜单', async () => {
   const entries = ['netease/index.ts', 'qqmusic/index.ts'];
   const packages = await Promise.all(
     entries.map((entry) =>
@@ -124,8 +135,7 @@ test('在线音源包使用宿主的菜单上下文', async () => {
     ),
   );
   for (const {manifest, code} of packages) {
-    assert.match(code, /require\("react-native-popup-menu"\)/, manifest.id);
-    assert.doesNotMatch(code, /Menu component must be ancestor of MenuProvider/, manifest.id);
+    assert.ok(!code.includes('react-native-popup-menu'), manifest.id);
   }
 });
 

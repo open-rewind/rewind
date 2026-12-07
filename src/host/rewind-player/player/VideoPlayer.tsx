@@ -466,9 +466,6 @@ class VideoPlayer extends React.Component<Props, VideoPlayerState> {
   }
   renderTopControls() {
     const e = this.props.disableBack ? this.renderNullControl() : this.renderBack();
-    const n = this.props.TopRight
-      ? this.renderControl(this.props.TopRight, this.methods.toggleTimer)
-      : this.renderNullControl();
     return (
       <ReactNative.Animated.View
         style={[
@@ -491,7 +488,7 @@ class VideoPlayer extends React.Component<Props, VideoPlayerState> {
             },
             e,
             this.renderTitle(),
-            n,
+            <ReactNative.View style={g.controls.topRight}>{this.props.TopRight}</ReactNative.View>,
           )}
         </ReactNative.ImageBackground>
       </ReactNative.Animated.View>
@@ -780,6 +777,7 @@ const g = {
       alignItems: 'center',
       justifyContent: 'center',
     },
+    topRight: {minWidth: 56, alignItems: 'center'},
     text: {
       backgroundColor: 'transparent',
       color: '#FFF',

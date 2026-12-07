@@ -211,7 +211,7 @@ const zhCN = {
   MUSIC_NOTIFICATION_SUB: '调整通知栏选项',
   MV_COUNT: '支音乐录像',
   MV_PLAYER_ERROR: '无法播放该视频',
-  MV_URL_CLIPBOARD: '已将音画地址复制到剪贴板',
+  MV_COPY_LINK: '复制视频链接',
   NEED_RELOAD_APP: '将会重新载入',
   NETEASE_ID: '网易云名称',
   NETEASE_LOG_OUT: '已登出',

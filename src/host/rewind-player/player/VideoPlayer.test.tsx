@@ -153,3 +153,18 @@ test('实际播放按钮切换原生 paused 属性，进度拖动保留暂停状
   await act(async () => button!.props.onPress());
   expect(tree.root.findByType(NativeVideo).props.paused).toBe(false);
 });
+
+test('右上角自定义按钮独立接收操作且不切换时间显示', async () => {
+  const openMenu = jest.fn();
+  await act(async () => {
+    tree = renderer.create(
+      <VideoPlayer source={{uri: 'https://video'}} TopRight={<Button onPress={openMenu} />} />,
+    );
+  });
+  const player = tree.root.findByType(VideoPlayer).instance as InstanceType<typeof VideoPlayer>;
+  const trigger = tree.root.findAllByType(Button).find((node) => node.props.onPress === openMenu)!;
+  expect(trigger.parent?.type).toBe('View');
+  await act(async () => trigger.props.onPress());
+  expect(openMenu).toHaveBeenCalledTimes(1);
+  expect(player.state.showTimeRemaining).toBe(true);
+});

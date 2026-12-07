@@ -3,14 +3,13 @@ import {toast} from '../rewind-ui/native/toast';
 import Clipboard from '@react-native-clipboard/clipboard';
 import * as React from 'react';
 import * as ReactNative from 'react-native';
-import * as reactNativePopupMenu from 'react-native-popup-menu';
 import * as components from '../rewind-ui/components/index';
+import ActionMenu from '../rewind-ui/components/ActionMenu';
 import VideoPlayer from '../../rewind-player/player/VideoPlayer';
 import providers from './services/providers';
 import icons from '../rewind-ui/theme/icons';
 import locales from '../rewind-ui/locales/index';
 import * as services from './services/index';
-import intentVideo from '../rewind-ui/native/intentVideo';
 import orientation from '../rewind-ui/native/orientation';
 import type {ScreenProps} from '../rewind-ui/navigation/types';
 import type {Provider} from './services/providers';
@@ -126,21 +125,28 @@ class Video extends React.Component<
           }}
           toggleResizeModeOnFullscreen={false}
           TopRight={
-            <E
-              onCopy={function () {
-                if (!url) return;
-                toast(locales.MV_URL_CLIPBOARD);
-                Clipboard.setString(url);
-              }}
-              onOpenUrl={function () {
-                if (!url) return;
-                ReactNative.Linking.openURL(url);
-              }}
-              onIntentVideo={function () {
-                if (!url) return;
-                intentVideo.playVideo(url);
-              }}
-            />
+            url && (
+              <ActionMenu
+                label={locales.MORE_ACTIONS}
+                actions={[
+                  {
+                    title: locales.MV_COPY_LINK,
+                    icon: icons.CONTENT_COPY,
+                    run: () => Clipboard.setString(url),
+                  },
+                  {
+                    title: locales.OPEN_IN_BROWSER,
+                    icon: icons.LINK_VARIANT,
+                    run: () =>
+                      void ReactNative.Linking.openURL(url).catch((error: unknown) =>
+                        toast(errorMessage(error)),
+                      ),
+                  },
+                ]}
+              >
+                <components.Icon name={icons.DOTS_VERTICAL} color="#fff" />
+              </ActionMenu>
+            )
           }
           isFullscreen={isFullscreen}
           doubleTapTime={200}
@@ -151,83 +157,6 @@ class Video extends React.Component<
     );
   }
 }
-const E = function ({
-  onCopy,
-  onOpenUrl,
-  onIntentVideo,
-}: {
-  onCopy(): void;
-  onOpenUrl(): void;
-  onIntentVideo(): void;
-}) {
-  return (
-    <reactNativePopupMenu.Menu
-      style={{
-        width: '100%',
-      }}
-    >
-      <reactNativePopupMenu.MenuTrigger
-        customStyles={{
-          triggerWrapper: {
-            alignItems: 'center',
-            justifyContent: 'center',
-          },
-          TriggerTouchableComponent: ReactNative.TouchableOpacity,
-        }}
-      >
-        <components.Icon name={icons.DOTS_VERTICAL} />
-      </reactNativePopupMenu.MenuTrigger>
-      <reactNativePopupMenu.MenuOptions
-        customStyles={{
-          optionsWrapper: {
-            backgroundColor: 'rgba(0, 0, 0, 0.95)',
-            borderWidth: 1,
-            borderColor: '#fff',
-            borderRadius: 16,
-            padding: 8,
-            flex: 0,
-            flexDirection: 'row',
-            justifyContent: 'center',
-            alignItems: 'center',
-          },
-          OptionTouchableComponent: ReactNative.TouchableOpacity,
-        }}
-        optionsContainerStyle={{
-          elevation: 0,
-          borderRadius: 16,
-          flex: 0,
-          width: 'auto',
-        }}
-      >
-        <reactNativePopupMenu.MenuOption onSelect={onCopy}>
-          <components.Icon
-            name={icons.CONTENT_COPY}
-            style={{
-              margin: 2,
-            }}
-            size={20}
-          />
-        </reactNativePopupMenu.MenuOption>
-        <reactNativePopupMenu.MenuOption onSelect={onOpenUrl}>
-          <components.Icon
-            name={icons.LINK_VARIANT}
-            style={{
-              margin: 2,
-            }}
-          />
-        </reactNativePopupMenu.MenuOption>
-        <reactNativePopupMenu.MenuOption onSelect={onIntentVideo}>
-          <components.Icon
-            name={icons.VIDEO_OUTLINE}
-            style={{
-              margin: 2,
-            }}
-          />
-        </reactNativePopupMenu.MenuOption>
-      </reactNativePopupMenu.MenuOptions>
-    </reactNativePopupMenu.Menu>
-  );
-};
 const C = ReactNative.StyleSheet.create({
   container: {
     flex: 1,

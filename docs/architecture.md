@@ -98,7 +98,7 @@
 
 用户页按音源和来源内用户标识加载资料。音源可提供公开歌单、专属操作或平台主页链接。网易云提供公开歌单和用户操作，QQ 音乐使用搜索资料和平台主页链接。搜索结果、评论作者和歌单创建者进入同一页面。[用户详情契约](../packages/music/entities.ts) · [用户页](../src/host/shared/catalog-ui/UserPage.tsx)
 
-艺人页按来源内艺人标识读取曲目。作品、音画和平台收藏按音源能力显示，各区块独立处理加载与失败。点播使用来源返回的曲序，点作品进入统一专辑页。[艺人详情契约](../packages/music/entities.ts) · [艺人页](../src/host/shared/catalog-ui/ArtistPage.tsx)
+艺人页按来源内艺人标识读取曲目。作品、音画和平台收藏按音源能力显示，各区块独立处理加载与失败。点播使用来源返回的曲序，点作品进入统一专辑页。视频拿到播放地址后，更多操作菜单可复制链接或交给 Android 打开。[艺人详情契约](../packages/music/entities.ts) · [艺人页](../src/host/shared/catalog-ui/ArtistPage.tsx) · [视频页](../src/host/shared/catalog-ui/Video.tsx)
 
 宿主与内置音源共用应用语言偏好。首次启动使用简体中文。语言设置保存成功后重启进程，独立加载的音源包在启动时读取同一个原生语言值。[语言桥接](../android/app/src/main/kotlin/io/github/openrewind/RewindDeviceModule.kt)
 

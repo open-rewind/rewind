@@ -212,7 +212,7 @@ export default {
   MUSIC_NOTIFICATION_SUB: 'Config notification',
   MV_COUNT: 'MVs',
   MV_PLAYER_ERROR: 'Cannot play the video',
-  MV_URL_CLIPBOARD: 'Copied video link to clipboard',
+  MV_COPY_LINK: 'Copy video link',
   NEED_RELOAD_APP: 'Need to reload app',
   NETEASE_ID: 'Netease ID',
   NETEASE_LOG_OUT: 'Logouted',

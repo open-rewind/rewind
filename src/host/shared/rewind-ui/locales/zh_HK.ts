@@ -212,7 +212,7 @@ export default {
   MUSIC_NOTIFICATION_SUB: '調整通知欄選項',
   MV_COUNT: '支音樂錄像',
   MV_PLAYER_ERROR: '無法播放該視頻',
-  MV_URL_CLIPBOARD: '已將音畫地址複製到剪貼板',
+  MV_COPY_LINK: '複製影片連結',
   NEED_RELOAD_APP: '將會重新載入',
   NETEASE_ID: '網易雲名稱',
   NETEASE_LOG_OUT: '已登出',
