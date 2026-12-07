@@ -6,6 +6,7 @@ export default {
   'layers-outline': 985598,
   'music-box-multiple': 983859,
   account: 983044,
+  logout: 983875,
   'account-music': 985091,
   disc: 984558,
   play: 984074,

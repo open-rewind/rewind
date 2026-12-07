@@ -1,20 +1,12 @@
 import type {ReactNode} from 'react';
-import {
-  ActivityIndicator,
-  Alert,
-  Image,
-  Pressable,
-  ScrollView,
-  StyleSheet,
-  View,
-} from 'react-native';
+import {ActivityIndicator, Image, Pressable, ScrollView, StyleSheet, View} from 'react-native';
 import {Icon, PageContainer} from '../rewind-ui/components';
+import ActionMenu from '../rewind-ui/components/ActionMenu';
 import Text from '../rewind-ui/components/Text';
 import locales from '../rewind-ui/locales';
 import type {NeteaseAccount} from '../rewind-ui/storage/models';
 import icons from '../rewind-ui/theme/icons';
 import {palette} from '../rewind-ui/theme/constants';
-import {Menu, MenuOptions, MenuOption, MenuTrigger} from 'react-native-popup-menu';
 
 interface Props {
   title: string;
@@ -69,31 +61,21 @@ export default function AccountPage({
             ) : session ? (
               <View style={styles.actions}>
                 <AccountAction label="切换账号" primary disabled={busy} onPress={login} />
-                <Menu>
-                  <MenuTrigger
-                    disabled={busy}
-                    accessibilityRole="button"
-                    accessibilityLabel={locales.MORE_ACTIONS}
-                    customStyles={{triggerWrapper: styles.button}}
-                  >
-                    <Icon name={icons.DOTS_VERTICAL} size={22} />
-                  </MenuTrigger>
-                  <MenuOptions
-                    customStyles={{optionsContainer: {backgroundColor: palette.elevated}}}
-                  >
-                    <MenuOption
-                      onSelect={() =>
-                        confirm(
-                          title + ' · ' + locales.CONFIRM_ACCOUNT_LOGOUT,
-                          locales.LOG_OUT,
-                          logout,
-                        )
-                      }
-                    >
-                      <Text style={styles.logout}>{locales.LOG_OUT}</Text>
-                    </MenuOption>
-                  </MenuOptions>
-                </Menu>
+                <ActionMenu
+                  disabled={busy}
+                  label={locales.MORE_ACTIONS}
+                  triggerStyle={styles.menu}
+                  actions={[
+                    {
+                      title: locales.LOG_OUT,
+                      icon: 'logout',
+                      confirmation: title + ' · ' + locales.CONFIRM_ACCOUNT_LOGOUT,
+                      run: logout,
+                    },
+                  ]}
+                >
+                  <Icon name={icons.DOTS_VERTICAL} size={22} />
+                </ActionMenu>
               </View>
             ) : session === null ? (
               <AccountAction label={loginLabel} primary disabled={busy} onPress={login} />
@@ -113,13 +95,6 @@ export default function AccountPage({
       {children}
     </PageContainer>
   );
-}
-
-function confirm(title: string, label: string, onPress: () => void) {
-  Alert.alert(title, undefined, [
-    {text: locales.CANCEL, style: 'cancel'},
-    {text: label, onPress, style: 'destructive'},
-  ]);
 }
 
 function Profile({profile, detail}: {profile: NeteaseAccount; detail?: string}) {
@@ -180,7 +155,6 @@ export function AccountAction({
 const styles = StyleSheet.create({
   content: {padding: 20, gap: 24},
   section: {gap: 8},
-  logout: {padding: 12, color: palette.danger},
   card: {padding: 16, gap: 12, borderRadius: 16, backgroundColor: palette.surface},
   profile: {flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 40},
   avatar: {
@@ -202,6 +176,7 @@ const styles = StyleSheet.create({
   },
   actions: {flexDirection: 'row', flexWrap: 'wrap', gap: 8},
   progress: {flexDirection: 'row', alignItems: 'center', gap: 8},
+  menu: {backgroundColor: palette.elevated},
   button: {
     minHeight: 48,
     borderRadius: 8,

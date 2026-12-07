@@ -31,11 +31,13 @@ export default function ActionMenu({
   label,
   children,
   actions,
+  disabled = false,
   triggerStyle,
 }: {
   label: string;
   children: ReactNode;
   actions: readonly Action[];
+  disabled?: boolean;
   triggerStyle?: StyleProp<ViewStyle>;
 }) {
   const colors = useDisplayColors();
@@ -67,9 +69,14 @@ export default function ActionMenu({
       <Pressable
         accessibilityRole="button"
         accessibilityLabel={label}
-        accessibilityState={{expanded: open}}
+        accessibilityState={{disabled, expanded: open}}
+        disabled={disabled}
         onPress={() => setOpen(true)}
-        style={({pressed}) => [styles.trigger, triggerStyle, pressed && styles.pressed]}
+        style={({pressed}) => [
+          styles.trigger,
+          triggerStyle,
+          (disabled || pressed) && styles.pressed,
+        ]}
       >
         {children}
       </Pressable>
