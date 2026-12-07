@@ -56,6 +56,7 @@ function AlbumOverflow({
     library?.subscribe ?? noEvents,
     () => !!legacy && library?.has('album', legacy),
   );
+  if (!saved && !actions.onCopy && !actions.onInsertNext && !actions.onWebview) return null;
   return (
     <OverflowMenu
       {...actions}
@@ -219,13 +220,49 @@ class AlbumPage extends React.PureComponent<Props & {source?: MusicSource}, Stat
     const api = this.api;
     const {sourceId, id} = this.props.route.params;
     const source = this.props.source;
-    const favorite = source?.albumDetails?.favorite;
     const subtitle = [
       loaded && `${data.length} ${locales.SONG_COUNT}`,
       !!duration && utils.timeFormatter.parseTime(duration),
     ]
       .filter(Boolean)
       .join(' · ');
+    const renderActions = (favorite: React.ReactNode) => (
+      <ReactNative.View style={E.actions}>
+        {favorite}
+        {data.length > 0 && (
+          <>
+            <ReactNative.Pressable
+              accessibilityRole="button"
+              accessibilityLabel="随机播放专辑"
+              onPress={() => {
+                const index = Math.floor(Math.random() * data.length);
+                void playTracks({song: data[index], tracks: data, index, api, mode: 'random'});
+              }}
+              style={({pressed}) => [
+                E.secondary,
+                {backgroundColor: colors.controls.bar},
+                pressed && E.pressed,
+              ]}
+            >
+              <components.Icon name="shuffle" size={22} color={palette.text} />
+            </ReactNative.Pressable>
+            <ReactNative.Pressable
+              accessibilityRole="button"
+              accessibilityLabel={locales.PLAY_ALBUM}
+              onPress={this.onPlayAll}
+              style={({pressed}) => [
+                E.play,
+                {backgroundColor: colors.controls.accent},
+                pressed && E.pressed,
+              ]}
+            >
+              <components.Icon name="play" size={22} color={palette.onAccent} />
+            </ReactNative.Pressable>
+            <AlbumDownload items={data} sourceId={sourceId} id={id} />
+          </>
+        )}
+      </ReactNative.View>
+    );
     return (
       <CollectionOverview
         colors={colors}
@@ -260,56 +297,24 @@ class AlbumPage extends React.PureComponent<Props & {source?: MusicSource}, Stat
           )
         }
       >
-        {loaded && (
-          <ReactNative.View style={E.actions}>
-            {favorite && source ? (
-              <AlbumFavorite
-                sourceId={sourceId}
-                sourceName={source.name}
-                id={id}
-                favorite={favorite}
-                colors={colors.controls}
-              />
-            ) : title ? (
-              <CollectionFavorite
-                ctx={getContext()}
-                item={{kind: 'album', sourceId, id, title, artwork: albumImg, byline: artist}}
-              />
-            ) : null}
-            {data.length > 0 && (
-              <>
-                <ReactNative.Pressable
-                  accessibilityRole="button"
-                  accessibilityLabel="随机播放专辑"
-                  onPress={() => {
-                    const index = Math.floor(Math.random() * data.length);
-                    void playTracks({song: data[index], tracks: data, index, api, mode: 'random'});
-                  }}
-                  style={({pressed}) => [
-                    E.secondary,
-                    {backgroundColor: colors.controls.bar},
-                    pressed && E.pressed,
-                  ]}
-                >
-                  <components.Icon name="shuffle" size={22} color={palette.text} />
-                </ReactNative.Pressable>
-                <ReactNative.Pressable
-                  accessibilityRole="button"
-                  accessibilityLabel={locales.PLAY_ALBUM}
-                  onPress={this.onPlayAll}
-                  style={({pressed}) => [
-                    E.play,
-                    {backgroundColor: colors.controls.accent},
-                    pressed && E.pressed,
-                  ]}
-                >
-                  <components.Icon name="play" size={22} color={palette.onAccent} />
-                </ReactNative.Pressable>
-                <AlbumDownload items={data} sourceId={sourceId} id={id} />
-              </>
-            )}
-          </ReactNative.View>
-        )}
+        {loaded &&
+          (source?.albumDetails?.favorite ? (
+            <AlbumFavorite
+              source={source}
+              id={id}
+              colors={colors.controls}
+              renderActions={renderActions}
+            />
+          ) : (
+            renderActions(
+              title ? (
+                <CollectionFavorite
+                  ctx={getContext()}
+                  item={{kind: 'album', sourceId, id, title, artwork: albumImg, byline: artist}}
+                />
+              ) : null,
+            )
+          ))}
         {error ? (
           <ReactNative.View style={E.status}>
             <Text accessibilityRole="alert" selectable style={E.subtitle}>
@@ -333,6 +338,11 @@ class AlbumPage extends React.PureComponent<Props & {source?: MusicSource}, Stat
     const {data, publishTime, company, loaded, description, webUrl, title, albumImg, artist} =
       this.state;
     const {sourceId, id} = this.props.route.params;
+    const {source} = this.props;
+    const legacy: LibraryCollection | undefined =
+      title && (!loaded || source?.albumDetails?.favorite)
+        ? {kind: 'album', sourceId, id, title, artwork: albumImg, byline: artist}
+        : undefined;
     return (
       <components.PageContainer
         title={locales.ALBUM}
@@ -340,18 +350,14 @@ class AlbumPage extends React.PureComponent<Props & {source?: MusicSource}, Stat
         goBack={this.goBack}
         onTop={this.onTop}
         rightIcon={
-          loaded
+          loaded || legacy
             ? () => (
                 <AlbumOverflow
-                  legacy={
-                    title && this.props.source?.albumDetails?.favorite
-                      ? {kind: 'album', sourceId, id, title, artwork: albumImg, byline: artist}
-                      : undefined
-                  }
+                  legacy={legacy}
                   onInsertNext={data.length ? this.addToPlaylist : undefined}
                   followed={false}
                   onWebview={webUrl ? this.onWebview : undefined}
-                  onCopy={title ? this.onCopy : undefined}
+                  onCopy={loaded && title ? this.onCopy : undefined}
                   onOpenUrl={webUrl ? this.onOpenUrl : undefined}
                   onShare={webUrl ? this.onShare : undefined}
                 />

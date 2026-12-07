@@ -22,6 +22,7 @@ import SourceFilterBar from './SourceFilterBar';
 import SourceMark from '../shared/catalog-ui/SourceMark';
 import {rewindSource} from '../shared/catalog-ui/services/sourceIds';
 import {downloadSourceName, useLibrarySources} from './useLibrarySources';
+import {albumFavoritesFor} from '../shared/catalog-ui/album/albumFavoriteState';
 
 export const categoryLabels = {
   artists: locales.LIBRARY_ARTISTS,
@@ -229,8 +230,13 @@ export function Collections({
                       refresh();
                   }).remove,
             async read(offset, signal) {
+              const favorites =
+                kind === 'album' && account ? albumFavoritesFor(source, account) : undefined;
+              const revision = favorites?.revision ?? 0;
               const page = await read(kind, {offset, limit: 30, signal});
+              signal.throwIfAborted();
               if (page.signedOut) throw new Error('请重新登录' + source.name);
+              favorites?.rememberPage(page.items, revision);
               return {
                 items: page.items.map((item) => ({
                   id: item.id,
