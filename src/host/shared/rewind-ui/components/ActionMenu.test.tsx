@@ -1,0 +1,66 @@
+// Copyright 2026 Sanjeever
+// SPDX-License-Identifier: GPL-3.0-only
+import {expect, jest, test} from '@jest/globals';
+import React from 'react';
+import renderer, {act} from 'react-test-renderer';
+import type {AlertButton} from 'react-native';
+import locales from '../locales/zh_CN';
+
+Object.assign(globalThis, {IS_REACT_ACT_ENVIRONMENT: true});
+const Container = ({children}: React.PropsWithChildren) =>
+  React.createElement('View', {}, children);
+const Modal = ({visible, children}: React.PropsWithChildren<{visible: boolean}>) =>
+  visible ? children : null;
+const alert = jest.fn<(title: string, message?: string, buttons?: AlertButton[]) => void>();
+jest.unstable_mockModule('react-native', () => ({
+  Alert: {alert},
+  findNodeHandle: () => null,
+  Modal,
+  Pressable: Container,
+  ScrollView: Container,
+  StyleSheet: {create: <T,>(value: T) => value},
+  Text: Container,
+  useColorScheme: () => 'light',
+}));
+jest.unstable_mockModule('react-native-safe-area-context', () => ({
+  SafeAreaProvider: Container,
+  SafeAreaView: Container,
+}));
+jest.unstable_mockModule('../locales/index', () => ({default: locales}));
+jest.unstable_mockModule('../native/info', () => ({device: {setModalAppearance: jest.fn()}}));
+jest.unstable_mockModule('./Icon', () => ({default: Container}));
+const {default: ActionMenu} = await import('./ActionMenu');
+
+test('菜单关闭后由确认按钮执行危险操作', async () => {
+  const run = jest.fn();
+  let view!: renderer.ReactTestRenderer;
+  await act(async () => {
+    view = renderer.create(
+      <ActionMenu
+        label="更多"
+        actions={[{title: '删除', icon: 'delete', confirmation: '删除此项目？', run}]}
+      >
+        <Container />
+      </ActionMenu>,
+    );
+  });
+  try {
+    const press = (label: string) =>
+      view.root
+        .findAllByType(Container)
+        .find((node) => node.props.accessibilityLabel === label)!
+        .props.onPress();
+    await act(async () => press('更多'));
+    expect(view.root.findByType(Modal).props.visible).toBe(true);
+    await act(async () => press('删除'));
+    expect(view.root.findByType(Modal).props.visible).toBe(false);
+    expect(run).not.toHaveBeenCalled();
+    const [title, , buttons] = alert.mock.calls[0];
+    expect(title).toBe('删除此项目？');
+    expect(buttons?.[0].style).toBe('cancel');
+    buttons?.[1].onPress?.();
+    expect(run).toHaveBeenCalledTimes(1);
+  } finally {
+    await act(async () => view.unmount());
+  }
+});

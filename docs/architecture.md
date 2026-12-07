@@ -140,6 +140,8 @@ Android 接收共享文本后，将歌曲链接交给已启用的音源识别。
 
 共享界面从主题 token 读取圆角、间距、字号及动效参数。动效组件通过 `ReducedMotionContext` 读取系统减少动态效果设置。[主题 token](../src/host/shared/rewind-ui/theme/tokens.ts) · [动效上下文](../src/host/shared/rewind-ui/theme/motion.tsx)
 
+首页更多操作使用 `ActionMenu`，在底部面板展示图标和操作名。Android 返回或点按面板外部可关闭菜单。危险操作须经确认后执行。[操作菜单](../src/host/shared/rewind-ui/components/ActionMenu.tsx)
+
 界面通过数据和命令连接服务，React 组件管理输入、展开状态等本地交互。异步操作在所属控件反馈等待与失败，避免重复提交。页面离开或当前歌曲切换后，旧请求不能覆盖当前反馈。动画必须可中断，遵循系统减少动态效果设置；动画完成不代表网络、播放或持久化已经完成。
 
 播放器面板与封面共享界面线程上的展开进度。竖向手势释放时按位移和速度选择停靠位置，手势取消时回到原位置。收起完成后才重置歌词和队列视图，过渡期间可反向展开。减少动态效果时停用面板位移和封面变形。播放位置由进度条和歌词订阅。拖动时原生滑块跟手，时间预览在滑块区域更新，松手后按当前队列项提交定位。[播放面板](../src/host/rewind-player/player/PlayerSheet.tsx) · [进度控件](../src/host/rewind-player/player/SeekBar.tsx)

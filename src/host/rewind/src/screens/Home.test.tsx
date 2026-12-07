@@ -21,11 +21,8 @@ jest.unstable_mockModule('react-native', () => ({
   StyleSheet: {create: <T,>(value: T) => value},
 }));
 jest.unstable_mockModule('react-native-safe-area-context', () => ({SafeAreaView: Host}));
-jest.unstable_mockModule('react-native-popup-menu', () => ({
-  Menu: Host,
-  MenuOptions: Host,
-  MenuTrigger: Host,
-  MenuOption: Host,
+jest.unstable_mockModule('../../../shared/rewind-ui/components/ActionMenu', () => ({
+  default: Host,
 }));
 jest.unstable_mockModule('../../../shared/rewind-ui/components', () => ({Icon: Host}));
 jest.unstable_mockModule('../../../shared/rewind-ui/locales/index', () => ({default: locales}));

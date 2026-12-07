@@ -2,12 +2,12 @@
 // SPDX-License-Identifier: GPL-3.0-only
 import {useState, useSyncExternalStore} from 'react';
 import {Keyboard, Pressable, StyleSheet, Text, View} from 'react-native';
-import {Menu, MenuOption, MenuOptions, MenuTrigger} from 'react-native-popup-menu';
 import {SafeAreaView} from 'react-native-safe-area-context';
 import {PluginView} from '@openrewind/core';
 import SearchPage from '../../../search/SearchPage';
 import {getContext} from '../../../shared/rewind-ui/runtime';
 import {Icon} from '../../../shared/rewind-ui/components';
+import ActionMenu from '../../../shared/rewind-ui/components/ActionMenu';
 import stopTimer from '../../../shared/rewind-ui/utils/stopTimer';
 import {useDisplayColors} from '../../../shared/rewind-ui/theme/useDisplayColors';
 import locales from '../../../shared/rewind-ui/locales';
@@ -148,25 +148,20 @@ export default function Home({tab}: {tab: HomeTab}) {
               <Icon name="magnify" size={22} />
             </Pressable>
           )}
-          <Menu>
-            <MenuTrigger
-              accessibilityRole="button"
-              accessibilityLabel={locales.MORE_ACTIONS}
-              customStyles={{triggerWrapper: [styles.action, {backgroundColor: colors.bar}]}}
-            >
-              <Icon name="dots-vertical" size={21} />
-            </MenuTrigger>
-            <MenuOptions
-              customStyles={{optionsContainer: [styles.menu, {backgroundColor: colors.elevated}]}}
-            >
-              <MenuOption onSelect={() => stopTimer.open()}>
-                <Text style={[styles.option, {color: colors.text}]}>{locales.SLEEP_TIMER}</Text>
-              </MenuOption>
-              <MenuOption onSelect={() => ctx.rewindUi.navigate('Settings')}>
-                <Text style={[styles.option, {color: colors.text}]}>{locales.SETTING}</Text>
-              </MenuOption>
-            </MenuOptions>
-          </Menu>
+          <ActionMenu
+            label={locales.MORE_ACTIONS}
+            triggerStyle={{backgroundColor: colors.bar}}
+            actions={[
+              {title: locales.SLEEP_TIMER, icon: 'timer', run: () => stopTimer.open()},
+              {
+                title: locales.SETTING,
+                icon: 'cog-outline',
+                run: () => ctx.rewindUi.navigate('Settings'),
+              },
+            ]}
+          >
+            <Icon name="dots-vertical" size={21} />
+          </ActionMenu>
         </View>
       )}
       {tab === 'library' ? (
@@ -203,9 +198,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  option: {padding: 12, fontSize: 16},
   sourceAction: {paddingHorizontal: 14},
-  menu: {padding: 4, borderRadius: 14},
   tabs: {
     flexDirection: 'row',
     marginHorizontal: 16,
