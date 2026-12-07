@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
+import {readFile} from 'node:fs/promises';
 import ts from 'typescript';
 import {inspectSource} from './compiler.mjs';
 
@@ -45,5 +46,16 @@ test('声明必须为唯一导出的 const，并拒绝语法错误', () => {
     'export const manifest = {',
   ]) {
     assert.throws(() => inspectSource(ts, source));
+  }
+});
+
+test('官方插件清单固定为 1.0.0 和 API v1', async () => {
+  const composition = new URL('../../plugins/composition.json', import.meta.url);
+  const plugins = JSON.parse(await readFile(composition, 'utf8'));
+  for (const {id, source} of plugins) {
+    const entry = await readFile(new URL(source, composition), 'utf8');
+    const manifest = inspectSource(ts, entry, source);
+    assert.equal(manifest.version, '1.0.0', id);
+    assert.equal(manifest.apiVersion, 1, id);
   }
 });
