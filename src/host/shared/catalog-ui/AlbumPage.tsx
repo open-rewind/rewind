@@ -64,6 +64,7 @@ function AlbumOverflow({
           ? {
               title: locales.REMOVE_REWIND_ALBUM,
               icon: 'heart-off-outline',
+              confirmation: locales.REMOVE_REWIND_ALBUM + ' · ' + legacy.title,
               run: () => void library.set(legacy, false).catch(ctx.rewindUi.reportError),
             }
           : undefined

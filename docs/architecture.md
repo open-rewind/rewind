@@ -146,7 +146,7 @@ Android 接收共享文本后，将歌曲链接交给已启用的音源识别。
 
 播放器面板与封面共享界面线程上的展开进度。竖向手势释放时按位移和速度选择停靠位置，手势取消时回到原位置。收起完成后才重置歌词和队列视图，过渡期间可反向展开。减少动态效果时停用面板位移和封面变形。播放位置由进度条和歌词订阅。拖动时原生滑块跟手，时间预览在滑块区域更新，松手后按当前队列项提交定位。[播放面板](../src/host/rewind-player/player/PlayerSheet.tsx) · [进度控件](../src/host/rewind-player/player/SeekBar.tsx)
 
-专辑、歌单和电台详情共用封面、标题与元数据布局，播放及排序命令由各页提供。媒体行使用方形封面，歌手和用户头像使用圆形。共用封面组件在图片缺失或加载失败时显示占位图。[详情头部](../src/host/shared/catalog-ui/CollectionHeader.tsx) · [媒体行](../src/host/shared/rewind-ui/components/MediaRow.tsx) · [封面组件](../src/host/shared/rewind-ui/components/Artwork.tsx)
+专辑、歌单和电台详情共用封面、标题与元数据布局，播放及排序命令由各页提供。专辑、艺人及统一歌单详情的更多操作使用共享底部菜单，各页按支持的能力提供操作。媒体行使用方形封面，歌手和用户头像使用圆形。共用封面组件在图片缺失或加载失败时显示占位图。[详情头部](../src/host/shared/catalog-ui/CollectionHeader.tsx) · [详情菜单](../src/host/shared/rewind-ui/features/tracks/OverflowMenu.tsx) · [媒体行](../src/host/shared/rewind-ui/components/MediaRow.tsx) · [封面组件](../src/host/shared/rewind-ui/components/Artwork.tsx)
 
 宿主按音源 ID 和来源内专辑 ID 打开统一专辑页。音源通过公开的 `albumDetails` 接口返回有序曲目、专辑资料和可选的平台链接或收藏操作。本地音乐从 MediaStore 读取专辑，网易云与 QQ 音乐在各自的插件内解析平台响应。在线专辑的收藏按钮写入当前平台账号。平台确认后刷新该来源与账号的收藏列表。此前保存到回听的记录仍可查看，也可从专辑菜单移除。导航栏与封面区顶部共用封面取色。发行日期、发行公司和简介位于曲目列表之后。简介超过四行时可展开和收起。[专辑接口](../packages/music/entities.ts) · [专辑布局](../src/host/shared/catalog-ui/AlbumPage.tsx) · [专辑收藏](../src/host/shared/catalog-ui/album/AlbumFavorite.tsx) · [专辑资料](../src/host/shared/catalog-ui/album/AlbumCredits.tsx)
 
