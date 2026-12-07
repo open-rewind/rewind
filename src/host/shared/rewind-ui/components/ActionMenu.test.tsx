@@ -44,7 +44,10 @@ test('菜单关闭后由确认按钮执行危险操作', async () => {
     view = renderer.create(
       <ActionMenu
         label="更多"
-        actions={[{title: '删除', icon: 'delete', confirmation: '删除此项目？', run}]}
+        actions={[
+          {title: '放大字号', icon: 'format-font-size-increase', disabled: true, run: jest.fn()},
+          {title: '删除', icon: 'delete', confirmation: '删除此项目？', run},
+        ]}
       >
         <Container />
       </ActionMenu>,
@@ -58,6 +61,11 @@ test('菜单关闭后由确认按钮执行危险操作', async () => {
         .props.onPress();
     await act(async () => press('更多'));
     expect(view.root.findByType(Modal).props.visible).toBe(true);
+    const disabled = view.root
+      .findAllByType(Container)
+      .find((node) => node.props.accessibilityLabel === '放大字号')!;
+    expect(disabled.props.disabled).toBe(true);
+    expect(disabled.props.accessibilityState.disabled).toBe(true);
     await act(async () => press('删除'));
     expect(view.root.findByType(Modal).props.visible).toBe(false);
     expect(run).not.toHaveBeenCalled();

@@ -1,9 +1,10 @@
 import * as React from 'react';
 import * as ReactNative from 'react-native';
 import LyricLine from './LyricLine';
-import {Menu, MenuTrigger, MenuOptions, MenuOption} from 'react-native-popup-menu';
-import Text from '../../shared/rewind-ui/components/Text';
+import ActionMenu from '../../shared/rewind-ui/components/ActionMenu';
 import Icon from '../../shared/rewind-ui/components/Icon';
+import locales from '../../shared/rewind-ui/locales';
+import {space} from '../../shared/rewind-ui/theme/tokens';
 import type {LyricLineProps} from './LyricLine';
 import type {PlaybackPosition} from './PlayerPresentation';
 type PositionedLyrics = Omit<LyricLineProps, 'currentTime'> & {position: PlaybackPosition};
@@ -38,47 +39,37 @@ class LyricsView extends React.PureComponent<Props> {
     } = props;
     return (
       <ReactNative.Animated.View style={{flex: 1, width: '100%', opacity: animatedOpacity}}>
-        <ReactNative.View style={{width: '100%', alignItems: 'flex-end', paddingHorizontal: 24}}>
-          <Menu>
-            <MenuTrigger
-              accessibilityLabel="歌词设置"
-              accessibilityRole="button"
-              customStyles={{
-                triggerWrapper: {
-                  minWidth: 48,
-                  minHeight: 48,
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                },
-              }}
-            >
-              <Icon name="cog-outline" color="#fff" size={20} />
-            </MenuTrigger>
-            <MenuOptions
-              customStyles={{
-                optionsContainer: {backgroundColor: '#242424', borderRadius: 12},
-                optionWrapper: {minHeight: 48, justifyContent: 'center', paddingHorizontal: 16},
-              }}
-            >
-              {hasTrans && (
-                <MenuOption onSelect={changeShowTrans}>
-                  <Text style={{color: '#fff'}}>{showTrans ? '隐藏翻译' : '显示翻译'}</Text>
-                </MenuOption>
-              )}
-              <MenuOption
-                disabled={lyricFontSize <= 1}
-                onSelect={() => changeFontSize(lyricFontSize - 1)}
-              >
-                <Text style={{color: '#fff'}}>缩小字号</Text>
-              </MenuOption>
-              <MenuOption
-                disabled={lyricFontSize >= 36}
-                onSelect={() => changeFontSize(lyricFontSize + 1)}
-              >
-                <Text style={{color: '#fff'}}>放大字号</Text>
-              </MenuOption>
-            </MenuOptions>
-          </Menu>
+        <ReactNative.View
+          style={{width: '100%', alignItems: 'flex-end', paddingHorizontal: space.xl}}
+        >
+          <ActionMenu
+            label={locales.LYRIC_SETTINGS}
+            actions={[
+              ...(hasTrans
+                ? [
+                    {
+                      title: showTrans ? locales.HIDE_TRANS : locales.SHOW_TRANS,
+                      icon: showTrans ? 'translate-off' : 'translate',
+                      run: changeShowTrans,
+                    },
+                  ]
+                : []),
+              {
+                title: locales.LYRIC_DECREASE_FONT,
+                icon: 'format-font-size-decrease',
+                disabled: lyricFontSize <= 1,
+                run: () => changeFontSize(lyricFontSize - 1),
+              },
+              {
+                title: locales.LYRIC_INCREASE_FONT,
+                icon: 'format-font-size-increase',
+                disabled: lyricFontSize >= 36,
+                run: () => changeFontSize(lyricFontSize + 1),
+              },
+            ]}
+          >
+            <Icon name="cog-outline" color="#fff" size={20} />
+          </ActionMenu>
         </ReactNative.View>
         <ReactNative.View style={{flex: 1}}>
           <PositionedLyricLine

@@ -26,6 +26,7 @@ interface Action {
   title: string;
   icon: string;
   run(): void;
+  disabled?: boolean;
   confirmation?: string;
   selected?: boolean;
 }
@@ -131,9 +132,14 @@ export default function ActionMenu({
                     key={action.id ?? action.title}
                     accessibilityRole="button"
                     accessibilityLabel={action.title}
-                    accessibilityState={{selected: action.selected}}
+                    accessibilityState={{disabled: action.disabled, selected: action.selected}}
+                    disabled={action.disabled}
                     onPress={() => select(action)}
-                    style={({pressed}) => [styles.row, pressed && {backgroundColor: colors.bar}]}
+                    style={({pressed}) => [
+                      styles.row,
+                      pressed && {backgroundColor: colors.bar},
+                      action.disabled && styles.disabled,
+                    ]}
                   >
                     <Icon name={action.icon} size={22} color={color} />
                     <Text style={[styles.title, {color}]}>{action.title}</Text>
@@ -158,6 +164,7 @@ const styles = StyleSheet.create({
     borderRadius: radius.pill,
   },
   pressed: {opacity: 0.7},
+  disabled: {opacity: 0.45},
   overlay: {flex: 1, justifyContent: 'flex-end'},
   backdrop: {...StyleSheet.absoluteFill, backgroundColor: 'rgba(0, 0, 0, 0.4)'},
   sheet: {
