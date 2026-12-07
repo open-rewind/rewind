@@ -2,11 +2,12 @@ import Text from '../../rewind-ui/components/Text';
 import * as React from 'react';
 import * as ReactNative from 'react-native';
 import * as components from '../../rewind-ui/components/index';
+import ActionMenu from '../../rewind-ui/components/ActionMenu';
 import {palette} from '../../rewind-ui/theme/constants';
+import {space, type} from '../../rewind-ui/theme/tokens';
 import {CollectionOverview, type CollectionArtwork} from '../CollectionHeader';
 import icons from '../../rewind-ui/theme/icons';
 import * as trackInfo from '../services/trackInfo';
-import * as reactNativePopupMenu from 'react-native-popup-menu';
 import type {TrackFields} from '../services/track';
 import type {Provider} from '../services/providers';
 import type {Playlist} from '../../rewind-ui/storage/models';
@@ -42,96 +43,29 @@ interface Props {
   onOpenUrl?(): void;
   onShare?(): void;
 }
-const I = function ({
+function PlaylistLinksMenu({
   onWebview,
   onOpenUrl,
   onCopy,
   onShare,
 }: Pick<Props, 'onWebview' | 'onOpenUrl' | 'onCopy' | 'onShare'>) {
+  const actions = [
+    {title: '复制链接', icon: icons.CONTENT_COPY, run: onCopy},
+    {title: '打开链接', icon: icons.LINK_VARIANT, run: onOpenUrl},
+    {title: '网页查看', icon: icons.WEB, run: onWebview},
+    {title: '分享', icon: icons.SHARE_VARIANT_OUTLINE, run: onShare},
+  ];
   return (
-    <reactNativePopupMenu.Menu>
-      <reactNativePopupMenu.MenuTrigger
-        accessibilityLabel="更多歌单操作"
-        accessibilityRole="button"
-        customStyles={{
-          triggerWrapper: {
-            alignItems: 'center',
-            justifyContent: 'center',
-          },
-          TriggerTouchableComponent: ReactNative.TouchableOpacity,
-        }}
-      >
-        <components.IconButton
-          accessibilityLabel="更多"
-          name={icons.MENU_OPEN}
-          size={25}
-          disabled={true}
-        />
-      </reactNativePopupMenu.MenuTrigger>
-      <reactNativePopupMenu.MenuOptions
-        customStyles={{
-          optionsWrapper: {
-            backgroundColor: palette.elevated,
-            borderRadius: 12,
-            padding: 8,
-            flex: 0,
-            justifyContent: 'center',
-            alignItems: 'center',
-            flexDirection: 'column',
-          },
-          OptionTouchableComponent: ReactNative.TouchableOpacity,
-        }}
-        optionsContainerStyle={{
-          elevation: 0,
-          borderRadius: 16,
-          flex: 0,
-          width: 'auto',
-        }}
-      >
-        <reactNativePopupMenu.MenuOption onSelect={onCopy}>
-          <Text>复制链接</Text>
-          <components.Icon
-            name={icons.CONTENT_COPY}
-            style={{
-              margin: 2,
-            }}
-            size={23}
-          />
-        </reactNativePopupMenu.MenuOption>
-        <reactNativePopupMenu.MenuOption onSelect={onOpenUrl}>
-          <Text>打开链接</Text>
-          <components.Icon
-            name={icons.LINK_VARIANT}
-            style={{
-              margin: 2,
-            }}
-            size={25}
-          />
-        </reactNativePopupMenu.MenuOption>
-        <reactNativePopupMenu.MenuOption onSelect={onWebview}>
-          <Text>网页查看</Text>
-          <components.Icon
-            name={icons.WEB}
-            style={{
-              margin: 2,
-            }}
-            size={25}
-          />
-        </reactNativePopupMenu.MenuOption>
-        <reactNativePopupMenu.MenuOption onSelect={onShare}>
-          <Text>分享</Text>
-          <components.Icon
-            name={icons.SHARE_VARIANT_OUTLINE}
-            style={{
-              margin: 2,
-            }}
-            size={25}
-          />
-        </reactNativePopupMenu.MenuOption>
-      </reactNativePopupMenu.MenuOptions>
-    </reactNativePopupMenu.Menu>
+    <ActionMenu
+      label="更多歌单操作"
+      triggerStyle={C.menuTrigger}
+      actions={actions.flatMap((action) => (action.run ? [{...action, run: action.run}] : []))}
+    >
+      <components.Icon name={icons.MENU_OPEN} size={25} />
+      <Text style={C.menuCaption}>更多</Text>
+    </ActionMenu>
   );
-};
+}
 class PlaylistForeground extends React.PureComponent<Props> {
   render() {
     const props = this.props;
@@ -252,7 +186,12 @@ class PlaylistForeground extends React.PureComponent<Props> {
             />
           )}
           {onWebview && (
-            <I onWebview={onWebview} onCopy={onCopy} onOpenUrl={onOpenUrl} onShare={onShare} />
+            <PlaylistLinksMenu
+              onWebview={onWebview}
+              onCopy={onCopy}
+              onOpenUrl={onOpenUrl}
+              onShare={onShare}
+            />
           )}
         </ReactNative.View>
         {!!orderText && (
@@ -293,5 +232,7 @@ const C = ReactNative.StyleSheet.create({
     backgroundColor: palette.surface,
   },
   caption: {color: palette.secondaryText, fontSize: 13, textAlign: 'center'},
+  menuTrigger: {minWidth: 80, minHeight: 80, gap: space.xs},
+  menuCaption: {fontSize: type.secondary},
   pressed: {opacity: 0.75},
 });

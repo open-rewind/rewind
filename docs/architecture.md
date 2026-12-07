@@ -130,7 +130,7 @@ Android 接收共享文本后，将歌曲链接交给已启用的音源识别。
 
 在线音源向平台提交前校验曲目来源和目标歌单的写入权限。浏览可展示只读歌单，添加时可选择设备歌单或所属音源的可写歌单。设备歌单使用独立存储键，旧开发构建的本地歌单不迁入新格式。[歌单目标](../src/host/playlists/destinations.ts) · [网易云歌单](../plugins/netease/sourcePlaylists.ts) · [QQ 音乐歌单](../plugins/qqmusic/sourcePlaylists.ts)
 
-统一歌单页按来源和歌单标识读取曲目。回听歌单订阅设备存储，平台歌单通过音源读取。封面、顺序与随机播放使用共同布局。歌单编辑和平台专属操作从「管理歌单」进入对应页面。[歌单详情](../src/host/rewind-library/SourceTracksPage.tsx)
+统一歌单页按来源和歌单标识读取曲目。回听歌单订阅设备存储，平台歌单通过音源读取。封面、顺序与随机播放使用共同布局。歌单编辑和平台专属操作从「管理歌单」进入对应页面。平台歌单管理页通过「更多歌单操作」底部菜单提供链接和分享操作。[歌单详情](../src/host/rewind-library/SourceTracksPage.tsx) · [平台歌单菜单](../src/host/shared/catalog-ui/playlists/PlaylistForeground.tsx)
 
 设备歌单由宿主管理，停用本地音乐音源后仍可浏览和编辑。歌单保存多个音源的曲目引用，按音源和曲目标识去重。设备歌单服务串行执行编辑，每次编辑基于上一次成功写入的快照。目标歌单已删除时添加操作报错。批量添加按所选顺序移到歌单开头。筛选后的删除只提交选中曲目。[歌单服务](../src/host/playlists/index.ts) · [歌单写入目标](../src/host/playlists/destinations.ts) · [筛选删除回归](../src/host/playlists/rewind/CustomPlaylist.test.ts)
 
