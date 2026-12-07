@@ -122,7 +122,12 @@ export default function Home({tab}: {tab: HomeTab}) {
     >
       {!searchActive && (
         <View style={styles.heading}>
-          <Text accessibilityRole="header" style={[styles.title, {color: colors.text}]}>
+          <Text
+            accessibilityRole="header"
+            adjustsFontSizeToFit={tab === 'library'}
+            numberOfLines={tab === 'library' ? 1 : undefined}
+            style={[styles.title, {color: colors.text}]}
+          >
             {tabs.find(({id}) => id === tab)?.title}
           </Text>
           {tab === 'home' && (
