@@ -156,6 +156,8 @@ Android 接收共享文本后，将歌曲链接交给已启用的音源识别。
 
 界面配色跟随 Android 明暗主题。切换主题时重绘界面，当前页面与播放会话保留。全屏播放器、迷你播放条和专辑详情在封面加载后通过图片管线取色，在线封面复用图片缓存。背景色与副标题文本的对比度至少为 4.5:1，封面缺失时使用主题底色。[封面取色桥](../android/app/src/main/kotlin/io/github/openrewind/RewindArtworkModule.kt) · [配色与对比度回归](../src/host/shared/rewind-ui/theme/artworkColors.test.ts)
 
+「关于」默认显示完整的回听标志，描边随明暗主题取色。点击后播放一次描边动画，结束时恢复静态标志。启用减少动态效果时显示静态标志。[关于页](../src/host/rewind/src/screens/About.tsx)
+
 运行时、音乐服务和 UI 的 Jest 回归使用真实 Cordis；UI 回归通过 React 渲染验证上下文归属、实际卸载及歌单写入时序。SDK 的 Node 回归验证独立 TSX 包、共享模块和签名产物。这些检查覆盖 JS 与打包边界，网络、存储和原生 mock 不能证明设备上已经完成安装、持久化或音频播放。[运行时回归](../src/runtime/PluginRuntime.test.ts) · [音乐回归](../src/runtime/music.test.ts) · [UI 回归](../src/runtime/ui.test.tsx) · [SDK 回归](../packages/plugin-sdk/pack-plugin.test.mjs)
 
 设备验收应记录构建提交、插件组合和实际操作，分别核对安装、启动、前后台播放、系统媒体指令、URI 授权及作用域释放。当前续测归[问题清单](tasks.md)；[旧音源双路径](validation-history.md#2026-11-21--api-24-音源双路径)、[旧官方插件与 MIDI 引擎](validation-history.md#2026-11-21--官方插件与独立-midi-引擎)、[旧页面扩展基线](validation-history.md#2026-11-22--独立页面扩展与原生播放基线)保留为历史记录，不作为当前完整插件组合的验收结果。

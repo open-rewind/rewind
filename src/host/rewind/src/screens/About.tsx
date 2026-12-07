@@ -15,39 +15,61 @@ import linkData from './about/linkData';
 import CreditsSection from './about/CreditsSection';
 import LinkList from './about/LinkList';
 import styles from './about/styles';
-import _loading from '../../../shared/rewind-ui/assets/animations/loading';
+import loading from '../../../shared/rewind-ui/assets/animations/loading';
 import type {ScreenProps} from '../../../shared/rewind-ui/navigation/types';
 import {useDisplayColors} from '../../../shared/rewind-ui/theme/useDisplayColors';
 import {ReducedMotionContext} from '../../../shared/rewind-ui/theme/motion';
 
+function logoSource(color: string, animate: boolean) {
+  const rgb = Number.parseInt(color.slice(1), 16);
+  const stroke = [(rgb >> 16) / 255, ((rgb >> 8) & 255) / 255, (rgb & 255) / 255, 1];
+  return {
+    ...loading,
+    op: animate ? 61 : 1,
+    layers: loading.layers.map((layer) => ({
+      ...layer,
+      shapes: layer.shapes.map((group) => ({
+        ...group,
+        it: group.it
+          .filter((shape) => animate || shape.ty !== 'tm')
+          .map((shape) => {
+            if (shape.ty === 'st') return {...shape, c: {a: 0, k: stroke, ix: 3}};
+            if (shape.ty === 'tm') return {...shape, s: {a: 0, k: 0, ix: 1}};
+            return shape;
+          }),
+      })),
+    })),
+  };
+}
+
 function AboutLogo({speed, onPress}: {speed: number; onPress(): void}) {
   const colors = useDisplayColors();
   const reducedMotion = React.useContext(ReducedMotionContext);
-  const [playing, setPlaying] = React.useState(false);
-  const animate = playing && !reducedMotion;
+  const [drawingColor, setDrawingColor] = React.useState<string>();
+  const animate = drawingColor === colors.text && !reducedMotion;
+  const source = React.useMemo(() => logoSource(colors.text, animate), [colors.text, animate]);
+  React.useEffect(() => setDrawingColor(undefined), [colors.text, reducedMotion]);
   return (
     <TouchableScale
-      accessible={!reducedMotion}
-      accessibilityRole="button"
-      accessibilityLabel={locales.PLAY_REWIND_LOGO}
-      disabled={reducedMotion}
+      accessible
+      accessibilityRole={reducedMotion ? 'image' : 'button'}
+      accessibilityLabel={reducedMotion ? '回听 OpenRewind' : locales.PLAY_REWIND_LOGO}
+      accessibilityState={{busy: animate}}
+      disabled={reducedMotion || animate}
       onPress={() => {
-        setPlaying(true);
+        setDrawingColor(colors.text);
         onPress();
       }}
     >
       <LottieView
-        key={animate ? speed : 'still'}
-        source={_loading}
+        key={animate ? 'draw' : 'still'}
+        source={source}
         loop={false}
         autoPlay={animate}
-        progress={animate ? undefined : 0.5}
-        colorFilters={[{keypath: 'loading.Shape 1', color: colors.text}]}
         style={styles.lottieView}
         speed={speed}
-        onAnimationFinish={(cancelled) => {
-          if (!cancelled) setPlaying(false);
-        }}
+        onAnimationFinish={() => setDrawingColor(undefined)}
+        onAnimationFailure={() => setDrawingColor(undefined)}
       />
     </TouchableScale>
   );
