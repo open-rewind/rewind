@@ -33,12 +33,13 @@ export function qqHome(ctx: Context): CatalogHome {
     image,
     emptyLabel: '无QQ音乐歌单，点击获取',
     order: 20,
-    openPlaylist: (item, index) => {
+    openPlaylist: (item, index, profile) => {
       const route = playlistRoute({
         playlist: describe(item),
         index,
         api: 'qqMusic',
         subscribed: true,
+        isCreatedByMe: !!profile && item.dirid != null,
       });
       if (route) ctx.rewindUi.navigate('PlaylistPage', route);
     },

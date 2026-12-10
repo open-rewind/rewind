@@ -16,6 +16,7 @@ jest.unstable_mockModule(
   () => import('../../../src/host/shared/rewind-ui/locales/zh_CN'),
 );
 jest.unstable_mockModule('react-native', () => ({
+  useColorScheme: () => 'light',
   ActivityIndicator: undefined,
   Dimensions: {get: () => ({width: 360, height: 800})},
   Image: undefined,

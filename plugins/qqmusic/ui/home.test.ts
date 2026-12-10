@@ -37,18 +37,14 @@ test('QQ 资料库从音源歌单读取，保留目录号、封面、曲数和�
     'saved',
     'owned',
   ]);
-  home.openPlaylist(items[1], 1);
+  home.openPlaylist(items[1], 1, {userId: '123'});
   expect(navigate).toHaveBeenCalledWith(
     'PlaylistPage',
     expect.objectContaining({
       sourceId: 'org.openrewind.qqmusic',
       id: '1',
-      management: {
-        id: 'org.openrewind.qqmusic.Playlist',
-        params: expect.objectContaining({
-          playlist: expect.objectContaining({id: '1', dirid: 12, picurl: 'cover', trackCount: 4}),
-        }),
-      },
+      artwork: 'cover',
+      writable: true,
     }),
   );
 });

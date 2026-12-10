@@ -2,15 +2,18 @@
 // SPDX-License-Identifier: GPL-3.0-only
 import {Pressable, StyleSheet, View} from 'react-native';
 import type {ReactNode} from 'react';
+import {EqualizerBars} from '@openrewind/core/ui';
 import Artwork from './Artwork';
 import Icon from './Icon';
 import Text from './Text';
-import {palette} from '../theme/constants';
+import {useDisplayColors} from '../theme/useDisplayColors';
 
 interface Props {
   title: string;
   subtitle?: string;
   detail?: string;
+  duration?: string;
+  playing?: boolean;
   trailing?: {label: string; content: ReactNode};
   artwork?: string | null;
   round?: boolean;
@@ -28,6 +31,8 @@ export default function MediaRow({
   title,
   subtitle,
   detail,
+  duration,
+  playing,
   trailing,
   artwork,
   round,
@@ -40,6 +45,7 @@ export default function MediaRow({
   moreIcon = 'dots-vertical',
   disclosure,
 }: Props) {
+  const colors = useDisplayColors();
   const cover = <Artwork uri={artwork} style={[styles.cover, round && styles.round]} />;
   return (
     <View style={styles.row}>
@@ -55,44 +61,54 @@ export default function MediaRow({
       )}
       <Pressable
         accessibilityRole="button"
-        accessibilityLabel={[title, subtitle, detail, trailing?.label, disclosure?.label]
+        accessibilityLabel={[title, subtitle, detail, duration, trailing?.label, disclosure?.label]
           .filter(Boolean)
           .join('，')}
-        accessibilityState={disclosure && {expanded: disclosure.expanded}}
+        accessibilityState={{expanded: disclosure?.expanded, selected: playing !== undefined}}
         onPress={onPress}
         onLongPress={onLongPress}
         style={({pressed}) => [
           styles.media,
           onArtworkPress && styles.afterArtwork,
-          pressed && styles.pressed,
+          (pressed || playing !== undefined) && {backgroundColor: colors.bar},
         ]}
       >
         {!onArtworkPress && cover}
         <View style={styles.meta}>
-          <Text style={styles.name} numberOfLines={1}>
+          <Text
+            style={[styles.name, {color: playing === undefined ? colors.text : colors.accent}]}
+            numberOfLines={1}
+          >
             {title}
           </Text>
           {!!subtitle && (
-            <Text style={styles.subtitle} numberOfLines={1}>
+            <Text style={[styles.subtitle, {color: colors.secondaryText}]} numberOfLines={1}>
               {subtitle}
             </Text>
           )}
           {!!detail && (
-            <Text style={styles.subtitle} numberOfLines={1}>
+            <Text style={[styles.subtitle, {color: colors.secondaryText}]} numberOfLines={1}>
               {detail}
             </Text>
           )}
         </View>
+        {playing !== undefined && <EqualizerBars playing={playing} color={colors.accent} />}
+        {!!duration && (
+          <Text style={[styles.duration, {color: colors.secondaryText}]}>{duration}</Text>
+        )}
         {trailing?.content}
         {disclosure && (
-          <View style={styles.disclosure} importantForAccessibility="no-hide-descendants">
-            <Text numberOfLines={1} style={styles.disclosureLabel}>
+          <View
+            style={[styles.disclosure, {backgroundColor: colors.bar}]}
+            importantForAccessibility="no-hide-descendants"
+          >
+            <Text numberOfLines={1} style={[styles.disclosureLabel, {color: colors.secondaryText}]}>
               {disclosure.label}
             </Text>
             <Icon
               name="chevron-down"
               size={16}
-              color={palette.secondaryText}
+              color={colors.secondaryText}
               iconStyle={disclosure.expanded ? styles.expanded : undefined}
             />
           </View>
@@ -103,9 +119,9 @@ export default function MediaRow({
           accessibilityRole="button"
           accessibilityLabel={moreLabel}
           onPress={onMorePress}
-          style={({pressed}) => [styles.more, pressed && styles.pressed]}
+          style={({pressed}) => [styles.more, pressed && {backgroundColor: colors.bar}]}
         >
-          <Icon name={moreIcon} size={20} color={palette.secondaryText} />
+          <Icon name={moreIcon} size={20} color={colors.secondaryText} />
         </Pressable>
       )}
     </View>
@@ -133,21 +149,21 @@ const styles = StyleSheet.create({
   },
   afterArtwork: {paddingLeft: 10},
   meta: {flex: 1, gap: 3, paddingVertical: 6},
-  name: {fontSize: 16, fontWeight: '600', color: palette.text},
-  subtitle: {fontSize: 13, color: palette.secondaryText},
-  pressed: {backgroundColor: palette.surface},
+  name: {fontSize: 16, fontWeight: '600'},
+  subtitle: {fontSize: 13},
+  duration: {fontSize: 12, fontVariant: ['tabular-nums'], textAlign: 'right'},
+  pressed: {opacity: 0.8},
   disclosure: {
     maxWidth: '48%',
     minHeight: 28,
     paddingHorizontal: 8,
     paddingVertical: 3,
     borderRadius: 7,
-    backgroundColor: palette.surface,
     flexDirection: 'row',
     alignItems: 'center',
     gap: 3,
   },
-  disclosureLabel: {flexShrink: 1, color: palette.secondaryText, fontSize: 12},
+  disclosureLabel: {flexShrink: 1, fontSize: 12},
   expanded: {transform: [{rotate: '180deg'}]},
   more: {width: 48, height: 48, alignItems: 'center', justifyContent: 'center', borderRadius: 8},
 });

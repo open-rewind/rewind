@@ -16,7 +16,9 @@ import {TabBar, TabView} from 'react-native-tab-view';
 import {PluginView} from '@openrewind/core';
 import type {CatalogEntityKind, MusicSource} from '@openrewind/music';
 import {Icon} from '../shared/rewind-ui/components';
-import ActionMenu from '../shared/rewind-ui/components/ActionMenu';
+import ScopeChips from '../shared/rewind-ui/components/ScopeChips';
+import BestSearchResult from './results/BestSearchResult';
+import RecentSearches from './results/RecentSearches';
 import {toast} from '../shared/rewind-ui/native/toast';
 import {getContext} from '../shared/rewind-ui/runtime';
 import {radius} from '../shared/rewind-ui/theme/tokens';
@@ -139,10 +141,14 @@ export default function SearchPage({
   const suggestionView =
     !previewSources.length &&
     ctx.ui.entries('music.search.suggestions').find(({id}) => id === selected);
-  const scopes = [{id: 'all', name: locales.SEARCH_ALL_SOURCES}, ...available];
-  const scopeLabel = scopes.find(({id}) => id === selected)?.name ?? locales.SEARCH_ALL_SOURCES;
+  const scopes = [
+    {id: 'all', name: '全部'},
+    {id: 'library', name: locales.MUSIC_LIBRARY},
+    ...available,
+  ];
   const routes = [
-    {key: 'songs', title: '单曲'},
+    {key: 'songs', title: '综合'},
+    ...(!library ? [{key: 'tracks', title: '单曲'}] : []),
     ...(!library
       ? entityKinds
           .filter((kind) => sources.some((source) => source.entities?.kinds.includes(kind)))
@@ -232,6 +238,11 @@ export default function SearchPage({
     setFocusing(true);
     input.current?.focus();
   };
+  const pasteLink = () => {
+    void Clipboard.getString()
+      .then((value) => navigation.navigate('TrackLink', {text: value}))
+      .catch(ctx.rewindUi.reportError);
+  };
   const onSuggest: SuggestionProps['onSuggest'] = (item, section) => {
     if ('text' in item) submit(item.text);
     else if (section === 'songs' && item.track) {
@@ -250,11 +261,16 @@ export default function SearchPage({
       }
     }
   };
-  const results = () =>
+  const results = (overview = true) =>
     library ? (
       <LibrarySearch key={query} ctx={ctx} query={query} sources={sources} />
     ) : (
-      <AggregateSearchResults key={query} query={query} sources={sources} />
+      <AggregateSearchResults
+        key={query}
+        query={query}
+        sources={sources}
+        header={overview ? <BestSearchResult query={query} sources={sources} /> : undefined}
+      />
     );
   return (
     <SafeAreaView edges={embedded ? [] : ['top']} style={styles.container}>
@@ -285,7 +301,7 @@ export default function SearchPage({
             accessibilityLabel="搜索音乐"
             value={text}
             style={styles.input}
-            placeholder="搜索音乐、歌单或用户"
+            placeholder="搜索歌曲、艺人、专辑、歌单或粘贴链接"
             placeholderTextColor={colors.secondaryText}
             selectionColor={colors.accent}
             returnKeyType="search"
@@ -308,16 +324,17 @@ export default function SearchPage({
               <Icon name={icons.WINDOW_CLOSE} size={20} color={colors.secondaryText} />
             </Pressable>
           )}
+          {focusing && !text && (
+            <Pressable accessibilityRole="button" onPress={pasteLink} style={styles.paste}>
+              <Text style={styles.pasteLabel}>粘贴链接</Text>
+            </Pressable>
+          )}
         </View>
-        {(!editing || !text) && (
+        {!editing && (
           <Pressable
             accessibilityRole="button"
             accessibilityLabel="粘贴链接"
-            onPress={() => {
-              void Clipboard.getString()
-                .then((value) => navigation.navigate('TrackLink', {text: value}))
-                .catch(ctx.rewindUi.reportError);
-            }}
+            onPress={pasteLink}
             style={styles.button}
           >
             <Icon name="link-variant" color={colors.accent} />
@@ -325,34 +342,16 @@ export default function SearchPage({
         )}
       </View>
       {editing && (
-        <View style={styles.scopeRow}>
-          <ActionMenu
-            label={`${locales.SEARCH_SCOPE} · ${scopeLabel}`}
-            selected={!library}
-            triggerStyle={[styles.scopeGroup, styles.scopeTab, !library && styles.scopeSelected]}
-            actions={scopes.map(({id, name}) => ({
-              id,
-              title: name,
-              icon: id === 'all' ? 'layers-outline' : 'music-note',
-              selected: selected === id,
-              run: () => setSelection(id),
-            }))}
-          >
-            <Text style={styles.scopeText}>{scopeLabel}</Text>
-            <Icon name="chevron-down" size={18} color={colors.secondaryText} />
-          </ActionMenu>
-          <Pressable
-            accessibilityRole="button"
-            accessibilityState={{selected: library}}
-            style={[styles.scopeGroup, styles.scopeTab, library && styles.scopeSelected]}
-            onPress={() => setSelection('library')}
-          >
-            <Text style={styles.scopeText}>{locales.MUSIC_LIBRARY}</Text>
-          </Pressable>
-        </View>
+        <ScopeChips
+          items={scopes}
+          selected={selected}
+          onChange={setSelection}
+          label={locales.SEARCH_SCOPE}
+        />
       )}
-      {!editing && categories.length ? (
+      {!editing ? (
         <ScrollView ref={browseList} contentContainerStyle={styles.categories}>
+          <RecentSearches version={historyVersion} submit={submit} />
           {categories.map(
             (section) =>
               'slot' in section && (
@@ -395,6 +394,7 @@ export default function SearchPage({
               <TabBar
                 {...props}
                 style={styles.tabBar}
+                scrollEnabled
                 indicatorStyle={styles.indicator}
                 activeColor={colors.accent}
                 inactiveColor={colors.secondaryText}
@@ -402,6 +402,7 @@ export default function SearchPage({
             )}
             renderScene={({route: scene}) => {
               if (scene.key === 'songs') return results();
+              if (scene.key === 'tracks') return results(false);
               const kind = entityKinds.find((key) => key === scene.key);
               if (kind) return <CatalogMatches sources={sources} query={query} kind={kind} />;
               const entry = panels.find(({id}) => id === scene.key);
@@ -432,27 +433,16 @@ const createStyles = (colors: DisplayColors) =>
       borderRadius: radius.pill,
     },
     button: {width: 48, height: 48, alignItems: 'center', justifyContent: 'center'},
-    input: {flex: 1, minHeight: 48, paddingVertical: 8, color: colors.text, fontSize: 16},
-    scopeRow: {
-      marginHorizontal: 20,
-      marginVertical: 6,
-      flexDirection: 'row',
-      alignItems: 'center',
-      backgroundColor: colors.bar,
-      borderRadius: radius.pill,
-    },
-    scopeGroup: {flex: 1},
-    scopeTab: {
-      minWidth: 48,
-      minHeight: 48,
-      flexDirection: 'row',
-      gap: 4,
-      alignItems: 'center',
+    paste: {
+      minHeight: 44,
+      marginRight: 5,
+      paddingHorizontal: 10,
       justifyContent: 'center',
       borderRadius: radius.pill,
+      backgroundColor: colors.elevated,
     },
-    scopeSelected: {backgroundColor: colors.elevated},
-    scopeText: {color: colors.text, fontSize: 14, fontWeight: '600', flexShrink: 1},
+    pasteLabel: {fontSize: 13, color: colors.accent, fontWeight: '600'},
+    input: {flex: 1, minHeight: 48, paddingVertical: 8, color: colors.text, fontSize: 16},
     categories: {padding: 20},
     tabBar: {backgroundColor: 'transparent', elevation: 0},
     indicator: {backgroundColor: colors.accent},

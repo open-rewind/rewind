@@ -1,3 +1,5 @@
+import {themedStyles} from '../../../src/host/shared/rewind-ui/theme/useDisplayColors';
+import {DisplayThemeContext} from '@openrewind/core';
 import React from 'react';
 import {
   ActivityIndicator,
@@ -13,7 +15,6 @@ import Text from '../../../src/host/shared/rewind-ui/components/Text';
 import locales from '../../../src/host/shared/rewind-ui/locales/index';
 import {Netease} from '../../../src/host/shared/catalog-ui/services';
 import type {UserProfile} from '../../../src/host/shared/rewind-ui/navigation/types';
-import {palette} from '../../../src/host/shared/rewind-ui/theme/constants';
 import {errorMessage} from '../../../src/host/shared/rewind-ui/utils/types';
 
 interface Props {
@@ -25,6 +26,8 @@ export default class NeteaseQrLogin extends React.PureComponent<
   Props,
   {image?: string; status: string; retry: boolean}
 > {
+  static contextType = DisplayThemeContext;
+
   state = {image: undefined as string | undefined, status: locales.QR_LOADING, retry: false};
   request = 0;
   timer?: ReturnType<typeof setTimeout>;
@@ -81,6 +84,9 @@ export default class NeteaseQrLogin extends React.PureComponent<
   };
 
   render() {
+    const themeColors = this.context as React.ContextType<typeof DisplayThemeContext>;
+    const styles = resolveStyles(themeColors);
+
     const {image, status, retry} = this.state;
     return (
       <Modal visible transparent animationType="fade" onRequestClose={this.props.onClose}>
@@ -120,29 +126,31 @@ export default class NeteaseQrLogin extends React.PureComponent<
   }
 }
 
-const styles = StyleSheet.create({
-  backdrop: {flex: 1, backgroundColor: 'rgba(0,0,0,0.72)'},
-  center: {flexGrow: 1, justifyContent: 'center', alignItems: 'center', padding: 24},
-  dialog: {
-    width: '100%',
-    maxWidth: 344,
-    padding: 20,
-    gap: 12,
-    alignItems: 'center',
-    borderRadius: 20,
-    backgroundColor: palette.surface,
-  },
-  title: {fontSize: 20, fontWeight: '600', color: palette.text},
-  image: {width: '100%', maxWidth: 264, aspectRatio: 1},
-  status: {textAlign: 'center', fontSize: 15, color: palette.secondaryText},
-  action: {minHeight: 48, alignSelf: 'stretch', alignItems: 'center', justifyContent: 'center'},
-  retry: {
-    minHeight: 48,
-    alignSelf: 'stretch',
-    alignItems: 'center',
-    justifyContent: 'center',
-    borderRadius: 12,
-    backgroundColor: palette.accent,
-  },
-  retryText: {fontWeight: '600', color: palette.onAccent},
-});
+const resolveStyles = themedStyles((themeColors) =>
+  StyleSheet.create({
+    backdrop: {flex: 1, backgroundColor: 'rgba(0,0,0,0.72)'},
+    center: {flexGrow: 1, justifyContent: 'center', alignItems: 'center', padding: 24},
+    dialog: {
+      width: '100%',
+      maxWidth: 344,
+      padding: 20,
+      gap: 12,
+      alignItems: 'center',
+      borderRadius: 20,
+      backgroundColor: themeColors.bar,
+    },
+    title: {fontSize: 20, fontWeight: '600', color: themeColors.text},
+    image: {width: '100%', maxWidth: 264, aspectRatio: 1},
+    status: {textAlign: 'center', fontSize: 15, color: themeColors.secondaryText},
+    action: {minHeight: 48, alignSelf: 'stretch', alignItems: 'center', justifyContent: 'center'},
+    retry: {
+      minHeight: 48,
+      alignSelf: 'stretch',
+      alignItems: 'center',
+      justifyContent: 'center',
+      borderRadius: 12,
+      backgroundColor: themeColors.accent,
+    },
+    retryText: {fontWeight: '600', color: themeColors.onAccent},
+  }),
+);

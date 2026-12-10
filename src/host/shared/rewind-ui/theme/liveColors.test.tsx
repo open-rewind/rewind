@@ -20,7 +20,6 @@ jest.unstable_mockModule('react-native', () => ({
   Dimensions: {get: () => ({width: 360, height: 800})},
   StatusBar: {currentHeight: 24},
   Platform: {OS: 'android'},
-  PlatformColor: (resource: string) => ({resource_paths: [resource]}),
   useColorScheme: () => useSyncExternalStore(subscribe, () => scheme),
   Text: NativeText,
   View: 'View',
@@ -35,7 +34,6 @@ jest.unstable_mockModule('react-native-vector-icons/lib/create-icon-set', () => 
 }));
 const {default: Text} = await import('../components/Text');
 const {default: Icon} = await import('../components/Icon');
-const {palette} = await import('./constants');
 const {displayColors} = await import('./artworkColors');
 
 test('普通文字和图标在原实例内随系统切换，显式播放器白字保持原色', async () => {
@@ -43,14 +41,14 @@ test('普通文字和图标在原实例内随系统切换，显式播放器白�
   await act(async () => {
     tree = renderer.create(
       <>
-        <Text style={[{fontSize: 18}, {color: palette.secondaryText}]}>副标题</Text>
+        <Text style={{fontSize: 18}}>标题</Text>
         <Text style={{color: '#fff'}}>歌词</Text>
-        <Icon name="play" color={palette.accent} />
+        <Icon name="play" />
       </>,
     );
   });
   try {
-    const [subtitle, lyric] = tree.root.findAllByType(NativeText);
+    const [title, lyric] = tree.root.findAllByType(NativeText);
     const glyph = tree.root.findByType(Glyph);
     for (const next of ['light', 'dark', 'light']) {
       await act(async () => {
@@ -59,10 +57,10 @@ test('普通文字和图标在原实例内随系统切换，显式播放器白�
       });
       const colors = displayColors(next === 'light');
       expect(tree.root.findByType(Glyph)).toBe(glyph);
-      expect(tree.root.findAllByType(NativeText)[0]).toBe(subtitle);
-      expect(subtitle.props.style.at(-1).color).toBe(colors.secondaryText);
+      expect(tree.root.findAllByType(NativeText)[0]).toBe(title);
+      expect(title.props.style[0].color).toBe(colors.text);
       expect(lyric.props.style.at(-1).color).toBe('#fff');
-      expect(glyph.props.color).toBe(colors.accent);
+      expect(glyph.props.color).toBe(colors.text);
     }
   } finally {
     await act(async () => tree.unmount());

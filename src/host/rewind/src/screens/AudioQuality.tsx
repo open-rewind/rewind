@@ -1,7 +1,8 @@
 // Copyright 2026 Sanjeever
 // SPDX-License-Identifier: GPL-3.0-only
 import {ActivityIndicator} from 'react-native';
-import {Group, Row, SettingsList} from '../features/settings/SettingsList';
+import {Group, Row} from '../features/settings/SettingsList';
+import SettingsPage from '../features/settings/SettingsPage';
 import {usePreference} from '../features/settings/usePreference';
 import {readQuality, qualityKey} from '../../../shared/rewind-ui/settings/audioQuality';
 import locales from '../../../shared/rewind-ui/locales';
@@ -20,7 +21,7 @@ const levels = [
 export default function AudioQuality({navigation}: {navigation: Pick<Navigation, 'goBack'>}) {
   const {values, save, failure, pending, retry} = usePreference(qualityKey, readQuality);
   return (
-    <SettingsList title={locales.AUDIO_QUALITY} goBack={navigation.goBack}>
+    <SettingsPage title={locales.AUDIO_QUALITY} goBack={navigation.goBack}>
       {failure ? (
         <Row title={locales.RETRY_ACCOUNT} value={failure} onPress={retry} />
       ) : (
@@ -40,6 +41,6 @@ export default function AudioQuality({navigation}: {navigation: Pick<Navigation,
             ))}
           </Group>
         ))}
-    </SettingsList>
+    </SettingsPage>
   );
 }

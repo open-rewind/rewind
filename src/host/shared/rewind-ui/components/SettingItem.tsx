@@ -1,9 +1,10 @@
+import {themedStyles} from '../theme/useDisplayColors';
+import {DisplayThemeContext} from '@openrewind/core';
 import Text from './Text';
 import * as React from 'react';
 import * as ReactNative from 'react-native';
 import * as components from './index';
 import icons from '../theme/icons';
-import {palette} from '../theme/constants';
 interface Props {
   title?: React.ReactNode;
   subtitle?: React.ReactNode;
@@ -23,6 +24,8 @@ interface Props {
   showChevron?: boolean;
 }
 class SettingItem extends React.PureComponent<Props> {
+  static contextType = DisplayThemeContext;
+
   handleOnPress = () => {
     requestAnimationFrame(() => {
       this.props.onPress?.();
@@ -30,6 +33,9 @@ class SettingItem extends React.PureComponent<Props> {
     });
   };
   render() {
+    const themeColors = this.context as React.ContextType<typeof DisplayThemeContext>;
+    const c = resolveCStyles(themeColors);
+
     const props = this.props;
     const {
       title,
@@ -99,7 +105,7 @@ class SettingItem extends React.PureComponent<Props> {
             <components.Icon
               name={icons.CHEVRON_RIGHT}
               importantForAccessibility="no-hide-descendants"
-              color={palette.secondaryText}
+              color={themeColors.secondaryText}
               size={20}
               style={{
                 marginRight: 10,
@@ -111,28 +117,30 @@ class SettingItem extends React.PureComponent<Props> {
     );
   }
 }
-const c = ReactNative.StyleSheet.create({
-  container: {
-    height: 50,
-    flexDirection: 'row',
-    alignItems: 'center',
-  },
-  text: {
-    color: palette.text,
-    fontSize: 16,
-  },
-  subtitle: {
-    color: palette.secondaryText,
-    fontSize: 12,
-  },
-  coverImg: {
-    width: 50,
-    height: 50,
-    marginLeft: 5,
-    borderRadius: 3,
-  },
-  rounded: {
-    borderRadius: 25,
-  },
-});
+const resolveCStyles = themedStyles((themeColors) =>
+  ReactNative.StyleSheet.create({
+    container: {
+      height: 50,
+      flexDirection: 'row',
+      alignItems: 'center',
+    },
+    text: {
+      color: themeColors.text,
+      fontSize: 16,
+    },
+    subtitle: {
+      color: themeColors.secondaryText,
+      fontSize: 12,
+    },
+    coverImg: {
+      width: 50,
+      height: 50,
+      marginLeft: 5,
+      borderRadius: 3,
+    },
+    rounded: {
+      borderRadius: 25,
+    },
+  }),
+);
 export default SettingItem;

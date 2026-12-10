@@ -103,7 +103,7 @@ jest.unstable_mockModule('../../shared/rewind-ui/player/commands', () => ({
 const {default: NowPlaying} = await import('./NowPlayingModal');
 const {default: filterHelper} = await import('../../shared/rewind-ui/utils/filterHelper');
 const {default: ChangePlaylist} = await import('./ChangePlaylistModal');
-const {default: Collect} = await import('./CollectModal');
+const {default: Collect, CollectModal} = await import('./CollectModal');
 let ctx: Context;
 let unbind: () => void;
 beforeEach(async () => {
@@ -230,7 +230,7 @@ test('平台歌单只显示同源可写项，创建后加歌失败可重试', as
   await act(async () => {
     tree = renderer.create(<Collect />);
   });
-  const modal = tree.root.findByType(Collect).instance as InstanceType<typeof Collect>;
+  const modal = tree.root.findByType(CollectModal).instance as InstanceType<typeof CollectModal>;
   await act(async () => collectTracks({api: 'netEase', song: tracks[0]}));
   expect(modal.state.items).toEqual([target]);
   await act(async () => modal.close());
@@ -281,7 +281,7 @@ test('本地音源未启用时仍能写回听歌单，切换平台取消旧请�
   await act(async () => {
     tree = renderer.create(<Collect />);
   });
-  const modal = tree.root.findByType(Collect).instance as InstanceType<typeof Collect>;
+  const modal = tree.root.findByType(CollectModal).instance as InstanceType<typeof CollectModal>;
   await act(async () => collectTracks({api: 'netEase', song: tracks[0]}));
   const current = modal.state.selection!;
   expect(current.target.id).toBe(id);
@@ -344,7 +344,7 @@ test('账号身份一变即关闭原账号歌单选择，中止未完成的创�
     tree = renderer.create(<Collect />);
   });
   try {
-    const modal = tree.root.findByType(Collect).instance as InstanceType<typeof Collect>;
+    const modal = tree.root.findByType(CollectModal).instance as InstanceType<typeof CollectModal>;
     await act(async () => collectTracks({api: 'netEase', song: tracks[0]}));
     expect(modal.state.items).toEqual([target]);
     let completed!: Promise<void>;

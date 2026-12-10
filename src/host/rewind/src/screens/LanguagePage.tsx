@@ -1,3 +1,5 @@
+import {themedStyles} from '../../../shared/rewind-ui/theme/useDisplayColors';
+import {DisplayThemeContext} from '@openrewind/core';
 import * as React from 'react';
 import {
   Alert,
@@ -10,7 +12,6 @@ import {
 } from 'react-native';
 import {Icon, PageContainer} from '../../../shared/rewind-ui/components';
 import icons from '../../../shared/rewind-ui/theme/icons';
-import {palette} from '../../../shared/rewind-ui/theme/constants';
 import locales from '../../../shared/rewind-ui/locales/index';
 import restartModule from '../../../shared/rewind-ui/native/restart';
 import languageModule, {languageNames} from '../../../shared/rewind-ui/native/language';
@@ -18,6 +19,8 @@ import {toast} from '../../../shared/rewind-ui/native/toast';
 import {errorMessage} from '../../../shared/rewind-ui/utils/types';
 import type {ScreenProps} from '../../../shared/rewind-ui/navigation/types';
 class LanguagePage extends React.PureComponent<ScreenProps<'LanguagePage'>, {language: string}> {
+  static contextType = DisplayThemeContext;
+
   backSubscription?: NativeEventSubscription;
   state = {language: languageModule.language};
   onBackPress = () => {
@@ -50,6 +53,9 @@ class LanguagePage extends React.PureComponent<ScreenProps<'LanguagePage'>, {lan
     ]);
   }
   render() {
+    const themeColors = this.context as React.ContextType<typeof DisplayThemeContext>;
+    const styles = resolveStyles(themeColors);
+
     const {language} = this.state;
     return (
       <PageContainer
@@ -76,7 +82,9 @@ class LanguagePage extends React.PureComponent<ScreenProps<'LanguagePage'>, {lan
               style={({pressed}) => [styles.row, pressed && styles.pressed]}
             >
               <Text style={styles.label}>{name}</Text>
-              {code === language && <Icon name={icons.CHECK} size={20} color={palette.accent} />}
+              {code === language && (
+                <Icon name={icons.CHECK} size={20} color={themeColors.accent} />
+              )}
             </Pressable>
           ))}
         </ScrollView>
@@ -86,16 +94,18 @@ class LanguagePage extends React.PureComponent<ScreenProps<'LanguagePage'>, {lan
 }
 export default LanguagePage;
 
-const styles = StyleSheet.create({
-  content: {paddingHorizontal: 20, paddingVertical: 8},
-  row: {
-    minHeight: 52,
-    flexDirection: 'row',
-    alignItems: 'center',
-    borderBottomColor: palette.border,
-    borderBottomWidth: StyleSheet.hairlineWidth,
-    gap: 12,
-  },
-  pressed: {opacity: 0.7},
-  label: {color: palette.text, fontSize: 16, flex: 1},
-});
+const resolveStyles = themedStyles((themeColors) =>
+  StyleSheet.create({
+    content: {paddingHorizontal: 20, paddingVertical: 8},
+    row: {
+      minHeight: 52,
+      flexDirection: 'row',
+      alignItems: 'center',
+      borderBottomColor: themeColors.border,
+      borderBottomWidth: StyleSheet.hairlineWidth,
+      gap: 12,
+    },
+    pressed: {opacity: 0.7},
+    label: {color: themeColors.text, fontSize: 16, flex: 1},
+  }),
+);

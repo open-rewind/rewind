@@ -50,6 +50,7 @@ jest.unstable_mockModule('../../../shared/rewind-ui/components/Scrolling', () =>
   SpringScrollView: Host,
 }));
 jest.unstable_mockModule('../features/settings/NotificationOption', () => ({default: Host}));
+jest.unstable_mockModule('../features/settings/SettingsPage', () => ({default: Host}));
 jest.unstable_mockModule('react-native', () => ({
   StyleSheet: {create: <T,>(value: T) => value},
   View: Host,

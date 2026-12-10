@@ -1,13 +1,12 @@
 // Copyright 2026 Sanjeever
 // SPDX-License-Identifier: GPL-3.0-only
+import {themedStyles, useDisplayColors} from '../shared/rewind-ui/theme/useDisplayColors';
 import {useEffect, useRef, useState, useSyncExternalStore} from 'react';
 import {ActivityIndicator, Pressable, StyleSheet, View} from 'react-native';
 import type {Track} from '@openrewind/music';
 import {Icon, PageContainer, TextButton} from '../shared/rewind-ui/components';
 import Artwork from '../shared/rewind-ui/components/Artwork';
 import Text from '../shared/rewind-ui/components/Text';
-import {palette} from '../shared/rewind-ui/theme/constants';
-import {useDisplayColors} from '../shared/rewind-ui/theme/useDisplayColors';
 import {getContext} from '../shared/rewind-ui/runtime';
 import type {ScreenProps} from '../shared/rewind-ui/navigation/types';
 import {sharedUrl} from '../shared/catalog-ui/services/sharedSongLink';
@@ -21,8 +20,11 @@ import locales from '../shared/rewind-ui/locales';
 type Result = {track: Track; source: string} | {error: string; canRetry?: boolean};
 
 export default function TrackLinkPage({route, navigation}: ScreenProps<'TrackLink'>) {
+  const themeColors = useDisplayColors();
+  const styles = resolveStyles(themeColors);
+
   const ctx = getContext();
-  const colors = useDisplayColors();
+  const colors = themeColors;
   const sources = useSyncExternalStore(
     (notify) => {
       const stop = ctx.sources.subscribe(notify);
@@ -91,7 +93,7 @@ export default function TrackLinkPage({route, navigation}: ScreenProps<'TrackLin
     <PageContainer title="歌曲链接" goBack={navigation.goBack} largeTitle>
       <View style={styles.content}>
         {!result ? (
-          <ActivityIndicator accessibilityLabel="正在读取歌曲" color={palette.accent} />
+          <ActivityIndicator accessibilityLabel="正在读取歌曲" color={themeColors.accent} />
         ) : 'track' in result ? (
           <>
             <View style={styles.track}>
@@ -181,22 +183,24 @@ export default function TrackLinkPage({route, navigation}: ScreenProps<'TrackLin
   );
 }
 
-const styles = StyleSheet.create({
-  content: {paddingHorizontal: 20, paddingVertical: 12, gap: 12},
-  track: {flexDirection: 'row', alignItems: 'center', gap: 14},
-  cover: {width: 64, height: 64, borderRadius: 8},
-  trackText: {flex: 1, gap: 4},
-  title: {fontSize: 19, fontWeight: '700'},
-  byline: {color: palette.secondaryText, fontSize: 14},
-  actions: {flexDirection: 'row', gap: 10},
-  action: {
-    minHeight: 48,
-    minWidth: 48,
-    justifyContent: 'center',
-    alignItems: 'center',
-    borderRadius: 24,
-  },
-  primary: {flexGrow: 1},
-  dimmed: {opacity: 0.7},
-  error: {color: palette.danger},
-});
+const resolveStyles = themedStyles((themeColors) =>
+  StyleSheet.create({
+    content: {paddingHorizontal: 20, paddingVertical: 12, gap: 12},
+    track: {flexDirection: 'row', alignItems: 'center', gap: 14},
+    cover: {width: 64, height: 64, borderRadius: 8},
+    trackText: {flex: 1, gap: 4},
+    title: {fontSize: 19, fontWeight: '700'},
+    byline: {color: themeColors.secondaryText, fontSize: 14},
+    actions: {flexDirection: 'row', gap: 10},
+    action: {
+      minHeight: 48,
+      minWidth: 48,
+      justifyContent: 'center',
+      alignItems: 'center',
+      borderRadius: 24,
+    },
+    primary: {flexGrow: 1},
+    dimmed: {opacity: 0.7},
+    error: {color: themeColors.danger},
+  }),
+);

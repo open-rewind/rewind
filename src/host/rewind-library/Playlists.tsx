@@ -1,11 +1,11 @@
 // Copyright 2026 Sanjeever
 // SPDX-License-Identifier: GPL-3.0-only
+import {themedStyles} from '../shared/rewind-ui/theme/useDisplayColors';
+import {DisplayThemeContext} from '@openrewind/core';
 import React from 'react';
 import {Alert, FlatList, Pressable, StyleSheet, Text, View} from 'react-native';
 import type {Dispose, MusicAccount, MusicSource, SourcePlaylist} from '@openrewind/music';
-import {ListItem} from '../shared/rewind-ui/components';
-import icons from '../shared/rewind-ui/theme/icons';
-import {palette} from '../shared/rewind-ui/theme/constants';
+import MediaRow from '../shared/rewind-ui/components/MediaRow';
 import locales from '../shared/rewind-ui/locales/index';
 import playlistFiles from '../shared/rewind-ui/storage/playlistFiles';
 import CreatePlaylist from '../playlists/rewind/CreatePlaylist';
@@ -19,13 +19,17 @@ import {devicePlaylistDestination, sourcePlaylistDestination} from '../playlists
 import {sourceIds} from '../shared/catalog-ui/services/sourceIds';
 import {emitter} from '../shared/rewind-ui/events';
 import SourceFilterBar from './SourceFilterBar';
-import SourceMark from '../shared/catalog-ui/SourceMark';
+import LibraryGridTile from './LibraryGridTile';
+import {allFavoritesSourceId} from './AllFavorites';
 
 interface Props {
   create?: boolean;
   sourceId?: string;
   sourceFilter?: string;
   header?: React.ReactNode;
+  query?: string;
+  grid?: boolean;
+  sort?: 'added' | 'title' | 'recent';
   apisOrder: readonly string[];
   accounts: readonly MusicAccount[];
   errors: ReadonlyMap<string, string>;
@@ -54,6 +58,8 @@ export default class Playlists extends React.PureComponent<
     remote: ReadonlyMap<MusicSource, readonly SourcePlaylist[]>;
   }
 > {
+  static contextType = DisplayThemeContext;
+
   state = {
     custom: [] as CustomPlaylist[],
     showModal: this.props.create === true,
@@ -65,6 +71,7 @@ export default class Playlists extends React.PureComponent<
   private active = false;
   private unsubscribe?: Dispose;
   private unsubscribeSources?: Dispose;
+  private unsubscribeCollections?: () => boolean;
   private sourceRequests = new Map<string, AbortController>();
   private lifetime = new AbortController();
   private changes?: {remove(): void};
@@ -88,6 +95,9 @@ export default class Playlists extends React.PureComponent<
     this.active = true;
     const ctx = getContext();
     this.unsubscribe = ctx.get('playlists')?.subscribe(this.loadLocalPlaylist);
+    this.unsubscribeCollections = ctx
+      .get('libraryCollections')
+      ?.subscribe(() => this.forceUpdate());
     this.unsubscribeSources = ctx.sources.subscribe(() => void this.loadSourcePlaylists());
     this.watchAccounts();
     this.changes = emitter.addListener('SourcePlaylistChanged', ({sourceId}) => {
@@ -109,6 +119,7 @@ export default class Playlists extends React.PureComponent<
     this.changes?.remove();
     void this.unsubscribe?.();
     void this.unsubscribeSources?.();
+    void this.unsubscribeCollections?.();
   }
 
   loadLocalPlaylist = async () => {
@@ -234,8 +245,12 @@ export default class Playlists extends React.PureComponent<
   };
 
   rows(sourceId?: string): LibraryRow[] {
-    if (sourceId === sourceIds.local)
-      return this.state.custom.map((playlist) => ({
+    if (sourceId === sourceIds.local) {
+      const ctx = getContext();
+      const saved = (ctx.get('libraryCollections')?.snapshot() ?? []).filter(
+        ({kind}) => kind === 'playlist',
+      );
+      const own = this.state.custom.map((playlist) => ({
         id: 'rewind/' + playlist.id,
         title: playlist.title,
         image: playlist.img,
@@ -246,7 +261,6 @@ export default class Playlists extends React.PureComponent<
             id: playlist.id,
             title: playlist.title,
             artwork: playlist.img,
-            management: {id: 'CustomPlaylist', params: {id: playlist.id}},
           }),
         remove: () =>
           Alert.alert(locales.CONFIRM_DELETE_CUSTOM_MIX, locales.CAN_NOT_RECOVER, [
@@ -258,6 +272,19 @@ export default class Playlists extends React.PureComponent<
             },
           ]),
       }));
+      return [
+        ...own,
+        ...saved.map((playlist) => ({
+          id: JSON.stringify(['saved', playlist.sourceId, playlist.id]),
+          title: playlist.title,
+          image: playlist.artwork,
+          subtitle: ctx.sources.get(playlist.sourceId)?.name ?? '音源已停用',
+          open: () => this.props.navigation.navigate('PlaylistPage', playlist),
+          remove: () =>
+            void ctx.libraryCollections.set(playlist, false).catch(ctx.rewindUi.reportError),
+        })),
+      ];
+    }
     const account = this.props.accounts.find((item) => item.id === sourceId);
     if (account && !account.snapshot().loginProfile) return [];
     if (account && isCatalogAccount(account) && account.home) {
@@ -296,23 +323,57 @@ export default class Playlists extends React.PureComponent<
               id: playlist.id,
               title: playlist.title,
               artwork: playlist.artwork,
+              writable: playlist.writable,
             }),
         }))
       : [];
   }
 
   render() {
+    const themeColors = this.context as React.ContextType<typeof DisplayThemeContext>;
+    const styles = resolveStyles(themeColors);
+
     const destinations = this.destinations();
-    const {sourceFilter} = this.props;
+    const {sourceFilter, grid, sort, query} = this.props;
     const selection = sourceFilter ?? this.state.selected;
     const selected = destinations.find((item) => item.id === selection);
     const visible = selection ? destinations.filter(({id}) => id === selection) : destinations;
-    const rows = visible.flatMap((source) =>
-      this.rows(source.id).map((row) => ({
-        ...row,
-        source,
-      })),
-    );
+    const term = query?.trim().toLocaleLowerCase();
+    const rows = visible
+      .flatMap((source) =>
+        this.rows(source.id).map((row) => ({
+          ...row,
+          source,
+        })),
+      )
+      .filter(
+        (item) =>
+          !term ||
+          [item.title, item.subtitle].some((text) => text.toLocaleLowerCase().includes(term)),
+      );
+    if (sort === 'title') rows.sort((a, b) => a.title.localeCompare(b.title, 'zh-CN'));
+    if (sort === 'recent') {
+      const history = getContext().get('history')?.snapshot() ?? [];
+      const positions = new Map<string, number>();
+      for (const {contextTitle, playedAt} of history) {
+        if (contextTitle && !positions.has(contextTitle)) positions.set(contextTitle, playedAt);
+      }
+      rows.sort((a, b) => (positions.get(b.title) ?? 0) - (positions.get(a.title) ?? 0));
+    }
+    if (sourceFilter === '' && !term)
+      rows.unshift({
+        id: 'all-favorites',
+        title: '全部喜爱',
+        subtitle: '跨音源',
+        source: {id: allFavoritesSourceId, name: '回听'},
+        image: undefined,
+        open: () =>
+          this.props.navigation.navigate('PlaylistPage', {
+            sourceId: allFavoritesSourceId,
+            id: 'all',
+            title: '全部喜爱',
+          }),
+      } as (typeof rows)[number]);
     const account = this.props.accounts.find((item) => item.id === selected?.id);
     const needsLogin = account && !account.snapshot().loginProfile;
     const error = selected && !needsLogin ? this.props.errors.get(selected.id) : undefined;
@@ -332,7 +393,8 @@ export default class Playlists extends React.PureComponent<
         )}
         {this.props.header}
         <FlatList
-          key={selection ?? ''}
+          key={selection + '/' + Number(!!grid)}
+          numColumns={grid ? 2 : 1}
           data={rows}
           keyExtractor={({id}) => id}
           contentContainerStyle={styles.content}
@@ -397,24 +459,31 @@ export default class Playlists extends React.PureComponent<
           ListEmptyComponent={
             error || needsLogin ? undefined : <Text style={styles.empty}>暂无歌单</Text>
           }
-          renderItem={({item}) => (
-            <ListItem
-              title={item.title}
-              subtitle={item.subtitle}
-              trailing={
-                selected
-                  ? undefined
-                  : {
-                      label: item.source.name,
-                      content: <SourceMark id={item.source.id} name={item.source.name} size={18} />,
-                    }
-              }
-              img={item.image}
-              errorIconName={icons.DISC}
-              onPress={item.open}
-              onLongPress={item.remove}
-            />
-          )}
+          renderItem={({item}) => {
+            const subtitle = [
+              item.subtitle,
+              !selected && item.source.id !== allFavoritesSourceId && item.source.name,
+            ]
+              .filter(Boolean)
+              .join(' · ');
+            return grid ? (
+              <LibraryGridTile
+                title={item.title}
+                subtitle={subtitle}
+                artwork={item.image}
+                open={item.open}
+                onLongPress={item.remove}
+              />
+            ) : (
+              <MediaRow
+                title={item.title}
+                subtitle={subtitle}
+                artwork={item.image}
+                onPress={item.open}
+                onLongPress={item.remove}
+              />
+            );
+          }}
         />
         {this.state.showModal && creatable.length > 0 && (
           <CreatePlaylist
@@ -429,13 +498,15 @@ export default class Playlists extends React.PureComponent<
   }
 }
 
-const styles = StyleSheet.create({
-  root: {flex: 1},
-  content: {paddingHorizontal: 12, paddingBottom: 16},
-  header: {paddingHorizontal: 8},
-  playlistHeader: {alignItems: 'flex-end'},
-  add: {minHeight: 48, justifyContent: 'center', paddingHorizontal: 6},
-  action: {color: palette.accent, fontWeight: '600'},
-  empty: {color: palette.secondaryText, padding: 12},
-  error: {color: palette.danger, paddingVertical: 8},
-});
+const resolveStyles = themedStyles((themeColors) =>
+  StyleSheet.create({
+    root: {flex: 1},
+    content: {paddingHorizontal: 12, paddingBottom: 16},
+    header: {paddingHorizontal: 8},
+    playlistHeader: {alignItems: 'flex-end'},
+    add: {minHeight: 48, justifyContent: 'center', paddingHorizontal: 6},
+    action: {color: themeColors.accent, fontWeight: '600'},
+    empty: {color: themeColors.secondaryText, padding: 12},
+    error: {color: themeColors.danger, paddingVertical: 8},
+  }),
+);

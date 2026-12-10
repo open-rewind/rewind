@@ -16,7 +16,8 @@ import {subscribeModal} from '../../shared/rewind-ui/modals/commands';
 import type {ModalEvents} from '../../shared/rewind-ui/modals/types';
 import {toast} from '../../shared/rewind-ui/native/toast';
 import {getContext} from '../../shared/rewind-ui/runtime';
-import {palette} from '../../shared/rewind-ui/theme/constants';
+import {themedStyles, useDisplayColors} from '../../shared/rewind-ui/theme/useDisplayColors';
+import type {DisplayColors} from '../../shared/rewind-ui/theme/artworkColors';
 import {ReducedMotionContext} from '../../shared/rewind-ui/theme/motion';
 import {errorMessage} from '../../shared/rewind-ui/utils/types';
 import SourceFilters from '../../rewind-library/SourceFilters';
@@ -45,7 +46,7 @@ const closed: State = {
   error: '',
 };
 
-export default class CollectModal extends React.PureComponent<Record<string, never>, State> {
+export class CollectModal extends React.PureComponent<{colors: DisplayColors}, State> {
   static contextType = ReducedMotionContext;
   context = false;
   state: State = closed;
@@ -155,6 +156,8 @@ export default class CollectModal extends React.PureComponent<Record<string, nev
     await this.add(item, selection);
   };
   render() {
+    const {colors} = this.props;
+    const styles = resolveStyles(colors);
     const {selection, items, loading, saving, create, error} = this.state;
     if (!selection) return null;
     const {target} = selection;
@@ -188,7 +191,7 @@ export default class CollectModal extends React.PureComponent<Record<string, nev
             onPress={this.close}
             style={styles.button}
           >
-            <Icon name={icons.WINDOW_CLOSE} size={22} color={palette.text} />
+            <Icon name={icons.WINDOW_CLOSE} size={22} />
           </Pressable>
         </View>
         <FlatList
@@ -274,26 +277,32 @@ export default class CollectModal extends React.PureComponent<Record<string, nev
     );
   }
 }
-const styles = StyleSheet.create({
-  content: {paddingHorizontal: 20, paddingBottom: 24},
-  header: {
-    paddingHorizontal: 20,
-    minHeight: 56,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-  },
-  title: {fontSize: 22, fontWeight: '700', color: palette.text},
-  button: {minHeight: 48, minWidth: 48, justifyContent: 'center'},
-  action: {fontSize: 16, color: palette.accent},
-  row: {
-    minHeight: 54,
-    paddingVertical: 8,
-    justifyContent: 'center',
-    borderBottomColor: palette.border,
-    borderBottomWidth: StyleSheet.hairlineWidth,
-  },
-  label: {fontSize: 17, color: palette.text},
-  source: {fontSize: 14, color: palette.secondaryText, paddingVertical: 4},
-  error: {color: palette.danger},
-});
+export default function ThemedCollectModal() {
+  return <CollectModal colors={useDisplayColors()} />;
+}
+
+const resolveStyles = themedStyles((colors) =>
+  StyleSheet.create({
+    content: {paddingHorizontal: 20, paddingBottom: 24},
+    header: {
+      paddingHorizontal: 20,
+      minHeight: 56,
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'space-between',
+    },
+    title: {fontSize: 22, fontWeight: '700', color: colors.text},
+    button: {minHeight: 48, minWidth: 48, justifyContent: 'center'},
+    action: {fontSize: 16, color: colors.accent},
+    row: {
+      minHeight: 54,
+      paddingVertical: 8,
+      justifyContent: 'center',
+      borderBottomColor: colors.border,
+      borderBottomWidth: StyleSheet.hairlineWidth,
+    },
+    label: {fontSize: 17, color: colors.text},
+    source: {fontSize: 14, color: colors.secondaryText, paddingVertical: 4},
+    error: {color: colors.danger},
+  }),
+);

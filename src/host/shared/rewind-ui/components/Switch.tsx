@@ -1,14 +1,16 @@
+import {useDisplayColors} from '../theme/useDisplayColors';
 import 'react';
 import * as ReactNative from 'react-native';
-import * as constants from '../theme/constants';
 const UComponent = function (e: ReactNative.SwitchProps) {
+  const themeColors = useDisplayColors();
+
   return (
     <ReactNative.Switch
       trackColor={{
-        true: constants.palette.accent,
-        false: constants.palette.border,
+        true: themeColors.accent,
+        false: themeColors.border,
       }}
-      thumbColor={e.value ? constants.palette.onAccent : constants.palette.secondaryText}
+      thumbColor={e.value ? themeColors.onAccent : themeColors.secondaryText}
       {...e}
     />
   );

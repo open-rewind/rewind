@@ -8,8 +8,6 @@ import {PluginView} from '@openrewind/core';
 import SearchPage from '../../../search/SearchPage';
 import {getContext} from '../../../shared/rewind-ui/runtime';
 import {Icon} from '../../../shared/rewind-ui/components';
-import ActionMenu from '../../../shared/rewind-ui/components/ActionMenu';
-import stopTimer from '../../../shared/rewind-ui/utils/stopTimer';
 import {useDisplayColors} from '../../../shared/rewind-ui/theme/useDisplayColors';
 import locales from '../../../shared/rewind-ui/locales';
 import DiscoveryFeed from './DiscoveryFeed';
@@ -129,6 +127,7 @@ export default function Home({tab}: {tab: HomeTab}) {
   const colors = useDisplayColors();
   const ctx = getContext();
   const [searchActive, setSearchActive] = useState(false);
+  const [filterOpen, setFilterOpen] = useState(false);
   useSyncExternalStore(
     (listener) => ctx.ui.subscribe(listener),
     () => ctx.ui.getRevision(),
@@ -138,7 +137,7 @@ export default function Home({tab}: {tab: HomeTab}) {
       edges={['top', 'left', 'right']}
       style={[styles.surface, {backgroundColor: colors.page}]}
     >
-      {!searchActive && (
+      {tab !== 'home' && !searchActive && (
         <View style={styles.heading}>
           <Text
             accessibilityRole="header"
@@ -148,47 +147,26 @@ export default function Home({tab}: {tab: HomeTab}) {
           >
             {tabs.find(({id}) => id === tab)?.title}
           </Text>
-          {tab === 'home' && (
-            <Pressable
-              accessibilityRole="button"
-              accessibilityLabel={locales.SOURCES}
-              onPress={() => ctx.rewindUi.navigate('MusicAccounts')}
-              style={[styles.action, styles.sourceAction, {backgroundColor: colors.bar}]}
-            >
-              <Text style={{color: colors.text, fontSize: 14}}>{locales.SOURCES}</Text>
-            </Pressable>
-          )}
           {tab === 'library' && ctx.ui.pages().some(({id}) => id === 'LibraryPlaylists') && (
             <NewPlaylistAction />
           )}
-          {tab === 'library' && ctx.ui.pages().some(({id}) => id === 'SearchPage') && (
+          {tab === 'library' && (
             <Pressable
               accessibilityRole="button"
               accessibilityLabel={locales.SEARCH + ' · ' + locales.MUSIC_LIBRARY}
-              onPress={() => ctx.rewindUi.navigate('SearchPage', {scope: 'library'})}
+              accessibilityState={{expanded: filterOpen}}
+              onPress={() => setFilterOpen((value) => !value)}
               style={[styles.action, {backgroundColor: colors.bar}]}
             >
               <Icon name="magnify" size={22} />
             </Pressable>
           )}
-          <ActionMenu
-            label={locales.MORE_ACTIONS}
-            triggerStyle={{backgroundColor: colors.bar}}
-            actions={[
-              {title: locales.SLEEP_TIMER, icon: 'timer', run: () => stopTimer.open()},
-              {
-                title: locales.SETTING,
-                icon: 'cog-outline',
-                run: () => ctx.rewindUi.navigate('Settings'),
-              },
-            ]}
-          >
-            <Icon name="dots-vertical" size={21} />
-          </ActionMenu>
         </View>
       )}
       {tab === 'library' ? (
-        ctx.ui.entries('rewind.home').map((entry) => <PluginView key={entry.id} entry={entry} />)
+        ctx.ui
+          .entries('rewind.home')
+          .map((entry) => <PluginView key={entry.id} entry={entry} params={{filterOpen}} />)
       ) : tab === 'search' ? (
         <SearchPage
           embedded
@@ -197,7 +175,29 @@ export default function Home({tab}: {tab: HomeTab}) {
           route={{key: 'search', name: 'SearchPage', params: undefined}}
         />
       ) : (
-        <DiscoveryFeed ctx={ctx} />
+        <DiscoveryFeed
+          ctx={ctx}
+          actions={
+            <>
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel={locales.SOURCES_AND_PLUGINS}
+                style={[styles.action, {backgroundColor: colors.bar}]}
+                onPress={() => ctx.ui.navigate('plugins')}
+              >
+                <Icon name="layers-outline" size={20} />
+              </Pressable>
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel={locales.SETTING}
+                style={[styles.action, {backgroundColor: colors.bar}]}
+                onPress={() => ctx.rewindUi.navigate('Settings')}
+              >
+                <Icon name="cog-outline" size={20} />
+              </Pressable>
+            </>
+          }
+        />
       )}
     </SafeAreaView>
   );
@@ -221,7 +221,6 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  sourceAction: {paddingHorizontal: 14},
   tabs: {
     flexDirection: 'row',
     marginHorizontal: dockInset,

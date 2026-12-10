@@ -14,16 +14,16 @@ const Loading = () => React.createElement('Loading');
 const Indicator = () => React.createElement('Indicator');
 const NativeList = React.forwardRef(function List(
   {
-    sections,
+    data,
     onEndReached,
     ListFooterComponent,
-  }: {sections: {data: unknown[]}[]; onEndReached(): void; ListFooterComponent: React.ReactNode},
+  }: {data: unknown[]; onEndReached(): void; ListFooterComponent: React.ReactNode},
   ref,
 ) {
   React.useImperativeHandle(ref, () => ({}));
   React.useEffect(() => {
-    if (sections.every((section) => section.data.length === 0)) onEndReached();
-  }, [onEndReached, sections]);
+    if (!data.length) onEndReached();
+  }, [onEndReached, data]);
   return React.createElement('List', {}, ListFooterComponent);
 });
 const Retry = ({onPress, text}: {onPress(): void; text: string}) =>
@@ -33,7 +33,7 @@ jest.unstable_mockModule('react-native', () => ({
   View: ({children}: {children: React.ReactNode}) => React.createElement('View', {}, children),
   ScrollView: undefined,
   RefreshControl: undefined,
-  SectionList: NativeList,
+  FlatList: NativeList,
   ActivityIndicator: Indicator,
 }));
 jest.unstable_mockModule('../rewind-ui/components/MediaRow', () => ({

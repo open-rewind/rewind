@@ -1,3 +1,5 @@
+import {themedStyles} from '../rewind-ui/theme/useDisplayColors';
+import {DisplayThemeContext} from '@openrewind/core';
 import {playTracks, insertTracks} from '../rewind-ui/player/commands';
 import {showTrackDetails} from '../rewind-ui/modals/commands';
 import {SwipeTrackRow} from '../rewind-ui/features/tracks/SwipeTrackRow';
@@ -5,7 +7,12 @@ import type {ScreenProps, Navigation} from '../rewind-ui/navigation/types';
 import type {TrackFields} from './services/track';
 import {isOnlineProvider, type Provider} from './services/providers';
 import type {ArtistRoute, MusicSource} from '@openrewind/music';
-import {CollectionOverview, CollectionSurface, type CollectionArtwork} from './CollectionHeader';
+import {
+  CollectionOverview,
+  CollectionSurface,
+  CollectionTransport,
+  type CollectionArtwork,
+} from './CollectionHeader';
 import {errorMessage} from '../rewind-ui/utils/types';
 import {toast} from '../rewind-ui/native/toast';
 import Clipboard from '@react-native-clipboard/clipboard';
@@ -14,18 +21,13 @@ import * as React from 'react';
 import * as ReactNative from 'react-native';
 import * as components from '../rewind-ui/components/index';
 import OverflowMenu from '../rewind-ui/features/tracks/OverflowMenu';
-import {palette} from '../rewind-ui/theme/constants';
 import locales from '../rewind-ui/locales/index';
 import * as utils from '../rewind-ui/utils/index';
 import queue from '../rewind-ui/player/videoActions';
 import AlbumCredits from './album/AlbumCredits';
 import AlbumDownload from './album/AlbumDownload';
 import CollectionFavorite from '../../rewind-library/CollectionFavorite';
-import AlbumFavorite from './album/AlbumFavorite';
-import SourceMark from './SourceMark';
-import type {LibraryCollection} from '../../music-library/collections';
 import {getContext} from '../rewind-ui/runtime';
-import {useOptionalService} from '../rewind-ui/useOptionalService';
 import {fromTrack} from './services/cordisTracks';
 import {getAlias, getSinger} from './services/trackFields';
 
@@ -44,35 +46,6 @@ interface State {
   webUrl?: string;
 }
 type Props = Pick<ScreenProps<'AlbumPage'>, 'route'> & {navigation: Navigation};
-const noEvents = () => () => {};
-
-function AlbumOverflow({
-  legacy,
-  ...actions
-}: React.ComponentProps<typeof OverflowMenu> & {legacy?: LibraryCollection}) {
-  const ctx = getContext();
-  const library = useOptionalService(ctx, 'libraryCollections');
-  const saved = React.useSyncExternalStore(
-    library?.subscribe ?? noEvents,
-    () => !!legacy && library?.has('album', legacy),
-  );
-  if (!saved && !actions.onCopy && !actions.onInsertNext && !actions.onWebview) return null;
-  return (
-    <OverflowMenu
-      {...actions}
-      extra={
-        legacy && library && saved
-          ? {
-              title: locales.REMOVE_REWIND_ALBUM,
-              icon: 'heart-off-outline',
-              confirmation: locales.REMOVE_REWIND_ALBUM + ' · ' + legacy.title,
-              run: () => void library.set(legacy, false).catch(ctx.rewindUi.reportError),
-            }
-          : undefined
-      }
-    />
-  );
-}
 
 export function AlbumScreen(props: Props) {
   const {sources} = getContext();
@@ -88,6 +61,8 @@ export function AlbumScreen(props: Props) {
 }
 
 class AlbumPage extends React.PureComponent<Props & {source?: MusicSource}, State> {
+  static contextType = DisplayThemeContext;
+
   private readonly list = React.createRef<ReactNative.FlatList<TrackFields>>();
   private reading?: AbortController;
 
@@ -231,60 +206,19 @@ class AlbumPage extends React.PureComponent<Props & {source?: MusicSource}, Stat
     this.reading?.abort();
   }
   renderHeader = (colors: CollectionArtwork) => {
+    const themeColors = this.context as React.ContextType<typeof DisplayThemeContext>;
+    const E = resolveEStyles(themeColors);
+
     const {data, albumImg, title, artist, artistPage, loaded, error, duration} = this.state;
     const api = this.api;
-    const {sourceId, id} = this.props.route.params;
     const source = this.props.source;
     const subtitle = [
+      source?.name,
       loaded && `${data.length} ${locales.SONG_COUNT}`,
       !!duration && utils.timeFormatter.parseTime(duration),
     ]
       .filter(Boolean)
       .join(' · ');
-    const renderActions = (favorite: React.ReactNode) => (
-      <ReactNative.View style={E.actions}>
-        {favorite}
-        {data.length > 0 && (
-          <>
-            <ReactNative.Pressable
-              accessibilityRole="button"
-              accessibilityLabel="随机播放专辑"
-              onPress={() => {
-                const index = Math.floor(Math.random() * data.length);
-                void playTracks({
-                  song: data[index],
-                  tracks: data,
-                  index,
-                  api,
-                  shuffle: true,
-                  contextTitle: this.props.route.params.title,
-                });
-              }}
-              style={({pressed}) => [
-                E.secondary,
-                {backgroundColor: colors.controls.bar},
-                pressed && E.pressed,
-              ]}
-            >
-              <components.Icon name="shuffle" size={22} color={palette.text} />
-            </ReactNative.Pressable>
-            <ReactNative.Pressable
-              accessibilityRole="button"
-              accessibilityLabel={locales.PLAY_ALBUM}
-              onPress={this.onPlayAll}
-              style={({pressed}) => [
-                E.play,
-                {backgroundColor: colors.controls.accent},
-                pressed && E.pressed,
-              ]}
-            >
-              <components.Icon name="play" size={22} color={palette.onAccent} />
-            </ReactNative.Pressable>
-            <AlbumDownload items={data} sourceId={sourceId} id={id} />
-          </>
-        )}
-      </ReactNative.View>
-    );
     return (
       <CollectionOverview
         colors={colors}
@@ -298,45 +232,30 @@ class AlbumPage extends React.PureComponent<Props & {source?: MusicSource}, Stat
               style={E.byline}
             >
               <Text>{artist}</Text>
-              <components.Icon name="chevron-right" size={16} color={palette.secondaryText} />
+              <components.Icon name="chevron-right" size={16} color={themeColors.secondaryText} />
             </ReactNative.Pressable>
           ) : (
             artist
           )
         }
-        subtitle={
-          source ? (
-            <ReactNative.View
-              accessible
-              accessibilityLabel={[source.name, subtitle].filter(Boolean).join('，')}
-              style={E.metadata}
-            >
-              <SourceMark id={sourceId} name={source.name} size={18} />
-              {!!subtitle && <Text style={E.subtitle}>{subtitle}</Text>}
-            </ReactNative.View>
-          ) : (
-            subtitle
-          )
-        }
+        subtitle={subtitle}
       >
-        {loaded &&
-          (source?.albumDetails?.favorite ? (
-            <AlbumFavorite
-              source={source}
-              id={id}
-              colors={colors.controls}
-              renderActions={renderActions}
-            />
-          ) : (
-            renderActions(
-              title ? (
-                <CollectionFavorite
-                  ctx={getContext()}
-                  item={{kind: 'album', sourceId, id, title, artwork: albumImg, byline: artist}}
-                />
-              ) : null,
-            )
-          ))}
+        {!!data.length && (
+          <CollectionTransport
+            play={this.onPlayAll}
+            shuffle={() => {
+              const index = Math.floor(Math.random() * data.length);
+              void playTracks({
+                song: data[index],
+                tracks: data,
+                index,
+                api,
+                shuffle: true,
+                contextTitle: title,
+              });
+            }}
+          />
+        )}
         {error ? (
           <ReactNative.View style={E.status}>
             <Text accessibilityRole="alert" selectable style={E.subtitle}>
@@ -357,14 +276,13 @@ class AlbumPage extends React.PureComponent<Props & {source?: MusicSource}, Stat
   };
 
   renderPage = (colors: CollectionArtwork) => {
+    const themeColors = this.context as React.ContextType<typeof DisplayThemeContext>;
+    const E = resolveEStyles(themeColors);
+
     const {data, publishTime, company, loaded, description, webUrl, title, albumImg, artist} =
       this.state;
     const {sourceId, id} = this.props.route.params;
     const {source} = this.props;
-    const legacy: LibraryCollection | undefined =
-      title && (!loaded || source?.albumDetails?.favorite)
-        ? {kind: 'album', sourceId, id, title, artwork: albumImg, byline: artist}
-        : undefined;
     return (
       <components.PageContainer
         title={locales.ALBUM}
@@ -372,17 +290,26 @@ class AlbumPage extends React.PureComponent<Props & {source?: MusicSource}, Stat
         goBack={this.goBack}
         onTop={this.onTop}
         rightIcon={
-          loaded || legacy
+          title
             ? () => (
-                <AlbumOverflow
-                  legacy={legacy}
-                  onInsertNext={data.length ? this.addToPlaylist : undefined}
-                  followed={false}
-                  onWebview={webUrl ? this.onWebview : undefined}
-                  onCopy={loaded && title ? this.onCopy : undefined}
-                  onOpenUrl={webUrl ? this.onOpenUrl : undefined}
-                  onShare={webUrl ? this.onShare : undefined}
-                />
+                <ReactNative.View style={E.actions}>
+                  <CollectionFavorite
+                    ctx={getContext()}
+                    source={source}
+                    item={{kind: 'album', sourceId, id, title, artwork: albumImg, byline: artist}}
+                  />
+                  {!!data.length && <AlbumDownload items={data} sourceId={sourceId} id={id} />}
+                  {loaded && (
+                    <OverflowMenu
+                      onInsertNext={data.length ? this.addToPlaylist : undefined}
+                      followed={false}
+                      onWebview={webUrl ? this.onWebview : undefined}
+                      onCopy={loaded && title ? this.onCopy : undefined}
+                      onOpenUrl={webUrl ? this.onOpenUrl : undefined}
+                      onShare={webUrl ? this.onShare : undefined}
+                    />
+                  )}
+                </ReactNative.View>
               )
             : undefined
         }
@@ -410,37 +337,13 @@ class AlbumPage extends React.PureComponent<Props & {source?: MusicSource}, Stat
     return <CollectionSurface artwork={this.state.albumImg}>{this.renderPage}</CollectionSurface>;
   }
 }
-const E = ReactNative.StyleSheet.create({
-  list: {paddingBottom: 16},
-  subtitle: {textAlign: 'center', fontSize: 14, color: palette.secondaryText},
-  metadata: {flexDirection: 'row', alignItems: 'center', gap: 6},
-  actions: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: 12,
-    marginTop: 6,
-    alignItems: 'flex-start',
-    justifyContent: 'center',
-  },
-  byline: {minHeight: 48, flexDirection: 'row', alignItems: 'center', gap: 4},
-  play: {
-    minWidth: 76,
-    minHeight: 48,
-    borderRadius: 24,
-    paddingHorizontal: 8,
-    alignItems: 'center',
-    justifyContent: 'center',
-    flexDirection: 'row',
-    gap: 6,
-  },
-  secondary: {
-    width: 48,
-    minHeight: 48,
-    borderRadius: 24,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  pressed: {opacity: 0.72},
-  status: {alignItems: 'center', gap: 8},
-});
+const resolveEStyles = themedStyles((themeColors) =>
+  ReactNative.StyleSheet.create({
+    list: {paddingBottom: 16},
+    subtitle: {textAlign: 'center', fontSize: 14, color: themeColors.secondaryText},
+    actions: {flexDirection: 'row', gap: 4, alignItems: 'center'},
+    byline: {minHeight: 48, flexDirection: 'row', alignItems: 'center', gap: 4},
+    status: {alignItems: 'center', gap: 8},
+  }),
+);
 export default AlbumPage;

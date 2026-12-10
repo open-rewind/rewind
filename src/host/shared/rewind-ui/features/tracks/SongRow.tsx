@@ -1,8 +1,9 @@
+import {themedStyles, useDisplayColors} from '../../theme/useDisplayColors';
+import {DisplayThemeContext} from '@openrewind/core';
 import {showTrackActions} from '../../modals/commands';
 import Text from '../../components/Text';
 import * as React from 'react';
 import * as ReactNative from 'react-native';
-import * as reactNativeAnimatable from 'react-native-animatable';
 import TouchableScale from '../../components/TouchableScale';
 import Icon from '../../components/Icon';
 import Artwork from '../../components/Artwork';
@@ -11,7 +12,6 @@ import icons from '../../theme/icons';
 import locales from '../../locales';
 import * as utils from '../../utils/index';
 import type {Artist, TrackFields} from '../../../catalog-ui/services/track';
-const {palette} = constants;
 interface SongRowProps {
   onPress?: () => void;
   onLongPress?: () => void;
@@ -39,6 +39,8 @@ interface SongRowProps {
   round?: boolean;
 }
 class SongRow extends React.PureComponent<SongRowProps> {
+  static contextType = DisplayThemeContext;
+
   handleOnPress = () => {
     requestAnimationFrame(() => {
       this.props.onPress?.();
@@ -62,6 +64,9 @@ class SongRow extends React.PureComponent<SongRowProps> {
     album: '',
   };
   render() {
+    const themeColors = this.context as React.ContextType<typeof DisplayThemeContext>;
+    const T = resolveTStyles(themeColors);
+
     const {
       img,
       showArtwork,
@@ -99,9 +104,7 @@ class SongRow extends React.PureComponent<SongRowProps> {
       >
         <ReactNative.View style={[T.container, containerStyle]}>
           {isChecked === true && (
-            <reactNativeAnimatable.View
-              useNativeDriver={true}
-              animation={'fadeIn'}
+            <ReactNative.View
               style={{
                 width: 5,
                 height: '100%',
@@ -158,6 +161,9 @@ class SongRow extends React.PureComponent<SongRowProps> {
   }
 }
 const E = function ({onPress}: Pick<SongRowProps, 'onPress'>) {
+  const themeColors = useDisplayColors();
+  const T = resolveTStyles(themeColors);
+
   return (
     <ReactNative.TouchableOpacity
       onPress={onPress}
@@ -201,6 +207,9 @@ const h = function ({
   );
 };
 const y = ({showRank, lastRank, index}: Pick<SongRowProps, 'showRank' | 'lastRank' | 'index'>) => {
+  const themeColors = useDisplayColors();
+  const T = resolveTStyles(themeColors);
+
   if (showRank) {
     let l: string | number = '';
     let s;
@@ -228,6 +237,9 @@ const y = ({showRank, lastRank, index}: Pick<SongRowProps, 'showRank' | 'lastRan
   }
 };
 const b = ({img, addToQueue}: Pick<SongRowProps, 'img' | 'addToQueue'>) => {
+  const themeColors = useDisplayColors();
+  const T = resolveTStyles(themeColors);
+
   if (img) {
     return (
       <TouchableScale onPress={addToQueue}>
@@ -251,12 +263,15 @@ const p = ({
   showRank,
   lastRank,
 }: Pick<SongRowProps, 'index' | 'img' | 'addToQueue' | 'playing' | 'showRank' | 'lastRank'>) => {
+  const themeColors = useDisplayColors();
+  const T = resolveTStyles(themeColors);
+
   if (index !== null && !img) {
     return (
       <ReactNative.TouchableOpacity onPress={addToQueue}>
         <ReactNative.View style={T.index}>
           {playing ? (
-            <Icon name={icons.PLAY} size={18} color={palette.accent} />
+            <Icon name={icons.PLAY} size={18} color={themeColors.accent} />
           ) : (
             <Text style={[T.song, T.indexText]}>{1 + (0 | (index ?? 0))}</Text>
           )}
@@ -280,118 +295,124 @@ const I = ({
   album,
 }: Pick<SongRowProps, 'textStyle' | 'song' | 'playing' | 'alias' | 'isExist' | 'album'> & {
   singers?: string | null;
-}) => (
-  <ReactNative.View style={[T.textCon, textStyle]}>
-    <Text numberOfLines={1} style={[T.song, playing && T.playing]}>
-      {song}
-      {alias && (
-        <Text style={T.alias}>
-          {' ('}
-          {alias}
-          {')'}
-        </Text>
-      )}
-    </Text>
-    <ReactNative.View
-      style={{
-        flexDirection: 'row',
-      }}
-    >
-      {isExist ? (
-        <reactNativeAnimatable.View animation={'fadeIn'} useNativeDriver={true}>
-          <Icon
-            name={icons.CHECK_CIRCLE}
-            size={15}
-            style={{
-              marginRight: 3,
-            }}
-          />
-        </reactNativeAnimatable.View>
-      ) : null}
-      {(singers || album) && (
-        <Text numberOfLines={1} style={[T.singer]}>
-          {[singers, album].filter(Boolean).join(' · ')}
-        </Text>
-      )}
+}) => {
+  const themeColors = useDisplayColors();
+  const T = resolveTStyles(themeColors);
+  return (
+    <ReactNative.View style={[T.textCon, textStyle]}>
+      <Text numberOfLines={1} style={[T.song, playing && T.playing]}>
+        {song}
+        {alias && (
+          <Text style={T.alias}>
+            {' ('}
+            {alias}
+            {')'}
+          </Text>
+        )}
+      </Text>
+      <ReactNative.View
+        style={{
+          flexDirection: 'row',
+        }}
+      >
+        {isExist ? (
+          <ReactNative.View>
+            <Icon
+              name={icons.CHECK_CIRCLE}
+              size={15}
+              style={{
+                marginRight: 3,
+              }}
+            />
+          </ReactNative.View>
+        ) : null}
+        {(singers || album) && (
+          <Text numberOfLines={1} style={[T.singer]}>
+            {[singers, album].filter(Boolean).join(' · ')}
+          </Text>
+        )}
+      </ReactNative.View>
     </ReactNative.View>
-  </ReactNative.View>
+  );
+};
+const resolveTStyles = themedStyles((themeColors) =>
+  ReactNative.StyleSheet.create({
+    container: {
+      height: constants.ITEM_HEIGHT,
+      width: '100%',
+      alignItems: 'center',
+      flexDirection: 'row',
+      paddingHorizontal: 20,
+    },
+    img: {
+      width: 46,
+      height: 46,
+      borderRadius: 7,
+    },
+    artwork: {width: 46, height: 46, borderRadius: 7, marginRight: 12},
+    textCon: {
+      flex: 1,
+      gap: 3,
+    },
+    song: {
+      color: themeColors.text,
+      fontSize: 16,
+      fontWeight: '600',
+    },
+    playing: {color: themeColors.accent},
+    alias: {
+      fontSize: 13,
+      color: themeColors.secondaryText,
+    },
+    singer: {
+      color: themeColors.secondaryText,
+      fontSize: 13,
+      flexShrink: 1,
+    },
+    key: {
+      width: 58,
+      height: constants.ITEM_HEIGHT,
+      alignItems: 'flex-start',
+      justifyContent: 'center',
+    },
+    index: {
+      width: 36,
+      height: constants.ITEM_HEIGHT,
+      alignItems: 'center',
+      justifyContent: 'center',
+      opacity: 0.8,
+    },
+    indexText: {
+      color: themeColors.secondaryText,
+      fontSize: 14,
+      fontWeight: '400',
+    },
+    next: {
+      height: constants.ITEM_HEIGHT,
+      width: 48,
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
+    delete: {
+      height: constants.ITEM_HEIGHT,
+      width: 50,
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
+    mv: {
+      height: 15,
+      width: 20,
+      alignItems: 'center',
+      justifyContent: 'center',
+      alignSelf: 'center',
+      borderRadius: 5,
+      borderWidth: 1,
+      borderColor: constants.COLORS.secondary,
+      opacity: 0.8,
+    },
+    rank: {
+      fontSize: 9,
+    },
+  }),
 );
-const T = ReactNative.StyleSheet.create({
-  container: {
-    height: constants.ITEM_HEIGHT,
-    width: '100%',
-    alignItems: 'center',
-    flexDirection: 'row',
-    paddingHorizontal: 20,
-  },
-  img: {
-    width: 46,
-    height: 46,
-    borderRadius: 7,
-  },
-  artwork: {width: 46, height: 46, borderRadius: 7, marginRight: 12},
-  textCon: {
-    flex: 1,
-    gap: 3,
-  },
-  song: {
-    color: palette.text,
-    fontSize: 16,
-    fontWeight: '600',
-  },
-  playing: {color: palette.accent},
-  alias: {
-    fontSize: 13,
-    color: palette.secondaryText,
-  },
-  singer: {
-    color: palette.secondaryText,
-    fontSize: 13,
-    flexShrink: 1,
-  },
-  key: {
-    width: 58,
-    height: constants.ITEM_HEIGHT,
-    alignItems: 'flex-start',
-    justifyContent: 'center',
-  },
-  index: {
-    width: 36,
-    height: constants.ITEM_HEIGHT,
-    alignItems: 'center',
-    justifyContent: 'center',
-    opacity: 0.8,
-  },
-  indexText: {
-    color: palette.secondaryText,
-    fontSize: 14,
-    fontWeight: '400',
-  },
-  next: {
-    height: constants.ITEM_HEIGHT,
-    width: 48,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  delete: {
-    height: constants.ITEM_HEIGHT,
-    width: 50,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  mv: {
-    height: 15,
-    width: 20,
-    alignItems: 'center',
-    justifyContent: 'center',
-    alignSelf: 'center',
-    borderRadius: 5,
-    borderWidth: 1,
-    borderColor: constants.COLORS.secondary,
-    opacity: 0.8,
-  },
-  rank: {
-    fontSize: 9,
-  },
-});
 export default SongRow;

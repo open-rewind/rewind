@@ -235,6 +235,24 @@ test('自动加入资料库失败后明确报告已保存歌单，重试不重�
   await ctx.fiber.dispose();
 });
 
+test('调整歌单与替换录音按原始来源定位，重复版本拒绝写入', async () => {
+  const save = jest.fn(async () => {});
+  const {ctx} = await playlistRuntime(save);
+  try {
+    const original = {ref: {sourceId: 'original', trackId: '1'}, title: '录音', artists: []};
+    const other = {...original, ref: {sourceId: 'other', trackId: '1'}};
+    const replacement = {...original, ref: {sourceId: 'replacement', trackId: '1'}};
+    await ctx.playlists.replace([{id: 'mix', title: '跨音源歌单', tracks: [original, other]}]);
+    await ctx.playlists.moveTrack('mix', other.ref, -1);
+    await expect(ctx.playlists.replaceTrack('mix', original.ref, other)).rejects.toThrow('已包含');
+    expect(save).toHaveBeenCalledTimes(2);
+    await ctx.playlists.replaceTrack('mix', original.ref, replacement);
+    expect(ctx.playlists.snapshot()[0].tracks).toEqual([other, replacement]);
+  } finally {
+    await ctx.fiber.dispose();
+  }
+});
+
 test('播放服务撤回后歌单保留，重新启用恢复播放能力', async () => {
   const {ctx} = await playlistRuntime(async () => {});
   expect(ctx.playlists.canPlay()).toBe(false);

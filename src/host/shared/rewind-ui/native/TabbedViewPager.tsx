@@ -1,9 +1,10 @@
+import {themedStyles} from '../theme/useDisplayColors';
+import {DisplayThemeContext} from '@openrewind/core';
 import React from 'react';
 import {View, Text, Pressable, StyleSheet} from 'react-native';
 import PagerView from '../components/Pager';
 import type {PagerProps} from '../components/Pager';
 import type {ColorValue} from 'react-native';
-import {palette} from '../theme/constants';
 interface Props extends PagerProps {
   tabNames?: string[];
   tabTextColor?: ColorValue;
@@ -14,16 +15,21 @@ interface Props extends PagerProps {
 }
 
 export default class TabbedViewPager extends React.Component<Props, {index: number}> {
+  static contextType = DisplayThemeContext;
+
   pager: React.ComponentRef<typeof PagerView> | null = null;
   state = {index: this.props.initialPage ?? 0};
   setPage = (index: number) => this.pager!.setPage(index);
   setPageWithoutAnimation = (index: number) => this.pager!.setPageWithoutAnimation(index);
   render() {
+    const themeColors = this.context as React.ContextType<typeof DisplayThemeContext>;
+    const styles = resolveStyles(themeColors);
+
     const {
       tabNames,
-      tabTextColor = palette.secondaryText,
-      tabSelectedTextColor = palette.accent,
-      tabIndicatorColor = palette.accent,
+      tabTextColor = themeColors.secondaryText,
+      tabSelectedTextColor = themeColors.accent,
+      tabIndicatorColor = themeColors.accent,
       tabBackground = 'transparent',
       tabIndicatorHeight = 2,
       style,
@@ -88,13 +94,15 @@ export default class TabbedViewPager extends React.Component<Props, {index: numb
     );
   }
 }
-const styles = StyleSheet.create({
-  tabs: {
-    flexDirection: 'row',
-    marginHorizontal: 20,
-    borderBottomWidth: StyleSheet.hairlineWidth,
-    borderColor: palette.border,
-  },
-  tab: {flex: 1, minHeight: 48, alignItems: 'center', justifyContent: 'center', padding: 8},
-  label: {fontSize: 15, fontWeight: '600', textAlign: 'center'},
-});
+const resolveStyles = themedStyles((themeColors) =>
+  StyleSheet.create({
+    tabs: {
+      flexDirection: 'row',
+      marginHorizontal: 20,
+      borderBottomWidth: StyleSheet.hairlineWidth,
+      borderColor: themeColors.border,
+    },
+    tab: {flex: 1, minHeight: 48, alignItems: 'center', justifyContent: 'center', padding: 8},
+    label: {fontSize: 15, fontWeight: '600', textAlign: 'center'},
+  }),
+);

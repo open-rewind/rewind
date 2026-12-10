@@ -58,7 +58,8 @@ export interface PlaylistRoute extends EntityRef {
   readonly title: string;
   readonly artwork?: string;
   readonly creator?: UserRoute;
-  readonly management?: CatalogPageTarget;
+  readonly writable?: boolean;
+  readonly webUrl?: string;
 }
 
 export interface SourceUserDetails {

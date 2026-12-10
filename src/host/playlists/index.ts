@@ -1,7 +1,7 @@
 // Copyright 2026 Sanjeever
 // SPDX-License-Identifier: GPL-3.0-only
 import {Context, Service, type PluginManifest} from '@openrewind/core';
-import type {Track, Playlist, PlaylistCollection} from '@openrewind/music';
+import type {Track, TrackRef, Playlist, PlaylistCollection} from '@openrewind/music';
 export type {Playlist, PlaylistCollection} from '@openrewind/music';
 import {trackKey} from '../music-library';
 
@@ -173,6 +173,30 @@ class LocalPlaylists extends Service implements PlaylistCollection {
       return remaining.length === current.length ? current : remaining;
     });
   }
+
+  replaceTrack(id: string, previous: TrackRef, next: Track) {
+    return this.editTracks(id, (tracks) => {
+      const previousKey = trackKey(previous);
+      const nextKey = trackKey(next.ref);
+      const index = tracks.findIndex(({ref}) => trackKey(ref) === previousKey);
+      if (index < 0) throw new Error('歌单曲目不存在');
+      if (previousKey === nextKey) return tracks;
+      if (tracks.some(({ref}) => trackKey(ref) === nextKey))
+        throw new Error('歌单已包含该音源版本');
+      return tracks.map((track, position) => (position === index ? next : track));
+    });
+  }
+
+  moveTrack(id: string, target: TrackRef, offset: -1 | 1) {
+    return this.editTracks(id, (tracks) => {
+      const index = tracks.findIndex(({ref}) => trackKey(ref) === trackKey(target));
+      const next = index + offset;
+      if (index < 0 || next < 0 || next >= tracks.length) return tracks;
+      const reordered = [...tracks];
+      [reordered[index], reordered[next]] = [reordered[next], reordered[index]];
+      return reordered;
+    });
+  }
 }
 
 export async function apply(ctx: Context) {
@@ -185,9 +209,5 @@ export async function apply(ctx: Context) {
         await scope.playback.play();
       }),
     );
-  });
-  ctx.inject(['rewindUi', 'sources'], async (scope) => {
-    const {registerPlaylistViews} = await import('./rewind/view');
-    registerPlaylistViews(scope);
   });
 }

@@ -15,6 +15,7 @@ jest.unstable_mockModule(
   () => import('../../../src/host/shared/rewind-ui/locales/zh_CN'),
 );
 jest.unstable_mockModule('react-native', () => ({
+  useColorScheme: () => 'light',
   View: ({children}: {children: React.ReactNode}) => React.createElement('View', {}, children),
   Modal: ({children}: {children: React.ReactNode}) => React.createElement('Modal', {}, children),
   ScrollView: ({children}: {children: React.ReactNode}) =>

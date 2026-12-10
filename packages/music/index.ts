@@ -6,6 +6,7 @@ import type {SourceFavorites} from './favorites';
 import type {
   SourceAlbumDetails,
   SourceArtistDetails,
+  SourceCollectionFavorite,
   SourceEntities,
   SourceUserDetails,
 } from './entities';
@@ -146,6 +147,7 @@ export interface SourcePlaylist {
 export interface SourcePlaylists {
   list(options: {signal: AbortSignal}): Promise<readonly SourcePlaylist[]>;
   tracks(playlistId: string, options: {signal: AbortSignal}): Promise<readonly Track[]>;
+  favorite?: SourceCollectionFavorite;
   create?(title: string, options: {signal: AbortSignal}): Promise<SourcePlaylist>;
   add?(
     playlistId: string,
@@ -285,6 +287,7 @@ export interface Playback {
 export interface HistoryEntry {
   readonly track: Track;
   readonly playedAt: number;
+  readonly contextTitle?: string;
 }
 export interface PlaybackCheckpoint extends QueueRestore {
   readonly positionMs: number;
@@ -314,6 +317,8 @@ export interface PlaylistCollection {
   remove(id: string): Promise<void>;
   add(id: string, tracks: Track | readonly Track[], position?: 'start' | 'end'): Promise<void>;
   removeTrack(id: string, tracks: Track | readonly Track[]): Promise<void>;
+  replaceTrack(id: string, previous: TrackRef, next: Track): Promise<void>;
+  moveTrack(id: string, track: TrackRef, offset: -1 | 1): Promise<void>;
   canPlay(): boolean;
   play(id: string, index: number): Promise<void>;
 }

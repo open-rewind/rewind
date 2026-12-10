@@ -5,7 +5,8 @@ import {Pressable, StyleSheet, View, useColorScheme} from 'react-native';
 import LinearGradient from 'react-native-linear-gradient';
 import Artwork from '../rewind-ui/components/Artwork';
 import Text from '../rewind-ui/components/Text';
-import {palette} from '../rewind-ui/theme/constants';
+import Icon from '../rewind-ui/components/Icon';
+import {useDisplayColors} from '../rewind-ui/theme/useDisplayColors';
 import {artworkSurface, displayColors} from '../rewind-ui/theme/artworkColors';
 import {useArtworkColor} from '../rewind-ui/theme/useArtworkColor';
 
@@ -74,14 +75,52 @@ export function CollectionOverview({
         <View style={styles.frame}>{cover}</View>
       )}
       {!!title && (
-        <Text accessibilityRole="header" style={styles.title}>
+        <Text accessibilityRole="header" style={[styles.title, {color: colors.controls.text}]}>
           {title}
         </Text>
       )}
-      {typeof byline === 'string' ? <Text style={styles.byline}>{byline}</Text> : byline}
+      {typeof byline === 'string' ? (
+        <Text style={[styles.byline, {color: colors.controls.text}]}>{byline}</Text>
+      ) : (
+        byline
+      )}
       {!!subtitle &&
-        (typeof subtitle === 'string' ? <Text style={styles.subtitle}>{subtitle}</Text> : subtitle)}
+        (typeof subtitle === 'string' ? (
+          <Text style={[styles.subtitle, {color: colors.controls.secondaryText}]}>{subtitle}</Text>
+        ) : (
+          subtitle
+        ))}
       {children}
+    </View>
+  );
+}
+
+export function CollectionTransport({play, shuffle}: {play(): void; shuffle(): void}) {
+  const colors = useDisplayColors();
+  return (
+    <View style={styles.transport}>
+      <Pressable
+        accessibilityRole="button"
+        onPress={play}
+        style={({pressed}) => [
+          styles.button,
+          {backgroundColor: colors.accent, opacity: pressed ? 0.8 : 1},
+        ]}
+      >
+        <Icon name="play" color={colors.onAccent} size={22} />
+        <Text style={[styles.buttonLabel, {color: colors.onAccent}]}>播放</Text>
+      </Pressable>
+      <Pressable
+        accessibilityRole="button"
+        onPress={shuffle}
+        style={({pressed}) => [
+          styles.button,
+          {backgroundColor: pressed ? colors.elevated : colors.bar},
+        ]}
+      >
+        <Icon name="shuffle" color={colors.text} size={22} />
+        <Text style={[styles.buttonLabel, {color: colors.text}]}>随机</Text>
+      </Pressable>
     </View>
   );
 }
@@ -100,8 +139,19 @@ const styles = StyleSheet.create({
     gap: 8,
   },
   frame: {width: '76%', maxWidth: 288},
-  cover: {width: '100%', aspectRatio: 1, borderRadius: 12},
-  title: {textAlign: 'center', fontSize: 28, fontWeight: '700', color: palette.text, marginTop: 6},
-  byline: {textAlign: 'center', fontSize: 16, color: palette.text},
-  subtitle: {textAlign: 'center', fontSize: 13, color: palette.secondaryText},
+  cover: {width: '100%', aspectRatio: 1, borderRadius: 16},
+  title: {textAlign: 'center', fontSize: 28, fontWeight: '700', marginTop: 6},
+  byline: {textAlign: 'center', fontSize: 16},
+  subtitle: {textAlign: 'center', fontSize: 13, fontVariant: ['tabular-nums']},
+  transport: {alignSelf: 'stretch', flexDirection: 'row', gap: 8, marginTop: 8},
+  button: {
+    flex: 1,
+    minHeight: 46,
+    flexDirection: 'row',
+    gap: 5,
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderRadius: 999,
+  },
+  buttonLabel: {fontSize: 15, fontWeight: '700'},
 });

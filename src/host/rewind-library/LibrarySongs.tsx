@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 import {useCallback, useMemo, useState, useSyncExternalStore} from 'react';
 import {FlatList, StyleSheet} from 'react-native';
-import type {MusicAccount, Track} from '@openrewind/music';
+import type {HistoryEntry, MusicAccount, Track} from '@openrewind/music';
 import {getContext} from '../shared/rewind-ui/runtime';
 import {PageContainer} from '../shared/rewind-ui/components';
 import MediaRow from '../shared/rewind-ui/components/MediaRow';
@@ -17,12 +17,11 @@ import {fromTrack} from '../shared/catalog-ui/services/cordisTracks';
 import {emitter} from '../shared/rewind-ui/events';
 import {trackKey} from '../music-library';
 import locales from '../shared/rewind-ui/locales';
-import {palette} from '../shared/rewind-ui/theme/constants';
 import SourceFilterBar from './SourceFilterBar';
-import SourceMark from '../shared/catalog-ui/SourceMark';
 import {rewindSource} from '../shared/catalog-ui/services/sourceIds';
 import {downloadSourceName, useLibrarySources} from './useLibrarySources';
 import {albumFavoritesFor} from '../shared/catalog-ui/album/albumFavoriteState';
+import {useDisplayColors} from '../shared/rewind-ui/theme/useDisplayColors';
 
 export const categoryLabels = {
   artists: locales.LIBRARY_ARTISTS,
@@ -37,23 +36,53 @@ function details(track: Track) {
   showTrackDetails({song, api: song.api});
 }
 
-export function Downloads({sourceId}: {sourceId: string}) {
+type Sort = 'added' | 'title' | 'recent';
+
+export function Downloads({
+  sourceId,
+  query = '',
+  sort = 'added',
+}: {
+  sourceId: string;
+  query?: string;
+  sort?: Sort;
+}) {
   const ctx = getContext();
+  const colors = useDisplayColors();
   const entries = useSyncExternalStore(ctx.musicLibrary.subscribe, ctx.musicLibrary.snapshot);
-  const tracks = useMemo(
-    () =>
-      entries
-        .filter((item) => item.offlineFile && (!sourceId || item.track.ref.sourceId === sourceId))
-        .sort((a, b) => (b.addedAt ?? 0) - (a.addedAt ?? 0))
-        .map((item) => item.track),
-    [entries, sourceId],
+  const recent = new Map(
+    ctx
+      .get('history')
+      ?.snapshot()
+      .map(({track, playedAt}) => [trackKey(track.ref), playedAt]),
   );
+  const tracks = entries
+    .filter(
+      ({track, offlineFile}) =>
+        offlineFile &&
+        (!sourceId || track.ref.sourceId === sourceId) &&
+        [track.title, ...track.artists, track.album ?? ''].some((text) =>
+          text.toLocaleLowerCase().includes(query),
+        ),
+    )
+    .sort((a, b) =>
+      sort === 'title'
+        ? a.track.title.localeCompare(b.track.title, 'zh-CN')
+        : sort === 'recent'
+          ? (recent.get(trackKey(b.track.ref)) ?? 0) - (recent.get(trackKey(a.track.ref)) ?? 0)
+          : (b.addedAt ?? 0) - (a.addedAt ?? 0),
+    )
+    .map((item) => item.track);
   return (
     <FlatList
       key={sourceId}
       contentContainerStyle={{paddingHorizontal: 20}}
       data={tracks}
-      ListEmptyComponent={<Text style={styles.empty}>暂无下载</Text>}
+      ListEmptyComponent={
+        <Text style={[styles.empty, {color: colors.secondaryText}]}>
+          {query ? '没有匹配的下载' : '暂无下载'}
+        </Text>
+      }
       keyExtractor={(item) => trackKey(item.ref)}
       renderItem={({item, index}) => {
         const id = item.ref.sourceId;
@@ -64,15 +93,7 @@ export function Downloads({sourceId}: {sourceId: string}) {
         return (
           <MediaRow
             title={item.title}
-            subtitle={item.artists.join(' / ')}
-            trailing={
-              !sourceId
-                ? {
-                    label: name,
-                    content: <SourceMark id={id} name={name} size={18} />,
-                  }
-                : undefined
-            }
+            subtitle={[item.artists.join(' / '), !sourceId && name].filter(Boolean).join(' · ')}
             artwork={item.artwork}
             onMorePress={() => details(item)}
             onPress={() => {
@@ -90,10 +111,14 @@ export function Collections({
   category,
   query,
   selection,
+  grid,
+  sort = 'added',
 }: {
   category: Exclude<LibraryCategory, 'downloads'>;
   query: string;
   selection: string;
+  grid?: boolean;
+  sort?: Sort;
 }) {
   const ctx = getContext();
   const sources = useSyncExternalStore(
@@ -124,7 +149,7 @@ export function Collections({
         if (category === 'liked') {
           const tracks = library
             .snapshot()
-            .filter(({liked, addedAt}) => liked || addedAt !== undefined)
+            .filter(({liked}) => liked)
             .map(({track}) => track);
           return {
             items: tracks.map((track, index): MediaResult => ({
@@ -281,17 +306,39 @@ export function Collections({
       key={selection}
       sources={visible}
       filter={query}
-      emptyLabel={category === 'albums' ? locales.NO_FAVORITE_ALBUMS : locales.EMPTY_FEED}
-      rowSource={({id, name}) =>
-        selection
-          ? undefined
-          : {
-              label: name,
-              content: <SourceMark id={id} name={name} size={18} />,
-            }
+      emptyLabel={
+        category === 'albums'
+          ? locales.NO_FAVORITE_ALBUMS
+          : category === 'artists'
+            ? '暂无关注艺人'
+            : '暂无喜爱歌曲'
+      }
+      grid={grid}
+      hideSource={!!selection}
+      compare={
+        sort === 'title'
+          ? (a, b) => a.title.localeCompare(b.title, 'zh-CN')
+          : sort === 'recent'
+            ? recentComparator(ctx.get('history')?.snapshot() ?? [], category)
+            : undefined
       }
     />
   );
+}
+
+function recentComparator(history: readonly HistoryEntry[], category: string) {
+  const positions = new Map<string, number>();
+  for (const {track, playedAt} of history) {
+    const titles =
+      category === 'albums'
+        ? [track.album]
+        : category === 'artists'
+          ? track.artists
+          : [track.title];
+    for (const title of titles) if (title && !positions.has(title)) positions.set(title, playedAt);
+  }
+  return (a: MediaResult, b: MediaResult) =>
+    (positions.get(b.title) ?? 0) - (positions.get(a.title) ?? 0);
 }
 
 export default function LibrarySongs({route, navigation}: ScreenProps<'LibrarySongs'>) {
@@ -320,5 +367,5 @@ export default function LibrarySongs({route, navigation}: ScreenProps<'LibrarySo
 }
 
 const styles = StyleSheet.create({
-  empty: {paddingVertical: 18, color: palette.secondaryText},
+  empty: {paddingVertical: 48, textAlign: 'center'},
 });

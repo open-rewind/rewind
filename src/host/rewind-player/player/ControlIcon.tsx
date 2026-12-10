@@ -1,9 +1,9 @@
+import {useDisplayColors} from '../../shared/rewind-ui/theme/useDisplayColors';
 import 'react';
 import TouchableScale from '../../shared/rewind-ui/components/TouchableScale';
 import {ActivityIndicator} from 'react-native';
 import * as components from '../../shared/rewind-ui/components/index';
 import type {IconProps} from '../../shared/rewind-ui/components/Icon';
-import {palette} from '../../shared/rewind-ui/theme/constants';
 export type ControlIconProps = Pick<
   IconProps,
   | 'name'
@@ -16,6 +16,8 @@ export type ControlIconProps = Pick<
   | 'accessibilityLabel'
 > & {type?: string; busy?: boolean; selected?: boolean};
 const SComponent = function (e: ControlIconProps) {
+  const themeColors = useDisplayColors();
+
   const {name, size} = e;
   const size_1 = size === undefined ? 28 : size;
   const {color, disabled} = e;
@@ -47,7 +49,10 @@ const SComponent = function (e: ControlIconProps) {
       ]}
     >
       {e.busy ? (
-        <ActivityIndicator color={color ?? palette.text} style={{width: size_1, height: size_1}} />
+        <ActivityIndicator
+          color={color ?? themeColors.text}
+          style={{width: size_1, height: size_1}}
+        />
       ) : (
         <components.Icon size={size_1} name={name} color={color} />
       )}

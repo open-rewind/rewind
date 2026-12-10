@@ -4,6 +4,7 @@ import type {ComponentType} from 'react';
 import type {Context} from 'cordis';
 export {Context, Service} from 'cordis';
 export {PluginView} from './view';
+export {DisplayThemeContext} from '../../src/host/shared/rewind-ui/theme/displayThemeContext';
 
 export interface PluginManifest {
   id: string;

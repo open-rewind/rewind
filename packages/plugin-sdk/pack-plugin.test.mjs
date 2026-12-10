@@ -121,10 +121,10 @@ test('社区插件引用宿主共享的菜单模块', async (t) => {
   const entry = path.join(directory, 'plugin.ts');
   await writeFile(
     entry,
-    declaration + "export {Menu} from 'react-native-popup-menu'; export function apply() {}",
+    declaration + "export {FloatingSheet} from '@openrewind/core/ui'; export function apply() {}",
   );
   const {code} = await buildPlugin(entry);
-  assert.match(code, /require\("react-native-popup-menu"\)/);
+  assert.match(code, /require\("@openrewind\/core\/ui"\)/);
 });
 
 test('在线音源包使用原生弹层菜单', async () => {

@@ -3,9 +3,7 @@ import {showTrackDetails} from '../../../src/host/shared/rewind-ui/modals/comman
 import SongRow from '../../../src/host/shared/rewind-ui/features/tracks/SongRow';
 import * as React from 'react';
 import * as ReactNative from 'react-native';
-import * as reactNativeLargelist from '../../../src/host/shared/rewind-ui/components/Scrolling';
 import * as components from '../../../src/host/shared/rewind-ui/components/index';
-import * as constants from '../../../src/host/shared/rewind-ui/theme/constants';
 import locales from '../../../src/host/shared/rewind-ui/locales/index';
 import * as services from '../../../src/host/shared/catalog-ui/services/index';
 import * as trackInfo from '../../../src/host/shared/catalog-ui/services/trackInfo';
@@ -30,7 +28,7 @@ interface State {
   type: keyof typeof b;
 }
 class PlaylistIntersection extends React.PureComponent<ScreenProps<'PlaylistIntersection'>, State> {
-  _list: reactNativeLargelist.LargeList<TrackFields> | null = null;
+  _list: ReactNative.FlatList<TrackFields> | null = null;
   state: State = {
     item: null,
     left: null,
@@ -56,7 +54,7 @@ class PlaylistIntersection extends React.PureComponent<ScreenProps<'PlaylistInte
     });
   };
   onTop = () => {
-    this._list?.scrollToBegin();
+    this._list?.scrollToOffset({offset: 0});
   };
   _renderIndexPath = ({row}: {row: number}) => {
     const data = this.state.data;
@@ -184,41 +182,32 @@ class PlaylistIntersection extends React.PureComponent<ScreenProps<'PlaylistInte
           goBack={this.props.navigation.goBack}
           onTop={this.onTop}
         >
-          <reactNativeLargelist.LargeList
+          <ReactNative.FlatList
             ref={(t) => {
               this._list = t;
             }}
-            data={[
-              {
-                items: data,
-              },
-            ]}
-            heightForIndexPath={function () {
-              return constants.ITEM_HEIGHT;
-            }}
-            renderIndexPath={this._renderIndexPath}
-            renderHeader={() => {
-              return (
-                <ReactNative.View
-                  style={{
-                    paddingTop: 20,
+            data={data}
+            renderItem={({index}) => this._renderIndexPath({row: index})}
+            ListHeaderComponent={
+              <ReactNative.View
+                style={{
+                  paddingTop: 20,
+                }}
+              >
+                <IntersectionHeader
+                  left={left}
+                  right={right}
+                  onChangePlaylist={() => {
+                    return this.setState({
+                      selectorShow: true,
+                    });
                   }}
-                >
-                  <IntersectionHeader
-                    left={left}
-                    right={right}
-                    onChangePlaylist={() => {
-                      return this.setState({
-                        selectorShow: true,
-                      });
-                    }}
-                    iLength={data ? data.length : 0}
-                    type={type}
-                    toggleType={this.toggleType}
-                  />
-                </ReactNative.View>
-              );
-            }}
+                  iLength={data ? data.length : 0}
+                  type={type}
+                  toggleType={this.toggleType}
+                />
+              </ReactNative.View>
+            }
           />
         </components.PageContainer>
         <PlaylistComparison

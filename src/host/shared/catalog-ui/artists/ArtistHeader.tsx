@@ -1,3 +1,4 @@
+import {themedStyles, useDisplayColors} from '../../rewind-ui/theme/useDisplayColors';
 import {playTracks} from '../../rewind-ui/player/commands';
 import {showTrackDetails} from '../../rewind-ui/modals/commands';
 import SongRow from '../../rewind-ui/features/tracks/SongRow';
@@ -8,7 +9,6 @@ import TouchableScale from '../../rewind-ui/components/TouchableScale';
 import Artwork from '../../rewind-ui/components/Artwork';
 import MediaRow from '../../rewind-ui/components/MediaRow';
 import * as components from '../../rewind-ui/components/index';
-import {palette} from '../../rewind-ui/theme/constants';
 import icons from '../../rewind-ui/theme/icons';
 import locales from '../../rewind-ui/locales/index';
 import * as utils from '../../rewind-ui/utils/index';
@@ -68,26 +68,28 @@ const PComponent = ({item, onAlbum}: {item: NewWork; onAlbum(): void}) => {
     />
   );
 };
-const E = ReactNative.StyleSheet.create({
-  container: {
-    padding: 12,
-    marginBottom: 10,
-    borderRadius: 12,
-    backgroundColor: palette.surface,
-  },
-  avatarCon: {
-    flexDirection: 'row',
-    alignItems: 'center',
-  },
-  avatar: {
-    height: 40,
-    width: 40,
-    borderRadius: 20,
-    marginRight: 10,
-  },
-  songsCon: {paddingTop: 6},
-  subtitle: {color: palette.secondaryText, fontSize: 13},
-});
+const resolveEStyles = themedStyles((themeColors) =>
+  ReactNative.StyleSheet.create({
+    container: {
+      padding: 12,
+      marginBottom: 10,
+      borderRadius: 12,
+      backgroundColor: themeColors.bar,
+    },
+    avatarCon: {
+      flexDirection: 'row',
+      alignItems: 'center',
+    },
+    avatar: {
+      height: 40,
+      width: 40,
+      borderRadius: 20,
+      marginRight: 10,
+    },
+    songsCon: {paddingTop: 6},
+    subtitle: {color: themeColors.secondaryText, fontSize: 13},
+  }),
+);
 const HComponent = function ({
   item,
   onAlbum,
@@ -97,6 +99,9 @@ const HComponent = function ({
   onAlbum(): void;
   onArtist(): void;
 }) {
+  const themeColors = useDisplayColors();
+  const E = resolveEStyles(themeColors);
+
   const {blockType, blockTitle} = item;
   const releaseType = blockType === 'song' ? locales.ARTIST_SONGS : locales.ARTIST_ALBUM;
   return (

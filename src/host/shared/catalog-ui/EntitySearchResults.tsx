@@ -1,7 +1,6 @@
 import React from 'react';
 import {albumRoute, artistRoute, playlistRoute} from './services/entityRoutes';
-import {StyleSheet, View} from 'react-native';
-import {LargeList} from '../rewind-ui/components/Scrolling';
+import {FlatList, StyleSheet, View} from 'react-native';
 import {Spinkit, TextButton} from '../rewind-ui/components';
 import MediaRow from '../rewind-ui/components/MediaRow';
 import Text from '../rewind-ui/components/Text';
@@ -36,7 +35,6 @@ export default class EntitySearchResults extends React.PureComponent<Props, Stat
   offset = 0;
   pending = false;
   searched = false;
-  list: LargeList<SearchEntity> | null = null;
 
   componentDidMount() {
     if (this.active()) this.search();
@@ -83,12 +81,10 @@ export default class EntitySearchResults extends React.PureComponent<Props, Stat
         error: null,
         hasMore: result.hasMore,
       }));
-      this.list?.endLoading(!result.hasMore);
     } catch (reason) {
       if (requestId !== this.requestId) return;
       const error = reason instanceof Error ? reason : new Error(String(reason));
       this.setState({loading: false, error});
-      this.list?.endLoading();
     } finally {
       if (requestId === this.requestId) this.pending = false;
     }
@@ -110,8 +106,7 @@ export default class EntitySearchResults extends React.PureComponent<Props, Stat
       if (artist) navigation.navigate('ArtistPage', artist);
     }
   };
-  renderItem = ({row}: {row: number}) => {
-    const item = this.state.data[row];
+  renderItem = ({item}: {item: SearchEntity}) => {
     if (this.props.kind === 'users') {
       const result = collectionResult('users', this.props.api, item, this.props.navigation);
       return <MediaRow {...result} />;
@@ -144,16 +139,15 @@ export default class EntitySearchResults extends React.PureComponent<Props, Stat
   render() {
     if (this.state.loading) return <Spinkit />;
     return (
-      <LargeList
+      <FlatList
         key={this.props.api + ':' + this.props.search}
-        ref={(list) => {
-          this.list = list;
-        }}
-        data={[{items: this.state.data}]}
+        data={this.state.data}
+        keyExtractor={(item, index) => String(item.id ?? item.v_id ?? index)}
         contentContainerStyle={styles.list}
-        renderIndexPath={this.renderItem}
-        renderFooter={this.renderStatus}
-        onLoading={this.state.hasMore && !this.state.error ? this.loadMore : undefined}
+        renderItem={this.renderItem}
+        ListFooterComponent={this.renderStatus() ?? undefined}
+        onEndReached={this.loadMore}
+        onEndReachedThreshold={0.3}
       />
     );
   }

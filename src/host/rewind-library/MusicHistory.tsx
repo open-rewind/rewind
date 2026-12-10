@@ -1,5 +1,5 @@
 import * as React from 'react';
-import {View} from 'react-native';
+import {SectionList, View} from 'react-native';
 import {showTrackDetails} from '../shared/rewind-ui/modals/commands';
 import {insertTracks, playTracks} from '../shared/rewind-ui/player/commands';
 import SongRow from '../shared/rewind-ui/features/tracks/SongRow';
@@ -8,15 +8,14 @@ import type {TrackFields} from '../shared/catalog-ui/services/track';
 import type {ProviderTracks, SelectedTracks} from './history/HistorySelection';
 import {toast} from '../shared/rewind-ui/native/toast';
 import {errorMessage} from '../shared/rewind-ui/utils/types';
-import {LargeList} from '../shared/rewind-ui/components/Scrolling';
 import {PageContainer, Title} from '../shared/rewind-ui/components';
-import {ITEM_HEIGHT} from '../shared/rewind-ui/theme/constants';
 import icons from '../shared/rewind-ui/theme/icons';
 import locales from '../shared/rewind-ui/locales';
 import {extractFullInfo} from '../shared/catalog-ui/services/trackInfo';
 import {fromTrack, sourceIds, toTrack} from '../shared/catalog-ui/services/cordisTracks';
 import {getContext} from '../shared/rewind-ui/runtime';
-import {sectionTitleMap, sectionStyle, SECTION_HEIGHT} from './history/sections';
+import {sectionTitleMap, sectionStyle} from './history/sections';
+import {getTrackKey} from '../shared/catalog-ui/services/trackFields';
 import HistorySelection from './history/HistorySelection';
 import type {Dispose, ListeningHistory} from '@openrewind/music';
 
@@ -25,7 +24,7 @@ export default class MusicHistory extends React.Component<
   {tracks: ProviderTracks; showModal: boolean; available: boolean}
 > {
   state = {tracks: {} as ProviderTracks, showModal: false, available: false};
-  list: LargeList<TrackFields> | null = null;
+  list: SectionList<TrackFields, {api: string}> | null = null;
   unsubscribe?: Dispose;
   stopWatching?: Dispose;
   history?: ListeningHistory;
@@ -78,9 +77,16 @@ export default class MusicHistory extends React.Component<
     const refs = selected.map((track) => toTrack(track).ref);
     void this.history.remove(refs).catch((error) => toast('删除历史失败：' + errorMessage(error)));
   };
-  renderRow = ({section, row}: {section: number; row: number}) => {
-    const api = this.sections[section];
-    const song = this.state.tracks[api][row];
+  renderRow = ({
+    section,
+    index: row,
+    item: song,
+  }: {
+    section: {api: string};
+    index: number;
+    item: TrackFields;
+  }) => {
+    const {api} = section;
     const info = extractFullInfo(song);
     return (
       <View>
@@ -116,22 +122,20 @@ export default class MusicHistory extends React.Component<
           name: icons.CHECKBOX_MULTIPLE_MARKED_CIRCLE_OUTLINE,
           onPress: () => this.setState({showModal: true}),
         }}
-        onTop={() => this.list?.scrollTo({x: 0, y: 0})}
+        onTop={() => this.list?.getScrollResponder()?.scrollTo({x: 0, y: 0})}
       >
-        <LargeList
+        <SectionList
           ref={(list) => {
             this.list = list;
           }}
-          data={sections.map((api) => ({items: this.state.tracks[api]}))}
-          heightForIndexPath={() => ITEM_HEIGHT}
-          heightForSection={() => SECTION_HEIGHT}
-          renderIndexPath={this.renderRow}
-          renderSection={(index) => (
+          sections={sections.map((api) => ({key: api, api, data: this.state.tracks[api]}))}
+          keyExtractor={(track) => getTrackKey(track)}
+          stickySectionHeadersEnabled={false}
+          renderItem={this.renderRow}
+          renderSectionHeader={({section}) => (
             <View style={sectionStyle.container}>
-              <Title style={sectionStyle.numbers}>
-                {this.state.tracks[sections[index]].length}
-              </Title>
-              <Title>{titles[sections[index]]}</Title>
+              <Title style={sectionStyle.numbers}>{this.state.tracks[section.api].length}</Title>
+              <Title>{titles[section.api]}</Title>
             </View>
           )}
         />

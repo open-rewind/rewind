@@ -48,7 +48,7 @@ export function apply(ctx: Context) {
         component: TrackMenus,
       });
     });
-    const player = ctx.inject(['queue', 'playback'], (scope) => {
+    const player = ctx.inject(['queue', 'playback', 'backends'], (scope) => {
       scope.ui.registerSlot('rewind.player', {id: 'rewind.player', component: PlaybackView});
     });
     return [

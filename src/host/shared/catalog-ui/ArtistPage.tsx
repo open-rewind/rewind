@@ -1,29 +1,35 @@
 // Copyright 2026 Sanjeever
 // SPDX-License-Identifier: GPL-3.0-only
-import {useEffect, useMemo, useRef, useState, useSyncExternalStore} from 'react';
-import {ActivityIndicator, FlatList, Linking, Share, StyleSheet, View} from 'react-native';
+import {useEffect, useState, useSyncExternalStore} from 'react';
+import {
+  ActivityIndicator,
+  FlatList,
+  Linking,
+  Pressable,
+  Share,
+  StyleSheet,
+  View,
+} from 'react-native';
 import Clipboard from '@react-native-clipboard/clipboard';
-import type {ArtistRoute, MusicSource, SourceCollectionFavorite} from '@openrewind/music';
+import type {ArtistRoute, CatalogPageTarget, MusicSource} from '@openrewind/music';
 import {getContext} from '../rewind-ui/runtime';
-import {PageContainer, TextButton} from '../rewind-ui/components';
+import {Icon, PageContainer, TextButton} from '../rewind-ui/components';
 import MediaRow from '../rewind-ui/components/MediaRow';
 import Text from '../rewind-ui/components/Text';
 import OverflowMenu from '../rewind-ui/features/tracks/OverflowMenu';
-import {SwipeTrackRow} from '../rewind-ui/features/tracks/SwipeTrackRow';
-import {insertTracks, pausePlayback} from '../rewind-ui/player/commands';
+import {pausePlayback} from '../rewind-ui/player/commands';
 import {showTrackDetails} from '../rewind-ui/modals/commands';
 import {errorMessage} from '../rewind-ui/utils/types';
 import type {ScreenProps} from '../rewind-ui/navigation/types';
-import {emitter} from '../rewind-ui/events';
-import {palette} from '../rewind-ui/theme/constants';
 import locales from '../rewind-ui/locales';
 import CollectionFavorite from '../../rewind-library/CollectionFavorite';
-import SourceFilters from '../../rewind-library/SourceFilters';
 import {fromTrack} from './services/cordisTracks';
-import {isOnlineProvider} from './services/providers';
-import UserProfileHeader from './UserProfileHeader';
-
-const noEvents = () => () => {};
+import Artwork from '../rewind-ui/components/Artwork';
+import ArtworkShelf, {ShelfTile} from '../../rewind-library/ArtworkShelf';
+import LinearGradient from 'react-native-linear-gradient';
+import {useDisplayColors} from '../rewind-ui/theme/useDisplayColors';
+import {trackKey} from '../../music-library';
+import time from '../rewind-ui/utils/timeFormatter';
 
 function useSection<T>(id: string, read?: (id: string, signal: AbortSignal) => Promise<T>) {
   const [result, setResult] = useState<{value?: T; error?: string}>();
@@ -44,66 +50,6 @@ function useSection<T>(id: string, read?: (id: string, signal: AbortSignal) => P
     return () => request.abort();
   }, [id, read, attempt]);
   return {value: result?.value, error: result?.error, retry: () => retry((value) => value + 1)};
-}
-
-function usePlatformFavorite(route: ArtistRoute, favorite?: SourceCollectionFavorite) {
-  const ctx = getContext();
-  const {sourceId, id} = route;
-  const account = useSyncExternalStore(
-    (listener) => ctx.catalogAccounts.subscribe(listener),
-    () => ctx.catalogAccounts.get(sourceId),
-  );
-  const userId = useSyncExternalStore(
-    (listener) => account?.subscribe(listener) ?? noEvents(),
-    () => account?.snapshot().loginProfile?.userId,
-  );
-  const [liked, setLiked] = useState<boolean | null>(null);
-  const [error, setError] = useState<string>();
-  const [saving, setSaving] = useState(false);
-  const [attempt, retry] = useState(0);
-  const request = useRef<AbortController>(undefined);
-  useEffect(() => {
-    setLiked(null);
-    setError(undefined);
-    setSaving(false);
-    if (!favorite || userId == null) return;
-    const current = new AbortController();
-    request.current = current;
-    const {signal} = current;
-    void favorite.has(id, signal).then(
-      (value) => {
-        if (!signal.aborted) setLiked(value);
-      },
-      (error: unknown) => {
-        if (!signal.aborted) setError(errorMessage(error));
-      },
-    );
-    return () => {
-      current.abort();
-      request.current = undefined;
-    };
-  }, [account, attempt, favorite, id, userId]);
-  const change = async () => {
-    const signal = request.current?.signal;
-    if (!favorite || !signal || signal.aborted || liked === null || saving) return;
-    setSaving(true);
-    try {
-      await favorite.set(id, !liked, signal);
-      if (signal.aborted || account?.snapshot().loginProfile?.userId !== userId) return;
-      setLiked(!liked);
-      emitter.emit('ArtistCollectionChanged', sourceId);
-    } catch (error) {
-      if (!signal.aborted) ctx.rewindUi.reportError(error);
-    } finally {
-      if (!signal.aborted) setSaving(false);
-    }
-  };
-  return {
-    liked: liked === true,
-    change: liked === null || saving ? undefined : change,
-    error,
-    retry: () => retry((value) => value + 1),
-  };
 }
 
 export default function ArtistPage({route, navigation}: ScreenProps<'ArtistPage'>) {
@@ -141,160 +87,225 @@ function ArtistDetails({
   const artist = useSection(id, adapter?.read);
   const albums = useSection(id, adapter?.albums);
   const videos = useSection(id, adapter?.videos);
-  const favorite = usePlatformFavorite(preview, adapter?.favorite);
-  const [section, setSection] = useState('songs');
-  const [release, setRelease] = useState('');
-  const current =
-    section === 'albums' && adapter?.albums
-      ? 'albums'
-      : section === 'videos' && adapter?.videos
-        ? 'videos'
-        : 'songs';
-  const state = current === 'albums' ? albums : current === 'videos' ? videos : artist;
-  const title = artist.value?.title ?? preview.title;
+  const [showAll, setShowAll] = useState(false);
+  const [alternative, setAlternative] = useState<{title: string; page: CatalogPageTarget}>();
+  const title = artist.value?.title ?? preview.title ?? '艺人';
   const artwork = artist.value?.artwork ?? preview.artwork;
+  const tracks = artist.value?.tracks ?? [];
   const webUrl = artist.value?.webUrl;
-  const tracks = artist.value?.tracks;
-  const songs = useMemo(() => tracks?.map(fromTrack), [tracks]);
-  const tabs = [
-    {id: 'songs', name: locales.ARTIST_SONGS},
-    ...(adapter?.albums ? [{id: 'albums', name: '作品'}] : []),
-    ...(adapter?.videos ? [{id: 'videos', name: locales.ARTIST_MV}] : []),
-  ];
-  const releases = albums.value?.filter((item) => !release || item.kind === release);
-  const visible = current === 'albums' ? releases : current === 'videos' ? videos.value : tracks;
-  type Row = NonNullable<typeof visible>[number];
+  const colors = useDisplayColors();
   const report = ctx.rewindUi.reportError;
+  const recent = useSyncExternalStore(
+    (notify) => ctx.playback.subscribe(notify),
+    () => {
+      const value = ctx.playback.snapshot();
+      return value.entry
+        ? JSON.stringify([trackKey(value.entry.track.ref), value.status === 'playing'])
+        : '';
+    },
+  );
+  const [playingTrack, playing] = recent ? (JSON.parse(recent) as [string, boolean]) : [];
+  const sources = useSyncExternalStore(
+    (notify) => ctx.sources.subscribe(notify),
+    () => ctx.sources.list(),
+  );
+  const normalize = (value: string) => value.normalize('NFKC').trim().toLocaleLowerCase();
+  useEffect(() => {
+    const request = new AbortController();
+    setAlternative(undefined);
+    if (!artist.value?.title) return;
+    const alt = sources.filter(
+      ({id, entities}) => sourceId !== id && entities?.kinds.includes('singers'),
+    );
+    void Promise.allSettled(
+      alt.map(async (provider) => {
+        const result = await provider.entities!.search('singers', title, {
+          signal: request.signal,
+          offset: 0,
+        });
+        const match = result.items.find((item) => normalize(item.title) === normalize(title));
+        if (match?.page) return {title: provider.name, page: match.page};
+      }),
+    ).then((results) => {
+      if (request.signal.aborted) return;
+      const found = results.find((result) => result.status === 'fulfilled' && result.value);
+      if (found?.status === 'fulfilled') setAlternative(found.value);
+    });
+    return () => request.abort();
+  }, [artist.value?.title, sourceId, sources, title]);
+  function play(index: number) {
+    if (!tracks.length) return;
+    ctx.queue.replace(tracks, index, {shuffle: false, contextTitle: title});
+    void ctx.playback.play().catch(report);
+  }
+  const bodyTitle = (text: string) => (
+    <Text accessibilityRole="header" style={[styles.sectionTitle, {color: colors.text}]}>
+      {text}
+    </Text>
+  );
+  const loading = (error: string | undefined, retry: () => void) =>
+    error ? (
+      <View style={styles.status}>
+        <Text accessibilityRole="alert" style={{color: colors.danger}}>
+          {error}
+        </Text>
+        <TextButton text={locales.RETRY_ACCOUNT} onPress={retry} />
+      </View>
+    ) : (
+      <ActivityIndicator style={styles.status} color={colors.accent} />
+    );
+  const releases = albums.value?.filter(({kind}) => kind === 'album' || !kind) ?? [];
+  const singles = albums.value?.filter(({kind}) => kind === 'single') ?? [];
+  const footer = (
+    <>
+      {[
+        {title: '专辑', items: releases},
+        {title: '单曲与 EP', items: singles},
+      ]
+        .filter(({items}) => items.length > 0)
+        .map(({title, items}) => (
+          <View key={title} style={styles.section}>
+            {bodyTitle(title)}
+            <ArtworkShelf>
+              {items.map((item) => (
+                <ShelfTile
+                  key={item.id}
+                  title={item.title}
+                  subtitle={item.subtitle}
+                  artwork={item.artwork}
+                  onPress={() =>
+                    ctx.rewindUi.navigate('AlbumPage', {
+                      sourceId,
+                      id: item.id,
+                      title: item.title,
+                      artwork: item.artwork,
+                    })
+                  }
+                />
+              ))}
+            </ArtworkShelf>
+          </View>
+        ))}
+      {adapter?.albums && !albums.value && loading(albums.error, albums.retry)}
+      {!!videos.value?.length && (
+        <View style={styles.section}>
+          {bodyTitle('MV 视频')}
+          <ArtworkShelf>
+            {videos.value.map((item) => (
+              <ShelfTile
+                width={180}
+                key={item.id}
+                title={item.title}
+                subtitle={item.subtitle}
+                artwork={item.artwork}
+                onPress={() => {
+                  void pausePlayback();
+                  ctx.ui.navigate(item.page.id, item.page.params);
+                }}
+              />
+            ))}
+          </ArtworkShelf>
+        </View>
+      )}
+      {adapter?.videos && !videos.value && loading(videos.error, videos.retry)}
+    </>
+  );
   return (
     <PageContainer
-      title={locales.LIBRARY_ARTISTS}
+      title={title}
       goBack={goBack}
       rightIcon={() => (
         <OverflowMenu
-          followed={favorite.liked}
-          onLike={favorite.change}
-          favoriteSource={source?.name}
-          onCopy={title ? () => Clipboard.setString(title) : undefined}
+          followed={false}
+          onCopy={() => Clipboard.setString(title)}
           onOpenUrl={webUrl ? () => void Linking.openURL(webUrl).catch(report) : undefined}
           onShare={webUrl ? () => void Share.share({message: webUrl}).catch(report) : undefined}
         />
       )}
     >
       {source && adapter ? (
-        <FlatList<Row>
-          key={current}
-          data={visible}
-          keyExtractor={(item, index) =>
-            'ref' in item ? JSON.stringify([item.ref.sourceId, item.ref.trackId, index]) : item.id
-          }
+        <FlatList
+          data={showAll ? tracks : tracks.slice(0, 5)}
+          keyExtractor={(track, index) => trackKey(track.ref) + '/' + index}
           ListHeaderComponent={
             <>
-              <UserProfileHeader
-                name={title}
-                avatar={artwork}
-                source={source.name}
-                subtitle={artist.value?.subtitle || preview.subtitle}
-              >
-                {title && (
-                  <CollectionFavorite
-                    ctx={ctx}
-                    item={{kind: 'artist', sourceId, id, title, artwork}}
-                  />
-                )}
-                {favorite.error && <TextButton text="重试平台收藏状态" onPress={favorite.retry} />}
-              </UserProfileHeader>
-              {tabs.length > 1 && (
-                <View style={styles.filters}>
-                  <SourceFilters
-                    sources={tabs}
-                    selected={current}
-                    includeAll={false}
-                    onChange={setSection}
-                  />
+              <View style={styles.hero}>
+                <Artwork uri={artwork} iconSize={54} style={styles.heroImage} />
+                <LinearGradient
+                  colors={['#00000000', colors.page]}
+                  style={StyleSheet.absoluteFill}
+                />
+                <View style={styles.heroText}>
+                  <Text style={[styles.byline, {color: colors.secondaryText}]}>
+                    {[source.name, artist.value?.subtitle || preview.subtitle]
+                      .filter(Boolean)
+                      .join(' · ')}
+                  </Text>
+                  <Text accessibilityRole="header" style={[styles.heroTitle, {color: colors.text}]}>
+                    {title}
+                  </Text>
                 </View>
-              )}
-              {current === 'albums' && albums.value?.some(({kind}) => kind) && (
-                <View style={styles.filters}>
-                  <SourceFilters
-                    sources={[
-                      {id: 'album', name: locales.ALBUM},
-                      {id: 'single', name: '单曲与 EP'},
-                    ]}
-                    selected={release}
-                    onChange={setRelease}
-                  />
+              </View>
+              <View style={styles.buttons}>
+                <CollectionFavorite
+                  source={source}
+                  ctx={ctx}
+                  item={{kind: 'artist', sourceId, id, title, artwork}}
+                />
+                {alternative && (
+                  <Pressable
+                    accessibilityRole="button"
+                    style={[styles.pill, {backgroundColor: colors.bar}]}
+                    onPress={() => ctx.ui.navigate(alternative.page.id, alternative.page.params)}
+                  >
+                    <Text style={{color: colors.text}}>在{alternative.title}查看</Text>
+                  </Pressable>
+                )}
+                {!!tracks.length && (
+                  <Pressable
+                    accessibilityRole="button"
+                    accessibilityLabel="播放热门歌曲"
+                    onPress={() => play(0)}
+                    style={[styles.play, {backgroundColor: colors.accent}]}
+                  >
+                    <Icon name="play" color={colors.onAccent} />
+                  </Pressable>
+                )}
+              </View>
+              {!!tracks.length && (
+                <View style={styles.songHeader}>
+                  {bodyTitle('热门歌曲')}
+                  {tracks.length > 5 && (
+                    <TextButton
+                      text={showAll ? '收起' : '查看全部'}
+                      onPress={() => setShowAll(!showAll)}
+                    />
+                  )}
                 </View>
               )}
             </>
           }
-          renderItem={({item, index}) => {
-            if ('ref' in item && tracks && songs) {
-              const song = songs[index];
-              const api = song.api!;
-              const video =
-                (typeof song.mv === 'object' ? song.mv?.vid : undefined) || song.mvid || song.vid;
-              return (
-                <SwipeTrackRow
-                  api={api}
-                  songItem={song}
-                  song={item.title}
-                  singer={item.artists.join(' / ')}
-                  img={item.artwork}
-                  album={item.album}
-                  showMV={!!video && isOnlineProvider(api)}
-                  onMV={() => {
-                    if (!video || !isOnlineProvider(api)) return;
-                    pausePlayback();
-                    ctx.rewindUi.navigate('Video', {api, mvid: video});
-                  }}
-                  onPress={() => {
-                    ctx.queue.replace(tracks, index);
-                    void ctx.playback.play().catch(report);
-                  }}
-                  addToQueue={() => void insertTracks({tracks: [song], api})}
-                  detail={() => showTrackDetails({song, api, index})}
-                />
-              );
-            }
-            if ('ref' in item) return null;
-            const open =
-              'page' in item
-                ? () => {
-                    pausePlayback();
-                    ctx.ui.navigate(item.page.id, item.page.params);
-                  }
-                : () =>
-                    ctx.rewindUi.navigate('AlbumPage', {
-                      sourceId,
-                      id: item.id,
-                      title: item.title,
-                      artwork: item.artwork,
-                    });
-            return (
-              <View style={styles.media}>
-                <MediaRow
-                  title={item.title}
-                  artwork={item.artwork}
-                  subtitle={item.subtitle}
-                  onPress={open}
-                />
-              </View>
-            );
-          }}
+          renderItem={({item, index}) => (
+            <View style={styles.track}>
+              <MediaRow
+                title={item.title}
+                artwork={item.artwork}
+                subtitle={item.album}
+                duration={item.durationMs ? time.parseTime(item.durationMs / 1000) : undefined}
+                playing={playingTrack === trackKey(item.ref) ? playing : undefined}
+                onPress={() => play(index)}
+                onMorePress={() => showTrackDetails({song: fromTrack(item), index})}
+              />
+            </View>
+          )}
           ListEmptyComponent={
-            state.error ? (
-              <View style={styles.status}>
-                <Text accessibilityRole="alert" selectable>
-                  {state.error}
-                </Text>
-                <TextButton text={locales.RETRY_ACCOUNT} onPress={state.retry} />
-              </View>
-            ) : state.value === undefined ? (
-              <ActivityIndicator style={styles.status} color={palette.accent} />
+            !artist.value ? (
+              loading(artist.error, artist.retry)
             ) : (
-              <Text style={styles.status}>{locales.EMPTY_FEED}</Text>
+              <Text style={styles.status}>暂无歌曲</Text>
             )
           }
+          ListFooterComponent={footer}
         />
       ) : (
         <Text style={styles.status}>{locales.FAVORITE_SOURCE_DISABLED}</Text>
@@ -304,7 +315,35 @@ function ArtistDetails({
 }
 
 const styles = StyleSheet.create({
-  filters: {paddingHorizontal: 20, paddingBottom: 8},
-  media: {paddingHorizontal: 20},
+  hero: {aspectRatio: 1.45, justifyContent: 'flex-end'},
+  heroImage: {...StyleSheet.absoluteFill, borderRadius: 0},
+  heroText: {paddingHorizontal: 20, paddingBottom: 5},
+  heroTitle: {fontSize: 34, fontWeight: '800'},
+  byline: {fontSize: 13, fontWeight: '600'},
+  buttons: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    marginHorizontal: 20,
+    marginBottom: 8,
+    gap: 8,
+  },
+  pill: {paddingHorizontal: 12, borderRadius: 999, minHeight: 44, justifyContent: 'center'},
+  play: {
+    width: 48,
+    height: 48,
+    borderRadius: 24,
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginLeft: 'auto',
+  },
+  section: {paddingBottom: 12},
+  sectionTitle: {fontSize: 21, fontWeight: '700', paddingHorizontal: 20, paddingVertical: 8},
+  songHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingRight: 20,
+  },
+  track: {paddingHorizontal: 20},
   status: {alignItems: 'center', padding: 20, gap: 8},
 });

@@ -3,7 +3,7 @@
 import type {CollectionKind, EntityRef, SavedCollection} from '@openrewind/music';
 
 export interface LibraryCollection extends Omit<SavedCollection, 'page'>, EntityRef {
-  readonly kind: CollectionKind;
+  readonly kind: CollectionKind | 'playlist';
 }
 
 export class LibraryCollections {
@@ -22,7 +22,7 @@ export class LibraryCollections {
     return () => this.listeners.delete(listener);
   };
 
-  has(kind: CollectionKind, ref: EntityRef) {
+  has(kind: LibraryCollection['kind'], ref: EntityRef) {
     return this.items.some(
       (item) => item.kind === kind && item.sourceId === ref.sourceId && item.id === ref.id,
     );

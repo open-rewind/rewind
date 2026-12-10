@@ -18,6 +18,7 @@ jest.unstable_mockModule('react-native', () => ({
   },
   StyleSheet: {create: (styles: unknown) => styles},
   View: 'View',
+  SectionList: 'SectionList',
   Modal: 'Modal',
   TouchableOpacity: 'TouchableOpacity',
 }));
@@ -37,9 +38,6 @@ jest.unstable_mockModule('../host/shared/rewind-ui/components/Artwork', () => ({
   default: 'Artwork',
 }));
 jest.unstable_mockModule('../host/rewind-player/modals/QueueDrag', () => ({default: 'QueueDrag'}));
-jest.unstable_mockModule('../host/shared/rewind-ui/components/Scrolling', () => ({
-  LargeList: 'LargeList',
-}));
 jest.unstable_mockModule('../host/shared/rewind-ui/components', () => ({
   Background: 'Background',
   HeaderBar: 'HeaderBar',

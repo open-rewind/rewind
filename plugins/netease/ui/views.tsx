@@ -14,12 +14,8 @@ import {registerDiscovery} from './discovery';
 import image from './netease.png';
 import Charts from './Charts';
 import Cloud from './Cloud';
-import FollowPage from './FollowPage';
-import HappyBirthday from './HappyBirthday';
 import HotPlaylist from './HotPlaylist';
 import ListenRecord from './ListenRecord';
-import Msg from './Msg';
-import MsgHistory from './MsgHistory';
 import MusicRecommend from './MusicRecommend';
 import NeteaseLogin from './NeteaseLogin';
 import PlaylistIntersection from './PlaylistIntersection';
@@ -48,12 +44,8 @@ export async function registerNeteaseViews(ctx: Context) {
     ),
     registerRewindScreen(ctx, 'Charts', {title: locales.CHARTS}, Charts),
     registerRewindScreen(ctx, 'Cloud', {title: locales.CLOUD_DRIVE}, Cloud),
-    registerRewindScreen(ctx, 'FollowPage', {title: '关注'}, FollowPage),
-    registerRewindScreen(ctx, 'HappyBirthday', {title: '生日快乐'}, HappyBirthday),
     registerRewindScreen(ctx, 'HotPlaylist', {title: locales.HOT_PLAYLISTS}, HotPlaylist),
     registerRewindScreen(ctx, 'ListenRecord', {title: '听歌排行'}, ListenRecord),
-    registerRewindScreen(ctx, 'Msg', {title: locales.INBOX}, Msg),
-    registerRewindScreen(ctx, 'MsgHistory', {title: locales.INBOX}, MsgHistory),
     registerRewindScreen(ctx, 'MusicRecommend', {title: locales.RECOMMEND}, MusicRecommend),
     registerRewindScreen(ctx, 'PlaylistIntersection', {title: '歌单交集'}, PlaylistIntersection),
     registerRewindScreen(ctx, 'Radio', {title: locales.RADIOS}, ({navigation}) => (

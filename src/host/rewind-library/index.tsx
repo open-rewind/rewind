@@ -12,7 +12,7 @@ import HomeContent from './HomeContent';
 import MusicHistory from './MusicHistory';
 import OrderPage from './OrderPage';
 import locales from '../shared/rewind-ui/locales';
-import {SourceEntityPage, SourcePlaylistPage} from './SourceTracksPage';
+import {SourceEntityPage, SourcePlaylistPage} from './CollectionPage';
 import {AlbumScreen} from '../shared/catalog-ui/AlbumPage';
 import ArtistPage from '../shared/catalog-ui/ArtistPage';
 import UserPage from '../shared/catalog-ui/UserPage';

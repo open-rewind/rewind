@@ -15,6 +15,7 @@ jest.unstable_mockModule('react-native', () => ({
   Animated: {Value: class {}},
   Pressable: undefined,
   View: undefined,
+  useColorScheme: () => 'light',
   StyleSheet: {create: <T>(value: T) => value},
 }));
 jest.unstable_mockModule('../rewind-ui/components/index', () => ({}));
@@ -22,13 +23,12 @@ jest.unstable_mockModule('../rewind-ui/features/tracks/SwipeTrackRow', () => ({
   SwipeTrackRow: undefined,
 }));
 jest.unstable_mockModule('./album/AlbumDownload', () => ({default: undefined}));
-jest.unstable_mockModule('./album/AlbumFavorite', () => ({default: undefined}));
-jest.unstable_mockModule('./SourceMark', () => ({default: undefined}));
 jest.unstable_mockModule('../../rewind-library/CollectionFavorite', () => ({default: undefined}));
 jest.unstable_mockModule('../rewind-ui/components/Text', () => ({default: undefined}));
 jest.unstable_mockModule('./CollectionHeader', () => ({
   CollectionOverview: undefined,
   CollectionSurface: jest.fn(),
+  CollectionTransport: undefined,
 }));
 jest.unstable_mockModule('../rewind-ui/native/toast', () => ({toast() {}}));
 jest.unstable_mockModule('@react-native-clipboard/clipboard', () => ({default: {}}));
@@ -86,6 +86,7 @@ test('专辑状态栏安全区与封面渐变共用同一首色', () => {
     {top: '#c8d8db', base: '#fcfcfd', controls: displayColors(true), onArtworkLoad() {}},
     {top: '#2d4245', base: '#101012', controls: displayColors(false), onArtworkLoad() {}},
   ]) {
+    page.context = colors.controls;
     const header = page.renderHeader(colors);
     expect(header.props.colors).toBe(colors);
     expect(page.renderPage(colors).props.headerStyle).toEqual({

@@ -1,3 +1,5 @@
+import {themedStyles} from '../../../src/host/shared/rewind-ui/theme/useDisplayColors';
+import {DisplayThemeContext} from '@openrewind/core';
 import {insertTracks, playTracks} from '../../../src/host/shared/rewind-ui/player/commands';
 import SongRow from '../../../src/host/shared/rewind-ui/features/tracks/SongRow';
 import {toast} from '../../../src/host/shared/rewind-ui/native/toast';
@@ -6,7 +8,6 @@ import {FlatList, StyleSheet, View} from 'react-native';
 import * as components from '../../../src/host/shared/rewind-ui/components/index';
 import Text from '../../../src/host/shared/rewind-ui/components/Text';
 import TrackListPlaceholder from '../../../src/host/shared/rewind-ui/components/TrackListPlaceholder';
-import {palette} from '../../../src/host/shared/rewind-ui/theme/constants';
 import providers from '../../../src/host/shared/catalog-ui/services/providers';
 import locales from '../../../src/host/shared/rewind-ui/locales/index';
 import * as services from '../../../src/host/shared/catalog-ui/services/index';
@@ -22,6 +23,8 @@ interface State {
   error?: string;
 }
 class Cloud extends React.Component<ScreenProps<'Cloud'>, State> {
+  static contextType = DisplayThemeContext;
+
   list = React.createRef<FlatList<TrackFields>>();
   requests = new AbortController();
   state: State = {data: [], loading: true};
@@ -101,6 +104,9 @@ class Cloud extends React.Component<ScreenProps<'Cloud'>, State> {
     this.requests.abort();
   }
   render() {
+    const themeColors = this.context as React.ContextType<typeof DisplayThemeContext>;
+    const styles = resolveStyles(themeColors);
+
     const {data, error, loading} = this.state;
     return (
       <components.PageContainer
@@ -135,8 +141,10 @@ class Cloud extends React.Component<ScreenProps<'Cloud'>, State> {
     );
   }
 }
-const styles = StyleSheet.create({
-  status: {alignItems: 'center', padding: 20, gap: 12},
-  caption: {color: palette.secondaryText, textAlign: 'center'},
-});
+const resolveStyles = themedStyles((themeColors) =>
+  StyleSheet.create({
+    status: {alignItems: 'center', padding: 20, gap: 12},
+    caption: {color: themeColors.secondaryText, textAlign: 'center'},
+  }),
+);
 export default Cloud;

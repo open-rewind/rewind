@@ -1,5 +1,6 @@
 // Copyright 2026 Sanjeever
 // SPDX-License-Identifier: GPL-3.0-only
+import {themedStyles, useDisplayColors} from '../shared/rewind-ui/theme/useDisplayColors';
 import type {ReactNode} from 'react';
 import {
   Pressable,
@@ -12,9 +13,11 @@ import {
 import Artwork from '../shared/rewind-ui/components/Artwork';
 import Icon from '../shared/rewind-ui/components/Icon';
 import Text from '../shared/rewind-ui/components/Text';
-import {palette} from '../shared/rewind-ui/theme/constants';
 
 export default function ArtworkShelf({children}: {children: ReactNode}) {
+  const themeColors = useDisplayColors();
+  const styles = resolveStyles(themeColors);
+
   return (
     <View>
       <ScrollView
@@ -43,6 +46,9 @@ export function ShelfTile({
   width?: DimensionValue;
   onPress(): void;
 }) {
+  const themeColors = useDisplayColors();
+  const styles = resolveStyles(themeColors);
+
   const {width} = useWindowDimensions();
   const size = tileWidth ?? (featured ? Math.min(340, Math.round((width - 40) * 0.7)) : 144);
   return (
@@ -65,28 +71,33 @@ export function ShelfTile({
 }
 
 export function ShelfHeading({title, onPress}: {title: string; onPress(): void}) {
+  const themeColors = useDisplayColors();
+  const styles = resolveStyles(themeColors);
+
   return (
     <Pressable accessibilityRole="button" onPress={onPress} style={styles.heading}>
       <Text style={styles.headingText}>{title}</Text>
-      <Icon name="chevron-right" size={20} color={palette.secondaryText} />
+      <Icon name="chevron-right" size={20} color={themeColors.secondaryText} />
     </Pressable>
   );
 }
 
-const styles = StyleSheet.create({
-  shelf: {paddingHorizontal: 20, paddingBottom: 4, gap: 12},
-  tile: {gap: 4},
-  cover: {width: '100%', aspectRatio: 1, borderRadius: 10, marginBottom: 4},
-  title: {color: palette.text, fontSize: 15, fontWeight: '600'},
-  subtitle: {color: palette.secondaryText, fontSize: 13},
-  pressed: {opacity: 0.72},
-  heading: {
-    minHeight: 48,
-    alignSelf: 'flex-start',
-    flexDirection: 'row',
-    alignItems: 'center',
-    marginHorizontal: 20,
-    gap: 3,
-  },
-  headingText: {color: palette.text, fontSize: 20, fontWeight: '700'},
-});
+const resolveStyles = themedStyles((themeColors) =>
+  StyleSheet.create({
+    shelf: {paddingHorizontal: 20, paddingBottom: 4, gap: 12},
+    tile: {gap: 4},
+    cover: {width: '100%', aspectRatio: 1, borderRadius: 10, marginBottom: 4},
+    title: {color: themeColors.text, fontSize: 15, fontWeight: '600'},
+    subtitle: {color: themeColors.secondaryText, fontSize: 13},
+    pressed: {opacity: 0.72},
+    heading: {
+      minHeight: 48,
+      alignSelf: 'flex-start',
+      flexDirection: 'row',
+      alignItems: 'center',
+      marginHorizontal: 20,
+      gap: 3,
+    },
+    headingText: {color: themeColors.text, fontSize: 20, fontWeight: '700'},
+  }),
+);

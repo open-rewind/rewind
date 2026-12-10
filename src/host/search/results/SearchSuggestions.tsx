@@ -1,3 +1,5 @@
+import {themedStyles} from '../../shared/rewind-ui/theme/useDisplayColors';
+import {DisplayThemeContext} from '@openrewind/core';
 import React from 'react';
 import {Pressable, StyleSheet, View} from 'react-native';
 import debounce from 'lodash/debounce';
@@ -5,7 +7,6 @@ import {SpringScrollView} from '../../shared/rewind-ui/components/Scrolling';
 import {Icon} from '../../shared/rewind-ui/components';
 import MediaRow from '../../shared/rewind-ui/components/MediaRow';
 import Text from '../../shared/rewind-ui/components/Text';
-import {palette} from '../../shared/rewind-ui/theme/constants';
 import locales from '../../shared/rewind-ui/locales';
 import icons from '../../shared/rewind-ui/theme/icons';
 import {storage} from '../../shared/rewind-ui/storage';
@@ -93,6 +94,8 @@ function mergeSuggestions(items: Suggestion[], section: 'songs' | 'artists' | 'a
 }
 
 export default class SearchSuggestions extends React.PureComponent<SuggestionProps, State> {
+  static contextType = DisplayThemeContext;
+
   mounted = false;
   state: State = {songs: [], albums: [], artists: [], history: [], error: null};
   requestId = 0;
@@ -225,6 +228,9 @@ export default class SearchSuggestions extends React.PureComponent<SuggestionPro
   }
 
   renderSection = (section: SectionKey) => {
+    const themeColors = this.context as React.ContextType<typeof DisplayThemeContext>;
+    const styles = resolveStyles(themeColors);
+
     const query = this.props.query.trim().toLocaleLowerCase();
     const items =
       section === SECTION_KEYS.history
@@ -246,7 +252,7 @@ export default class SearchSuggestions extends React.PureComponent<SuggestionPro
             accessibilityLabel="清空搜索历史"
             style={styles.clear}
           >
-            <Icon name={icons.WINDOW_CLOSE} color={palette.secondaryText} size={18} />
+            <Icon name={icons.WINDOW_CLOSE} color={themeColors.secondaryText} size={18} />
           </Pressable>
         )}
       </View>
@@ -265,13 +271,31 @@ export default class SearchSuggestions extends React.PureComponent<SuggestionPro
                 onPress={() => this.props.onSuggest(item, section)}
                 style={styles.row}
               >
-                <Icon name="history" color={palette.secondaryText} size={18} />
+                <Icon name="history" color={themeColors.secondaryText} size={18} />
                 <Text style={[styles.text, styles.name]} numberOfLines={2}>
                   {name}
                 </Text>
               </Pressable>
             );
           const key = `${section}:${item.api ?? ''}:${item.id ?? item.mid ?? index}:${index}`;
+          if (section === SECTION_KEYS.songs)
+            return (
+              <Pressable
+                key={key}
+                accessibilityRole="button"
+                style={styles.row}
+                onPress={() => this.props.onSuggest(item, section)}
+              >
+                <Text style={[styles.text, styles.name]} numberOfLines={1}>
+                  {name}
+                </Text>
+                {!!subName && (
+                  <Text style={styles.sourceLabel} numberOfLines={1}>
+                    {subName}
+                  </Text>
+                )}
+              </Pressable>
+            );
           const expanded = this.state.expanded === key;
           return (
             <View key={key}>
@@ -317,6 +341,9 @@ export default class SearchSuggestions extends React.PureComponent<SuggestionPro
   };
 
   render() {
+    const themeColors = this.context as React.ContextType<typeof DisplayThemeContext>;
+    const styles = resolveStyles(themeColors);
+
     if (!this.props.focusing) return null;
     const query = this.props.query.trim();
     const onSubmit = this.props.onSubmit;
@@ -329,7 +356,7 @@ export default class SearchSuggestions extends React.PureComponent<SuggestionPro
               onPress={() => onSubmit(query)}
               style={styles.row}
             >
-              <Icon name={icons.MAGNIFY} color={palette.secondaryText} size={18} />
+              <Icon name={icons.MAGNIFY} color={themeColors.secondaryText} size={18} />
               <Text style={styles.name}>{locales.SEARCH_FOR(query)}</Text>
             </Pressable>
           )}
@@ -345,31 +372,33 @@ export default class SearchSuggestions extends React.PureComponent<SuggestionPro
   }
 }
 
-const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-    alignSelf: 'center',
-    width: '100%',
-    paddingHorizontal: 20,
-  },
-  text: {fontSize: 14},
-  sectionHeader: {fontSize: 16, fontWeight: '700'},
-  header: {
-    minHeight: 46,
-    alignItems: 'center',
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-  },
-  clear: {width: 48, height: 48, alignItems: 'center', justifyContent: 'center'},
-  row: {minHeight: 48, flexDirection: 'row', alignItems: 'center', gap: 12, paddingRight: 8},
-  name: {fontSize: 16, flexShrink: 1, paddingVertical: 6},
-  sources: {marginLeft: 58, flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginBottom: 6},
-  source: {
-    minHeight: 48,
-    justifyContent: 'center',
-    borderRadius: 8,
-    backgroundColor: palette.surface,
-    paddingHorizontal: 12,
-  },
-  sourceLabel: {color: palette.text, fontSize: 13, fontWeight: '600'},
-});
+const resolveStyles = themedStyles((themeColors) =>
+  StyleSheet.create({
+    container: {
+      flex: 1,
+      alignSelf: 'center',
+      width: '100%',
+      paddingHorizontal: 20,
+    },
+    text: {fontSize: 14},
+    sectionHeader: {fontSize: 16, fontWeight: '700'},
+    header: {
+      minHeight: 46,
+      alignItems: 'center',
+      flexDirection: 'row',
+      justifyContent: 'space-between',
+    },
+    clear: {width: 48, height: 48, alignItems: 'center', justifyContent: 'center'},
+    row: {minHeight: 48, flexDirection: 'row', alignItems: 'center', gap: 12, paddingRight: 8},
+    name: {fontSize: 16, flexShrink: 1, paddingVertical: 6},
+    sources: {marginLeft: 58, flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginBottom: 6},
+    source: {
+      minHeight: 48,
+      justifyContent: 'center',
+      borderRadius: 8,
+      backgroundColor: themeColors.bar,
+      paddingHorizontal: 12,
+    },
+    sourceLabel: {color: themeColors.text, fontSize: 13, fontWeight: '600'},
+  }),
+);

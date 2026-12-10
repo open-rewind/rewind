@@ -127,7 +127,7 @@ class HistoryService extends Service implements ListeningHistory {
   record(track: Track) {
     const identity = key(track.ref);
     this.state.entries = [
-      {track, playedAt: Date.now()},
+      {track, playedAt: Date.now(), contextTitle: this.services.queue.snapshot().contextTitle},
       ...this.state.entries.filter((entry) => key(entry.track.ref) !== identity),
     ];
     this.changed();

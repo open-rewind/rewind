@@ -1,6 +1,8 @@
 // Copyright 2026 Sanjeever
 // SPDX-License-Identifier: GPL-3.0-only
 import {useMemo, useSyncExternalStore} from 'react';
+import type {Context} from '@openrewind/core';
+import type {Track} from '@openrewind/music';
 import {Pressable, StyleSheet, Text} from 'react-native';
 import Icon from '../../rewind-ui/components/Icon';
 import {useCatalogTrackContext} from '../../rewind-ui/features/tracks/useLibraryActions';
@@ -18,22 +20,42 @@ export default function AlbumDownload({
   sourceId: string;
   id: string;
 }) {
-  const colors = useDisplayColors();
   const ctx = useCatalogTrackContext();
-  const offline = ctx.offlineMusic;
-  const key = JSON.stringify([sourceId, id]);
   const tracks = useMemo(() => items.map((song) => toTrack(song)), [items]);
+  return <CollectionDownload ctx={ctx} tracks={tracks} sourceId={sourceId} collectionId={id} />;
+}
+
+export function CollectionDownload({
+  ctx,
+  tracks,
+  sourceId,
+  collectionId,
+  downloadLabel = locales.DOWNLOAD_ALBUM,
+}: {
+  ctx: Context;
+  tracks: readonly Track[];
+  sourceId: string;
+  collectionId: string;
+  downloadLabel?: string;
+}) {
+  const colors = useDisplayColors();
+  const offline = ctx.offlineMusic;
+  const key = JSON.stringify([sourceId, collectionId]);
   const running = useSyncExternalStore(offline.subscribe, () => offline.albumPending(key));
   const count = useSyncExternalStore(ctx.musicLibrary.subscribe, () =>
     tracks.reduce((total, {ref}) => total + Number(Boolean(offline.uri(ref))), 0),
   );
-  if (!ctx.sources.get(sourceId)?.trackActions?.includes('download')) return null;
+  if (
+    !tracks.length ||
+    !tracks.every(({ref}) => ctx.sources.get(ref.sourceId)?.trackActions?.includes('download'))
+  )
+    return null;
   const complete = count === tracks.length;
   const label = running
     ? locales.CANCEL_DOWNLOAD
     : complete
       ? locales.LIBRARY_DOWNLOADS
-      : locales.DOWNLOAD_ALBUM;
+      : downloadLabel;
   return (
     <Pressable
       accessibilityRole="button"

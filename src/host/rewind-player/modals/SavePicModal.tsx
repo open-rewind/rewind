@@ -2,7 +2,6 @@ import {subscribeModal} from '../../shared/rewind-ui/modals/commands';
 import {toast} from '../../shared/rewind-ui/native/toast';
 import * as React from 'react';
 import * as ReactNative from 'react-native';
-import * as ReactNativeAnimatable from 'react-native-animatable';
 import rnFetchBlob from 'react-native-blob-util';
 import * as constants from '../../shared/rewind-ui/theme/constants';
 import * as paths from '../../shared/rewind-ui/storage/paths';
@@ -96,8 +95,7 @@ class SavePicModal extends React.PureComponent<Record<string, never>, State> {
             <ReactNative.View style={[ReactNative.StyleSheet.absoluteFill]} />
           </ReactNative.TouchableWithoutFeedback>
           {img ? (
-            <ReactNativeAnimatable.Image
-              animation={'zoomIn'}
+            <ReactNative.Image
               source={{
                 uri: img,
               }}
@@ -105,9 +103,7 @@ class SavePicModal extends React.PureComponent<Record<string, never>, State> {
             />
           ) : null}
           <ReactNative.TouchableOpacity style={g.btn} onPress={this.saveTo}>
-            <ReactNativeAnimatable.Text animation={'fadeInUp'}>
-              {locales.SAVE}
-            </ReactNativeAnimatable.Text>
+            <ReactNative.Text>{locales.SAVE}</ReactNative.Text>
           </ReactNative.TouchableOpacity>
         </ReactNative.View>
       </ReactNative.Modal>

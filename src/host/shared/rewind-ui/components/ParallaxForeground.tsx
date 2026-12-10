@@ -1,7 +1,6 @@
 import Text from './Text';
 import * as React from 'react';
 import * as ReactNative from 'react-native';
-import * as reactNativeAnimatable from 'react-native-animatable';
 import * as constants from '../theme/constants';
 import icons from '../theme/icons';
 import * as components from './index';
@@ -79,9 +78,7 @@ class ParallaxForeground extends React.PureComponent<Props> {
         ]}
       >
         {typeof img === 'string' && img ? (
-          <reactNativeAnimatable.Image
-            animation={this.context ? undefined : 'fadeIn'}
-            useNativeDriver={true}
+          <ReactNative.Animated.Image
             source={{
               uri: img,
             }}

@@ -25,6 +25,7 @@ async function suggestions(
   });
   const dependencies = {
     'react-native': {
+      useColorScheme: () => 'light',
       StyleSheet: {
         create: <T>(value: T) => value,
       },

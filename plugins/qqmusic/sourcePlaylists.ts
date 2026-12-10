@@ -31,6 +31,12 @@ export function qqPlaylists(
   sourceId: string,
   catalog: (signal: AbortSignal) => QQMusicCatalog,
 ): SourcePlaylists {
+  async function subscription(api: QQMusicCatalog, user: string, id: string) {
+    const [owned, saved] = await Promise.all([api.ownedPlaylists(), api.user_created_list(user)]);
+    if (!saved) throw new Error('QQ 音乐响应缺少收藏歌单');
+    if (owned.some((item) => item.id === id)) return null;
+    return saved.some((item) => String(item.dissid ?? item.id) === id);
+  }
   return {
     async list({signal}) {
       const api = catalog(signal);
@@ -58,6 +64,32 @@ export function qqPlaylists(
     async tracks(id, {signal}) {
       const {songs} = await catalog(signal).playlistDetail(id);
       return songs.map((item) => qqTrack(sourceId, item));
+    },
+    favorite: {
+      async has(id, signal) {
+        const api = catalog(signal);
+        const session = await api.getSession();
+        return session.musicKey ? subscription(api, session.musicId, id) : null;
+      },
+      async set(id, liked, signal) {
+        if (!/^\d+$/.test(id)) throw new Error('QQ 音乐歌单标识无效');
+        const api = catalog(signal);
+        const session = await api.getSession();
+        if (!session.musicKey) throw new Error('请先登录 QQ 音乐');
+        const current = await subscription(api, session.musicId, id);
+        if (current == null) throw new Error('自己的歌单已在资料库');
+        if (current === liked) return;
+        const response = await api.subscribe_playlist({
+          id,
+          op: liked ? 'subscribe' : 'unsubscribe',
+        });
+        if (!response || response.code !== 0) throw new Error('QQ 音乐歌单收藏失败');
+        if (
+          (await api.getSession()).musicId !== session.musicId ||
+          (await subscription(api, session.musicId, id)) !== liked
+        )
+          throw new Error('QQ 音乐尚未确认收藏变更');
+      },
     },
     async create(title, {signal}) {
       const item = await catalog(signal).createPlaylist(title);

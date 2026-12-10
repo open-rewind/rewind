@@ -1,8 +1,12 @@
+import {DisplayThemeContext} from '@openrewind/core';
 import * as React from 'react';
 import * as ReactNative from 'react-native';
-import * as constants from '../theme/constants';
 class Input extends React.PureComponent<ReactNative.TextInputProps> {
+  static contextType = DisplayThemeContext;
+
   render() {
+    const themeColors = this.context as React.ContextType<typeof DisplayThemeContext>;
+
     const props = this.props;
     const {style, maxLength, ...rest} = props;
     return (
@@ -12,13 +16,13 @@ class Input extends React.PureComponent<ReactNative.TextInputProps> {
         underlineColorAndroid={'transparent'}
         style={[
           {
-            color: constants.palette.text,
+            color: themeColors.text,
           },
           style,
         ]}
-        placeholderTextColor={constants.palette.secondaryText}
-        selectionColor={constants.palette.elevated}
-        cursorColor={constants.palette.accent}
+        placeholderTextColor={themeColors.secondaryText}
+        selectionColor={themeColors.elevated}
+        cursorColor={themeColors.accent}
         {...rest}
       />
     );

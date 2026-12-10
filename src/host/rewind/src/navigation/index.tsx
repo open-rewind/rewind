@@ -20,8 +20,7 @@ import CachePage from '../screens/CachePage';
 import WebViewPage from '../screens/WebViewPage';
 import Tip from '../screens/Tip';
 import LanguagePage from '../screens/LanguagePage';
-import MusicAccounts, {MusicSourceScreen} from '../screens/MusicAccounts';
-import FeaturePage from '../screens/FeaturePage';
+import MusicSourceScreen from '../screens/MusicSource';
 import MusicNotificationPage from '../screens/MusicNotificationPage';
 
 import type {AppRoutes} from '../../../shared/rewind-ui/navigation/types';
@@ -32,6 +31,16 @@ import {device} from '../../../shared/rewind-ui/native/info';
 import {closePlayer} from '../../../shared/rewind-ui/player/commands';
 const Stack = createNativeStackNavigator<AppRoutes>();
 const Tabs = createBottomTabNavigator<Record<HomeTab, undefined>>();
+const utilityScreens = new Set([
+  'Settings',
+  'MusicSource',
+  'AudioQuality',
+  'CachePage',
+  'MusicNotificationPage',
+  'LanguagePage',
+  'Skin',
+  'About',
+]);
 
 function Navigation({
   ctx,
@@ -112,31 +121,45 @@ function Navigation({
         initialRouteName="home"
         backBehavior="history"
         screenOptions={{headerShown: false}}
-        tabBar={({state, navigation}) => (
-          <View pointerEvents="box-none">
-            {showBottomBar && <View style={{height: miniHeight}} />}
-            <SafeAreaView
-              edges={showBottomBar ? ['bottom', 'left', 'right'] : []}
-              onLayout={({nativeEvent}) => onBottomInset(nativeEvent.layout.height)}
-            >
-              {showBottomBar && (
-                <HomeTabBar
-                  current={state.routes[state.index].name as HomeTab}
-                  onChange={(next) => {
-                    const route = state.routes.find(({name}) => name === next)!;
-                    const event = navigation.emit({
-                      type: 'tabPress',
-                      target: route.key,
-                      canPreventDefault: true,
-                    });
-                    if (!event.defaultPrevented && state.routes[state.index] !== route)
-                      navigation.navigate(next);
-                  }}
-                />
-              )}
-            </SafeAreaView>
-          </View>
-        )}
+        tabBar={({state, navigation}) => {
+          const tab = state.routes[state.index];
+          const page = tab.state?.routes[tab.state.index ?? 0];
+          const instance =
+            page?.name === 'PluginPage'
+              ? ctx.ui
+                  .stack(tab.name)
+                  .find(({key}) => key === (page.params as AppRoutes['PluginPage']).instance)
+              : undefined;
+          const showTabs =
+            showBottomBar &&
+            !(page && utilityScreens.has(page.name)) &&
+            instance?.page.id !== 'plugins';
+          return (
+            <View pointerEvents="box-none">
+              {showBottomBar && <View style={{height: miniHeight}} />}
+              <SafeAreaView
+                edges={showBottomBar ? ['bottom', 'left', 'right'] : []}
+                onLayout={({nativeEvent}) => onBottomInset(nativeEvent.layout.height)}
+              >
+                {showTabs && (
+                  <HomeTabBar
+                    current={state.routes[state.index].name as HomeTab}
+                    onChange={(next) => {
+                      const route = state.routes.find(({name}) => name === next)!;
+                      const event = navigation.emit({
+                        type: 'tabPress',
+                        target: route.key,
+                        canPreventDefault: true,
+                      });
+                      if (!event.defaultPrevented && state.routes[state.index] !== route)
+                        navigation.navigate(next);
+                    }}
+                  />
+                )}
+              </SafeAreaView>
+            </View>
+          );
+        }}
       >
         {tabs.map(({id}) => (
           <Tabs.Screen key={id} name={id}>
@@ -178,9 +201,7 @@ function TabStack({tab, light}: {tab: HomeTab; light: boolean}) {
       <Stack.Screen name="WebViewPage" component={WebViewPage} />
       <Stack.Screen name="Tip" component={Tip} />
       <Stack.Screen name="LanguagePage" component={LanguagePage} />
-      <Stack.Screen name="MusicAccounts" component={MusicAccounts} />
       <Stack.Screen name="MusicSource" component={MusicSourceScreen} />
-      <Stack.Screen name="FeaturePage" component={FeaturePage} />
       <Stack.Screen name="MusicNotificationPage">
         {({navigation}) => <MusicNotificationPage navigation={navigation} />}
       </Stack.Screen>

@@ -39,6 +39,7 @@ export function playlistRoute(params: PlaylistParams): PlaylistRoute | undefined
   if (id == null || id === '' || !title) return;
   const sourceId = sourceIds[api];
   const {creator} = playlist;
+  const owner = creator?.userId ?? playlist.userId;
   return {
     sourceId,
     id: String(id),
@@ -56,6 +57,13 @@ export function playlistRoute(params: PlaylistParams): PlaylistRoute | undefined
             title: creator.nickname || creator.name,
             artwork: creator.avatarUrl,
           },
-    management: {id: sourceId + '.Playlist', params},
+    writable:
+      !params.isTopList &&
+      (params.isCreatedByMe === true ||
+        (params.userId != null && owner != null && String(params.userId) === String(owner))),
+    webUrl:
+      api === 'netEase'
+        ? 'https://music.163.com/#/playlist?id=' + encodeURIComponent(String(id))
+        : 'https://y.qq.com/n/ryqq/playlist/' + encodeURIComponent(String(id)),
   };
 }

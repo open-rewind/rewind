@@ -1,9 +1,10 @@
+import {themedStyles} from '../../../src/host/shared/rewind-ui/theme/useDisplayColors';
+import {DisplayThemeContext} from '@openrewind/core';
 import * as React from 'react';
 import {albumRoute, artistRoute} from '../../../src/host/shared/catalog-ui/services/entityRoutes';
 import * as ReactNative from 'react-native';
 import * as reactNativeSpringScrollview from '../../../src/host/shared/rewind-ui/components/Scrolling';
 import * as components from '../../../src/host/shared/rewind-ui/components/index';
-import * as constants from '../../../src/host/shared/rewind-ui/theme/constants';
 import MediaRow from '../../../src/host/shared/rewind-ui/components/MediaRow';
 import {neteaseArtwork} from '../../../src/host/shared/catalog-ui/services/netease/artwork';
 import icons from '../../../src/host/shared/rewind-ui/theme/icons';
@@ -45,6 +46,8 @@ class SubNewSongs extends React.PureComponent<
   Pick<ScreenProps<'SubNewSongs'>, 'route'> & {navigation: Navigation},
   State
 > {
+  static contextType = DisplayThemeContext;
+
   scrollView: reactNativeSpringScrollview.SpringScrollView | null = null;
   songRequest = 0;
   mvRequest = 0;
@@ -102,7 +105,10 @@ class SubNewSongs extends React.PureComponent<
       showingMV: !this.state.showingMV,
     });
   };
-  renderSection = function ({index, publishTime}: {index: number; publishTime?: number}) {
+  renderSection = ({index, publishTime}: {index: number; publishTime?: number}) => {
+    const themeColors = this.context as React.ContextType<typeof DisplayThemeContext>;
+    const v = resolveVStyles(themeColors);
+
     return (
       <Text accessibilityRole="header" style={[v.section, index > 0 && v.laterSection]}>
         {utils.timeFormatter.localeString(publishTime)}
@@ -178,6 +184,9 @@ class SubNewSongs extends React.PureComponent<
     this.mvRequest++;
   }
   render() {
+    const themeColors = this.context as React.ContextType<typeof DisplayThemeContext>;
+    const v = resolveVStyles(themeColors);
+
     const state = this.state;
     const {showingMV} = state;
     const loaded = showingMV ? state.mvLoaded : state.songsLoaded;
@@ -232,10 +241,12 @@ class SubNewSongs extends React.PureComponent<
     );
   }
 }
-const v = ReactNative.StyleSheet.create({
-  status: {flex: 1, alignItems: 'center', justifyContent: 'center', padding: 20},
-  container: {paddingHorizontal: 20, paddingBottom: 16},
-  section: {fontSize: 19, fontWeight: '700', color: constants.palette.text, marginBottom: 8},
-  laterSection: {marginTop: 18},
-});
+const resolveVStyles = themedStyles((themeColors) =>
+  ReactNative.StyleSheet.create({
+    status: {flex: 1, alignItems: 'center', justifyContent: 'center', padding: 20},
+    container: {paddingHorizontal: 20, paddingBottom: 16},
+    section: {fontSize: 19, fontWeight: '700', color: themeColors.text, marginBottom: 8},
+    laterSection: {marginTop: 18},
+  }),
+);
 export default SubNewSongs;

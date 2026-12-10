@@ -23,16 +23,16 @@ jest.unstable_mockModule('../../../src/host/shared/catalog-ui/CollectionHeader',
 jest.unstable_mockModule('../../../src/host/shared/rewind-ui/components/Text', () => ({
   default: undefined,
 }));
-jest.unstable_mockModule('../../../src/host/shared/rewind-ui/components/ParallaxList', () => ({
-  default: undefined,
-}));
 jest.unstable_mockModule('../../../src/host/shared/rewind-ui/native/toast', () => ({toast() {}}));
 jest.unstable_mockModule('../../../src/host/shared/rewind-ui/locales', () => ({default: {}}));
 jest.unstable_mockModule('../../../src/host/shared/rewind-ui/theme/constants', () => ({
   palette: {secondaryText: '#aaa'},
 }));
 jest.unstable_mockModule('../../../src/host/shared/rewind-ui/events/index', () => ({}));
-jest.unstable_mockModule('react-native', () => ({StyleSheet: {create: <T>(value: T) => value}}));
+jest.unstable_mockModule('react-native', () => ({
+  useColorScheme: () => 'light',
+  StyleSheet: {create: <T>(value: T) => value},
+}));
 const {default: Radio} = await import('./Radio');
 const {default: Detail} = await import('./RadioDetail');
 test('订阅电台空结果结束加载，不误报未登录', async () => {

@@ -1,5 +1,6 @@
 // Copyright 2026 Sanjeever
 // SPDX-License-Identifier: GPL-3.0-only
+import {themedStyles, useDisplayColors} from '../shared/rewind-ui/theme/useDisplayColors';
 import {useState, useSyncExternalStore} from 'react';
 import {
   ActivityIndicator,
@@ -7,6 +8,7 @@ import {
   Pressable,
   ScrollView,
   StyleSheet,
+  Switch,
   Text,
   TextInput,
   View,
@@ -14,11 +16,60 @@ import {
 import type {Context, PluginStatus, PluginManifest} from '@openrewind/core';
 import Icon from '../shared/rewind-ui/components/Icon';
 import locales from '../shared/rewind-ui/locales';
-import {palette} from '../shared/rewind-ui/theme/constants';
 import {errorMessage} from '../shared/rewind-ui/utils/types';
+import type {MusicSource} from '@openrewind/music';
+import SourceMark from '../shared/catalog-ui/SourceMark';
+import {sourceIds} from '../shared/catalog-ui/services/sourceIds';
+import ScopeChips from '../shared/rewind-ui/components/ScopeChips';
+import {LargeHeading} from '../shared/rewind-ui/components/CollapsingHeader';
 
 export const name = 'org.openrewind.plugin-manager';
-export const inject = ['ui', 'plugins'];
+export const inject = ['ui', 'plugins', 'rewindUi', 'sources', 'backends', 'catalogAccounts'];
+const sourcePlugins = new Set<string>(Object.values(sourceIds));
+const midi = 'org.openrewind.midi-engine';
+const tabs = [
+  {id: 'sources', name: '音源'},
+  {id: 'backends', name: '播放后端'},
+  {id: 'extensions', name: '社区扩展'},
+] as const;
+
+function SourceIdentity({ctx, source}: {ctx: Context; source: MusicSource}) {
+  const themeColors = useDisplayColors();
+  const styles = resolveStyles(themeColors);
+
+  const account = useSyncExternalStore(
+    (notify) => ctx.catalogAccounts.subscribe(notify),
+    () => ctx.catalogAccounts.get(source.id),
+  );
+  const profile = useSyncExternalStore(
+    (notify) => account?.subscribe(notify) ?? (() => {}),
+    () => account?.snapshot().loginProfile,
+  );
+  const caps = [
+    source.playlists && '歌单',
+    source.lyrics && '歌词',
+    source.favorites?.set && '喜爱',
+    source.supportsQuality && 'HQ',
+    source.comments && '评论',
+  ]
+    .filter(Boolean)
+    .join(' · ');
+  return (
+    <Pressable
+      accessibilityRole="button"
+      style={styles.identity}
+      onPress={() => ctx.rewindUi.navigate('MusicSource', {sourceId: source.id})}
+    >
+      <Text style={styles.title}>{source.name}</Text>
+      {account && (
+        <Text style={styles.secondary} numberOfLines={1}>
+          {profile ? profile.nickname || locales.SIGNED_IN_ACCOUNT : locales.SIGNED_OUT}
+        </Text>
+      )}
+      {!!caps && <Text style={styles.secondary}>{caps}</Text>}
+    </Pressable>
+  );
+}
 
 const statusLabels = {
   active: '运行中',
@@ -61,6 +112,9 @@ function Action({
   destructive?: boolean;
   expanded?: boolean;
 }) {
+  const themeColors = useDisplayColors();
+  const styles = resolveStyles(themeColors);
+
   return (
     <Pressable
       accessibilityRole="button"
@@ -83,7 +137,19 @@ function Action({
   );
 }
 
-function PluginRow({ctx, record}: {ctx: Context; record: PluginStatus}) {
+function PluginRow({
+  ctx,
+  record,
+  source,
+}: {
+  ctx: Context;
+  record: PluginStatus;
+  source?: MusicSource;
+}) {
+  const themeColors = useDisplayColors();
+  const styles = resolveStyles(themeColors);
+
+  const colors = themeColors;
   const [config, setConfig] = useState<string>();
   const {error, busy, run} = useOperation();
   const {id, name, version} = record.manifest;
@@ -100,30 +166,40 @@ function PluginRow({ctx, record}: {ctx: Context; record: PluginStatus}) {
 
   return (
     <View style={styles.card}>
-      <View style={styles.identity}>
-        <Text style={styles.title}>{name}</Text>
-        <Text style={styles.secondary}>
-          {version} ·{' '}
-          <Text
-            style={
-              record.state === 'active'
-                ? styles.accent
-                : record.state === 'failed'
-                  ? styles.danger
-                  : undefined
-            }
-          >
-            {statusLabels[record.state]}
-          </Text>
-        </Text>
-      </View>
-      <View style={styles.actions}>
-        <Action
-          label={toggleLabel}
+      <View style={styles.sourceRow}>
+        <View style={[styles.emblem, {backgroundColor: colors.elevated}]}>
+          <SourceMark id={id} name={name} size={25} />
+        </View>
+        {source ? (
+          <SourceIdentity ctx={ctx} source={source} />
+        ) : (
+          <View style={styles.identity}>
+            <Text style={styles.title}>{name}</Text>
+            <Text style={styles.secondary}>
+              {version} ·{' '}
+              <Text
+                style={
+                  record.state === 'active'
+                    ? styles.accent
+                    : record.state === 'failed'
+                      ? styles.danger
+                      : undefined
+                }
+              >
+                {statusLabels[record.state]}
+              </Text>
+            </Text>
+          </View>
+        )}
+        <Switch
           accessibilityLabel={`${toggleLabel} ${name}`}
           disabled={busy}
-          onPress={() => void run(() => ctx.plugins.setEnabled(id, !record.enabled))}
+          value={record.enabled}
+          trackColor={{true: colors.accent, false: colors.border}}
+          onValueChange={(enabled) => void run(() => ctx.plugins.setEnabled(id, enabled))}
         />
+      </View>
+      <View style={styles.actions}>
         <Action
           label="配置"
           accessibilityLabel={`配置 ${name}`}
@@ -140,7 +216,7 @@ function PluginRow({ctx, record}: {ctx: Context; record: PluginStatus}) {
           disabled={busy}
           onPress={uninstall}
         />
-        {busy && <ActivityIndicator color={palette.accent} accessibilityLabel="处理中" />}
+        {busy && <ActivityIndicator color={themeColors.accent} accessibilityLabel="处理中" />}
       </View>
       {config !== undefined && (
         <View style={styles.config}>
@@ -150,7 +226,7 @@ function PluginRow({ctx, record}: {ctx: Context; record: PluginStatus}) {
             autoCorrect={false}
             autoCapitalize="none"
             editable={!busy}
-            selectionColor={palette.accent}
+            selectionColor={themeColors.accent}
             value={config}
             onChangeText={setConfig}
             style={styles.code}
@@ -183,21 +259,51 @@ function PluginRow({ctx, record}: {ctx: Context; record: PluginStatus}) {
 }
 
 function Manager({ctx}: {ctx: Context}) {
+  const themeColors = useDisplayColors();
+  const styles = resolveStyles(themeColors);
+
+  const colors = themeColors;
+  const [tab, setTab] = useState<(typeof tabs)[number]['id']>('sources');
   const records = useSyncExternalStore(ctx.plugins.subscribe, ctx.plugins.snapshot);
+  const sources = useSyncExternalStore(
+    (notify) => ctx.sources.subscribe(notify),
+    () => ctx.sources.list(),
+  );
+  const backends = useSyncExternalStore(
+    (notify) => ctx.backends.subscribe(notify),
+    () => ctx.backends.list(),
+  );
+  useSyncExternalStore(
+    (notify) => ctx.ui.subscribe(notify),
+    () => ctx.ui.getRevision(),
+  );
   const [catalog, setCatalog] = useState<readonly PluginManifest[]>();
   const {error, busy, run} = useOperation();
   const installed = new Set(records.map(({manifest}) => manifest.id));
+  const kind = (id: string) =>
+    sourcePlugins.has(id) || sources.some((source) => source.id === id)
+      ? 'sources'
+      : id === midi || backends.some((backend) => backend.id === id)
+        ? 'backends'
+        : 'extensions';
+  const filtered = records.filter(({manifest}) => kind(manifest.id) === tab);
 
   return (
     <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={styles.page}>
+      <LargeHeading
+        title={locales.SOURCES_AND_PLUGINS}
+        actions={
+          <Action
+            label="安装插件"
+            primary
+            disabled={busy}
+            onPress={() => void run(ctx.plugins.install)}
+          />
+        }
+      />
+      <ScopeChips items={tabs} selected={tab} onChange={setTab} label="插件分类" />
       <View style={styles.actions}>
-        <Action
-          label="安装插件"
-          primary
-          disabled={busy}
-          onPress={() => void run(ctx.plugins.install)}
-        />
-        {busy && <ActivityIndicator color={palette.accent} accessibilityLabel="处理中" />}
+        {busy && <ActivityIndicator color={colors.accent} accessibilityLabel="处理中" />}
       </View>
       <View style={styles.catalog}>
         <Pressable
@@ -214,28 +320,30 @@ function Manager({ctx}: {ctx: Context}) {
           <Text style={styles.title}>内置插件</Text>
           <Icon
             name={catalog === undefined ? 'chevron-right' : 'chevron-down'}
-            color={palette.secondaryText}
+            color={themeColors.secondaryText}
             size={20}
             importantForAccessibility="no-hide-descendants"
           />
         </Pressable>
-        {catalog?.map((entry) => {
-          const label = installed.has(entry.id) ? '重新安装' : '安装';
-          return (
-            <View key={entry.id} style={styles.catalogRow}>
-              <View style={styles.identity}>
-                <Text style={styles.title}>{entry.name}</Text>
-                <Text style={styles.secondary}>{entry.version}</Text>
+        {catalog
+          ?.filter((entry) => kind(entry.id) === tab)
+          .map((entry) => {
+            const label = installed.has(entry.id) ? '重新安装' : '安装';
+            return (
+              <View key={entry.id} style={styles.catalogRow}>
+                <View style={styles.identity}>
+                  <Text style={styles.title}>{entry.name}</Text>
+                  <Text style={styles.secondary}>{entry.version}</Text>
+                </View>
+                <Action
+                  label={label}
+                  accessibilityLabel={`${label} ${entry.name}`}
+                  disabled={busy}
+                  onPress={() => void run(() => ctx.plugins.installBundled(entry.id))}
+                />
               </View>
-              <Action
-                label={label}
-                accessibilityLabel={`${label} ${entry.name}`}
-                disabled={busy}
-                onPress={() => void run(() => ctx.plugins.installBundled(entry.id))}
-              />
-            </View>
-          );
-        })}
+            );
+          })}
         {catalog?.length === 0 && <Text style={styles.secondary}>暂无内置插件</Text>}
       </View>
       {error && (
@@ -244,77 +352,121 @@ function Manager({ctx}: {ctx: Context}) {
         </Text>
       )}
       <View style={styles.installed}>
-        <Text accessibilityRole="header" style={styles.sectionHeading}>
-          已安装
-        </Text>
-        {records.map((record) => (
-          <PluginRow key={record.manifest.id + record.manifest.version} ctx={ctx} record={record} />
+        {tab === 'sources' &&
+          sources
+            .filter(({id}) => !installed.has(id))
+            .map((source) => (
+              <View key={source.id} style={[styles.card, styles.sourceRow]}>
+                <View style={[styles.emblem, {backgroundColor: colors.elevated}]}>
+                  <SourceMark id={source.id} name={source.name} size={25} />
+                </View>
+                <SourceIdentity ctx={ctx} source={source} />
+              </View>
+            ))}
+        {tab === 'backends' &&
+          backends
+            .filter(({id}) => !installed.has(id))
+            .map((backend) => (
+              <View key={backend.id} style={[styles.card, styles.sourceRow]}>
+                <View style={[styles.emblem, {backgroundColor: colors.elevated}]}>
+                  <Icon name="speaker" size={22} color={colors.accent} />
+                </View>
+                <View style={styles.identity}>
+                  <Text style={styles.title}>{backend.name}</Text>
+                  <Text style={styles.secondary}>运行中</Text>
+                </View>
+              </View>
+            ))}
+        {filtered.map((record) => (
+          <PluginRow
+            key={record.manifest.id + record.manifest.version}
+            ctx={ctx}
+            record={record}
+            source={sources.find(({id}) => id === record.manifest.id)}
+          />
         ))}
-        {!records.length && <Text style={styles.secondary}>暂无已安装插件</Text>}
+        {tab === 'extensions' &&
+          ctx.ui
+            .pages('extension')
+            .map((page) => (
+              <Action key={page.id} label={page.title} onPress={() => ctx.ui.navigate(page.id)} />
+            ))}
+        {tab === 'extensions' && !filtered.length && !ctx.ui.pages('extension').length && (
+          <Text style={styles.secondary}>暂无社区扩展</Text>
+        )}
       </View>
     </ScrollView>
   );
 }
 
-const styles = StyleSheet.create({
-  page: {padding: 20, gap: 16},
-  installed: {gap: 10},
-  sectionHeading: {fontSize: 14, fontWeight: '600', color: palette.secondaryText},
-  card: {padding: 16, gap: 12, borderRadius: 16, backgroundColor: palette.surface},
-  catalog: {paddingHorizontal: 16, borderRadius: 16, backgroundColor: palette.surface},
-  catalogHeading: {
-    minHeight: 52,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    gap: 8,
-  },
-  catalogRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-    paddingVertical: 8,
-    borderTopWidth: StyleSheet.hairlineWidth,
-    borderColor: palette.border,
-  },
-  identity: {flex: 1, gap: 4},
-  title: {color: palette.text, fontSize: 16, fontWeight: '600'},
-  secondary: {color: palette.secondaryText, fontSize: 13},
-  accent: {color: palette.accent},
-  danger: {color: palette.danger},
-  actions: {flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: 8},
-  action: {
-    minHeight: 44,
-    paddingHorizontal: 14,
-    paddingVertical: 8,
-    justifyContent: 'center',
-    borderRadius: 10,
-    backgroundColor: palette.elevated,
-  },
-  actionLabel: {color: palette.text, fontWeight: '600', textAlign: 'center'},
-  primary: {backgroundColor: palette.accent, minHeight: 48},
-  primaryLabel: {color: palette.onAccent},
-  dimmed: {opacity: 0.6},
-  config: {gap: 8},
-  code: {
-    minHeight: 96,
-    maxHeight: 300,
-    textAlignVertical: 'top',
-    fontFamily: 'monospace',
-    color: palette.text,
-    backgroundColor: palette.background,
-    borderRadius: 10,
-    borderWidth: StyleSheet.hairlineWidth,
-    borderColor: palette.border,
-    padding: 12,
-  },
-});
+const resolveStyles = themedStyles((themeColors) =>
+  StyleSheet.create({
+    page: {padding: 20, gap: 16},
+    installed: {gap: 10},
+    card: {padding: 16, gap: 12, borderRadius: 16, backgroundColor: themeColors.bar},
+    sourceRow: {flexDirection: 'row', alignItems: 'center', gap: 12},
+    emblem: {
+      width: 42,
+      height: 42,
+      borderRadius: 12,
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
+    catalog: {paddingHorizontal: 16, borderRadius: 16, backgroundColor: themeColors.bar},
+    catalogHeading: {
+      minHeight: 52,
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'space-between',
+      gap: 8,
+    },
+    catalogRow: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 8,
+      paddingVertical: 8,
+      borderTopWidth: StyleSheet.hairlineWidth,
+      borderColor: themeColors.border,
+    },
+    identity: {flex: 1, gap: 4},
+    title: {color: themeColors.text, fontSize: 16, fontWeight: '600'},
+    secondary: {color: themeColors.secondaryText, fontSize: 13},
+    accent: {color: themeColors.accent},
+    danger: {color: themeColors.danger},
+    actions: {flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: 8},
+    action: {
+      minHeight: 44,
+      paddingHorizontal: 14,
+      paddingVertical: 8,
+      justifyContent: 'center',
+      borderRadius: 10,
+      backgroundColor: themeColors.elevated,
+    },
+    actionLabel: {color: themeColors.text, fontWeight: '600', textAlign: 'center'},
+    primary: {backgroundColor: themeColors.accent, minHeight: 48},
+    primaryLabel: {color: themeColors.onAccent},
+    dimmed: {opacity: 0.6},
+    config: {gap: 8},
+    code: {
+      minHeight: 96,
+      maxHeight: 300,
+      textAlignVertical: 'top',
+      fontFamily: 'monospace',
+      color: themeColors.text,
+      backgroundColor: themeColors.page,
+      borderRadius: 10,
+      borderWidth: StyleSheet.hairlineWidth,
+      borderColor: themeColors.border,
+      padding: 12,
+    },
+  }),
+);
 
 export function apply(ctx: Context) {
   ctx.ui.registerPage({
     id: 'plugins',
-    title: locales.MANAGE_PLUGINS,
-    location: 'settings',
+    title: locales.SOURCES_AND_PLUGINS,
+    location: 'hidden',
     order: 100,
     component: Manager,
   });

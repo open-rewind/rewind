@@ -3,11 +3,9 @@ import {insertTracks, playTracks} from '../../../src/host/shared/rewind-ui/playe
 import SongRow from '../../../src/host/shared/rewind-ui/features/tracks/SongRow';
 import * as React from 'react';
 import * as ReactNative from 'react-native';
-import * as reactNativeLargelist from '../../../src/host/shared/rewind-ui/components/Scrolling';
 import * as components from '../../../src/host/shared/rewind-ui/components/index';
 import TabbedViewPager from '../../../src/host/shared/rewind-ui/native/TabbedViewPager';
 import providers from '../../../src/host/shared/catalog-ui/services/providers';
-import * as constants from '../../../src/host/shared/rewind-ui/theme/constants';
 import locales from '../../../src/host/shared/rewind-ui/locales/index';
 import * as services from '../../../src/host/shared/catalog-ui/services/index';
 import * as trackInfo from '../../../src/host/shared/catalog-ui/services/trackInfo';
@@ -31,8 +29,8 @@ interface State {
   profile: Partial<UserProfile>;
 }
 class ListenRecord extends React.PureComponent<ScreenProps<'ListenRecord'>, State> {
-  _weekDataList: reactNativeLargelist.LargeList<TrackFields> | null = null;
-  _allDataList: reactNativeLargelist.LargeList<TrackFields> | null = null;
+  _weekDataList: ReactNative.FlatList<TrackFields> | null = null;
+  _allDataList: ReactNative.FlatList<TrackFields> | null = null;
   state: State = {
     index: 0,
     weekData: [],
@@ -75,21 +73,8 @@ class ListenRecord extends React.PureComponent<ScreenProps<'ListenRecord'>, Stat
     });
   };
   onTop = () => {
-    let e;
-    let t;
-    if (this.state.index === 0) {
-      if (!((e = this._weekDataList) === null || e === undefined)) {
-        e.scrollTo({
-          x: 0,
-          y: 0,
-        });
-      }
-    } else if (!((t = this._allDataList) === null || t === undefined)) {
-      t.scrollTo({
-        x: 0,
-        y: 0,
-      });
-    }
+    const list = this.state.index === 0 ? this._weekDataList : this._allDataList;
+    list?.scrollToOffset({offset: 0});
   };
   renderScenes = (e: string) => {
     const state = this.state;
@@ -97,22 +82,9 @@ class ListenRecord extends React.PureComponent<ScreenProps<'ListenRecord'>, Stat
     switch (e) {
       case '1':
         return (
-          <reactNativeLargelist.LargeList
-            data={[
-              {
-                items: weekData,
-              },
-            ]}
-            heightForIndexPath={function () {
-              return constants.ITEM_HEIGHT;
-            }}
-            renderIndexPath={({row}) => {
-              return this.renderItem({
-                item: weekData[row],
-                index: row,
-                dataKey: 'weekData',
-              });
-            }}
+          <ReactNative.FlatList
+            data={weekData}
+            renderItem={({item, index}) => this.renderItem({item, index, dataKey: 'weekData'})}
             ref={(e) => {
               this._weekDataList = e;
             }}
@@ -120,22 +92,9 @@ class ListenRecord extends React.PureComponent<ScreenProps<'ListenRecord'>, Stat
         );
       case '2':
         return (
-          <reactNativeLargelist.LargeList
-            data={[
-              {
-                items: allData,
-              },
-            ]}
-            heightForIndexPath={function () {
-              return constants.ITEM_HEIGHT;
-            }}
-            renderIndexPath={({row}) => {
-              return this.renderItem({
-                item: allData[row],
-                index: row,
-                dataKey: 'allData',
-              });
-            }}
+          <ReactNative.FlatList
+            data={allData}
+            renderItem={({item, index}) => this.renderItem({item, index, dataKey: 'allData'})}
             ref={(e) => {
               this._allDataList = e;
             }}

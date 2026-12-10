@@ -12,8 +12,10 @@ jest.unstable_mockModule('../../theme/constants', () => ({
   COLORS: {secondary: '#aaa'},
   palette: {text: '#fff', secondaryText: '#aaa', accent: '#ddd'},
 }));
-jest.unstable_mockModule('react-native-animatable', () => ({}));
-jest.unstable_mockModule('react-native', () => ({StyleSheet: {create: <T>(value: T) => value}}));
+jest.unstable_mockModule('react-native', () => ({
+  useColorScheme: () => 'light',
+  StyleSheet: {create: <T>(value: T) => value},
+}));
 const {default: SongRow} = await import('./SongRow');
 test('歌曲行执行页面提供的长按操作，其余歌曲沿用详情长按入口', () => {
   const onLongPress = jest.fn();

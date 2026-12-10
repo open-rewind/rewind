@@ -1,3 +1,4 @@
+import {DisplayThemeContext} from '@openrewind/core';
 import {
   collectTracks,
   closeNowPlaying,
@@ -79,6 +80,8 @@ const D = {
   },
 };
 class DetailModal extends React.PureComponent<{ctx: Context; showLibraryActions?: boolean}, State> {
+  static contextType = DisplayThemeContext;
+
   private inserting = false;
   sub?: Subscription;
   state: State = {
@@ -405,6 +408,8 @@ class DetailModal extends React.PureComponent<{ctx: Context; showLibraryActions?
     this.sub?.remove();
   }
   render() {
+    const themeColors = this.context as React.ContextType<typeof DisplayThemeContext>;
+
     const state = this.state;
     const {song, removeFromPlaylist, mvid, mainModalShow, artistMode, tools, artists} = state;
     const primary = tools.filter(({action}) => action === 'queue' || action === 'collect');
@@ -609,7 +614,7 @@ class DetailModal extends React.PureComponent<{ctx: Context; showLibraryActions?
                     width: '100%',
                     marginTop: 8,
                     borderTopWidth: ReactNative.StyleSheet.hairlineWidth,
-                    borderTopColor: constants.palette.border,
+                    borderTopColor: themeColors.border,
                   }}
                 >
                   <ActionRow destructive title={D.title} onPress={this.alertDeleteFromPlaylist} />

@@ -1,6 +1,7 @@
 import {useSyncExternalStore} from 'react';
 import {ActivityIndicator} from 'react-native';
-import {Group, Row, SettingsList} from '../features/settings/SettingsList';
+import {Group, Row} from '../features/settings/SettingsList';
+import SettingsPage from '../features/settings/SettingsPage';
 import {usePreference} from '../features/settings/usePreference';
 import {defaultSettings} from '../../../shared/rewind-ui/settings/defaults';
 import {
@@ -67,7 +68,7 @@ export default function Settings({navigation}: {navigation: Pick<Navigation, 'go
     emitter.emit(names.SettingsChanged),
   );
   return (
-    <SettingsList title={locales.SETTING} goBack={navigation.goBack}>
+    <SettingsPage title={locales.SETTING} goBack={navigation.goBack}>
       {failure ? (
         <Row title={locales.RETRY_ACCOUNT} value={failure} onPress={retry} />
       ) : (
@@ -154,7 +155,7 @@ export default function Settings({navigation}: {navigation: Pick<Navigation, 'go
         )}
       </Group>
       <Group title={locales.GENERAL}>
-        <Row title={locales.SOURCES_AND_PLUGINS} onPress={() => navigate('FeaturePage')} />
+        <Row title={locales.SOURCES_AND_PLUGINS} onPress={() => ctx.ui.navigate('plugins')} />
         <Row
           title={locales.LANGUAGE}
           value={languageNames[language.language]}
@@ -162,6 +163,6 @@ export default function Settings({navigation}: {navigation: Pick<Navigation, 'go
         />
         <Row title={locales.ABOUT} onPress={() => navigate('About')} />
       </Group>
-    </SettingsList>
+    </SettingsPage>
   );
 }

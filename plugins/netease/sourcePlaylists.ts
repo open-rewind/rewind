@@ -42,6 +42,15 @@ export function neteasePlaylists(
   sourceId: string,
   catalog: (signal: AbortSignal) => NeteaseCatalog,
 ): SourcePlaylists {
+  async function subscription(api: NeteaseCatalog, user: number | string, id: string) {
+    const response = await api.user_playlist(user);
+    accepted(response);
+    if (!response.playlist) throw new Error('网易云响应缺少歌单列表');
+    const entry = response.playlist.find((playlist) => String(playlist.id) === id);
+    if (entry && String(entry.userId ?? entry.creator?.userId) === String(user)) return null;
+    return !!entry;
+  }
+
   async function edit(
     op: 'add' | 'del',
     id: string,
@@ -84,6 +93,25 @@ export function neteasePlaylists(
       accepted(result);
       if (!result.playlist?.tracks) throw new Error('网易云歌单缺少歌曲列表');
       return result.playlist.tracks.map((item) => neteaseTrack(sourceId, item));
+    },
+    favorite: {
+      async has(id, signal) {
+        const api = catalog(signal);
+        const user = await currentUser(api);
+        return user == null ? null : subscription(api, user, id);
+      },
+      async set(id, liked, signal) {
+        if (!/^\d+$/.test(id)) throw new Error('网易云歌单标识无效');
+        const api = catalog(signal);
+        const user = await currentUser(api);
+        if (user == null) throw new Error('请先登录网易云音乐');
+        const current = await subscription(api, user, id);
+        if (current == null) throw new Error('自己的歌单已在资料库');
+        if (current === liked) return;
+        accepted(await api.subscribe_playlist({id, op: liked ? 'subscribe' : 'unsubscribe'}));
+        if ((await currentUser(api)) !== user || (await subscription(api, user, id)) !== liked)
+          throw new Error('网易云音乐尚未确认收藏变更');
+      },
     },
     async create(title, {signal}) {
       const api = catalog(signal);

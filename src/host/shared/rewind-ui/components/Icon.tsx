@@ -2,7 +2,6 @@ import React from 'react';
 import {View, TouchableOpacity} from 'react-native';
 import createIconSet from 'react-native-vector-icons/lib/create-icon-set';
 import glyphs from '../theme/iconGlyphs';
-import {palette, resolvePaletteColor} from '../theme/constants';
 import {useDisplayColors} from '../theme/useDisplayColors';
 import type {
   ColorValue,
@@ -32,7 +31,7 @@ const Glyph = createIconSet(glyphs, 'Material Design Icons', 'MaterialCommunityI
 export default function Icon({
   name,
   size = 24,
-  color = palette.text,
+  color,
   iconStyle,
   component,
   underlayColor: _underlayColor,
@@ -40,13 +39,13 @@ export default function Icon({
   raised = false,
   containerStyle,
   style,
-  reverseColor = palette.onAccent,
+  reverseColor,
   onPress,
   ...props
 }: IconProps) {
   const Container = component || (onPress ? TouchableOpacity : View);
   const colors = useDisplayColors();
-  const foreground = resolvePaletteColor(color, colors);
+  const foreground = color ?? colors.text;
   return (
     <Container
       {...props}
@@ -66,7 +65,7 @@ export default function Icon({
       <Glyph
         name={name}
         size={size}
-        color={reverse ? resolvePaletteColor(reverseColor, colors) : foreground}
+        color={reverse ? (reverseColor ?? colors.onAccent) : foreground}
         style={[{backgroundColor: 'transparent'}, iconStyle]}
       />
     </Container>

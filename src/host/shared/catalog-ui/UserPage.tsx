@@ -1,5 +1,6 @@
 // Copyright 2026 Sanjeever
 // SPDX-License-Identifier: GPL-3.0-only
+import {useDisplayColors} from '../rewind-ui/theme/useDisplayColors';
 import {useEffect, useState, useSyncExternalStore} from 'react';
 import {ActivityIndicator, FlatList, Linking, StyleSheet, View} from 'react-native';
 import type {CatalogPageTarget, SourceUserDetails} from '@openrewind/music';
@@ -7,7 +8,6 @@ import {PageContainer, TextButton} from '../rewind-ui/components';
 import MediaRow from '../rewind-ui/components/MediaRow';
 import Text from '../rewind-ui/components/Text';
 import {getContext} from '../rewind-ui/runtime';
-import {palette} from '../rewind-ui/theme/constants';
 import locales from '../rewind-ui/locales';
 import type {ScreenProps} from '../rewind-ui/navigation/types';
 import {errorMessage} from '../rewind-ui/utils/types';
@@ -17,6 +17,8 @@ type Profile = Awaited<ReturnType<NonNullable<SourceUserDetails['read']>>>;
 type Playlists = Awaited<ReturnType<NonNullable<SourceUserDetails['playlists']>>>;
 
 export default function UserPage({route, navigation}: ScreenProps<'UserPage'>) {
+  const themeColors = useDisplayColors();
+
   const ctx = getContext();
   const {id, sourceId} = route.params;
   const source = useSyncExternalStore(
@@ -129,7 +131,7 @@ export default function UserPage({route, navigation}: ScreenProps<'UserPage'>) {
                 />
               </View>
             ) : loading ? (
-              <ActivityIndicator style={styles.status} color={palette.accent} />
+              <ActivityIndicator style={styles.status} color={themeColors.accent} />
             ) : playlists?.length === 0 ? (
               <Text style={styles.status}>暂无公开歌单</Text>
             ) : undefined

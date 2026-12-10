@@ -1,3 +1,7 @@
+import {
+  themedStyles,
+  useDisplayColors,
+} from '../../src/host/shared/rewind-ui/theme/useDisplayColors';
 import {useEffect, useMemo, useRef, useState} from 'react';
 import {
   ActivityIndicator,
@@ -13,7 +17,6 @@ import type {Track} from '@openrewind/music';
 import {Icon, Input, PageContainer} from '../../src/host/shared/rewind-ui/components';
 import MediaRow from '../../src/host/shared/rewind-ui/components/MediaRow';
 import Text from '../../src/host/shared/rewind-ui/components/Text';
-import {palette} from '../../src/host/shared/rewind-ui/theme/constants';
 import icons from '../../src/host/shared/rewind-ui/theme/icons';
 import locales from '../../src/host/shared/rewind-ui/locales';
 import names from '../../src/host/shared/rewind-ui/events/names';
@@ -41,6 +44,9 @@ const artistName = (track: Track) =>
   track.artists.filter((artist) => artist !== '<unknown>').join(' / ');
 
 export default function LocalMusic({navigation}: ScreenProps<'LocalMusic'>) {
+  const themeColors = useDisplayColors();
+  const styles = resolveStyles(themeColors);
+
   const list = useRef<FlatList<Track>>(null);
   const [tracks, setTracks] = useState<Track[]>();
   const [error, setError] = useState<string>();
@@ -140,7 +146,7 @@ export default function LocalMusic({navigation}: ScreenProps<'LocalMusic'>) {
       ) : tracks === undefined ? (
         <ActivityIndicator
           style={styles.loading}
-          color={palette.accent}
+          color={themeColors.accent}
           accessibilityRole="progressbar"
         />
       ) : (
@@ -148,7 +154,7 @@ export default function LocalMusic({navigation}: ScreenProps<'LocalMusic'>) {
           {tracks.length > 0 && (
             <>
               <View style={styles.search}>
-                <Icon name={icons.MAGNIFY} size={22} color={palette.secondaryText} />
+                <Icon name={icons.MAGNIFY} size={22} color={themeColors.secondaryText} />
                 <Input
                   accessibilityLabel={locales.SEARCH}
                   placeholder={locales.SEARCH}
@@ -164,7 +170,7 @@ export default function LocalMusic({navigation}: ScreenProps<'LocalMusic'>) {
                     onPress={() => setQuery('')}
                     style={styles.clear}
                   >
-                    <Icon name={icons.WINDOW_CLOSE} size={20} color={palette.secondaryText} />
+                    <Icon name={icons.WINDOW_CLOSE} size={20} color={themeColors.secondaryText} />
                   </Pressable>
                 )}
               </View>
@@ -228,35 +234,37 @@ export default function LocalMusic({navigation}: ScreenProps<'LocalMusic'>) {
   );
 }
 
-const styles = StyleSheet.create({
-  search: {
-    marginHorizontal: 20,
-    paddingLeft: 14,
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-    backgroundColor: palette.surface,
-    borderRadius: 14,
-  },
-  input: {flex: 1, minHeight: 48, fontSize: 16},
-  clear: {width: 48, height: 48, alignItems: 'center', justifyContent: 'center'},
-  orders: {paddingHorizontal: 20, paddingVertical: 4, gap: 6},
-  option: {minHeight: 48, justifyContent: 'center'},
-  chip: {
-    color: palette.secondaryText,
-    backgroundColor: palette.surface,
-    overflow: 'hidden',
-    borderRadius: 20,
-    fontSize: 13,
-    fontWeight: '600',
-    paddingVertical: 6,
-    paddingHorizontal: 10,
-  },
-  selected: {color: palette.onAccent, backgroundColor: palette.accent},
-  list: {paddingHorizontal: 20, paddingBottom: 20},
-  loading: {paddingTop: 28},
-  empty: {color: palette.secondaryText, textAlign: 'center', paddingVertical: 28},
-  message: {padding: 20, alignItems: 'center', gap: 12},
-  secondary: {color: palette.secondaryText, textAlign: 'center'},
-  action: {color: palette.accent, padding: 8},
-});
+const resolveStyles = themedStyles((themeColors) =>
+  StyleSheet.create({
+    search: {
+      marginHorizontal: 20,
+      paddingLeft: 14,
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 8,
+      backgroundColor: themeColors.bar,
+      borderRadius: 14,
+    },
+    input: {flex: 1, minHeight: 48, fontSize: 16},
+    clear: {width: 48, height: 48, alignItems: 'center', justifyContent: 'center'},
+    orders: {paddingHorizontal: 20, paddingVertical: 4, gap: 6},
+    option: {minHeight: 48, justifyContent: 'center'},
+    chip: {
+      color: themeColors.secondaryText,
+      backgroundColor: themeColors.bar,
+      overflow: 'hidden',
+      borderRadius: 20,
+      fontSize: 13,
+      fontWeight: '600',
+      paddingVertical: 6,
+      paddingHorizontal: 10,
+    },
+    selected: {color: themeColors.onAccent, backgroundColor: themeColors.accent},
+    list: {paddingHorizontal: 20, paddingBottom: 20},
+    loading: {paddingTop: 28},
+    empty: {color: themeColors.secondaryText, textAlign: 'center', paddingVertical: 28},
+    message: {padding: 20, alignItems: 'center', gap: 12},
+    secondary: {color: themeColors.secondaryText, textAlign: 'center'},
+    action: {color: themeColors.accent, padding: 8},
+  }),
+);

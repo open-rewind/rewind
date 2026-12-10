@@ -19,7 +19,6 @@ export function neteaseUserDetails(catalog: NeteaseCatalog): SourceUserDetails {
         artwork: neteaseArtwork(user.avatarUrl, 300),
         subtitle: user.signature,
         actions: [
-          {title: '关注与粉丝', page: {id: 'FollowPage', params: {profile}}},
           ...(peopleCanSeeMyPlayRecord && listenSongs != null
             ? [
                 {

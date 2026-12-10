@@ -1,5 +1,7 @@
 // Copyright 2026 Sanjeever
 // SPDX-License-Identifier: GPL-3.0-only
+import {themedStyles} from '../../shared/rewind-ui/theme/useDisplayColors';
+import {DisplayThemeContext} from '@openrewind/core';
 import React from 'react';
 import {AccessibilityInfo, Pressable, StyleSheet, View} from 'react-native';
 import type {
@@ -10,7 +12,6 @@ import type {TrackFields} from '../../shared/catalog-ui/services/track';
 import {extractFullInfo} from '../../shared/catalog-ui/services/trackInfo';
 import Artwork from '../../shared/rewind-ui/components/Artwork';
 import Pager from '../../shared/rewind-ui/components/Pager';
-import {palette} from '../../shared/rewind-ui/theme/constants';
 import parseArtist from '../../shared/rewind-ui/utils/parseArtist';
 import TrackTitle from './TrackTitle';
 
@@ -29,6 +30,8 @@ interface Props {
   onArtworkLoad(uri: string): void;
 }
 export default class MiniPlayerContent extends React.PureComponent<Props> {
+  static contextType = DisplayThemeContext;
+
   private readonly openButton = React.createRef<React.ComponentRef<typeof View>>();
   componentDidUpdate(previous: Props) {
     if (!previous.restoreFocus && this.props.restoreFocus) {
@@ -56,6 +59,9 @@ export default class MiniPlayerContent extends React.PureComponent<Props> {
     this.pager?.setPageWithoutAnimation(1);
   };
   private renderTrack = (position: number) => {
+    const themeColors = this.context as React.ContextType<typeof DisplayThemeContext>;
+    const styles = resolveStyles(themeColors);
+
     const {index, data, unknown, previousIndex, nextIndex, currentMiniLyric, playbackError} =
       this.props;
     const trackIndex = [previousIndex, index, nextIndex][position];
@@ -105,6 +111,9 @@ export default class MiniPlayerContent extends React.PureComponent<Props> {
     );
   };
   render() {
+    const themeColors = this.context as React.ContextType<typeof DisplayThemeContext>;
+    const styles = resolveStyles(themeColors);
+
     return (
       <Pager
         ref={(pager) => {
@@ -120,14 +129,16 @@ export default class MiniPlayerContent extends React.PureComponent<Props> {
     );
   }
 }
-const styles = StyleSheet.create({
-  pager: {flex: 1, height: '100%'},
-  page: {height: '100%'},
-  track: {flex: 1, flexDirection: 'row', alignItems: 'center', paddingLeft: 10, gap: 10},
-  pressed: {opacity: 0.75},
-  cover: {width: 42, height: 42, borderRadius: 7},
-  details: {flex: 1},
-  title: {fontSize: 15, fontWeight: '700', color: palette.text},
-  subtitle: {fontSize: 12, color: palette.secondaryText},
-  error: {fontSize: 12, color: palette.danger},
-});
+const resolveStyles = themedStyles((themeColors) =>
+  StyleSheet.create({
+    pager: {flex: 1, height: '100%'},
+    page: {height: '100%'},
+    track: {flex: 1, flexDirection: 'row', alignItems: 'center', paddingLeft: 10, gap: 10},
+    pressed: {opacity: 0.75},
+    cover: {width: 42, height: 42, borderRadius: 7},
+    details: {flex: 1},
+    title: {fontSize: 15, fontWeight: '700', color: themeColors.text},
+    subtitle: {fontSize: 12, color: themeColors.secondaryText},
+    error: {fontSize: 12, color: themeColors.danger},
+  }),
+);

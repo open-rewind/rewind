@@ -37,6 +37,9 @@ export default class HomeContent extends React.PureComponent<
     sourceId?: string;
     sourceFilter?: string;
     header?: React.ReactNode;
+    query?: string;
+    grid?: boolean;
+    sort?: 'added' | 'title' | 'recent';
   },
   State
 > {
@@ -203,6 +206,9 @@ export default class HomeContent extends React.PureComponent<
             sourceId={this.props.sourceId}
             sourceFilter={this.props.sourceFilter}
             header={this.props.header}
+            query={this.props.query}
+            grid={this.props.grid}
+            sort={this.props.sort}
             apisOrder={apisOrder}
             accounts={accounts}
             errors={this.state.errors}

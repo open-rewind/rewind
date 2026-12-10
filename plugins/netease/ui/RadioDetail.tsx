@@ -1,7 +1,8 @@
+import {themedStyles} from '../../../src/host/shared/rewind-ui/theme/useDisplayColors';
+import {DisplayThemeContext} from '@openrewind/core';
 import {playTracks} from '../../../src/host/shared/rewind-ui/player/commands';
 import MediaRow from '../../../src/host/shared/rewind-ui/components/MediaRow';
 import Text from '../../../src/host/shared/rewind-ui/components/Text';
-import {palette} from '../../../src/host/shared/rewind-ui/theme/constants';
 import CollectionHeader from '../../../src/host/shared/catalog-ui/CollectionHeader';
 import {neteaseArtwork} from '../../../src/host/shared/catalog-ui/services/netease/artwork';
 import * as React from 'react';
@@ -35,6 +36,8 @@ class RadioDetail extends React.PureComponent<
   },
   State
 > {
+  static contextType = DisplayThemeContext;
+
   requestId = 0;
   pending = false;
   _scrollView: reactNativeSpringScrollview.SpringScrollView | null = null;
@@ -132,6 +135,9 @@ class RadioDetail extends React.PureComponent<
     this.requestId++;
   }
   render() {
+    const themeColors = this.context as React.ContextType<typeof DisplayThemeContext>;
+    const m = resolveMStyles(themeColors);
+
     const state = this.state;
     const {loaded, data, asc, error, hasMore} = state;
     const radio = this.props.route.params?.item;
@@ -183,9 +189,11 @@ class RadioDetail extends React.PureComponent<
     );
   }
 }
-const m = ReactNative.StyleSheet.create({
-  programs: {paddingHorizontal: 20, paddingBottom: 16},
-  status: {alignItems: 'center', gap: 12},
-  caption: {color: palette.secondaryText, textAlign: 'center'},
-});
+const resolveMStyles = themedStyles((themeColors) =>
+  ReactNative.StyleSheet.create({
+    programs: {paddingHorizontal: 20, paddingBottom: 16},
+    status: {alignItems: 'center', gap: 12},
+    caption: {color: themeColors.secondaryText, textAlign: 'center'},
+  }),
+);
 export default RadioDetail;

@@ -147,6 +147,7 @@ export function scopeSource(source: MusicSource) {
     playlists: playlists && {
       list: ({signal}) => run(signal, (request) => playlists.list({signal: request})),
       tracks: (id, {signal}) => run(signal, (request) => playlists.tracks(id, {signal: request})),
+      favorite: collectionFavorite(playlists.favorite),
       create:
         playlists.create &&
         ((title, {signal}) =>

@@ -3,7 +3,6 @@ import {toast} from '../../shared/rewind-ui/native/toast';
 import Clipboard from '@react-native-clipboard/clipboard';
 import * as React from 'react';
 import * as ReactNative from 'react-native';
-import * as reactNativeAnimatable from 'react-native-animatable';
 import * as components from '../../shared/rewind-ui/components/index';
 import providers from '../../shared/catalog-ui/services/providers';
 import * as constants from '../../shared/rewind-ui/theme/constants';
@@ -13,7 +12,7 @@ import * as trackInfo from '../../shared/catalog-ui/services/trackInfo';
 import * as sharedUrlsModule from '../../shared/catalog-ui/services/sharedUrls';
 import type {TrackFields} from '../../shared/catalog-ui/services/track';
 import type {Subscription} from '../../shared/rewind-ui/events/Emitter';
-import {motion, ReducedMotionContext} from '../../shared/rewind-ui/theme/motion';
+import {ReducedMotionContext} from '../../shared/rewind-ui/theme/motion';
 import {onlineProvider} from './trackCapabilities';
 import {errorMessage} from '../../shared/rewind-ui/utils/types';
 type Kind = 'song' | 'artist' | 'album';
@@ -120,13 +119,7 @@ class LongPressModal extends React.PureComponent<Record<string, never>, State> {
           <ReactNative.TouchableWithoutFeedback onPress={this.onClose}>
             <ReactNative.View style={[ReactNative.StyleSheet.absoluteFill]} />
           </ReactNative.TouchableWithoutFeedback>
-          <reactNativeAnimatable.View
-            useNativeDriver={true}
-            animation={this.context ? undefined : 'fadeIn'}
-            duration={motion.state}
-            easing={'ease-out'}
-            style={H.imgCon}
-          >
+          <ReactNative.View style={H.imgCon}>
             <ReactNative.Image
               style={H.img}
               source={{
@@ -171,7 +164,7 @@ class LongPressModal extends React.PureComponent<Record<string, never>, State> {
                 color={'#000'}
               />
             </ReactNative.View>
-          </reactNativeAnimatable.View>
+          </ReactNative.View>
         </ReactNative.View>
       </ReactNative.Modal>
     );

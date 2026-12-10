@@ -4,8 +4,10 @@ import {useEffect, useMemo, useReducer} from 'react';
 import {ActivityIndicator, FlatList, Pressable, StyleSheet, View} from 'react-native';
 import Text from './Text';
 import MediaRow from './MediaRow';
-import {palette} from '../theme/constants';
+import {useDisplayColors} from '../theme/useDisplayColors';
 import {errorMessage} from '../utils/types';
+import LibraryGridTile from '../../../rewind-library/LibraryGridTile';
+import Icon from './Icon';
 
 export interface MediaResult extends React.ComponentProps<typeof MediaRow> {
   id: string;
@@ -65,12 +67,19 @@ export default function PagedMediaList({
   filter = '',
   rowSource,
   emptyLabel = '暂无内容',
+  grid = false,
+  compare,
+  hideSource = false,
 }: {
   sources: readonly MediaResultSource[];
   filter?: string;
   rowSource?(source: MediaResultSource): MediaResult['trailing'];
   emptyLabel?: string;
+  grid?: boolean;
+  compare?(a: MediaResult, b: MediaResult): number;
+  hideSource?: boolean;
 }) {
+  const colors = useDisplayColors();
   const [, changed] = useReducer((n: number) => n + 1, 0);
   const pages = useMemo(() => sources.map((source) => new SourcePage(source, changed)), [sources]);
   useEffect(() => {
@@ -108,28 +117,46 @@ export default function PagedMediaList({
   const more = () => {
     for (const page of pages) if (!page.error) void page.load();
   };
+  if (compare) data.sort((a, b) => compare(a.item, b.item));
   return (
     <FlatList
+      key={grid ? 'grid' : 'list'}
+      numColumns={grid ? 2 : 1}
       contentContainerStyle={styles.content}
       data={data}
       keyExtractor={({item, source}) => JSON.stringify([source.id, item.id])}
       refreshing={pages.some((page) => !!page.request && !page.items.size)}
       onRefresh={() => pages.forEach((page) => page.refresh())}
       onEndReached={term ? undefined : more}
-      renderItem={({item: {item, source}}) => (
-        <MediaRow
-          {...item}
-          subtitle={
-            rowSource ? item.subtitle : [source.name, item.subtitle].filter(Boolean).join(' · ')
-          }
-          trailing={rowSource ? rowSource(source) : item.trailing}
-        />
-      )}
+      renderItem={({item: {item, source}}) => {
+        const subtitle =
+          rowSource || hideSource
+            ? item.subtitle
+            : [item.subtitle, source.name].filter(Boolean).join(' · ');
+        return grid ? (
+          <LibraryGridTile
+            title={item.title}
+            subtitle={subtitle}
+            artwork={item.artwork}
+            round={item.round}
+            open={item.onPress}
+          />
+        ) : (
+          <MediaRow
+            {...item}
+            subtitle={subtitle}
+            trailing={rowSource ? rowSource(source) : item.trailing}
+          />
+        );
+      }}
       ListEmptyComponent={
         pages.every(
           (page) => !page.request && !page.source.login && !page.error && page.next === undefined,
         ) ? (
-          <Text style={styles.status}>{emptyLabel}</Text>
+          <View style={styles.empty}>
+            <Icon name="music-box-multiple-outline" size={32} color={colors.secondaryText} />
+            <Text style={{color: colors.secondaryText}}>{emptyLabel}</Text>
+          </View>
         ) : undefined
       }
       ListFooterComponent={
@@ -151,7 +178,7 @@ export default function PagedMediaList({
                 accessibilityRole="button"
                 onPress={source.login ?? page.load}
               >
-                <Text style={styles.status}>{label}</Text>
+                <Text style={[styles.status, {color: colors.secondaryText}]}>{label}</Text>
               </Pressable>
             ) : null;
           })}
@@ -162,5 +189,6 @@ export default function PagedMediaList({
 }
 const styles = StyleSheet.create({
   content: {paddingHorizontal: 20, paddingBottom: 16},
-  status: {paddingVertical: 16, color: palette.secondaryText},
+  status: {paddingVertical: 16},
+  empty: {alignItems: 'center', paddingVertical: 48, gap: 10},
 });

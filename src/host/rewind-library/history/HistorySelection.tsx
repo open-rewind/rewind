@@ -1,18 +1,17 @@
 import SongRow from '../../shared/rewind-ui/features/tracks/SongRow';
 import React from 'react';
-import {Modal, StyleSheet, TouchableOpacity, View} from 'react-native';
+import {Modal, SectionList, StyleSheet, TouchableOpacity, View} from 'react-native';
 import type {StyleProp, ViewStyle} from 'react-native';
 import Text from '../../shared/rewind-ui/components/Text';
 import FadingEdge from '../../shared/rewind-ui/components/FadingEdge';
-import {LargeList} from '../../shared/rewind-ui/components/Scrolling';
 import {Background, HeaderBar, Icon, Title} from '../../shared/rewind-ui/components';
 import {SafeAreaView} from 'react-native-safe-area-context';
-import {ITEM_HEIGHT, STATUS_BAR_HEIGHT} from '../../shared/rewind-ui/theme/constants';
+import {STATUS_BAR_HEIGHT} from '../../shared/rewind-ui/theme/constants';
 import icons from '../../shared/rewind-ui/theme/icons';
 import locales from '../../shared/rewind-ui/locales';
 import {insertTracks} from '../../shared/rewind-ui/player/commands';
 import {extractFullInfo} from '../../shared/catalog-ui/services/trackInfo';
-import {sectionStyle, SECTION_HEIGHT} from './sections';
+import {sectionStyle} from './sections';
 import type {Provider} from '../../shared/catalog-ui/services/providers';
 import type {TrackFields} from '../../shared/catalog-ui/services/track';
 import {getTrackKey} from '../../shared/catalog-ui/services/trackFields';
@@ -33,7 +32,7 @@ interface State {
 const empty = (): ReadonlySet<string> => new Set();
 export default class HistorySelection extends React.Component<Props, State> {
   state: State = {checkedList: empty(), selectedAll: false};
-  list: LargeList<TrackFields> | null = null;
+  list: SectionList<TrackFields, {api: string}> | null = null;
   get sections() {
     return Object.keys(this.props.tracks);
   }
@@ -68,15 +67,22 @@ export default class HistorySelection extends React.Component<Props, State> {
     this.props.onDelete(this.selectedTracks());
     this.clean();
   };
-  onTop = () => this.list?.scrollToBegin();
+  onTop = () => this.list?.getScrollResponder()?.scrollTo({x: 0, y: 0});
   selectedTracks = () =>
     Object.values(this.props.tracks).flatMap((tracks) =>
       tracks.filter((track) => this.state.checkedList.has(getTrackKey(track))),
     );
-  renderRow = ({section, row}: {section: number; row: number}) => {
-    const api = this.sections[section],
-      item = this.props.tracks[api][row],
-      info = extractFullInfo(item);
+  renderRow = ({
+    section,
+    index: row,
+    item,
+  }: {
+    section: {api: string};
+    index: number;
+    item: TrackFields;
+  }) => {
+    const {api} = section;
+    const info = extractFullInfo(item);
     return (
       <View>
         <SongRow
@@ -113,22 +119,23 @@ export default class HistorySelection extends React.Component<Props, State> {
             backIcon={{name: icons.WINDOW_CLOSE}}
           />
           <FadingEdge top={30} bottom={30}>
-            <LargeList
+            <SectionList
               ref={(list) => {
                 this.list = list;
               }}
-              data={sections.map((api) => ({items: this.props.tracks[api]}))}
-              heightForIndexPath={() => ITEM_HEIGHT}
-              heightForSection={(index) =>
-                this.props.tracks[sections[index]].length ? SECTION_HEIGHT : 0
-              }
-              renderIndexPath={this.renderRow}
-              renderSection={(index) => (
+              sections={sections
+                .filter((api) => this.props.tracks[api].length)
+                .map((api) => ({key: api, api, data: this.props.tracks[api]}))}
+              extraData={this.state.checkedList}
+              keyExtractor={(track) => getTrackKey(track)}
+              stickySectionHeadersEnabled={false}
+              renderItem={this.renderRow}
+              renderSectionHeader={({section}) => (
                 <View style={sectionStyle.container}>
                   <Title style={sectionStyle.numbers}>
-                    {this.props.tracks[sections[index]].length}
+                    {this.props.tracks[section.api].length}
                   </Title>
-                  <Title>{this.props.titles[sections[index]]}</Title>
+                  <Title>{this.props.titles[section.api]}</Title>
                 </View>
               )}
             />

@@ -13,7 +13,6 @@ import {
   useColorScheme,
 } from 'react-native';
 import {SafeAreaProvider} from 'react-native-safe-area-context';
-import {MenuProvider} from 'react-native-popup-menu';
 import {PluginView, type Context} from '@openrewind/core';
 import {mergeSettings} from '../../shared/rewind-ui/settings/merge';
 import {storage} from '../../shared/rewind-ui/storage';
@@ -25,14 +24,15 @@ import {extractKeyValue} from '../../shared/rewind-ui/utils';
 import {errorMessage} from '../../shared/rewind-ui/utils/types';
 import Navigation from './navigation';
 import {MotionProvider} from '../../shared/rewind-ui/theme/motion';
-import {palette} from '../../shared/rewind-ui/theme/constants';
+import {DisplayThemeContext} from '@openrewind/core';
 import {displayColors} from '../../shared/rewind-ui/theme/artworkColors';
 import {readAppearance} from '../../shared/rewind-ui/settings/preferences';
 import {device} from '../../shared/rewind-ui/native/info';
 
 export default function App({ctx}: {ctx: Context}) {
   const light = useColorScheme() === 'light';
-  const backgroundColor = displayColors(light).page;
+  const colors = displayColors(light);
+  const backgroundColor = colors.page;
   const [settings, setSettings] = useState(defaultSettings);
   const [bottomInset, setBottomInset] = useState(0);
   const [miniHeight, setMiniHeight] = useState(0);
@@ -101,19 +101,19 @@ export default function App({ctx}: {ctx: Context}) {
       >
         {failure ? (
           <>
-            <Text style={{color: palette.text}}>{failure}</Text>
+            <Text style={{color: colors.text}}>{failure}</Text>
             <Pressable onPress={() => setAttempt((value) => value + 1)}>
-              <Text style={{color: palette.text, padding: 16}}>重试</Text>
+              <Text style={{color: colors.text, padding: 16}}>重试</Text>
             </Pressable>
           </>
         ) : (
-          <ActivityIndicator color={palette.accent} />
+          <ActivityIndicator color={colors.accent} />
         )}
       </View>
     );
   return (
-    <MotionProvider>
-      <MenuProvider backHandler>
+    <DisplayThemeContext.Provider value={colors}>
+      <MotionProvider>
         <SafeAreaProvider style={{flex: 1, backgroundColor}}>
           <StatusBar
             hidden={false}
@@ -151,7 +151,7 @@ export default function App({ctx}: {ctx: Context}) {
             <PluginView key={entry.id} entry={entry} params={{settings: values}} />
           ))}
         </SafeAreaProvider>
-      </MenuProvider>
-    </MotionProvider>
+      </MotionProvider>
+    </DisplayThemeContext.Provider>
   );
 }

@@ -1,5 +1,6 @@
 // Copyright 2026 Sanjeever
 // SPDX-License-Identifier: GPL-3.0-only
+import {themedStyles, useDisplayColors} from '../../shared/rewind-ui/theme/useDisplayColors';
 import {useContext, useEffect, useRef, useState} from 'react';
 import {
   ActivityIndicator,
@@ -13,7 +14,6 @@ import {
 } from 'react-native';
 import Icon from '../../shared/rewind-ui/components/Icon';
 import locales from '../../shared/rewind-ui/locales';
-import {palette} from '../../shared/rewind-ui/theme/constants';
 import {ReducedMotionContext} from '../../shared/rewind-ui/theme/motion';
 import {errorMessage, hasErrorCode} from '../../shared/rewind-ui/utils/types';
 import {sourceIds} from '../../shared/catalog-ui/services/sourceIds';
@@ -29,6 +29,9 @@ interface Props {
 }
 
 export default function CreatePlaylist({destinations, initialSource, closeModal, createPL}: Props) {
+  const themeColors = useDisplayColors();
+  const styles = resolveStyles(themeColors);
+
   const reducedMotion = useContext(ReducedMotionContext);
   const [selected, select] = useState(
     () => destinations.find(({id}) => id === initialSource)?.id ?? destinations[0]?.id,
@@ -159,14 +162,14 @@ export default function CreatePlaylist({destinations, initialSource, closeModal,
             {image ? (
               <Image source={{uri: image}} style={styles.image} />
             ) : (
-              <Icon name="image" size={40} color={palette.accent} />
+              <Icon name="image" size={40} color={themeColors.accent} />
             )}
           </Pressable>
         )}
         <TextInput
           accessibilityLabel={locales.PLAYLIST_NAME}
           placeholder={locales.PLAYLIST_NAME}
-          placeholderTextColor={palette.secondaryText}
+          placeholderTextColor={themeColors.secondaryText}
           editable={!pending}
           value={title}
           onChangeText={setTitle}
@@ -184,53 +187,55 @@ export default function CreatePlaylist({destinations, initialSource, closeModal,
   );
 }
 
-const styles = StyleSheet.create({
-  bar: {
-    minHeight: 52,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingHorizontal: 8,
-    borderBottomColor: palette.border,
-    borderBottomWidth: StyleSheet.hairlineWidth,
-  },
-  heading: {fontSize: 18, fontWeight: '600', color: palette.text},
-  button: {minHeight: 48, minWidth: 52, alignItems: 'center', justifyContent: 'center'},
-  content: {alignSelf: 'center', width: '100%', maxWidth: 560, padding: 20, gap: 20},
-  action: {fontSize: 16, color: palette.accent},
-  muted: {color: palette.secondaryText},
-  source: {textAlign: 'center'},
-  options: {flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', gap: 4},
-  option: {
-    paddingHorizontal: 14,
-    minHeight: 48,
-    borderRadius: 10,
-    backgroundColor: palette.surface,
-    justifyContent: 'center',
-  },
-  active: {backgroundColor: palette.accent},
-  text: {color: palette.text},
-  selectedText: {color: palette.onAccent, fontWeight: '600'},
-  input: {
-    minHeight: 52,
-    borderBottomColor: palette.border,
-    borderBottomWidth: StyleSheet.hairlineWidth,
-    color: palette.text,
-    textAlign: 'center',
-    fontWeight: '600',
-    fontSize: 24,
-  },
-  cover: {
-    alignSelf: 'center',
-    width: '48%',
-    maxWidth: 176,
-    aspectRatio: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
-    borderRadius: 12,
-    backgroundColor: palette.surface,
-    overflow: 'hidden',
-  },
-  image: {width: '100%', height: '100%'},
-  error: {color: palette.danger},
-});
+const resolveStyles = themedStyles((themeColors) =>
+  StyleSheet.create({
+    bar: {
+      minHeight: 52,
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'space-between',
+      paddingHorizontal: 8,
+      borderBottomColor: themeColors.border,
+      borderBottomWidth: StyleSheet.hairlineWidth,
+    },
+    heading: {fontSize: 18, fontWeight: '600', color: themeColors.text},
+    button: {minHeight: 48, minWidth: 52, alignItems: 'center', justifyContent: 'center'},
+    content: {alignSelf: 'center', width: '100%', maxWidth: 560, padding: 20, gap: 20},
+    action: {fontSize: 16, color: themeColors.accent},
+    muted: {color: themeColors.secondaryText},
+    source: {textAlign: 'center'},
+    options: {flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', gap: 4},
+    option: {
+      paddingHorizontal: 14,
+      minHeight: 48,
+      borderRadius: 10,
+      backgroundColor: themeColors.bar,
+      justifyContent: 'center',
+    },
+    active: {backgroundColor: themeColors.accent},
+    text: {color: themeColors.text},
+    selectedText: {color: themeColors.onAccent, fontWeight: '600'},
+    input: {
+      minHeight: 52,
+      borderBottomColor: themeColors.border,
+      borderBottomWidth: StyleSheet.hairlineWidth,
+      color: themeColors.text,
+      textAlign: 'center',
+      fontWeight: '600',
+      fontSize: 24,
+    },
+    cover: {
+      alignSelf: 'center',
+      width: '48%',
+      maxWidth: 176,
+      aspectRatio: 1,
+      alignItems: 'center',
+      justifyContent: 'center',
+      borderRadius: 12,
+      backgroundColor: themeColors.bar,
+      overflow: 'hidden',
+    },
+    image: {width: '100%', height: '100%'},
+    error: {color: themeColors.danger},
+  }),
+);

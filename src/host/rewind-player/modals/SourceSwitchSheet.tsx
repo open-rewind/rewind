@@ -29,12 +29,14 @@ export default function SourceSwitchSheet({
 }) {
   const colors = useDisplayColors(dark);
   const service = useOptionalService(ctx, 'crossSource');
+  const playback = useOptionalService(ctx, 'playback');
+  const backends = useOptionalService(ctx, 'backends');
   const [result, setResult] = useState<RecordingAlternatives>();
   const [failure, setFailure] = useState<string>();
   const [attempt, retry] = useState(0);
   const [selected, setSelected] = useState<Track>();
   const [busy, setBusy] = useState(false);
-  const snapshot = ctx.playback.snapshot();
+  const snapshot = playback?.snapshot();
   const source = ctx.sources.get(track.ref.sourceId);
   useEffect(() => {
     if (!service) return;
@@ -56,13 +58,14 @@ export default function SourceSwitchSheet({
     setBusy(true);
     setFailure(undefined);
     try {
+      if (!playback) throw new Error('播放服务不可用');
       if (save && replace) await replace(candidate);
       const queue = ctx.queue.snapshot();
       const current = queue.entries.find(({entryId}) => entryId === queue.currentId);
       if (current && trackKey(current.track.ref) === trackKey(track.ref)) {
         ctx.queue.replaceEntry(current.entryId, candidate);
-        await ctx.playback.play();
-      } else await ctx.playback.playTrack(candidate);
+        await playback.play();
+      } else await playback.playTrack(candidate);
       close();
     } catch (error) {
       setFailure(errorMessage(error));
@@ -80,14 +83,14 @@ export default function SourceSwitchSheet({
           {[
             track.title,
             source?.name,
-            showQuality && snapshot.backendId
-              ? ctx.backends.get(snapshot.backendId)?.name
+            showQuality && snapshot?.backendId
+              ? backends?.get(snapshot.backendId)?.name
               : undefined,
           ]
             .filter(Boolean)
             .join(' · ')}
         </Text>
-        {showQuality && source?.supportsQuality && !snapshot.offline && (
+        {showQuality && playback && snapshot && source?.supportsQuality && !snapshot.offline && (
           <View style={styles.actions}>
             {(['standard', 'high'] as const).map((quality) => (
               <Pressable
@@ -96,7 +99,7 @@ export default function SourceSwitchSheet({
                 accessibilityState={{checked: snapshot.quality === quality}}
                 onPress={() => {
                   close();
-                  void ctx.playback.setQuality(quality).catch(ctx.rewindUi.reportError);
+                  void playback.setQuality(quality).catch(ctx.rewindUi.reportError);
                 }}
                 style={[
                   styles.button,

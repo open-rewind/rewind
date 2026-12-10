@@ -9,7 +9,6 @@ type Props = Omit<LyricLineProps, 'currentTime' | 'getIndex' | 'fontSize'> & {
   lyricFontSize: number;
   getLyricIndex: LyricLineProps['getIndex'];
   matchedSource?: string;
-  onSource?: () => void;
 };
 
 function PositionedLyrics({position, ...props}: LyricLineProps & {position: PlaybackPosition}) {
@@ -23,7 +22,6 @@ export default function LyricsView({
   lyricFontSize,
   getLyricIndex,
   matchedSource,
-  onSource,
   ...props
 }: Props) {
   return (
@@ -59,11 +57,11 @@ export default function LyricsView({
           run={() => props.changeFontSize(lyricFontSize + 1)}
         />
         {matchedSource && (
-          <LyricTool
-            label={'切换歌词来源，当前匹配自' + matchedSource}
-            text={'匹配自 ' + matchedSource}
-            run={onSource}
-          />
+          <View style={styles.button}>
+            <Text numberOfLines={1} style={styles.label}>
+              匹配自 {matchedSource}
+            </Text>
+          </View>
         )}
       </View>
     </Animated.View>

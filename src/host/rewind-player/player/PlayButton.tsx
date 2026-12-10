@@ -1,3 +1,4 @@
+import {DisplayThemeContext} from '@openrewind/core';
 import * as React from 'react';
 import * as ReactNative from 'react-native';
 import * as components from '../../shared/rewind-ui/components/index';
@@ -7,7 +8,6 @@ import type {ControlIconProps} from './ControlIcon';
 import type {PlayerState, PlayState} from '../../shared/rewind-ui/player/types';
 import TouchableScale from '../../shared/rewind-ui/components/TouchableScale';
 import Text from '../../shared/rewind-ui/components/Text';
-import {palette} from '../../shared/rewind-ui/theme/constants';
 const u = {
   playing: {
     name: buttons.PAUSE.name,
@@ -23,7 +23,11 @@ class PlayButton extends React.PureComponent<
     spinSize?: number;
   }
 > {
+  static contextType = DisplayThemeContext;
+
   render() {
+    const themeColors = this.context as React.ContextType<typeof DisplayThemeContext>;
+
     const {
       playState,
       disabled,
@@ -52,7 +56,7 @@ class PlayButton extends React.PureComponent<
             style,
           ]}
         >
-          <Text style={{color: color ?? palette.text}}>重试</Text>
+          <Text style={{color: color ?? themeColors.text}}>重试</Text>
         </TouchableScale>
       );
     if (loadState === 'ready') {

@@ -1,8 +1,7 @@
 import * as React from 'react';
 import {playlistRoute} from '../../../src/host/shared/catalog-ui/services/entityRoutes';
-import * as reactNativeLargelist from '../../../src/host/shared/rewind-ui/components/Scrolling';
+import {FlatList} from 'react-native';
 import * as components from '../../../src/host/shared/rewind-ui/components/index';
-import ParallaxList from '../../../src/host/shared/rewind-ui/components/ParallaxList';
 import providers from '../../../src/host/shared/catalog-ui/services/providers';
 import MediaRow from '../../../src/host/shared/rewind-ui/components/MediaRow';
 import {neteaseArtwork} from '../../../src/host/shared/catalog-ui/services/netease/artwork';
@@ -20,20 +19,18 @@ interface State {
   mainModalShow: boolean;
   type: string;
   page: number;
+  hasMore: boolean;
   search: string;
   submittedSearch: string;
   error?: string;
 }
 class HotPlaylist extends React.PureComponent<ScreenProps<'HotPlaylist'>, State> {
-  _list: reactNativeLargelist.LargeList<Playlist> | null = null;
+  _list: FlatList<Playlist> | null = null;
   _savedType: string | null = null;
   requestId = 0;
   pending = false;
   onTop = () => {
-    this._list?.scrollTo({
-      x: 0,
-      y: 0,
-    });
+    this._list?.scrollToOffset({offset: 0});
   };
   state: State = {
     data: [],
@@ -41,6 +38,7 @@ class HotPlaylist extends React.PureComponent<ScreenProps<'HotPlaylist'>, State>
     mainModalShow: false,
     type: this.props.route.params?.category ?? type,
     page: 0,
+    hasMore: true,
     search: '',
     submittedSearch: '',
   };
@@ -48,7 +46,7 @@ class HotPlaylist extends React.PureComponent<ScreenProps<'HotPlaylist'>, State>
     const request = ++this.requestId;
     this.pending = false;
     try {
-      const {code, playlists} = await services.Netease.topPlaylist({
+      const {code, playlists, more} = await services.Netease.topPlaylist({
         category: e,
       });
       if (request !== this.requestId) return;
@@ -57,9 +55,9 @@ class HotPlaylist extends React.PureComponent<ScreenProps<'HotPlaylist'>, State>
         this.setState({
           data: playlists,
           loading: false,
+          hasMore: more ?? playlists.length === 30,
         });
       }
-      this._list?.endLoading();
     } catch (error) {
       if (request === this.requestId) {
         this.setState({loading: false});
@@ -68,7 +66,7 @@ class HotPlaylist extends React.PureComponent<ScreenProps<'HotPlaylist'>, State>
     }
   };
   getMore = async () => {
-    if (this.pending || this.state.loading || this.state.error) return;
+    if (this.pending || this.state.loading || this.state.error || !this.state.hasMore) return;
     this.pending = true;
     const request = this.requestId;
     const page = this.state.page + 1;
@@ -81,7 +79,7 @@ class HotPlaylist extends React.PureComponent<ScreenProps<'HotPlaylist'>, State>
   morePlaylists = async (e: string, t: number) => {
     const request = this.requestId;
     try {
-      const {code, playlists} = await services.Netease.topPlaylist({
+      const {code, playlists, more} = await services.Netease.topPlaylist({
         category: e,
         offset: 30 * t,
       });
@@ -92,12 +90,11 @@ class HotPlaylist extends React.PureComponent<ScreenProps<'HotPlaylist'>, State>
           data: state.data.concat(playlists),
           loading: false,
           page: t,
+          hasMore: more ?? playlists.length === 30,
         }));
       }
-      this._list?.endLoading(!playlists?.length);
     } catch (error) {
       if (request === this.requestId) {
-        this._list?.endLoading();
         this.setState({error: errorMessage(error)});
       }
     }
@@ -141,13 +138,6 @@ class HotPlaylist extends React.PureComponent<ScreenProps<'HotPlaylist'>, State>
       mainModalShow: false,
       submittedSearch: '',
       loading: false,
-    });
-  };
-  _renderIndexPath = ({row}: {row: number}) => {
-    const data = this.state.data;
-    return this._renderItem({
-      item: data[row],
-      index: row,
     });
   };
   _renderItem = ({item, index}: {item: Playlist; index: number}) => {
@@ -219,18 +209,16 @@ class HotPlaylist extends React.PureComponent<ScreenProps<'HotPlaylist'>, State>
             navigation={this.props.navigation}
           />
         ) : (
-          <reactNativeLargelist.LargeList
+          <FlatList
             contentContainerStyle={{paddingHorizontal: 20, paddingBottom: 16}}
             ref={(t) => {
               this._list = t;
             }}
-            data={[
-              {
-                items: data,
-              },
-            ]}
-            onLoading={this.getMore}
-            renderFooter={() =>
+            data={data}
+            keyExtractor={(item) => String(item.id)}
+            onEndReached={this.getMore}
+            onEndReachedThreshold={0.3}
+            ListFooterComponent={
               this.state.error ? (
                 <components.TextButton
                   text={this.state.error + ' · 重试'}
@@ -241,10 +229,9 @@ class HotPlaylist extends React.PureComponent<ScreenProps<'HotPlaylist'>, State>
                     })
                   }
                 />
-              ) : null
+              ) : undefined
             }
-            loadingFooter={ParallaxList}
-            renderIndexPath={this._renderIndexPath}
+            renderItem={this._renderItem}
           />
         )}
         <PlaylistFilters

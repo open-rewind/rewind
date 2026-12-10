@@ -35,9 +35,6 @@ jest.unstable_mockModule('./history/HistorySelection', () => ({default: undefine
 jest.unstable_mockModule('../shared/rewind-ui/features/tracks/SongRow', () => ({
   default: undefined,
 }));
-jest.unstable_mockModule('../shared/rewind-ui/components/Scrolling', () => ({
-  LargeList: undefined,
-}));
 jest.unstable_mockModule('../shared/rewind-ui/native/toast', () => ({toast}));
 jest.unstable_mockModule('../shared/rewind-ui/theme/constants', () => ({ITEM_HEIGHT: 70}));
 jest.unstable_mockModule('../shared/rewind-ui/locales', () => ({
@@ -45,6 +42,7 @@ jest.unstable_mockModule('../shared/rewind-ui/locales', () => ({
 }));
 jest.unstable_mockModule('react-native', () => ({
   View: undefined,
+  SectionList: undefined,
   StyleSheet: {create: <T>(value: T) => value},
 }));
 const {default: History} = await import('./MusicHistory');

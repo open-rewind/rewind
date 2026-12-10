@@ -33,15 +33,18 @@ jest.unstable_mockModule('../../../src/host/shared/rewind-ui/theme/constants', (
   palette: {text: '#fff'},
 }));
 jest.unstable_mockModule('react-native', () => ({
+  useColorScheme: () => 'light',
   View: Content,
   StyleSheet: {create: <T>(value: T) => value},
 }));
 const {default: SubNewSongs} = await import('./SubNewSongs');
+const {displayColors} = await import('../../../src/host/shared/rewind-ui/theme/artworkColors');
 function createPage() {
   const page = new SubNewSongs({
     route: {key: 'new', name: 'SubNewSongs'},
     navigation: {goBack() {}, navigate() {}},
   });
+  page.context = displayColors(true);
   page.setState = (update) => {
     page.state = {
       ...page.state,

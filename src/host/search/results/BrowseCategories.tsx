@@ -6,6 +6,7 @@ import type {DiscoveryCard, DiscoverySection} from '@openrewind/music/discovery'
 import {useDisplayColors} from '../../shared/rewind-ui/theme/useDisplayColors';
 import {radius} from '../../shared/rewind-ui/theme/tokens';
 import {errorMessage} from '../../shared/rewind-ui/utils/types';
+import Artwork from '../../shared/rewind-ui/components/Artwork';
 
 export default function BrowseCategories({
   section,
@@ -54,6 +55,7 @@ export default function BrowseCategories({
                 {backgroundColor: pressed ? colors.elevated : colors.bar},
               ]}
             >
+              {card.artwork && <Artwork uri={card.artwork} style={styles.artwork} />}
               <Text style={[styles.label, {color: colors.text}]}>{card.title}</Text>
             </Pressable>
           ))}
@@ -73,6 +75,15 @@ const styles = StyleSheet.create({
     borderRadius: radius.shelf,
     justifyContent: 'flex-end',
     padding: 12,
+    overflow: 'hidden',
+  },
+  artwork: {
+    position: 'absolute',
+    width: 60,
+    height: 60,
+    right: -6,
+    bottom: -5,
+    transform: [{rotate: '18deg'}],
   },
   label: {fontSize: 16, fontWeight: '700'},
 });

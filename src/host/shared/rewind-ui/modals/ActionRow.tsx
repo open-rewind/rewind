@@ -1,8 +1,8 @@
+import {DisplayThemeContext} from '@openrewind/core';
 import Text from '../components/Text';
 import * as React from 'react';
 import * as ReactNative from 'react-native';
 import {Icon} from '../components';
-import {palette} from '../theme/constants';
 class ActionRow extends React.PureComponent<{
   onPress?: () => void;
   title: string;
@@ -11,17 +11,21 @@ class ActionRow extends React.PureComponent<{
   icon?: string;
   disabled?: boolean;
 }> {
+  static contextType = DisplayThemeContext;
+
   render() {
+    const themeColors = this.context as React.ContextType<typeof DisplayThemeContext>;
+
     const props = this.props;
     const {onPress, title, value, icon, destructive} = props;
-    const color = destructive ? palette.danger : palette.text;
+    const color = destructive ? themeColors.danger : themeColors.text;
     return (
       <ReactNative.Pressable
         accessibilityRole="button"
         accessibilityLabel={value ? `${title} · ${value}` : title}
         disabled={props.disabled}
         onPress={onPress}
-        style={({pressed}) => [u.row, pressed && {backgroundColor: palette.elevated}]}
+        style={({pressed}) => [u.row, pressed && {backgroundColor: themeColors.elevated}]}
       >
         {icon && <Icon name={icon} size={22} color={color} />}
         <ReactNative.View style={u.copy}>

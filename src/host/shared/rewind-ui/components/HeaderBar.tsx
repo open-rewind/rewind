@@ -2,8 +2,7 @@ import Text from './Text';
 import * as React from 'react';
 import * as ReactNative from 'react-native';
 import {SafeAreaInsetsContext} from 'react-native-safe-area-context';
-import * as reactNativeAnimatable from 'react-native-animatable';
-import * as constants from '../theme/constants';
+import {useDisplayColors} from '../theme/useDisplayColors';
 import icons from '../theme/icons';
 import locales from '../locales/index';
 import * as components from './index';
@@ -37,14 +36,15 @@ export interface HeaderBarProps {
   disabledTextInputBtn?: boolean;
 }
 class HeaderBar extends React.PureComponent<
-  HeaderBarProps,
-  {showTextInput: boolean; hideStatusBar: boolean}
+  HeaderBarProps & {borderColor: string},
+  {showTextInput: boolean; hideStatusBar: boolean; actionsWidth: number}
 > {
   static contextType = SafeAreaInsetsContext;
   context: React.ContextType<typeof SafeAreaInsetsContext> = null;
   state = {
     showTextInput: false,
     hideStatusBar: false,
+    actionsWidth: 0,
   };
   titleOrTextInput = () => {
     const showTextInput = this.state.showTextInput;
@@ -52,9 +52,7 @@ class HeaderBar extends React.PureComponent<
     const {bold, onTop, fontColor, title, onSubmitEditing, onChangeText, searchText} = props;
     if (props.forceShowTextInput || showTextInput === true) {
       return (
-        <reactNativeAnimatable.View
-          useNativeDriver={true}
-          animation={'fadeIn'}
+        <ReactNative.View
           style={{
             flex: 1,
             marginBottom: -2,
@@ -71,11 +69,11 @@ class HeaderBar extends React.PureComponent<
             onSubmitEditing={onSubmitEditing}
             value={searchText}
           />
-        </reactNativeAnimatable.View>
+        </ReactNative.View>
       );
     }
     return (
-      <ReactNative.TouchableOpacity disabled={!onTop} onPress={this._onTop}>
+      <ReactNative.TouchableOpacity style={b.titleButton} disabled={!onTop} onPress={this._onTop}>
         <ReactNative.View
           style={{
             flex: 1,
@@ -109,7 +107,10 @@ class HeaderBar extends React.PureComponent<
     if (rightIcon) {
       if (typeof rightIcon === 'function') {
         return (
-          <ReactNative.View style={[b.rightIcon, {top: this.context?.top ?? 0}]}>
+          <ReactNative.View
+            style={[b.actions, {top: this.context?.top ?? 0}]}
+            onLayout={({nativeEvent}) => this.setState({actionsWidth: nativeEvent.layout.width})}
+          >
             {rightIcon()}
           </ReactNative.View>
         );
@@ -200,10 +201,15 @@ class HeaderBar extends React.PureComponent<
       disabledTextInputBtn,
     } = props;
     const top = this.context?.top ?? 0;
-    const trailingWidth = Array.isArray(rightIcon) ? rightIcon.length * 48 : 48;
+    const border = {borderBottomColor: props.borderColor};
+    const trailingWidth = Array.isArray(rightIcon)
+      ? rightIcon.length * 48
+      : typeof rightIcon === 'function'
+        ? this.state.actionsWidth
+        : 48;
     return (
       <ReactNative.Animated.View
-        style={[b.container, {height: 40 + top}, b.borderline, headerStyle]}
+        style={[b.container, {height: 40 + top}, b.borderline, border, headerStyle]}
       >
         {blur && (
           <ReactNative.Animated.View
@@ -219,6 +225,7 @@ class HeaderBar extends React.PureComponent<
                 overflow: 'hidden',
               },
               b.borderline,
+              border,
             ]}
           >
             <components.Background blur={true} />
@@ -256,12 +263,7 @@ const h = function ({onPress, name, size, accessibilityLabel, color}: HeaderIcon
       accessibilityRole={onPress ? 'button' : undefined}
       accessibilityLabel={accessibilityLabel}
     >
-      <components.Icon
-        style={b.iconStyle}
-        name={name}
-        size={size}
-        color={color ?? constants.palette.text}
-      />
+      <components.Icon style={b.iconStyle} name={name} size={size} color={color} />
     </components.TouchableBorderless>
   );
 };
@@ -270,7 +272,6 @@ const b = ReactNative.StyleSheet.create({
     width: '100%',
   },
   borderline: {
-    borderBottomColor: constants.palette.border,
     borderBottomWidth: ReactNative.StyleSheet.hairlineWidth,
   },
   padding: {
@@ -291,7 +292,14 @@ const b = ReactNative.StyleSheet.create({
   },
   text: {
     fontSize: 17,
-    color: constants.palette.text,
+  },
+  titleButton: {flexShrink: 1, minWidth: 0},
+  actions: {
+    position: 'absolute',
+    right: 10,
+    height: 40,
+    alignItems: 'flex-end',
+    justifyContent: 'center',
   },
   rightIcon: {
     position: 'absolute',
@@ -314,4 +322,7 @@ const b = ReactNative.StyleSheet.create({
     fontWeight: 'bold',
   },
 });
-export default HeaderBar;
+export default function ThemedHeaderBar(props: HeaderBarProps) {
+  const {border} = useDisplayColors();
+  return <HeaderBar {...props} borderColor={border} />;
+}

@@ -22,8 +22,20 @@ jest.unstable_mockModule('react-native', () => ({
   Pressable: Host,
   ScrollView: Host,
   ActivityIndicator: Host,
+  useColorScheme: () => 'light',
   StyleSheet: {create: <T,>(value: T) => value},
 }));
+jest.unstable_mockModule('react-native-reanimated', () => ({
+  default: {ScrollView: Host},
+  useAnimatedScrollHandler: () => undefined,
+  useSharedValue: () => ({set() {}}),
+}));
+jest.unstable_mockModule('./DeviceScope', () => ({default: Host}));
+jest.unstable_mockModule('../../../shared/rewind-ui/components/CollapsingHeader', () => ({
+  default: Host,
+  LargeHeading: Host,
+}));
+jest.unstable_mockModule('../../../shared/rewind-ui/components/Artwork', () => ({default: Host}));
 jest.unstable_mockModule('../../../rewind-library/ArtworkShelf', () => ({
   default: Host,
   ShelfHeading: Host,
@@ -40,7 +52,7 @@ jest.unstable_mockModule('../features/settings/SettingsList', () => ({
   SettingsList: Host,
   Row,
 }));
-const {default: MusicAccounts, MusicSourceScreen} = await import('./MusicAccounts');
+const {default: MusicSourceScreen} = await import('./MusicSource');
 
 test('社区账号注册到账号页，个人发现随登录变化，停用音源后移除入口', async () => {
   const ctx = new Context();
@@ -97,20 +109,17 @@ test('社区账号注册到账号页，个人发现随登录变化，停用音�
     await plugin.await();
     await act(async () => {
       view = renderer.create(
-        <>
-          <MusicAccounts navigation={{goBack() {}}} />
-          <MusicSourceScreen
-            route={{key: 'source', name: 'MusicSource', params: {sourceId: id}}}
-            navigation={{goBack() {}, navigate() {}}}
-          />
-        </>,
+        <MusicSourceScreen
+          route={{key: 'source', name: 'MusicSource', params: {sourceId: id}}}
+          navigation={{goBack() {}, navigate() {}}}
+        />,
       );
     });
     const account = () =>
       view.root.findAllByType(Row).find(({props}) => props.title === locales.MANAGE_ACCOUNTS)!;
     const hasSection = () => view.root.findAllByProps({title: '账号推荐'}).length > 0;
     expect(view.root.findAllByType(Row)[0].props).toMatchObject({
-      title: '社区音乐',
+      title: locales.MANAGE_ACCOUNTS,
       value: locales.SIGNED_OUT,
     });
     expect(hasSection()).toBe(false);
@@ -140,7 +149,6 @@ test('社区账号注册到账号页，个人发现随登录变化，停用音�
       await plugin.dispose();
     });
     expect(view.root.findAllByType(Row).map(({props}) => props.title)).toEqual([
-      locales.NO_SOURCES,
       locales.FAVORITE_SOURCE_DISABLED,
     ]);
     expect(ctx.ui.currentPage).toBeUndefined();

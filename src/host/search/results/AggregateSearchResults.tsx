@@ -1,4 +1,12 @@
-import React, {useEffect, useMemo, useState, useSyncExternalStore, type ReactElement} from 'react';
+import {themedStyles, useDisplayColors} from '../../shared/rewind-ui/theme/useDisplayColors';
+import React, {
+  useContext,
+  useEffect,
+  useMemo,
+  useState,
+  useSyncExternalStore,
+  type ReactElement,
+} from 'react';
 import {ActivityIndicator, Pressable, SectionList, StyleSheet, View} from 'react-native';
 import type {MusicSource, Track} from '@openrewind/music';
 import {AggregateSearch, rankSearchMatches, type SearchGroup} from './AggregateSearch';
@@ -9,7 +17,9 @@ import {fromTrack} from '../../shared/catalog-ui/services/cordisTracks';
 import {playTracks} from '../../shared/rewind-ui/player/commands';
 import {showTrackActions, showTrackDetails} from '../../shared/rewind-ui/modals/commands';
 import {errorMessage} from '../../shared/rewind-ui/utils/types';
-import {palette} from '../../shared/rewind-ui/theme/constants';
+import Animated, {LinearTransition} from 'react-native-reanimated';
+import {ReducedMotionContext} from '../../shared/rewind-ui/theme/motion';
+import SourceMark from '../../shared/catalog-ui/SourceMark';
 import {groupRecordings} from './recordings';
 import locales from '../../shared/rewind-ui/locales';
 import {trackKey} from '../../music-library';
@@ -42,6 +52,11 @@ export default function AggregateSearchResults({
   savedTracks?: readonly Track[];
   headerHasMatches?: boolean;
 }) {
+  const themeColors = useDisplayColors();
+  const styles = resolveStyles(themeColors);
+
+  const colors = themeColors;
+  const reduced = useContext(ReducedMotionContext);
   const search = useMemo(() => new AggregateSearch(), []);
   const groups = useSyncExternalStore(search.subscribe, search.snapshot);
   const [expandedKey, setExpandedKey] = useState<string>();
@@ -92,16 +107,36 @@ export default function AggregateSearchResults({
       keyboardShouldPersistTaps="handled"
       maintainVisibleContentPosition={{minIndexForVisible: 0, autoscrollToTopThreshold: 32}}
       contentContainerStyle={styles.list}
-      ListHeaderComponent={header}
+      ListHeaderComponent={
+        <>
+          {groups
+            .filter((group) => group.error)
+            .map((group) => (
+              <Pressable
+                key={group.source.id}
+                accessibilityRole="button"
+                style={[styles.failure, {backgroundColor: colors.bar}]}
+                onPress={() => search.load(group.source.id)}
+              >
+                <Text style={{color: colors.secondaryText}}>
+                  {group.source.name} · {errorMessage(group.error)} · 重试
+                </Text>
+              </Pressable>
+            ))}
+          {header}
+        </>
+      }
       ListEmptyComponent={
         headerHasMatches || (sources.length && !groups.length) ? undefined : (
-          <Text style={styles.empty}>
+          <Text style={[styles.empty, {color: colors.secondaryText}]}>
             {emptyMessage ?? (sources.length ? '没有找到相关歌曲' : '没有已启用的音源')}
           </Text>
         )
       }
       renderSectionHeader={({section}) =>
-        section.title ? <Text style={styles.title}>{section.title}</Text> : null
+        section.title ? (
+          <Text style={[styles.title, {color: colors.text}]}>{section.title}</Text>
+        ) : null
       }
       renderItem={({item: {track, options}}) => {
         const key = JSON.stringify(track.ref);
@@ -109,31 +144,25 @@ export default function AggregateSearchResults({
         const song = fromTrack(track);
         const subtitle = [
           track.artists.join(' / '),
-          !options && sourceNames.get(track.ref.sourceId),
-        ]
-          .filter(Boolean)
-          .join(' · ');
-        const detail = [
           track.album,
-          track.durationMs ? timeFormatter.parseTime(track.durationMs / 1000) : undefined,
+          !options && sources.length > 1 && sourceNames.get(track.ref.sourceId),
         ]
           .filter(Boolean)
           .join(' · ');
+        const duration = track.durationMs
+          ? timeFormatter.parseTime(track.durationMs / 1000)
+          : undefined;
         return (
-          <View>
+          <Animated.View layout={reduced ? undefined : LinearTransition.duration(180)}>
             <MediaRow
               title={track.title}
               subtitle={subtitle}
-              detail={detail}
+              duration={duration}
               artwork={track.artwork ?? options?.find((option) => option.artwork)?.artwork}
-              disclosure={
-                options
-                  ? {label: locales.SEARCH_SOURCE_COUNT(options.length), expanded: open}
-                  : undefined
-              }
+              disclosure={options ? {label: '●● ' + options.length, expanded: open} : undefined}
               onPress={options ? () => setExpandedKey(open ? undefined : key) : () => play(track)}
               onLongPress={options ? undefined : () => showTrackActions({item: song})}
-              onMorePress={options ? undefined : () => showTrackDetails({song, api: song.api})}
+              onMorePress={() => showTrackDetails({song, api: song.api})}
               moreLabel={`${track.title}的更多操作`}
             />
             {open && options && (
@@ -147,25 +176,18 @@ export default function AggregateSearchResults({
                 ))}
               </View>
             )}
-          </View>
+          </Animated.View>
         );
       }}
       renderSectionFooter={({section: {group}}) => {
-        if (!group || !(group.loading || group.error || group.cursor)) return null;
+        if (!group || group.error || !(group.loading || group.cursor)) return null;
         return (
           <View style={styles.status}>
             {group.loading ? (
               <ActivityIndicator
-                color={palette.accent}
+                color={colors.accent}
                 accessibilityLabel={`正在搜索${group.source.name}`}
               />
-            ) : group.error ? (
-              <>
-                <Text selectable style={styles.subtitle}>
-                  {errorMessage(group.error)}
-                </Text>
-                <TextButton text="重试" onPress={() => search.load(group.source.id)} />
-              </>
             ) : (
               <TextButton text="加载更多" onPress={() => search.load(group.source.id)} />
             )}
@@ -182,17 +204,32 @@ function play(track: Track) {
 }
 
 function SourceOption({track, label}: {track: Track; label: string}) {
+  const themeColors = useDisplayColors();
+  const styles = resolveStyles(themeColors);
+
   const song = fromTrack(track);
+  const colors = themeColors;
   return (
-    <View style={styles.option}>
+    <View style={[styles.option, {borderColor: colors.hairline, backgroundColor: colors.bar}]}>
       <Pressable
         accessibilityRole="button"
         accessibilityLabel={`${locales.PLAY} · ${label} · ${track.title}`}
         onPress={() => play(track)}
         style={({pressed}) => [styles.optionPlay, pressed && styles.pressed]}
       >
-        <Icon name="play" size={16} color={palette.accent} />
-        <Text style={styles.optionText}>{label}</Text>
+        <SourceMark id={track.ref.sourceId} name={label} size={19} />
+        <View style={{flex: 1}}>
+          <Text style={[styles.optionText, {color: colors.text}]}>{label}</Text>
+          <Text style={[styles.subtitle, {color: colors.secondaryText}]} numberOfLines={2}>
+            {[
+              track.album,
+              track.durationMs ? timeFormatter.parseTime(track.durationMs / 1000) : undefined,
+            ]
+              .filter(Boolean)
+              .join(' · ')}
+          </Text>
+        </View>
+        <Icon name="play" size={17} color={colors.accent} />
       </Pressable>
       <Pressable
         accessibilityRole="button"
@@ -200,47 +237,54 @@ function SourceOption({track, label}: {track: Track; label: string}) {
         onPress={() => showTrackDetails({song, api: song.api})}
         style={({pressed}) => [styles.more, pressed && styles.pressed]}
       >
-        <Icon name="dots-vertical" size={18} color={palette.secondaryText} />
+        <Icon name="dots-vertical" size={18} color={colors.secondaryText} />
       </Pressable>
     </View>
   );
 }
 
-const styles = StyleSheet.create({
-  list: {paddingHorizontal: 20, paddingBottom: 20},
-  title: {color: palette.text, fontSize: 16, fontWeight: '700', paddingTop: 14, paddingBottom: 8},
-  subtitle: {fontSize: 13, color: palette.secondaryText},
-  status: {alignItems: 'flex-start', paddingVertical: 10, gap: 4},
-  empty: {textAlign: 'center', color: palette.secondaryText, paddingVertical: 28},
-  options: {
-    marginLeft: 58,
-    marginTop: 2,
-    marginBottom: 10,
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: 8,
-  },
-  option: {
-    maxWidth: '100%',
-    flexDirection: 'row',
-    borderRadius: 10,
-    borderWidth: StyleSheet.hairlineWidth,
-    borderColor: palette.border,
-    backgroundColor: palette.surface,
-    overflow: 'hidden',
-  },
-  optionPlay: {
-    flexShrink: 1,
-    minWidth: 48,
-    minHeight: 48,
-    paddingLeft: 9,
-    paddingRight: 3,
-    paddingVertical: 6,
-    gap: 5,
-    alignItems: 'center',
-    flexDirection: 'row',
-  },
-  optionText: {flexShrink: 1, color: palette.text, fontSize: 13, fontWeight: '600'},
-  more: {width: 48, minHeight: 48, alignItems: 'center', justifyContent: 'center'},
-  pressed: {backgroundColor: palette.elevated},
-});
+const resolveStyles = themedStyles((themeColors) =>
+  StyleSheet.create({
+    list: {paddingHorizontal: 20, paddingBottom: 20},
+    title: {fontSize: 16, fontWeight: '700', paddingTop: 14, paddingBottom: 8},
+    subtitle: {fontSize: 12, fontVariant: ['tabular-nums']},
+    status: {alignItems: 'flex-start', paddingVertical: 10, gap: 4},
+    empty: {textAlign: 'center', paddingVertical: 28},
+    failure: {
+      minHeight: 44,
+      justifyContent: 'center',
+      borderRadius: 8,
+      paddingHorizontal: 10,
+      marginBottom: 6,
+    },
+    options: {
+      marginLeft: 58,
+      marginTop: 2,
+      marginBottom: 10,
+      flexDirection: 'row',
+      flexWrap: 'wrap',
+      gap: 8,
+    },
+    option: {
+      width: '100%',
+      flexDirection: 'row',
+      borderRadius: 10,
+      borderWidth: StyleSheet.hairlineWidth,
+      overflow: 'hidden',
+    },
+    optionPlay: {
+      flex: 1,
+      minWidth: 48,
+      minHeight: 48,
+      paddingLeft: 9,
+      paddingRight: 3,
+      paddingVertical: 6,
+      gap: 5,
+      alignItems: 'center',
+      flexDirection: 'row',
+    },
+    optionText: {fontSize: 13, fontWeight: '600'},
+    more: {width: 48, minHeight: 48, alignItems: 'center', justifyContent: 'center'},
+    pressed: {backgroundColor: themeColors.elevated},
+  }),
+);

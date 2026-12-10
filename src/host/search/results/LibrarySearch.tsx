@@ -1,5 +1,6 @@
 // Copyright 2026 Sanjeever
 // SPDX-License-Identifier: GPL-3.0-only
+import {themedStyles, useDisplayColors} from '../../shared/rewind-ui/theme/useDisplayColors';
 import {useMemo, useSyncExternalStore} from 'react';
 import {StyleSheet, View} from 'react-native';
 import type {Context} from '@openrewind/core';
@@ -7,7 +8,6 @@ import type {MusicSource, Playlist, Track} from '@openrewind/music';
 import MediaRow from '../../shared/rewind-ui/components/MediaRow';
 import Text from '../../shared/rewind-ui/components/Text';
 import {rewindSource, sourceIds} from '../../shared/catalog-ui/services/sourceIds';
-import {palette} from '../../shared/rewind-ui/theme/constants';
 import locales from '../../shared/rewind-ui/locales';
 import {useOptionalService} from '../../shared/rewind-ui/useOptionalService';
 import AggregateSearchResults from './AggregateSearchResults';
@@ -31,6 +31,9 @@ export default function LibrarySearch({
   query: string;
   sources: readonly MusicSource[];
 }) {
+  const themeColors = useDisplayColors();
+  const styles = resolveStyles(themeColors);
+
   const collection = useOptionalService(ctx, 'playlists');
   const library = useOptionalService(ctx, 'musicLibrary');
   const collections = useOptionalService(ctx, 'libraryCollections');
@@ -104,7 +107,6 @@ export default function LibrarySearch({
                   id: playlist.id,
                   title: playlist.title,
                   artwork: playlist.artwork,
-                  management: {id: 'CustomPlaylist', params: {id: playlist.id}},
                 })
               }
             />
@@ -143,6 +145,14 @@ export default function LibrarySearch({
   );
 }
 
-const styles = StyleSheet.create({
-  title: {color: palette.text, fontSize: 16, fontWeight: '700', paddingTop: 12, paddingBottom: 4},
-});
+const resolveStyles = themedStyles((themeColors) =>
+  StyleSheet.create({
+    title: {
+      color: themeColors.text,
+      fontSize: 16,
+      fontWeight: '700',
+      paddingTop: 12,
+      paddingBottom: 4,
+    },
+  }),
+);
