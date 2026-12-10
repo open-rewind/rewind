@@ -85,19 +85,19 @@ node packages/plugin-sdk/development-key.mjs .cache/plugins/test.pem
 node packages/plugin-sdk/pack-plugin.mjs .cache/plugins/hello.tsx .cache/plugins/hello.orp .cache/plugins/test.pem
 ```
 
-把 `hello.orp` 放入设备，从顶部更多菜单进入「设置 → 音源与插件 → 插件管理」，点「安装插件」选择该文件。返回「音源与插件」，在「社区扩展」下打开「示例」。停用插件会撤回入口和已打开的页面。独立发布新版本时使用原密钥重新打包和安装。
+把 `hello.orp` 放入设备，打开首页右上角的「音源与插件」，点「安装插件」选择该文件。在「社区扩展」下打开「示例」。停用插件会撤回入口和已打开的页面。独立发布新版本时使用原密钥重新打包和安装。
 
 [打包器](../packages/plugin-sdk/pack-plugin.mjs)处理 TS/TSX、纯 JS 依赖与图片导入，图片转换为 data URI。可外置的共享模块以其 `sharedModules` 列表为准。新增原生模块须提供 Android 实现并纳入应用构建，JS 插件包不能自行加载未编译的原生代码。
 
 ### 默认组合与调试
 
-Android `preBuild` 根据 [composition.json](../plugins/composition.json)构建三个官方音源和 MIDI 后端。首个版本发布前，四个随附插件的清单版本固定为 `1.0.0`。三个音源在首次启动时安装，MIDI 后端可从「插件管理 → 内置插件」安装。Metro 加载宿主代码。调试插件改动时，重新构建并覆盖安装 APK，或手动安装同签名的 `.orp`。
+Android `preBuild` 根据 [composition.json](../plugins/composition.json)构建三个官方音源和 MIDI 后端。首个版本发布前，四个随附插件的清单版本固定为 `1.0.0`。三个音源在首次启动时安装，MIDI 后端可从「音源与插件 → 播放后端」安装。Metro 加载宿主代码。调试插件改动时，重新构建并覆盖安装 APK，或手动安装同签名的 `.orp`。
 
 Debug 和 standalone 构建使用随附包内容摘要识别变更。覆盖安装后首次读取插件列表时，宿主刷新已安装、签名相同且随附内容发生变化的插件，保留配置和启停状态。已卸载的插件保持卸载。要用当前 APK 随附包覆盖独立安装的同签名代码，可从「内置插件」点「重新安装」。「恢复默认组合」会补齐缺少的默认插件并启用已有项。[原生安装存储](../android/app/src/main/kotlin/io/github/openrewind/plugins/PluginPackagesStore.kt)
 
 插件协议从 v1 开始。开发期旧协议的安装记录、配置和插件数据不迁入 v1。覆盖安装时，应用初始化 v1 的预装组合。
 
-插件配置在「插件管理 → 配置」中编辑为 JSON 对象。字段由插件的 `Config` 校验。服务的必需依赖用 `inject` 声明，可选能力用 `ctx.inject()` 挂载子作用域。注册和资源释放要求见[架构约束](architecture.md)。
+在「音源与插件」找到插件，点「配置」编辑 JSON 对象。字段由插件的 `Config` 校验。服务的必需依赖用 `inject` 声明，可选能力用 `ctx.inject()` 挂载子作用域。注册和资源释放要求见[架构约束](architecture.md)。
 
 ## 伴生 APK 播放协议
 
@@ -168,7 +168,7 @@ adb -s SERIAL shell am instrument -w io.github.openrewind.test/androidx.test.run
 
 `CompletePluginRuntimeTest` 经真实页面安装独立签名包，覆盖 Hooks、图片、启停、卸载和布局恢复。包存储、会话控制权、URI 授权与无 URL 资源传输分别有原生回归。MediaStore 用例要求 API 29。用 `-e class 完整类名` 可单独选择用例。播放验收从「资料库 → 本地音乐」点播曲目，用 `adb shell dumpsys media_session` 核对活动服务和进度，并检查暂停、切歌、后台播放与后端停用后的会话释放。
 
-安装独立 MIDI 引擎 APK 后，在「插件管理 → 内置插件」安装「独立 MIDI 播放后端」，再从「资料库 → 本地音乐」点播设备上的 MIDI 文件。该插件默认连接 `io.github.openrewind.midiengine` 中的 `MidiService`，处理 `media.midi`，默认 Media3 后端处理 `media.uri`。
+安装独立 MIDI 引擎 APK 后，在「音源与插件 → 播放后端」安装「独立 MIDI 播放后端」，再从首页的「本地」来源点播设备上的 MIDI 文件。该插件默认连接 `io.github.openrewind.midiengine` 中的 `MidiService`，处理 `media.midi`，默认 Media3 后端处理 `media.uri`。
 
 两种实现经同一[播放桥](../android/app/src/main/kotlin/io/github/openrewind/plugins/PluginPlaybackModule.kt)连接。验收应覆盖普通音频与 MIDI 的混合队列、URI 授权、引擎进程退出、锁屏指令及跨后端切换。API 36 可用 `adb shell cmd media_session dispatch next` 检查系统下一首指令。
 

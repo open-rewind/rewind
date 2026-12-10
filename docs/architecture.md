@@ -20,7 +20,7 @@
 
 应用与测试使用严格 TypeScript/TSX，工程配置和工具脚本使用 ESM。Metro 和 React Native Gradle 插件打包宿主；[插件打包器](../packages/plugin-sdk/pack-plugin.mjs)用 TypeScript 读取静态清单、esbuild 生成完整模块，再用 Babel 转换块级绑定后签名为 `.orp` 包。转换覆盖插件源码和 esbuild 导出 getter，保持当前 Hermes 动态加载路径中的循环闭包语义。[打包回归](../packages/plugin-sdk/pack-plugin.test.mjs)
 
-插件可打入自己的纯 JS 依赖，共享模块以打包器和宿主模块表为准。宿主用 `ActionMenu` 提供底部操作菜单。根布局的 `MenuProvider` 与宿主共享的 `react-native-popup-menu` 为引用该模块的社区插件菜单提供同一个 React Context。Android 原生代码须纳入 APK 构建，或由已安装的独立 Android 服务提供。[宿主模块表](../src/runtime/nativeModules.ts) · [菜单打包回归](../packages/plugin-sdk/pack-plugin.test.mjs)
+插件可打入自己的纯 JS 依赖，共享模块以打包器和宿主模块表为准。`@openrewind/core/ui` 提供宿主编译的底部面板与动效组件，插件包从宿主加载其 Reanimated worklet。Android 原生代码须纳入 APK 构建，或由已安装的独立 Android 服务提供。[共享界面](../packages/core/ui.ts) · [宿主模块表](../src/runtime/nativeModules.ts) · [菜单打包回归](../packages/plugin-sdk/pack-plugin.test.mjs)
 
 项目尚未发布首个稳定版。当前使用 `apiVersion: 1`，允许接口和数据格式发生破坏性变更，不提供旧单文件音源、JSON 页面扩展和业务数据的兼容迁移。
 
@@ -48,9 +48,11 @@
 
 宿主为每次页面导航创建独立实例键并保留参数。原生返回操作通过 `syncStack()` 同步当前栈的前缀，过期事件无法恢复已撤回的实例。撤回页面注册会清除其全部栈实例，并等待前后台组件卸载。[页面栈回归](../src/runtime/navigation.test.tsx)
 
-首页、搜索和资料库各有独立的原生导航栈。切换标签保留详情和浏览位置。撤回插件页面时，宿主按实例键清理对应标签的导航记录。首页「音源」按已启用音源展示账号、目录和专属入口。音源可注册首页推荐和音源页栏目，账号专属栏目随当前登录状态刷新。[主界面](../src/host/rewind/src/screens/Home.tsx) · [音源入口](../src/host/rewind/src/screens/MusicAccounts.tsx) · [导航适配](../src/host/rewind/src/navigation/PluginPages.tsx)
+首页、资料库和搜索各有独立的原生导航栈。切换标签保留详情和浏览位置。设置和「音源与插件」等管理页隐藏标签栏，保留迷你播放条。撤回插件页面时，宿主按实例键清理对应标签的导航记录。[主界面](../src/host/rewind/src/screens/Home.tsx) · [音源与插件](../src/host/plugin-manager/index.tsx) · [导航适配](../src/host/rewind/src/navigation/PluginPages.tsx)
 
-资料库用同一排来源图标筛选歌单、歌曲、艺人、专辑和下载。来源选中状态随资料库页面保留。回听代表设备管理的歌单与收藏，平台 Logo 代表该账号的数据。下载按曲目的原始来源筛选，仍有离线副本的停用音源可在「已下载」中筛选。[资料库首页](../src/host/rewind-library/LibraryHome.tsx) · [来源选项](../src/host/rewind-library/useLibrarySources.ts)
+首页按当前来源展示发现栏目和音源专属入口。栏目声明 `personalized`、`charts`、`popular`、`new_releases`、`stations` 或 `categories` 槽位。宿主仅渲染已注册并满足账号要求的栏目。本地音乐来源直达设备曲库。[发现契约](../packages/music/discovery.ts) · [首页发现](../src/host/rewind/src/screens/DiscoveryFeed.tsx)
+
+资料库在同一行提供来源下拉与分类。来源选中状态随页面保留。回听代表宿主管理的歌单与收藏，设备文件来自 Android 媒体库，平台选项对应账号数据。「全部喜爱」按曲目引用聚合回听与已授权音源喜爱。下载按曲目的原始来源筛选，仍有离线副本的停用音源可在「已下载」中筛选。[资料库首页](../src/host/rewind-library/LibraryHome.tsx) · [聚合入口](../src/host/rewind-library/AllFavorites.ts)
 
 应用布局、底部播放器和插件管理由宿主提供。Android 重建界面时，新运行时等旧运行时释放界面服务与存储绑定后启动。启动或渲染失败时，恢复界面提供启停、安装与恢复预装插件的操作。[应用布局](../src/host/rewind/src/App.tsx) · [恢复入口](../src/runtime/Root.tsx)
 
@@ -88,7 +90,7 @@
 
 `crossSource.alternatives()` 向其它已启用音源查找同一录音。匹配使用归一化标题、艺人、专辑和时长，各候选保留自己的曲目引用。调用方可取消请求，单个音源的失败与其它音源返回的候选一同交回调用方。[换源匹配](../src/host/cross-source/index.ts)
 
-默认喜爱位置为「同步原音源」。当前账号已登录且音源支持写入时使用平台喜爱，其他情况存入回听。用户可改为「仅存回听」或「同时收藏」。播放器心形长按可单独调整两个位置。平台写入须核对当前账号，收到确认后才发布状态。[喜爱策略](../src/host/music-library/favoritePolicy.ts) · [收藏位置](../src/host/rewind-library/FavoriteControl.tsx)
+默认喜爱位置为「同步原音源」。当前账号已登录且音源支持写入时使用平台喜爱，其他情况存入回听。用户可改为「仅存回听」或「同时收藏」。歌曲、歌单、艺人和专辑的心形按钮可长按选择收藏位置。平台写入须核对当前账号，收到确认后才发布状态。[喜爱策略](../src/host/music-library/favoritePolicy.ts) · [歌曲收藏](../src/host/rewind-library/FavoriteControl.tsx) · [集合收藏](../src/host/rewind-library/CollectionFavorite.tsx)
 
 音源实现搜索与播放资源解析，可按需提供歌单、歌词、歌手与专辑曲目、账号喜爱及评论。宿主按能力显示入口，向音源传入稳定的曲目标识和取消信号。内置音源的详细目录页面使用内部适配器，各自维护授权会话并校验平台响应。[音源接口](../packages/music/index.ts) · [账号喜爱](../packages/music/favorites.ts) · [评论](../packages/music/comments.ts) · [平台目录适配](../src/host/shared/catalog-ui/services/officialCatalog.ts)
 
@@ -108,7 +110,7 @@
 
 宿主与内置音源共用应用语言偏好。首次启动使用简体中文。语言设置保存成功后重启进程，独立加载的音源包在启动时读取同一个原生语言值。[语言桥接](../android/app/src/main/kotlin/io/github/openrewind/RewindDeviceModule.kt)
 
-每个在线音源管理一个授权账号。账号列表订阅音源的展示资料。登录与退出通知携带来源，歌单和平台收藏据此刷新对应账号。退出会清除该平台的会话、本人歌单、喜欢记录和歌单缓存。歌单刷新在保存结果前再次核对登录身份，避免旧请求覆盖新账号。[账号存储](../src/host/shared/catalog-ui/storage/users.ts) · [账号列表](../src/host/rewind/src/screens/MusicAccounts.tsx) · [歌单刷新](../src/host/rewind-library/HomeContent.tsx)
+每个在线音源管理一个授权账号。账号页订阅音源的展示资料。登录与退出通知携带来源，歌单和平台收藏据此刷新对应账号。退出会清除该平台的会话、本人歌单、喜欢记录和歌单缓存。歌单刷新在保存结果前再次核对登录身份，避免旧请求覆盖新账号。[账号存储](../src/host/shared/catalog-ui/storage/users.ts) · [音源详情](../src/host/rewind/src/screens/MusicSource.tsx) · [歌单刷新](../src/host/rewind-library/HomeContent.tsx)
 
 资料库统一展示回听和各音源收藏的歌曲、艺人及专辑。歌单、歌曲、艺人及专辑共用来源筛选，混合列表用图标标明收藏来源。需要登录的音源通过账号注册项提供登录入口。回听收藏会直接出现在「歌曲」，历史入库记录和按设置随设备歌单入库的歌曲也在此显示。取消回听收藏保留独立的入库记录和下载文件。「全部音源」遇到相同引用时，歌曲和艺人优先显示回听条目，专辑优先显示平台收藏。来源筛选可分别查看各自的收藏。各来源保留顺序、分页游标和错误状态。切换账号、停用音源或离开页面时取消待处理的读取。设备歌曲的艺人和专辑详情通过 MediaStore 标识读取曲目。[收藏列表](../src/host/rewind-library/LibrarySongs.tsx) · [本地音源](../plugins/local/index.ts)
 
@@ -116,7 +118,7 @@
 
 宿主匹配服务提供在线歌词匹配和平台歌单的本地曲目标记。离线下载按选定曲目的原始来源取流。[匹配服务](../src/host/cross-source/index.ts) · [离线下载](../src/host/music-library/offline.ts)
 
-默认搜索范围为「全部音源」。搜索范围的底部菜单列出已启用的音源，用勾号标出当前范围。输入时汇总网易云与 QQ 音乐的歌手、歌曲和专辑建议，各来源返回后即可展示。跨来源匹配的歌手和专辑建议可展开选择来源。提交后按单曲、艺人、专辑、歌单和用户浏览结果。实体分类由已启用音源声明，行使用来源内标识与插件页面导航。单曲按相关度和来源呈现，显示专辑与时长以区分版本。
+搜索范围通过单行胶囊切换全部、资料库和已启用音源。闲置页展示近期搜索与带来源的主题分类。提交后，「综合」显示高匹配实体及单曲。实体分类由音源能力生成。匹配到多个来源的同一录音可展开查看来源、专辑和时长。单个音源的搜索失败可在原页重试。[搜索入口](../src/host/search/SearchPage.tsx) · [多音源结果](../src/host/search/results/AggregateSearchResults.tsx)
 
 Android 接收共享文本后，将歌曲链接交给已启用的音源识别。官方音源核对平台链接和曲目标识，再查询对应歌曲。链接详情沿用统一的播放、插播和加入歌单操作。播放协调器按原始来源解析播放资源，平台歌单按曲目来源和目标账号校验写入。[链接页](../src/host/search/TrackLinkPage.tsx) · [音源接口](../packages/music/index.ts)
 
@@ -136,9 +138,9 @@ Android 接收共享文本后，将歌曲链接交给已启用的音源识别。
 
 在线音源向平台提交前校验曲目来源和目标歌单的写入权限。浏览可展示只读歌单，添加时可选择设备歌单或所属音源的可写歌单。设备歌单使用独立存储键，旧开发构建的本地歌单不迁入新格式。[歌单目标](../src/host/playlists/destinations.ts) · [网易云歌单](../plugins/netease/sourcePlaylists.ts) · [QQ 音乐歌单](../plugins/qqmusic/sourcePlaylists.ts)
 
-统一歌单页按来源和歌单标识读取曲目。回听歌单订阅设备存储，平台歌单通过音源读取。封面、顺序与随机播放使用共同布局。歌单编辑和平台专属操作从「管理歌单」进入对应页面。平台歌单管理页通过「更多歌单操作」底部菜单提供链接和分享操作。[歌单详情](../src/host/rewind-library/SourceTracksPage.tsx) · [平台歌单菜单](../src/host/shared/catalog-ui/playlists/PlaylistForeground.tsx)
+统一歌单页按来源和歌单标识读取曲目。回听歌单订阅设备存储，平台歌单通过音源读取。歌单与专辑共用封面头部和播放控件。歌单筛选、排序和批量选择在同一页完成。可编辑回听歌单支持调整顺序和用同一录音的其他音源版本替换曲目。[歌单详情](../src/host/rewind-library/CollectionPage.tsx) · [集合头部](../src/host/shared/catalog-ui/CollectionHeader.tsx)
 
-设备歌单由宿主管理，停用本地音乐音源后仍可浏览和编辑。歌单保存多个音源的曲目引用，按音源和曲目标识去重。设备歌单服务串行执行编辑，每次编辑基于上一次成功写入的快照。目标歌单已删除时添加操作报错。批量添加按所选顺序移到歌单开头。筛选后的删除只提交选中曲目。[歌单服务](../src/host/playlists/index.ts) · [歌单写入目标](../src/host/playlists/destinations.ts) · [筛选删除回归](../src/host/playlists/rewind/CustomPlaylist.test.ts)
+设备歌单由宿主管理，停用本地音乐音源后仍可浏览和编辑。歌单保存多个音源的曲目引用，按音源和曲目标识去重。设备歌单服务串行执行编辑，每次编辑基于上一次成功写入的快照。目标歌单已删除时添加操作报错。批量添加按所选顺序移到歌单开头。筛选后的删除只提交选中曲目。[歌单服务](../src/host/playlists/index.ts) · [歌单写入目标](../src/host/playlists/destinations.ts)
 
 歌单写入成功后服务才发布新快照，失败时保留原快照并报告错误。启用「加入本地歌单时加入资料库」后，先保存歌单，再更新资料库。如果后一步失败，界面说明歌单已保存，可重试加入资料库。插件停止时拒绝新编辑，等待已接受的歌单写入完成。[并发、失败与停用回归](../src/runtime/ui.test.tsx)
 
@@ -154,9 +156,9 @@ Android 接收共享文本后，将歌曲链接交给已启用的音源识别。
 
 专辑、歌单和电台详情共用封面、标题与元数据布局，播放及排序命令由各页提供。专辑、艺人及统一歌单详情的更多操作使用共享底部菜单，各页按支持的能力提供操作。媒体行使用方形封面，歌手和用户头像使用圆形。共用封面组件在图片缺失或加载失败时显示占位图。[详情头部](../src/host/shared/catalog-ui/CollectionHeader.tsx) · [详情菜单](../src/host/shared/rewind-ui/features/tracks/OverflowMenu.tsx) · [媒体行](../src/host/shared/rewind-ui/components/MediaRow.tsx) · [封面组件](../src/host/shared/rewind-ui/components/Artwork.tsx)
 
-宿主按音源 ID 和来源内专辑 ID 打开统一专辑页。音源通过公开的 `albumDetails` 接口返回有序曲目、专辑资料和可选的平台链接或收藏操作。本地音乐从 MediaStore 读取专辑，网易云与 QQ 音乐在各自的插件内解析平台响应。在线专辑的心形按钮写入当前平台账号。同一账号的详情页共用收藏状态，可复用收藏列表已读到的专辑。平台确认写入后刷新对应账号的收藏列表，失败时保留原状态并在按钮下方提供重试。此前保存到回听的记录仍可查看，也可从专辑菜单移除。全部音源列表中，同源的同一张专辑优先显示平台收藏。导航栏与封面区顶部共用封面取色。发行日期、发行公司和简介位于曲目列表之后。简介超过四行时可展开和收起。[专辑接口](../packages/music/entities.ts) · [专辑布局](../src/host/shared/catalog-ui/AlbumPage.tsx) · [专辑收藏状态](../src/host/shared/catalog-ui/album/albumFavoriteState.ts) · [专辑资料](../src/host/shared/catalog-ui/album/AlbumCredits.tsx)
+宿主按音源 ID 和来源内专辑 ID 打开统一专辑页。音源通过 `albumDetails` 返回有序曲目、专辑资料和可选的平台链接或收藏操作。本地音乐从 MediaStore 读取专辑，网易云与 QQ 音乐在各自的插件内解析平台响应。专辑心形按钮遵循默认收藏策略，长按可分别调整回听与平台状态。平台确认写入后刷新对应账号的收藏列表，失败时可在「收藏位置」重新读取状态。全部音源列表中，同源的同一张专辑优先显示平台收藏。导航栏与封面区顶部共用封面取色。发行日期、发行公司和简介位于曲目列表之后，较长的简介可以展开。[专辑接口](../packages/music/entities.ts) · [专辑布局](../src/host/shared/catalog-ui/AlbumPage.tsx) · [集合收藏](../src/host/rewind-library/CollectionFavorite.tsx)
 
-在线专辑、歌手歌曲及平台歌单的曲目行支持左滑，同一列表同时展开一行。左滑可切换回听收藏。未收藏的已入库歌曲可从歌曲菜单移除入库记录。下载操作根据音源能力、下载任务和离线副本显示下载、取消或移除。[曲目侧滑](../src/host/shared/rewind-ui/features/tracks/SwipeTrackRow.tsx) · [资料库与下载操作](../src/host/shared/rewind-ui/features/tracks/useLibraryActions.ts)
+接入侧滑操作的曲目行在同一列表内一次展开一行。喜爱按钮遵循默认喜爱策略。已入库歌曲可从歌曲菜单移除入库记录。下载操作按音源能力、下载任务和离线副本状态提供下载、取消或移除。[曲目侧滑](../src/host/shared/rewind-ui/features/tracks/SwipeTrackRow.tsx) · [资料库与下载操作](../src/host/shared/rewind-ui/features/tracks/useLibraryActions.ts)
 
 外观默认跟随 Android 明暗主题，用户可在设置中固定浅色或深色。朱砂红为品牌强调色。切换主题时重绘界面，当前页面与播放会话保留。全屏播放器、迷你播放条和专辑详情在封面加载后通过图片管线取色，在线封面复用图片缓存。背景色与副标题文本的对比度至少为 4.5:1，封面缺失时使用主题底色。[主题配色](../src/host/shared/rewind-ui/theme/artworkColors.ts) · [封面取色桥](../android/app/src/main/kotlin/io/github/openrewind/RewindArtworkModule.kt) · [配色与对比度回归](../src/host/shared/rewind-ui/theme/artworkColors.test.ts)
 
