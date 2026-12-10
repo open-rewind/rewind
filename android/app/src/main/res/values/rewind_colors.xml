@@ -1,12 +1,12 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <color name="rewind_background">#FCFCFD</color>
-    <color name="rewind_surface">#F3F3F6</color>
-    <color name="rewind_elevated">#E9E9EE</color>
-    <color name="rewind_border">#D4D4DA</color>
-    <color name="rewind_text">#17171B</color>
-    <color name="rewind_secondary">#52525A</color>
-    <color name="rewind_accent">#005DC7</color>
+    <color name="rewind_background">#FAF9F7</color>
+    <color name="rewind_surface">#F1EFEA</color>
+    <color name="rewind_elevated">#E6E3DC</color>
+    <color name="rewind_border">#D9D5CD</color>
+    <color name="rewind_text">#141312</color>
+    <color name="rewind_secondary">#625F5A</color>
+    <color name="rewind_accent">#E12D39</color>
     <color name="rewind_on_accent">#FFFFFF</color>
-    <color name="rewind_danger">#A63329</color>
+    <color name="rewind_danger">#C62828</color>
 </resources>

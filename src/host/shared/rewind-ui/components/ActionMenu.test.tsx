@@ -28,12 +28,12 @@ jest.unstable_mockModule('react-native', () => ({
   Text: Container,
   useColorScheme: () => 'light',
 }));
-jest.unstable_mockModule('react-native-safe-area-context', () => ({
-  SafeAreaProvider: Container,
-  SafeAreaView: Container,
+jest.unstable_mockModule('@openrewind/core/ui', () => ({
+  FloatingSheet: ({open, children}: React.PropsWithChildren<{open: boolean}>) => (
+    <Modal visible={open}>{children}</Modal>
+  ),
 }));
 jest.unstable_mockModule('../locales/index', () => ({default: locales}));
-jest.unstable_mockModule('../native/info', () => ({device: {setModalAppearance: jest.fn()}}));
 jest.unstable_mockModule('./Icon', () => ({default: Container}));
 const {default: ActionMenu} = await import('./ActionMenu');
 

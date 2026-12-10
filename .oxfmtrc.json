@@ -6,11 +6,14 @@
   "trailingComma": "all",
   "sortPackageJson": false,
   "ignorePatterns": [
+    ".agents/skills/appllama-app-design-skill/",
+    ".agents/skills/react-native-best-practices/",
     "node_modules/",
     ".cache/",
     "android/",
     "assets/",
     "website/",
+    "prototype/",
     "pnpm-lock.yaml",
     "AGENTS.md"
   ]

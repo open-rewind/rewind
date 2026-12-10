@@ -3,7 +3,10 @@
 
 export const radius = {
   art: 8,
+  shelf: 12,
   card: 16,
+  mini: 18,
+  sheet: 26,
   pill: 999,
 } as const;
 
@@ -18,7 +21,7 @@ export const space = {
 } as const;
 
 export const type = {
-  page: 28,
+  page: 32,
   section: 20,
   body: 16,
   secondary: 13,
@@ -26,7 +29,10 @@ export const type = {
 
 export const motion = {
   press: 100,
-  state: 180,
+  state: 150,
   panel: 260,
-  SNAP: {duration: 400, dampingRatio: 1},
+  SNAP: {stiffness: 340, damping: 36, overshootClamping: true},
+  POP: {stiffness: 420, damping: 28},
 } as const;
+
+export const dockInset = 14;

@@ -55,6 +55,7 @@ jest.unstable_mockModule('react-native', () => ({
   ActivityIndicator: Host,
   ScrollView: Host,
   Text: Host,
+  useColorScheme: () => 'light',
   Switch: Host,
   Pressable: Host,
   NativeModules: {},
@@ -110,6 +111,7 @@ test('设置页调整歌词字号后按播放器共用键保存', async () => {
     tree = renderer.create(<Settings navigation={{goBack() {}}} />);
   });
   const slider = tree.root.findByProps({minimumValue: 1, maximumValue: 36});
+  expect(slider.props.thumbTintColor).toBe('#e12d39');
   await act(async () => slider.props.onSlidingComplete(31));
   expect(save).toHaveBeenLastCalledWith({key: 'lyricFontSize', data: 31});
   await act(async () => tree.unmount());

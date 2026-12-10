@@ -9,6 +9,7 @@ export const device = NativeModules.RewindDevice as {
   setOrientation(landscape: boolean): void;
   keepScreenOn(enabled: boolean): void;
   setModalAppearance(tag: number, light: boolean): void;
+  setNavigationBarAppearance(light: boolean): void;
   restart(): void;
   close(): void;
   showDevMenu(): void;

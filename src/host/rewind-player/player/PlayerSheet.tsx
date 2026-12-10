@@ -15,9 +15,10 @@ import Animated, {
 } from 'react-native-reanimated';
 import {scheduleOnRN} from 'react-native-worklets';
 import {motion, ReducedMotionContext} from '../../shared/rewind-ui/theme/motion';
+import {dockInset, radius} from '../../shared/rewind-ui/theme/tokens';
 import wakeLock from '../../shared/rewind-ui/native/wakeLock';
 
-export const MINI_PLAYER_HEIGHT = 64;
+export const MINI_PLAYER_HEIGHT = 66;
 export type PlayerDrag = (child: React.ReactElement) => React.ReactElement;
 
 function DragRegion({
@@ -65,10 +66,8 @@ function DragRegion({
         withSpring(
           Number(open),
           {
-            stiffness: 330,
-            damping: 34,
+            ...motion.SNAP,
             velocity: canceled ? 0 : -velocityY / travel,
-            overshootClamping: true,
           },
           done,
         ),
@@ -210,7 +209,7 @@ export default function PlayerSheet(props: Props) {
           <Animated.View
             pointerEvents={expanded ? 'none' : 'auto'}
             importantForAccessibility={expanded ? 'no-hide-descendants' : 'auto'}
-            style={[styles.mini, {bottom: bottomInset + 4}, miniStyle]}
+            style={[styles.mini, {bottom: bottomInset + 8}, miniStyle]}
           >
             {props.mini(!full)}
           </Animated.View>,
@@ -222,10 +221,10 @@ export default function PlayerSheet(props: Props) {
 const styles = StyleSheet.create({
   mini: {
     position: 'absolute',
-    left: 12,
-    right: 12,
+    left: dockInset,
+    right: dockInset,
     height: MINI_PLAYER_HEIGHT - 8,
-    borderRadius: 18,
+    borderRadius: radius.mini,
     overflow: 'hidden',
   },
 });

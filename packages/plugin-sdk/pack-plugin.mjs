@@ -36,6 +36,7 @@ export const sharedModules = [
   'react-native-webview',
   'cordis',
   '@openrewind/core',
+  '@openrewind/core/ui',
   '@openrewind/music',
   'zod',
   'zod/mini',

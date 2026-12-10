@@ -21,6 +21,12 @@ jest.unstable_mockModule('react-native', () => ({
   StyleSheet: {create: <T,>(value: T) => value},
 }));
 jest.unstable_mockModule('react-native-safe-area-context', () => ({SafeAreaView: Host}));
+jest.unstable_mockModule('react-native-reanimated', () => ({
+  default: {View: Host},
+  useAnimatedStyle: jest.fn(),
+  useSharedValue: jest.fn(),
+  withSpring: jest.fn(),
+}));
 jest.unstable_mockModule('../../../shared/rewind-ui/components/ActionMenu', () => ({
   default: Host,
 }));

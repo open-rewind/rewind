@@ -8,7 +8,6 @@ import {
   Text,
   TextInput,
   View,
-  useColorScheme,
 } from 'react-native';
 import {useFocusEffect, useScrollToTop} from '@react-navigation/native';
 import {SafeAreaView} from 'react-native-safe-area-context';
@@ -20,9 +19,9 @@ import {Icon} from '../shared/rewind-ui/components';
 import ActionMenu from '../shared/rewind-ui/components/ActionMenu';
 import {toast} from '../shared/rewind-ui/native/toast';
 import {getContext} from '../shared/rewind-ui/runtime';
-import {palette} from '../shared/rewind-ui/theme/constants';
 import {radius} from '../shared/rewind-ui/theme/tokens';
-import {displayColors} from '../shared/rewind-ui/theme/artworkColors';
+import type {DisplayColors} from '../shared/rewind-ui/theme/artworkColors';
+import {useDisplayColors} from '../shared/rewind-ui/theme/useDisplayColors';
 import icons from '../shared/rewind-ui/theme/icons';
 import AggregateSearchResults from './results/AggregateSearchResults';
 import SearchSuggestions from './results/SearchSuggestions';
@@ -95,7 +94,8 @@ export default function SearchPage({
   onEditingChange,
 }: ScreenProps<'SearchPage'> & {embedded?: boolean; onEditingChange?(active: boolean): void}) {
   const ctx = getContext();
-  const colors = displayColors(useColorScheme() === 'light');
+  const colors = useDisplayColors();
+  const styles = useMemo(() => createStyles(colors), [colors]);
   useSyncExternalStore(
     (listener) => ctx.ui.subscribe(listener),
     () => ctx.ui.getRevision(),
@@ -252,7 +252,7 @@ export default function SearchPage({
             onPress={() => (embedded ? endSearch() : navigation.goBack())}
             style={styles.button}
           >
-            <Icon name={icons.ARROW_LEFT} color={palette.text} />
+            <Icon name={icons.ARROW_LEFT} color={colors.text} />
           </Pressable>
         )}
         <View style={styles.field}>
@@ -262,7 +262,7 @@ export default function SearchPage({
             onPress={() => submit()}
             style={styles.button}
           >
-            <Icon name={icons.MAGNIFY} size={22} color={palette.secondaryText} />
+            <Icon name={icons.MAGNIFY} size={22} color={colors.secondaryText} />
           </Pressable>
           <TextInput
             ref={input}
@@ -272,8 +272,8 @@ export default function SearchPage({
             value={text}
             style={styles.input}
             placeholder="搜索音乐、歌单或用户"
-            placeholderTextColor={palette.secondaryText}
-            selectionColor={palette.accent}
+            placeholderTextColor={colors.secondaryText}
+            selectionColor={colors.accent}
             returnKeyType="search"
             underlineColorAndroid="transparent"
             onChangeText={updateText}
@@ -291,7 +291,7 @@ export default function SearchPage({
               onPress={clear}
               style={styles.button}
             >
-              <Icon name={icons.WINDOW_CLOSE} size={20} color={palette.secondaryText} />
+              <Icon name={icons.WINDOW_CLOSE} size={20} color={colors.secondaryText} />
             </Pressable>
           )}
         </View>
@@ -306,7 +306,7 @@ export default function SearchPage({
             }}
             style={styles.button}
           >
-            <Icon name="link-variant" color={palette.accent} />
+            <Icon name="link-variant" color={colors.accent} />
           </Pressable>
         )}
       </View>
@@ -325,7 +325,7 @@ export default function SearchPage({
             }))}
           >
             <Text style={styles.scopeText}>{scopeLabel}</Text>
-            <Icon name="chevron-down" size={18} color={palette.secondaryText} />
+            <Icon name="chevron-down" size={18} color={colors.secondaryText} />
           </ActionMenu>
           <Pressable
             accessibilityRole="button"
@@ -420,53 +420,54 @@ const categoryColors = [
   '#8f4e78',
   '#42658c',
 ];
-const styles = StyleSheet.create({
-  container: {flex: 1, backgroundColor: palette.background},
-  toolbar: {flexDirection: 'row', alignItems: 'center', paddingHorizontal: 20, paddingTop: 4},
-  field: {
-    flex: 1,
-    flexDirection: 'row',
-    alignItems: 'center',
-    backgroundColor: palette.surface,
-    borderRadius: 14,
-  },
-  button: {width: 48, height: 48, alignItems: 'center', justifyContent: 'center'},
-  input: {flex: 1, minHeight: 48, paddingVertical: 8, color: palette.text, fontSize: 16},
-  scopeRow: {
-    marginHorizontal: 20,
-    marginVertical: 6,
-    flexDirection: 'row',
-    alignItems: 'center',
-    backgroundColor: palette.surface,
-    borderRadius: radius.pill,
-  },
-  scopeGroup: {flex: 1},
-  scopeTab: {
-    minWidth: 48,
-    minHeight: 48,
-    flexDirection: 'row',
-    gap: 4,
-    alignItems: 'center',
-    justifyContent: 'center',
-    borderRadius: radius.pill,
-  },
-  scopeSelected: {backgroundColor: palette.elevated},
-  scopeText: {color: palette.text, fontSize: 14, fontWeight: '600', flexShrink: 1},
-  categories: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    padding: 20,
-    justifyContent: 'space-between',
-    rowGap: 10,
-  },
-  category: {
-    width: '48.5%',
-    minHeight: 90,
-    borderRadius: 8,
-    justifyContent: 'flex-end',
-    padding: 12,
-  },
-  categoryText: {fontSize: 17, fontWeight: '700', color: '#fff'},
-  tabBar: {backgroundColor: 'transparent', elevation: 0},
-  indicator: {backgroundColor: palette.accent},
-});
+const createStyles = (colors: DisplayColors) =>
+  StyleSheet.create({
+    container: {flex: 1, backgroundColor: colors.page},
+    toolbar: {flexDirection: 'row', alignItems: 'center', paddingHorizontal: 20, paddingTop: 4},
+    field: {
+      flex: 1,
+      flexDirection: 'row',
+      alignItems: 'center',
+      backgroundColor: colors.bar,
+      borderRadius: radius.pill,
+    },
+    button: {width: 48, height: 48, alignItems: 'center', justifyContent: 'center'},
+    input: {flex: 1, minHeight: 48, paddingVertical: 8, color: colors.text, fontSize: 16},
+    scopeRow: {
+      marginHorizontal: 20,
+      marginVertical: 6,
+      flexDirection: 'row',
+      alignItems: 'center',
+      backgroundColor: colors.bar,
+      borderRadius: radius.pill,
+    },
+    scopeGroup: {flex: 1},
+    scopeTab: {
+      minWidth: 48,
+      minHeight: 48,
+      flexDirection: 'row',
+      gap: 4,
+      alignItems: 'center',
+      justifyContent: 'center',
+      borderRadius: radius.pill,
+    },
+    scopeSelected: {backgroundColor: colors.elevated},
+    scopeText: {color: colors.text, fontSize: 14, fontWeight: '600', flexShrink: 1},
+    categories: {
+      flexDirection: 'row',
+      flexWrap: 'wrap',
+      padding: 20,
+      justifyContent: 'space-between',
+      rowGap: 10,
+    },
+    category: {
+      width: '48.5%',
+      minHeight: 90,
+      borderRadius: 8,
+      justifyContent: 'flex-end',
+      padding: 12,
+    },
+    categoryText: {fontSize: 17, fontWeight: '700', color: '#fff'},
+    tabBar: {backgroundColor: 'transparent', elevation: 0},
+    indicator: {backgroundColor: colors.accent},
+  });

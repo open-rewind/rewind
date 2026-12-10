@@ -63,6 +63,21 @@ class RewindDeviceModule(private val context: ReactApplicationContext) : ReactCo
 
     @ReactMethod
     @Suppress("DEPRECATION")
+    fun setNavigationBarAppearance(light: Boolean) {
+        handler.post {
+            val view = context.currentActivity?.window?.decorView ?: return@post
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+                val flag = WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS
+                view.windowInsetsController?.setSystemBarsAppearance(if (light) flag else 0, flag)
+            } else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                val flag = View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR
+                view.systemUiVisibility = (view.systemUiVisibility and flag.inv()) or (if (light) flag else 0)
+            }
+        }
+    }
+
+    @ReactMethod
+    @Suppress("DEPRECATION")
     fun setModalAppearance(tag: Double, light: Boolean) {
         handler.post {
             val view = try {

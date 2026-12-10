@@ -6,6 +6,24 @@ import {defaultSettings} from './defaults';
 import {mergeSettings} from './merge';
 
 export const defaultLyricFontSize = 26;
+
+export const appearanceOptions = [
+  {value: 'auto', title: '跟随系统'},
+  {value: 'light', title: '浅色'},
+  {value: 'dark', title: '深色'},
+] as const;
+
+export async function readAppearance() {
+  try {
+    const value = await storage.load({key: keys.appearance});
+    const option = appearanceOptions.find((option) => option.value === value);
+    if (!option) throw new Error('外观偏好无效');
+    return option.value;
+  } catch (error) {
+    if (error instanceof Error && error.name === 'NotFoundError') return 'auto' as const;
+    throw error;
+  }
+}
 export async function readLyricFontSize(): Promise<number> {
   try {
     const value = await storage.load<number>({key: keys.lyricFontSize});

@@ -1,7 +1,8 @@
 // Copyright 2026 Sanjeever
 // SPDX-License-Identifier: GPL-3.0-only
-import {useState, useSyncExternalStore} from 'react';
+import {useContext, useEffect, useState, useSyncExternalStore} from 'react';
 import {Keyboard, Pressable, StyleSheet, Text, View} from 'react-native';
+import Animated, {useAnimatedStyle, useSharedValue, withSpring} from 'react-native-reanimated';
 import {SafeAreaView} from 'react-native-safe-area-context';
 import {PluginView} from '@openrewind/core';
 import SearchPage from '../../../search/SearchPage';
@@ -14,11 +15,13 @@ import locales from '../../../shared/rewind-ui/locales';
 import DiscoveryFeed from './DiscoveryFeed';
 import {useOptionalService} from '../../../shared/rewind-ui/useOptionalService';
 import {sourceIds} from '../../../shared/catalog-ui/services/sourceIds';
+import {dockInset, motion, radius} from '../../../shared/rewind-ui/theme/tokens';
+import {ReducedMotionContext} from '../../../shared/rewind-ui/theme/motion';
 
 export const tabs = [
   {id: 'home', title: locales.HOME_TAB, icon: 'home'},
-  {id: 'search', title: locales.SEARCH, icon: 'magnify'},
   {id: 'library', title: locales.MUSIC_LIBRARY, icon: 'music-box-multiple'},
+  {id: 'search', title: locales.SEARCH, icon: 'magnify'},
 ] as const;
 export type HomeTab = (typeof tabs)[number]['id'];
 
@@ -73,8 +76,27 @@ function NewPlaylistAction() {
 
 export function HomeTabBar({current, onChange}: {current: HomeTab; onChange(tab: HomeTab): void}) {
   const colors = useDisplayColors();
+  const reduced = useContext(ReducedMotionContext);
+  const currentIndex = tabs.findIndex(({id}) => id === current);
+  const offset = useSharedValue(currentIndex);
+  const [width, setWidth] = useState(0);
+  const itemWidth = Math.max(0, width - 8) / tabs.length;
+  useEffect(() => {
+    offset.set(reduced ? currentIndex : withSpring(currentIndex, motion.POP));
+  }, [currentIndex, offset, reduced]);
+  const indicator = useAnimatedStyle(() => ({
+    transform: [{translateX: offset.get() * itemWidth}],
+  }));
   return (
-    <View style={[styles.tabs, {backgroundColor: colors.bar}]} accessibilityRole="tablist">
+    <View
+      onLayout={({nativeEvent}) => setWidth(nativeEvent.layout.width)}
+      style={[styles.tabs, {backgroundColor: colors.glass, borderColor: colors.hairline}]}
+      accessibilityRole="tablist"
+    >
+      <Animated.View
+        pointerEvents="none"
+        style={[styles.indicator, {width: itemWidth, backgroundColor: colors.elevated}, indicator]}
+      />
       {tabs.map(({id, title, icon}) => {
         const selected = current === id;
         return (
@@ -87,16 +109,12 @@ export function HomeTabBar({current, onChange}: {current: HomeTab; onChange(tab:
               Keyboard.dismiss();
               onChange(id);
             }}
-            style={({pressed}) => [
-              styles.tab,
-              selected && {backgroundColor: colors.elevated},
-              pressed && styles.pressed,
-            ]}
+            style={({pressed}) => [styles.tab, pressed && styles.pressed]}
           >
-            <Icon name={icon} size={22} color={selected ? colors.accent : colors.text} />
+            <Icon name={icon} size={22} color={selected ? colors.accent : colors.secondaryText} />
             <Text
               numberOfLines={1}
-              style={[styles.tabLabel, {color: selected ? colors.accent : colors.text}]}
+              style={[styles.tabLabel, {color: selected ? colors.accent : colors.secondaryText}]}
             >
               {title}
             </Text>
@@ -206,12 +224,14 @@ const styles = StyleSheet.create({
   sourceAction: {paddingHorizontal: 14},
   tabs: {
     flexDirection: 'row',
-    marginHorizontal: 16,
+    marginHorizontal: dockInset,
     marginBottom: 4,
-    paddingHorizontal: 3,
-    paddingVertical: 3,
-    borderRadius: 32,
+    padding: 4,
+    minHeight: 60,
+    borderRadius: radius.pill,
+    borderWidth: 0.5,
   },
+  indicator: {position: 'absolute', top: 4, bottom: 4, left: 4, borderRadius: radius.pill},
   tab: {
     flex: 1,
     minHeight: 50,

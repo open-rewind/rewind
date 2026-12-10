@@ -122,7 +122,7 @@ const styles = StyleSheet.create({
     gap: 12,
     borderRadius: 8,
   },
-  cover: {width: 46, height: 46, borderRadius: 7},
+  cover: {width: 46, height: 46, borderRadius: 8},
   round: {borderRadius: 23},
   artworkButton: {
     width: 48,

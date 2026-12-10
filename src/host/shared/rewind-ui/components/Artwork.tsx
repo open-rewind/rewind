@@ -4,6 +4,7 @@ import React, {useState} from 'react';
 import {Image, StyleSheet, View, type StyleProp, type ViewStyle} from 'react-native';
 import Icon from './Icon';
 import {useDisplayColors} from '../theme/useDisplayColors';
+import {radius} from '../theme/tokens';
 
 export default function Artwork({
   uri,
@@ -18,6 +19,7 @@ export default function Artwork({
 }) {
   const [failedUri, setFailedUri] = useState<string>();
   const colors = useDisplayColors();
+  const borderRadius = StyleSheet.flatten(style)?.borderRadius ?? radius.art;
   return (
     <View
       style={[styles.surface, {backgroundColor: colors.elevated}, style]}
@@ -33,6 +35,10 @@ export default function Artwork({
       ) : (
         <Icon name="music-note" size={iconSize} color={colors.secondaryText} />
       )}
+      <View
+        pointerEvents="none"
+        style={[styles.outline, {borderColor: colors.hairline, borderRadius}]}
+      />
     </View>
   );
 }
@@ -42,5 +48,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     overflow: 'hidden',
+    borderRadius: radius.art,
   },
+  outline: {...StyleSheet.absoluteFill, borderWidth: 0.5},
 });

@@ -3,7 +3,13 @@ import {ActivityIndicator} from 'react-native';
 import {Group, Row, SettingsList} from '../features/settings/SettingsList';
 import {usePreference} from '../features/settings/usePreference';
 import {defaultSettings} from '../../../shared/rewind-ui/settings/defaults';
-import {readLyricFontSize, readSettings} from '../../../shared/rewind-ui/settings/preferences';
+import {
+  appearanceOptions,
+  readAppearance,
+  readLyricFontSize,
+  readSettings,
+} from '../../../shared/rewind-ui/settings/preferences';
+import {useDisplayColors} from '../../../shared/rewind-ui/theme/useDisplayColors';
 import Slider from '../../../shared/rewind-ui/components/Slider';
 import {emitter} from '../../../shared/rewind-ui/events';
 import names from '../../../shared/rewind-ui/events/names';
@@ -16,6 +22,7 @@ import language, {languageNames} from '../../../shared/rewind-ui/native/language
 
 export default function Settings({navigation}: {navigation: Pick<Navigation, 'goBack'>}) {
   const ctx = getContext();
+  const colors = useDisplayColors();
   useSyncExternalStore(
     (listener) => ctx.ui.subscribe(listener),
     () => ctx.ui.getRevision(),
@@ -47,6 +54,9 @@ export default function Settings({navigation}: {navigation: Pick<Navigation, 'go
   const navigate = ctx.rewindUi.navigate;
   const font = usePreference(keys.lyricFontSize, readLyricFontSize, (value) =>
     emitter.emit(names.LyricFontSizeChanged, value),
+  );
+  const appearance = usePreference(keys.appearance, readAppearance, () =>
+    emitter.emit(names.SettingsChanged),
   );
   return (
     <SettingsList title={locales.SETTING} goBack={navigation.goBack}>
@@ -85,6 +95,20 @@ export default function Settings({navigation}: {navigation: Pick<Navigation, 'go
         <Row title={locales.PLAYBACK_CACHE} onPress={() => navigate('CachePage')} />
       </Group>
       <Group title={locales.DISPLAY_ACCESSIBILITY}>
+        {appearance.failure ? (
+          <Row title="外观" value={appearance.failure} onPress={appearance.retry} />
+        ) : (
+          appearance.values &&
+          appearanceOptions.map(({title, value}) => (
+            <Row
+              key={value}
+              title={title}
+              selected={value === appearance.values}
+              disabled={appearance.pending}
+              onPress={() => void appearance.save(value)}
+            />
+          ))
+        )}
         {toggle('increasePlayerContrast')}
         {font.failure ? (
           <Row title={locales.LYRIC_FONT_SIZE} value={font.failure} onPress={font.retry} />
@@ -99,6 +123,9 @@ export default function Settings({navigation}: {navigation: Pick<Navigation, 'go
                 step={1}
                 value={font.values}
                 disabled={font.pending}
+                minimumTrackTintColor={colors.accent}
+                maximumTrackTintColor={colors.border}
+                thumbTintColor={colors.accent}
                 style={{marginHorizontal: 12, minHeight: 48}}
                 onSlidingComplete={(value) => void font.save(value)}
               />

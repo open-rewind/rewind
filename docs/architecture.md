@@ -142,7 +142,7 @@ Android 接收共享文本后，将歌曲链接交给已启用的音源识别。
 
 共享界面从主题 token 读取圆角、间距、字号及动效参数。动效组件通过 `ReducedMotionContext` 读取系统减少动态效果设置。[主题 token](../src/host/shared/rewind-ui/theme/tokens.ts) · [动效上下文](../src/host/shared/rewind-ui/theme/motion.tsx)
 
-`ActionMenu` 在底部面板展示图标和操作名。键盘收起后打开菜单。Android 返回或点按面板外部可关闭菜单。危险操作须经确认后执行。歌词设置在字号达到上下限时停用相应按钮，有译文时才提供翻译开关。[操作菜单](../src/host/shared/rewind-ui/components/ActionMenu.tsx) · [歌词设置](../src/host/rewind-player/player/LyricsView.tsx)
+`ActionMenu` 在底部面板展示图标和操作名。键盘收起后打开菜单。Android 返回、点按面板外部或向下拖动把手可关闭菜单。危险操作须经确认后执行。歌词设置在字号达到上下限时停用相应按钮，有译文时才提供翻译开关。[操作菜单](../src/host/shared/rewind-ui/components/ActionMenu.tsx) · [歌词设置](../src/host/rewind-player/player/LyricsView.tsx)
 
 界面通过数据和命令连接服务，React 组件管理输入、展开状态等本地交互。异步操作在所属控件反馈等待与失败，避免重复提交。页面离开或当前歌曲切换后，旧请求不能覆盖当前反馈。动画必须可中断，遵循系统减少动态效果设置；动画完成不代表网络、播放或持久化已经完成。
 
@@ -154,7 +154,7 @@ Android 接收共享文本后，将歌曲链接交给已启用的音源识别。
 
 在线专辑、歌手歌曲及平台歌单的曲目行支持左滑，同一列表同时展开一行。左滑可切换回听收藏。未收藏的已入库歌曲可从歌曲菜单移除入库记录。下载操作根据音源能力、下载任务和离线副本显示下载、取消或移除。[曲目侧滑](../src/host/shared/rewind-ui/features/tracks/SwipeTrackRow.tsx) · [资料库与下载操作](../src/host/shared/rewind-ui/features/tracks/useLibraryActions.ts)
 
-界面配色跟随 Android 明暗主题。切换主题时重绘界面，当前页面与播放会话保留。全屏播放器、迷你播放条和专辑详情在封面加载后通过图片管线取色，在线封面复用图片缓存。背景色与副标题文本的对比度至少为 4.5:1，封面缺失时使用主题底色。[封面取色桥](../android/app/src/main/kotlin/io/github/openrewind/RewindArtworkModule.kt) · [配色与对比度回归](../src/host/shared/rewind-ui/theme/artworkColors.test.ts)
+外观默认跟随 Android 明暗主题，用户可在设置中固定浅色或深色。朱砂红为品牌强调色。切换主题时重绘界面，当前页面与播放会话保留。全屏播放器、迷你播放条和专辑详情在封面加载后通过图片管线取色，在线封面复用图片缓存。背景色与副标题文本的对比度至少为 4.5:1，封面缺失时使用主题底色。[主题配色](../src/host/shared/rewind-ui/theme/artworkColors.ts) · [封面取色桥](../android/app/src/main/kotlin/io/github/openrewind/RewindArtworkModule.kt) · [配色与对比度回归](../src/host/shared/rewind-ui/theme/artworkColors.test.ts)
 
 「关于」默认显示完整的回听标志，描边随明暗主题取色。点击后播放一次描边动画，结束时恢复静态标志。启用减少动态效果时显示静态标志。[关于页](../src/host/rewind/src/screens/About.tsx)
 

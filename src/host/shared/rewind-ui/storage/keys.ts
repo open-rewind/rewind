@@ -9,6 +9,7 @@ export default {
   musicNotification: 'musicNotification',
   lyricFontSize: 'lyricFontSize',
   settings: 'settings',
+  appearance: 'appearance',
   lastPlayMode: 'lastPlayMode',
   background: 'background',
   musicHistory: 'musicHistory',

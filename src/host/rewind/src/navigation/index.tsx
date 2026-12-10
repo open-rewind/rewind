@@ -87,7 +87,17 @@ function Navigation({
   return (
     <NavigationContainer
       ref={navigationRef}
-      theme={light ? DefaultTheme : DarkTheme}
+      theme={{
+        ...(light ? DefaultTheme : DarkTheme),
+        colors: {
+          ...(light ? DefaultTheme : DarkTheme).colors,
+          background: displayColors(light).page,
+          card: displayColors(light).bar,
+          border: displayColors(light).border,
+          primary: displayColors(light).accent,
+          text: displayColors(light).text,
+        },
+      }}
       onReady={() => {
         previous.current = navigationRef.getRootState();
         setReady(true);
@@ -103,7 +113,7 @@ function Navigation({
         backBehavior="history"
         screenOptions={{headerShown: false}}
         tabBar={({state, navigation}) => (
-          <View style={{backgroundColor: displayColors(light).page}}>
+          <View pointerEvents="box-none">
             {showBottomBar && <View style={{height: miniHeight}} />}
             <SafeAreaView
               edges={showBottomBar ? ['bottom', 'left', 'right'] : []}

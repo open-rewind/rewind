@@ -2,29 +2,36 @@
 // SPDX-License-Identifier: GPL-3.0-only
 const backgrounds = {
   dark: {
-    page: '#101012',
-    bar: '#1c1c1f',
-    elevated: '#2c2c30',
-    text: '#f5f5f7',
-    secondaryText: '#bcbcc4',
-    accent: '#78b4ff',
-    onAccent: '#06182f',
-    danger: '#ffb5a9',
-    border: '#39393e',
+    page: '#0b0b0c',
+    bar: '#161618',
+    elevated: '#242428',
+    text: '#f6f5f3',
+    secondaryText: '#a3a09a',
+    accent: '#ff4d5a',
+    onAccent: '#141312',
+    danger: '#ff6b6b',
+    border: '#39383b',
+    hairline: 'rgba(255,255,255,0.12)',
+    glass: 'rgba(26,26,30,0.90)',
+    muted: '#6f6c67',
   },
   light: {
-    page: '#fcfcfd',
-    bar: '#f3f3f6',
-    elevated: '#e9e9ee',
-    text: '#17171b',
-    secondaryText: '#52525a',
-    accent: '#005dc7',
+    page: '#faf9f7',
+    bar: '#f1efea',
+    elevated: '#e6e3dc',
+    text: '#141312',
+    secondaryText: '#625f5a',
+    accent: '#e12d39',
     onAccent: '#ffffff',
-    danger: '#a63329',
-    border: '#d4d4da',
+    danger: '#c62828',
+    border: '#d9d5cd',
+    hairline: 'rgba(20,19,18,0.10)',
+    glass: 'rgba(246,244,240,0.92)',
+    muted: '#8e8a84',
   },
 };
 export const displayColors = (light: boolean) => backgrounds[light ? 'light' : 'dark'];
+export type DisplayColors = ReturnType<typeof displayColors>;
 
 function channels(hex: string) {
   return [1, 3, 5].map((offset) => Number.parseInt(hex.slice(offset, offset + 2), 16));
@@ -55,7 +62,7 @@ export function artworkSurface(
   const baseRgb = channels(base);
   const tint = channels(swatch);
   const amount = surface === 'bar' ? 0.16 : light ? 0.28 : 0.5;
-  for (const weight of [amount, amount * 0.75, amount * 0.5, amount * 0.375]) {
+  for (const weight of [amount, amount * 0.75, amount * 0.5, amount * 0.25]) {
     const blended = baseRgb.map((channel, index) =>
       Math.round(channel + (tint[index] - channel) * weight),
     );

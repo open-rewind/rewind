@@ -9,7 +9,6 @@ import {Icon, PageContainer} from '../shared/rewind-ui/components';
 import MediaRow from '../shared/rewind-ui/components/MediaRow';
 import {fromTrack} from '../shared/catalog-ui/services/cordisTracks';
 import {showTrackDetails} from '../shared/rewind-ui/modals/commands';
-import {palette} from '../shared/rewind-ui/theme/constants';
 import {errorMessage} from '../shared/rewind-ui/utils/types';
 import {toast} from '../shared/rewind-ui/native/toast';
 import {emitter} from '../shared/rewind-ui/events';
@@ -123,7 +122,8 @@ function SourceTracksPage({
     kind === 'playlist'
       ? local?.artwork || artwork || tracks?.find((track) => track.artwork)?.artwork
       : undefined;
-  const colors = useCollectionArtwork(cover);
+  const artworkColors = useCollectionArtwork(cover);
+  const colors = artworkColors.controls;
   const play = (mode: 'list' | 'random', index: number) => {
     if (!tracks?.length) return;
     ctx.queue.replace(tracks, index, mode);
@@ -134,7 +134,7 @@ function SourceTracksPage({
       title={kind === 'playlist' ? locales.LIBRARY_PLAYLISTS : title}
       largeTitle={kind !== 'playlist'}
       headerStyle={
-        kind === 'playlist' ? {backgroundColor: colors.top, borderBottomWidth: 0} : undefined
+        kind === 'playlist' ? {backgroundColor: artworkColors.top, borderBottomWidth: 0} : undefined
       }
       goBack={goBack ?? (() => void ctx.ui.back())}
       rightIcon={
@@ -153,16 +153,16 @@ function SourceTracksPage({
       }
     >
       {!load ? (
-        <Text style={{color: palette.text, padding: 20}}>音源不可用</Text>
+        <Text style={{color: colors.text, padding: 20}}>音源不可用</Text>
       ) : !result || result.load !== load ? (
         <ActivityIndicator style={{margin: 20}} />
       ) : result.error ? (
         <View style={{padding: 20, gap: 12}}>
-          <Text accessibilityRole="alert" style={{color: palette.danger}}>
+          <Text accessibilityRole="alert" style={{color: colors.danger}}>
             {result.error}
           </Text>
           <Pressable accessibilityRole="button" onPress={() => retry((value) => value + 1)}>
-            <Text style={{color: palette.accent, paddingVertical: 12}}>重试</Text>
+            <Text style={{color: colors.accent, paddingVertical: 12}}>重试</Text>
           </Pressable>
         </View>
       ) : (
@@ -175,7 +175,7 @@ function SourceTracksPage({
           ListHeaderComponent={
             kind === 'playlist' ? (
               <CollectionOverview
-                colors={colors}
+                colors={artworkColors}
                 title={local?.title ?? title}
                 byline={
                   creator?.title ? (
@@ -184,8 +184,8 @@ function SourceTracksPage({
                       style={styles.byline}
                       onPress={() => ctx.rewindUi.navigate('UserPage', creator)}
                     >
-                      <Text style={{color: palette.text}}>{creator.title}</Text>
-                      <Icon name="chevron-right" size={16} color={palette.secondaryText} />
+                      <Text style={{color: colors.text}}>{creator.title}</Text>
+                      <Icon name="chevron-right" size={16} color={colors.secondaryText} />
                     </Pressable>
                   ) : undefined
                 }
@@ -202,15 +202,15 @@ function SourceTracksPage({
                     <Pressable
                       accessibilityRole="button"
                       accessibilityLabel={locales.PLAY}
-                      style={[styles.button, styles.primary]}
+                      style={[styles.button, styles.primary, {backgroundColor: colors.accent}]}
                       onPress={() => play('list', 0)}
                     >
-                      <Icon name="play" size={22} color={palette.onAccent} />
+                      <Icon name="play" size={22} color={colors.onAccent} />
                     </Pressable>
                     <Pressable
                       accessibilityRole="button"
                       accessibilityLabel="随机播放歌单"
-                      style={styles.button}
+                      style={[styles.button, {backgroundColor: colors.bar}]}
                       onPress={() =>
                         play('random', Math.floor(Math.random() * result.tracks.length))
                       }
@@ -227,7 +227,7 @@ function SourceTracksPage({
             ) : undefined
           }
           ListEmptyComponent={
-            <Text style={{color: palette.secondaryText, padding: 20}}>暂无歌曲</Text>
+            <Text style={{color: colors.secondaryText, padding: 20}}>暂无歌曲</Text>
           }
           renderItem={({item, index}) => (
             <View style={styles.row}>
@@ -266,7 +266,6 @@ const styles = StyleSheet.create({
     borderRadius: 24,
     alignItems: 'center',
     justifyContent: 'center',
-    backgroundColor: palette.surface,
   },
-  primary: {minWidth: 76, backgroundColor: palette.accent},
+  primary: {minWidth: 76},
 });

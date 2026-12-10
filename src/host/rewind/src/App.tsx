@@ -3,6 +3,7 @@
 import React, {useEffect, useMemo, useState, useSyncExternalStore} from 'react';
 import {
   ActivityIndicator,
+  Appearance,
   Keyboard,
   Pressable,
   StatusBar,
@@ -26,6 +27,8 @@ import Navigation from './navigation';
 import {MotionProvider} from '../../shared/rewind-ui/theme/motion';
 import {palette} from '../../shared/rewind-ui/theme/constants';
 import {displayColors} from '../../shared/rewind-ui/theme/artworkColors';
+import {readAppearance} from '../../shared/rewind-ui/settings/preferences';
+import {device} from '../../shared/rewind-ui/native/info';
 
 export default function App({ctx}: {ctx: Context}) {
   const light = useColorScheme() === 'light';
@@ -38,6 +41,9 @@ export default function App({ctx}: {ctx: Context}) {
   const [failure, setFailure] = useState<string>();
   const [attempt, setAttempt] = useState(0);
   const [keyboardVisible, setKeyboardVisible] = useState(false);
+  useEffect(() => {
+    device.setNavigationBarAppearance(light && !expanded);
+  }, [expanded, light]);
   useEffect(() => {
     const show = Keyboard.addListener('keyboardDidShow', () => setKeyboardVisible(true));
     const hide = Keyboard.addListener('keyboardDidHide', () => setKeyboardVisible(false));
@@ -64,7 +70,9 @@ export default function App({ctx}: {ctx: Context}) {
           await storage.save({key: keys.settings, data: saved});
         }
         const next = mergeSettings(saved, defaultSettings);
+        const appearance = await readAppearance();
         if (!active) return;
+        Appearance.setColorScheme(appearance);
         setSettings(next);
         setReady(true);
         emitter.emit(names.SetHomeState, {autoSetPlaylistOrder: next.autoSetPlaylistOrder.on});
@@ -140,7 +148,7 @@ export default function App({ctx}: {ctx: Context}) {
             ))}
           </View>
           {ctx.ui.entries('rewind.track-menus').map((entry) => (
-            <PluginView key={`${entry.id}:${light}`} entry={entry} params={{settings: values}} />
+            <PluginView key={entry.id} entry={entry} params={{settings: values}} />
           ))}
         </SafeAreaProvider>
       </MenuProvider>

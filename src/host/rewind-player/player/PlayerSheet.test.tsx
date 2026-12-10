@@ -136,7 +136,7 @@ test('纵向拖动跟手、允许回拖和系统中断，横向滑动留给切�
   });
   const move = handlers.onUpdate as (event: PanGestureActiveEvent) => void;
   move(gesture(-350));
-  expect(progress.get()).toBe(0.5);
+  expect(progress.get()).toBeCloseTo(0.5014, 4);
   move(gesture(-50));
   expect(progress.get()).toBeCloseTo(0.0714, 3);
   await act(async () => {
@@ -154,7 +154,7 @@ test('纵向拖动跟手、允许回拖和系统中断，横向滑动留给切�
   await act(async () => {
     handlers.onActivate?.(gesture(8));
     move(gesture(350));
-    expect(progress.get()).toBe(0.5);
+    expect(progress.get()).toBeCloseTo(0.4986, 4);
     move(gesture(1));
     handlers.onDeactivate?.(gesture(1));
   });

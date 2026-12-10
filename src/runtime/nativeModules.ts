@@ -17,9 +17,11 @@ import * as IconSet from 'react-native-vector-icons/lib/create-icon-set';
 import * as Video from 'react-native-video';
 import * as WebView from 'react-native-webview';
 import * as ZodMini from 'zod/mini';
+import * as RewindUI from '@openrewind/core/ui';
 
 /** 编译进 APK 的通用视图与平台能力；插件共享同一原生模块和 Context。 */
 const modules = {
+  '@openrewind/core/ui': RewindUI,
   '@react-native-clipboard/clipboard': Clipboard,
   '@react-native-community/netinfo': NetInfo,
   '@react-native-community/slider': Slider,
