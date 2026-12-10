@@ -90,7 +90,8 @@ test('队列过滤后仍按队列条目选中/删除重复歌曲，详情使用�
     songItem: projected.songItem,
     show: false,
     order: ctx.queue.snapshot().order,
-    playMode: ctx.queue.snapshot().mode,
+    shuffle: ctx.queue.snapshot().shuffle,
+    repeat: ctx.queue.snapshot().repeat,
     setDisplayNowPlaying: jest.fn(),
   });
   modal.playFiltedMusic(projected.tracks[2], 'qqMusic');

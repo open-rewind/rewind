@@ -27,8 +27,7 @@ import {clearQueue} from '../../shared/rewind-ui/player/commands';
 import Text from '../../shared/rewind-ui/components/Text';
 import type {RewindTrack} from '../../shared/catalog-ui/services/cordisTracks';
 import {getApi} from '../../shared/catalog-ui/services/trackFields';
-import type {PlayMode} from '../../shared/rewind-ui/player/types';
-import type {ListeningHistory, Track} from '@openrewind/music';
+import type {ListeningHistory, PlaybackMode, RepeatMode, Track} from '@openrewind/music';
 
 function entryId(track: RewindTrack) {
   if (!track.queueEntryId) throw new Error('播放队列行缺少条目标识');
@@ -42,15 +41,19 @@ const x = {
   history: 'history',
 } as const;
 type Mode = (typeof x)[keyof typeof x];
-interface Props {
+interface Props extends PlaybackMode {
   data: readonly TrackFields[];
   api: Provider;
   index: number;
   songItem: TrackFields | null;
   show: boolean;
   order: readonly string[];
-  playMode: PlayMode;
-  onSetMode?(mode: PlayMode): void;
+  priority?: readonly string[];
+  contextOrder?: readonly string[];
+  contextTitle?: string;
+  onClearUpcoming?(): void;
+  onSetShuffle?(enabled: boolean): void;
+  onSetRepeat?(repeat: RepeatMode): void;
   history?: ListeningHistory;
   getSourceName?(sourceId: string): string | undefined;
   playHistory?(track: Track): void;
@@ -154,17 +157,17 @@ class NowPlayingModal extends React.PureComponent<
             <QueueButton
               label="随机播放"
               icon={icons.SHUFFLE}
-              selected={this.props.playMode === 'random'}
-              onPress={() =>
-                this.props.onSetMode?.(this.props.playMode === 'random' ? 'list' : 'random')
-              }
+              selected={this.props.shuffle}
+              onPress={() => this.props.onSetShuffle?.(!this.props.shuffle)}
             />
             <QueueButton
-              label={this.props.playMode === 'circulate' ? '关闭单曲循环' : '单曲循环'}
-              icon={icons.REPEAT_ONCE}
-              selected={this.props.playMode === 'circulate'}
+              label={{off: '关闭循环', all: '列表循环', one: '单曲循环'}[this.props.repeat]}
+              icon={this.props.repeat === 'one' ? icons.REPEAT_ONCE : 'repeat'}
+              selected={this.props.repeat !== 'off'}
               onPress={() =>
-                this.props.onSetMode?.(this.props.playMode === 'circulate' ? 'list' : 'circulate')
+                this.props.onSetRepeat?.(
+                  {off: 'all', all: 'one', one: 'off'}[this.props.repeat] as RepeatMode,
+                )
               }
             />
             {this.props.history && (
@@ -240,10 +243,10 @@ class NowPlayingModal extends React.PureComponent<
     this.forceClose();
   };
   upcomingTracks = (current: string) => {
-    const {order, data} = this.props;
+    const {order, data, contextOrder} = this.props;
     const position = order.indexOf(current);
     const tracksById = new Map(data.map((track) => [entryId(track), track]));
-    return [...order.slice(position + 1), ...order.slice(0, position)].flatMap(
+    return (contextOrder ?? [...order.slice(position + 1), ...order.slice(0, position)]).flatMap(
       (id) => tracksById.get(id) ?? [],
     );
   };
@@ -417,7 +420,7 @@ class NowPlayingModal extends React.PureComponent<
   }
   render() {
     const props = this.props;
-    const {songItem, playMode} = props;
+    const {songItem} = props;
     const state = this.state;
     const {filterList, filterText} = state;
     if (!songItem || !props.show) {
@@ -428,6 +431,10 @@ class NowPlayingModal extends React.PureComponent<
     const visibleTracks = searching
       ? filterList.filter((track) => entryId(track) !== currentId)
       : this.upcomingTracks(currentId);
+    const priorityIds = new Set(props.priority);
+    const priority = searching ? [] : props.data.filter((track) => priorityIds.has(entryId(track)));
+    priority.sort((a, b) => props.order.indexOf(entryId(a)) - props.order.indexOf(entryId(b)));
+    const sections = priority.length ? [priority, visibleTracks] : [visibleTracks];
     return (
       <ReactNative.View style={E.container}>
         <ReactNative.View style={E.btnsBar}>{this.renderTools()}</ReactNative.View>
@@ -435,16 +442,31 @@ class NowPlayingModal extends React.PureComponent<
           <HistoryList history={props.history} play={props.playHistory} />
         ) : (
           <>
-            <Text accessibilityRole="header" style={E.nextLabel}>
-              {searching ? '搜索结果' : playMode === 'circulate' ? '队列曲目' : '接下来'}
-            </Text>
             <FadingEdge>
               <reactNativeLargelist.LargeList
                 key={currentId}
-                data={[{items: visibleTracks}]}
+                data={sections.map((items) => ({items}))}
                 heightForIndexPath={() => ROW_HEIGHT}
                 scrollEnabled={!state.dragging}
-                renderIndexPath={({row}) => this.renderItem(visibleTracks[row], row, visibleTracks)}
+                renderIndexPath={({section, row}) =>
+                  this.renderItem(sections[section][row], row, sections[section])
+                }
+                renderSection={(section) => (
+                  <ReactNative.View style={E.editRow}>
+                    <Text accessibilityRole="header" style={E.nextLabel}>
+                      {searching
+                        ? '搜索结果'
+                        : section === 0 && priority.length
+                          ? '接下来 · 插播'
+                          : props.contextTitle
+                            ? '继续播放自 · ' + props.contextTitle
+                            : '接下来'}
+                    </Text>
+                    {section === 0 && priority.length > 0 && (
+                      <QueueButton label="清空" onPress={() => props.onClearUpcoming?.()} />
+                    )}
+                  </ReactNative.View>
+                )}
                 keyboardShouldPersistTaps="handled"
                 renderEmpty={() => (
                   <Text style={E.empty}>{searching ? '无匹配歌曲' : '没有其他曲目'}</Text>

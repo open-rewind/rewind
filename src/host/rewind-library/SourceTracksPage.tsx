@@ -126,7 +126,7 @@ function SourceTracksPage({
   const colors = artworkColors.controls;
   const play = (mode: 'list' | 'random', index: number) => {
     if (!tracks?.length) return;
-    ctx.queue.replace(tracks, index, mode);
+    ctx.queue.replace(tracks, index, {shuffle: mode === 'random', contextTitle: title});
     void ctx.playback.play().catch((error) => toast(errorMessage(error)));
   };
   return (

@@ -129,12 +129,13 @@ test('重复歌曲拥有独立队列项，删除和切换不按曲目标识混�
   await ctx.fiber.dispose();
 });
 
-test.each(['list', 'random'] as const)('重排 %s 队列保留当前项和重复曲目的身份', async (mode) => {
+test.each([false, true])('重排队列保留当前项和重复曲目的身份（随机：%s）', async (shuffle) => {
   const {ctx} = await setup();
   ctx.queue.restore({
     tracks: [track('a'), track('a'), track('b'), track('c')],
     index: 2,
-    mode,
+    shuffle,
+    repeat: 'all',
     order: [0, 1, 2, 3],
   });
   const {entries, currentId} = ctx.queue.snapshot();
@@ -147,7 +148,7 @@ test.each(['list', 'random'] as const)('重排 %s 队列保留当前项和重复
   expect(ctx.queue.snapshot().order).toEqual([next, second, current, first]);
   expect(ctx.queue.snapshot().currentId).toBe(currentId);
   expect(ctx.queue.snapshot().entries.map(({entryId}) => entryId)).toEqual(
-    mode === 'list' ? [next, second, current, first] : [first, second, current, next],
+    shuffle ? [first, second, current, next] : [next, second, current, first],
   );
   expect(ctx.queue.next()).toBe(true);
   expect(ctx.queue.snapshot().currentId).toBe(first);
@@ -169,7 +170,8 @@ test('随机顺序中的下一首插入保留重复歌曲，恢复顺序不改�
   ctx.queue.restore({
     tracks: [track('a'), track('b'), track('c')],
     index: 1,
-    mode: 'random',
+    shuffle: true,
+    repeat: 'all',
     order: [2, 1, 0],
   });
   const original = ctx.queue.snapshot();
@@ -189,8 +191,40 @@ test('随机顺序中的下一首插入保留重复歌曲，恢复顺序不改�
   ctx.queue.remove(snapshot.entries[2].entryId);
   expect(ctx.queue.snapshot().currentId).toBe(snapshot.entries[3].entryId);
   expect(() =>
-    ctx.queue.restore({tracks: [track('a'), track('b')], index: 0, mode: 'random', order: [0, 0]}),
+    ctx.queue.restore({
+      tracks: [track('a'), track('b')],
+      index: 0,
+      shuffle: true,
+      repeat: 'all',
+      order: [0, 0],
+    }),
   ).toThrow('顺序');
+  await ctx.fiber.dispose();
+});
+
+test('随机和循环独立设置，待播插曲可重排、消费与清空', async () => {
+  const {ctx} = await setup();
+  ctx.queue.replace([track('a'), track('b')], 0, {contextTitle: '合辑'});
+  ctx.queue.setRepeat('off');
+  ctx.queue.insertNext([track('b', '插曲一'), track('a', '插曲二')]);
+  const [first, second] = ctx.queue.snapshot().upNext;
+  ctx.queue.moveUpcoming(second, 'earlier');
+  ctx.queue.setShuffle(true);
+  expect(ctx.queue.snapshot()).toMatchObject({
+    repeat: 'off',
+    shuffle: true,
+    upNext: [second, first],
+    contextTitle: '合辑',
+  });
+  expect(ctx.queue.next()).toBe(true);
+  expect(ctx.queue.snapshot()).toMatchObject({currentId: second, upNext: [first]});
+  ctx.queue.clearUpcoming();
+  expect(ctx.queue.snapshot().entries.some(({entryId}) => entryId === first)).toBe(false);
+  ctx.queue.next();
+  expect(ctx.queue.next()).toBe(false);
+  ctx.queue.setRepeat('all');
+  expect(ctx.queue.next()).toBe(true);
+  expect(ctx.queue.snapshot().currentId).not.toBe(second);
   await ctx.fiber.dispose();
 });
 
@@ -211,7 +245,7 @@ test('单曲循环重播当前会话，手动下一首仍切换歌曲', async ()
     ],
   );
   ctx.queue.replace([track('a'), track('a', 'two')]);
-  ctx.queue.setMode('circulate');
+  ctx.queue.setRepeat('one');
   await ctx.playback.play();
   const replayed = deferred<void>();
   const unsubscribe = ctx.playback.subscribe(() => {
@@ -308,7 +342,8 @@ test('历史按真实来源去重，恢复重复混合队列和进度时保持�
   first.ctx.queue.restore({
     tracks: [track('a'), track('third.party'), track('a')],
     index: 1,
-    mode: 'random',
+    shuffle: true,
+    repeat: 'all',
     order: [2, 0, 1],
   });
   await first.ctx.playback.play();
@@ -331,7 +366,8 @@ test('历史按真实来源去重，恢复重复混合队列和进度时保持�
   const historyFiber = await installHistory(restored.ctx);
   await restored.ctx.history.restore();
   expect(restored.ctx.queue.snapshot()).toMatchObject({
-    mode: 'random',
+    shuffle: true,
+    repeat: 'all',
     entries: [{track: track('a')}, {track: track('third.party')}, {track: track('a')}],
   });
   expect(restored.ctx.history.checkpoint()?.order).toEqual([2, 0, 1]);
@@ -703,7 +739,7 @@ test('暂停立即保存当前进度，不等待播放中的定时保存', async
   await ctx.playback.pause();
   await new Promise<void>((resolve) => setImmediate(resolve));
   expect(set).toHaveBeenLastCalledWith(
-    'history',
+    'queue-history',
     expect.objectContaining({checkpoint: expect.objectContaining({positionMs: 34000})}),
   );
   await ctx.fiber.dispose();
@@ -719,11 +755,13 @@ test('恢复旧队列尚未完成时切换歌曲，新的播放仍计入历史�
     get: async <T>(_key: string, _fallback: T) =>
       ({
         entries: [],
-        mode: 'list',
+        shuffle: false,
+        repeat: 'all',
         checkpoint: {
           tracks: [track('a', 'old'), track('a', 'new')],
           index: 0,
-          mode: 'list',
+          shuffle: false,
+          repeat: 'all',
           positionMs: 1000,
         },
       }) as T,

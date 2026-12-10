@@ -60,9 +60,9 @@
 
 音乐接口将搜索和取流、队列、播放协调、媒体执行分开。音源返回 `PlaybackResource`，其中 `kind`标识资源种类，`payload`由对应后端解释。音源不选择页面、队列或具体原生播放器。后端声明 `supports(kind)`并创建 `PlaybackSession`，负责播放、暂停、定位、状态订阅与释放。[音乐契约](../packages/music/index.ts)
 
-业务队列由宿主管理，每个位置拥有独立 `entryId`，同一首歌可以重复入队。列表循环、随机顺序、单曲循环和下一首插入共用这一队列。移动队列项调整接下来播放的顺序并保留当前项，随机模式保留原始列表顺序。页面、自动下一首和系统媒体上下首通过同一播放服务处理。原生 Media3 服务维护当前媒体项、音频焦点和系统媒体会话。停用音源或后端后保留队列中的曲目引用。[队列](../src/host/queue/index.ts) · [播放协调](../src/host/playback/index.ts)
+业务队列由宿主管理，每个位置拥有独立 `entryId`，同一首歌可以重复入队。随机与循环可独立设置。循环可选关闭、列表循环或单曲循环。插播项优先于集合曲目，插播清空只移除未播插曲。重排限定在各段内，随机顺序与集合原始顺序分别维护。页面、自动下一首和系统媒体上下首调用同一播放服务。原生 Media3 服务维护当前媒体项、音频焦点和系统媒体会话。停用音源或后端后保留队列中的曲目引用。[队列](../src/host/queue/index.ts) · [播放协调](../src/host/playback/index.ts)
 
-从专辑页点播时，曲目列表、当前曲目和列表播放模式一同替换，播放顺序沿用平台提供的专辑曲序。将专辑排到下一首时，按同一曲序插入当前曲目之后。[专辑页](../src/host/shared/catalog-ui/AlbumPage.tsx) · [播放命令](../src/host/shared/rewind-ui/player/commands.ts)
+从专辑页顺序点播时，曲目列表与当前曲目一同替换，沿用平台提供的专辑曲序并关闭随机。将专辑排到下一首时，使用相同曲序插入待播段首位。[专辑页](../src/host/shared/catalog-ui/AlbumPage.tsx) · [播放命令](../src/host/shared/rewind-ui/player/commands.ts)
 
 宿主在歌曲实际进入播放状态后记录曲目，并持久化队列、播放顺序、模式和位置。恢复只在队列为空时执行，重新解析当前曲目并定位，保持暂停。「启动时自动加载上次播放」默认关闭。平台听歌统计由相应音源处理。[历史服务](../src/host/history/index.ts) · [恢复入口](../src/host/rewind-player/player/PlayerLayer.tsx) · [设置默认值](../src/host/shared/rewind-ui/settings/defaults.ts)
 
@@ -85,6 +85,10 @@
 ## 歌曲与搜索边界
 
 `Track.ref`中的 `sourceId`与 `trackId`共同标识歌曲，独立于插件版本、签名和临时播放地址。同名歌曲或不同来源的同 ID 歌曲不能合并。歌单保存身份与展示元数据，播放时交回对应音源解析；音源停用后引用仍然保留。[曲目类型](../packages/music/index.ts) · [歌单实现](../src/host/playlists/index.ts)
+
+`crossSource.alternatives()` 向其它已启用音源查找同一录音。匹配使用归一化标题、艺人、专辑和时长，各候选保留自己的曲目引用。调用方可取消请求，单个音源的失败与其它音源返回的候选一同交回调用方。[换源匹配](../src/host/cross-source/index.ts)
+
+默认喜爱位置为「同步原音源」。当前账号已登录且音源支持写入时使用平台喜爱，其他情况存入回听。用户可改为「仅存回听」或「同时收藏」。播放器心形长按可单独调整两个位置。平台写入须核对当前账号，收到确认后才发布状态。[喜爱策略](../src/host/music-library/favoritePolicy.ts) · [收藏位置](../src/host/rewind-library/FavoriteControl.tsx)
 
 音源实现搜索与播放资源解析，可按需提供歌单、歌词、歌手与专辑曲目、账号喜爱及评论。宿主按能力显示入口，向音源传入稳定的曲目标识和取消信号。内置音源的详细目录页面使用内部适配器，各自维护授权会话并校验平台响应。[音源接口](../packages/music/index.ts) · [账号喜爱](../packages/music/favorites.ts) · [评论](../packages/music/comments.ts) · [平台目录适配](../src/host/shared/catalog-ui/services/officialCatalog.ts)
 

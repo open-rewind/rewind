@@ -141,7 +141,15 @@ class AlbumPage extends React.PureComponent<Props & {source?: MusicSource}, Stat
   onPlayAll = () => {
     const {data} = this.state;
     const api = this.api;
-    if (data.length) return playTracks({song: data[0], tracks: data, index: 0, api, mode: 'list'});
+    if (data.length)
+      return playTracks({
+        song: data[0],
+        tracks: data,
+        index: 0,
+        api,
+        shuffle: false,
+        contextTitle: this.props.route.params.title,
+      });
   };
   addToPlaylist = () => {
     const {data} = this.state;
@@ -180,8 +188,15 @@ class AlbumPage extends React.PureComponent<Props & {source?: MusicSource}, Stat
         song={item.name}
         album={utils.timeFormatter.parseTime((item.dt ?? 0) / 1000)}
         singer={getSinger(item)}
-        onPress={function () {
-          return playTracks({song: item, tracks: data, index, api, mode: 'list'});
+        onPress={() => {
+          return playTracks({
+            song: item,
+            tracks: data,
+            index,
+            api,
+            shuffle: false,
+            contextTitle: this.props.route.params.title,
+          });
         }}
         addToQueue={function () {
           return insertTracks({tracks: [item], api});
@@ -236,7 +251,14 @@ class AlbumPage extends React.PureComponent<Props & {source?: MusicSource}, Stat
               accessibilityLabel="随机播放专辑"
               onPress={() => {
                 const index = Math.floor(Math.random() * data.length);
-                void playTracks({song: data[index], tracks: data, index, api, mode: 'random'});
+                void playTracks({
+                  song: data[index],
+                  tracks: data,
+                  index,
+                  api,
+                  shuffle: true,
+                  contextTitle: this.props.route.params.title,
+                });
               }}
               style={({pressed}) => [
                 E.secondary,

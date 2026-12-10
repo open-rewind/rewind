@@ -34,7 +34,8 @@ import type {ScreenProps} from '../shared/rewind-ui/navigation/types';
 import locales from '../shared/rewind-ui/locales';
 import {fromTrack} from '../shared/catalog-ui/services/cordisTracks';
 import {playTracks} from '../shared/rewind-ui/player/commands';
-import {officialCatalog} from '../shared/catalog-ui/services/officialCatalog';
+import {useOptionalService} from '../shared/rewind-ui/useOptionalService';
+import BrowseCategories from './results/BrowseCategories';
 import {sharedUrl} from '../shared/catalog-ui/services/sharedSongLink';
 import {albumRoute, artistRoute} from '../shared/catalog-ui/services/entityRoutes';
 import PagedMediaList, {
@@ -48,6 +49,7 @@ const entityTabs = {
   users: '用户',
 } satisfies Record<CatalogEntityKind, string>;
 const entityKinds = Object.keys(entityTabs) as CatalogEntityKind[];
+const empty = [] as const;
 
 function CatalogMatches({
   sources,
@@ -152,11 +154,23 @@ export default function SearchPage({
   const [editing, setEditing] = useState(!embedded || Boolean(text));
   const browseList = useRef<React.ComponentRef<typeof ScrollView>>(null);
   useScrollToTop(browseList);
-  const browseCatalog = officialCatalog(available.find(({id}) => id === 'org.openrewind.netease'));
-  const categories =
-    browseCatalog?.kind === 'netease' && ctx.ui.pages().some(({id}) => id === 'HotPlaylist')
-      ? browseCatalog.api.playlist_category_names.slice(1, 25)
-      : [];
+  const discovery = useOptionalService(ctx, 'discovery');
+  const sections = useSyncExternalStore(
+    (listener) => {
+      const stop = discovery?.subscribe(listener);
+      return () => void stop?.();
+    },
+    () => discovery?.list() ?? empty,
+  );
+  const categories = sections.filter(
+    (section) =>
+      'slot' in section &&
+      section.slot === 'categories' &&
+      !!section.load &&
+      sources.some(({id}) => id === section.sourceId) &&
+      (!section.requiresAccount ||
+        ctx.catalogAccounts.get(section.sourceId)?.snapshot().loginProfile?.userId != null),
+  );
   const latestText = useRef(text);
   const input = useRef<React.ComponentRef<typeof TextInput>>(null);
   const [query, setQuery] = useState('');
@@ -339,20 +353,16 @@ export default function SearchPage({
       )}
       {!editing && categories.length ? (
         <ScrollView ref={browseList} contentContainerStyle={styles.categories}>
-          {categories.map(({name}, index) => (
-            <Pressable
-              key={name}
-              accessibilityRole="button"
-              onPress={() => navigation.navigate('HotPlaylist', {category: name})}
-              style={({pressed}) => [
-                styles.category,
-                {backgroundColor: categoryColors[index % categoryColors.length]},
-                pressed && {opacity: 0.8},
-              ]}
-            >
-              <Text style={styles.categoryText}>{name}</Text>
-            </Pressable>
-          ))}
+          {categories.map(
+            (section) =>
+              'slot' in section && (
+                <BrowseCategories
+                  key={section.id}
+                  section={section}
+                  source={ctx.sources.get(section.sourceId)?.name ?? section.sourceId}
+                />
+              ),
+          )}
         </ScrollView>
       ) : focusing ? (
         <View style={styles.container}>
@@ -410,16 +420,6 @@ export default function SearchPage({
     </SafeAreaView>
   );
 }
-const categoryColors = [
-  '#9d385e',
-  '#00699a',
-  '#695090',
-  '#9e4932',
-  '#34796f',
-  '#645b9c',
-  '#8f4e78',
-  '#42658c',
-];
 const createStyles = (colors: DisplayColors) =>
   StyleSheet.create({
     container: {flex: 1, backgroundColor: colors.page},
@@ -453,21 +453,7 @@ const createStyles = (colors: DisplayColors) =>
     },
     scopeSelected: {backgroundColor: colors.elevated},
     scopeText: {color: colors.text, fontSize: 14, fontWeight: '600', flexShrink: 1},
-    categories: {
-      flexDirection: 'row',
-      flexWrap: 'wrap',
-      padding: 20,
-      justifyContent: 'space-between',
-      rowGap: 10,
-    },
-    category: {
-      width: '48.5%',
-      minHeight: 90,
-      borderRadius: 8,
-      justifyContent: 'flex-end',
-      padding: 12,
-    },
-    categoryText: {fontSize: 17, fontWeight: '700', color: '#fff'},
+    categories: {padding: 20},
     tabBar: {backgroundColor: 'transparent', elevation: 0},
     indicator: {backgroundColor: colors.accent},
   });

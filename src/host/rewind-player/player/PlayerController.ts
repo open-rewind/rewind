@@ -23,6 +23,7 @@ import names from '../../shared/rewind-ui/events/names';
 import {emitter} from '../../shared/rewind-ui/events';
 import {defaultLyricFontSize} from '../../shared/rewind-ui/settings/preferences';
 import notification from '../../shared/rewind-ui/settings/notification';
+import {adjacentEntry} from '../../queue';
 
 export default class PlayerController extends React.PureComponent<PlayerProps, PlayerState> {
   static contextType = ReducedMotionContext;
@@ -72,11 +73,13 @@ export default class PlayerController extends React.PureComponent<PlayerProps, P
     playState: 'paused',
     duration: 0,
     expanded: false,
-    playMode: 'list',
+    shuffle: false,
+    repeat: 'all',
     showLyric: false,
     loadState: 'loading',
     showTrans: true,
-    randomArray: [],
+    previousIndex: -1,
+    nextIndex: -1,
     isFM: false,
     lyricFontSize: defaultLyricFontSize,
     isBackground: false,
@@ -177,11 +180,14 @@ export default class PlayerController extends React.PureComponent<PlayerProps, P
         : playback.error?.replace(/Network Error|Network request failed/g, '网络连接失败') ||
           '播放失败'
       : undefined;
-    let randomArray: number[] | undefined;
+    let previousIndex: number | undefined;
+    let nextIndex: number | undefined;
     if (this.orderedQueue !== queue) {
       this.orderedQueue = queue;
-      const indices = new Map(queue.entries.map(({entryId}, index) => [entryId, index]));
-      randomArray = queue.order.map((id) => indices.get(id)!);
+      const previousId = adjacentEntry(queue, -1);
+      const nextId = adjacentEntry(queue, 1);
+      previousIndex = queue.entries.findIndex(({entryId}) => entryId === previousId);
+      nextIndex = queue.entries.findIndex(({entryId}) => entryId === nextId);
     }
     this.setState((state) => ({
       ...state,
@@ -189,8 +195,10 @@ export default class PlayerController extends React.PureComponent<PlayerProps, P
       loadState: failed ? 'failed' : playback.status === 'loading' ? 'loading' : 'ready',
       playbackError,
       duration: (playback.durationMs ?? entry?.track.durationMs ?? 0) / 1000,
-      playMode: queue.mode,
-      randomArray: randomArray ?? state.randomArray,
+      shuffle: queue.shuffle,
+      repeat: queue.repeat,
+      previousIndex: previousIndex ?? state.previousIndex,
+      nextIndex: nextIndex ?? state.nextIndex,
       isFM: !!entry?.track.catalogTrack?.isFM,
       ...(changed
         ? {

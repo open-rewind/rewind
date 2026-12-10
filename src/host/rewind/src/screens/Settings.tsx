@@ -19,10 +19,18 @@ import AudioControls from '../../../shared/rewind-ui/native/audioPlayer';
 import {getContext} from '../../../shared/rewind-ui/runtime';
 import type {Navigation} from '../../../shared/rewind-ui/navigation/types';
 import language, {languageNames} from '../../../shared/rewind-ui/native/language';
+import {favoritePolicies} from '../../../music-library/favoritePolicy';
+import {useOptionalService} from '../../../shared/rewind-ui/useOptionalService';
+
+const noEvents = () => () => {};
 
 export default function Settings({navigation}: {navigation: Pick<Navigation, 'goBack'>}) {
   const ctx = getContext();
   const colors = useDisplayColors();
+  const favorites = useOptionalService(ctx, 'favoritePolicy');
+  const policy = useSyncExternalStore(favorites?.subscribe ?? noEvents, () =>
+    favorites?.snapshot(),
+  );
   useSyncExternalStore(
     (listener) => ctx.ui.subscribe(listener),
     () => ctx.ui.getRevision(),
@@ -72,6 +80,18 @@ export default function Settings({navigation}: {navigation: Pick<Navigation, 'go
           <Row title={locales.PLAYLIST_SOURCE_ORDER} onPress={() => navigate('OrderPage')} />
         )}
       </Group>
+      {favorites && (
+        <Group title="默认喜爱位置">
+          {favoritePolicies.map(({value, title}) => (
+            <Row
+              key={value}
+              title={title}
+              selected={policy === value}
+              onPress={() => void favorites.setPolicy(value).catch(ctx.rewindUi.reportError)}
+            />
+          ))}
+        </Group>
+      )}
       <Group title={locales.AUDIO}>
         {sources.some(({supportsQuality}) => supportsQuality) && (
           <Row title={locales.AUDIO_QUALITY} onPress={() => navigate('AudioQuality')} />

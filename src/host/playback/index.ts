@@ -1,6 +1,7 @@
 // Copyright 2026 Sanjeever
 // SPDX-License-Identifier: GPL-3.0-only
 import {Context, Service} from '@openrewind/core';
+import {PlaybackSourceError} from '@openrewind/music';
 import type {
   Dispose,
   MusicSource,
@@ -147,6 +148,7 @@ class PlaybackCoordinator extends Service implements Playback {
       ...this.snapshot(),
       status: 'unavailable',
       error: sourceMissing ? '音源已停用' : '播放后端已停用',
+      restriction: sourceMissing ? 'source-disabled' : undefined,
     });
   }
 
@@ -193,7 +195,7 @@ class PlaybackCoordinator extends Service implements Playback {
         }
       }
       if (!current()) return;
-      if (this.services.queue.snapshot().mode === 'circulate') {
+      if (this.services.queue.snapshot().repeat === 'one') {
         await this.command(async (active) => {
           await active.seek(0);
           if (current()) await active.play();
@@ -274,6 +276,7 @@ class PlaybackCoordinator extends Service implements Playback {
         ...this.snapshot(),
         status: 'error',
         error: error instanceof Error ? error.message : String(error),
+        restriction: error instanceof PlaybackSourceError ? error.restriction : undefined,
       });
     }
   }
@@ -319,6 +322,7 @@ class PlaybackCoordinator extends Service implements Playback {
         entry,
         positionMs,
         error: '音源不可用：' + entry.track.ref.sourceId,
+        restriction: 'source-disabled',
       });
       return;
     }

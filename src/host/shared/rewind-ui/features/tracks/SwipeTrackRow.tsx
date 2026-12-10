@@ -17,7 +17,8 @@ import type {Context} from '@openrewind/core';
 import type {TrackFields} from '../../../catalog-ui/services/track';
 import type {Provider} from '../../../catalog-ui/services/providers';
 import SongRow from './SongRow';
-import {useRewindFavorite} from '../../../../rewind-library/useRewindFavorite';
+import {useFavorite} from '../../../../rewind-library/useFavorite';
+import {useDisplayColors} from '../../theme/useDisplayColors';
 
 const OpenRow = createContext<RefObject<(() => void) | undefined> | null>(null);
 export function withSwipeTrackList<P extends object>(ctx: Context, Page: React.ComponentType<P>) {
@@ -46,7 +47,8 @@ export function SwipeTrackRow({
   const close = useCallback(() => list.current?.scrollTo({x: 0, animated: !reduced}), [reduced]);
   const ctx = useCatalogTrackContext();
   const {track, downloadAction} = useLibraryActions(ctx, props.songItem, api);
-  const favorite = useRewindFavorite(ctx, track);
+  const favorite = useFavorite(ctx, track);
+  const colors = useDisplayColors();
   const actions = [favorite, downloadAction].filter((action) => action !== undefined);
   useEffect(
     () => () => {
@@ -91,17 +93,21 @@ export function SwipeTrackRow({
               accessibilityLabel={action.title}
               disabled={action === favorite && favorite.busy}
               onPress={() => {
-                void action.run();
+                if (action === favorite)
+                  void favorite.run().then((error) => {
+                    if (error) ctx.rewindUi.reportError(new Error(error));
+                  });
+                else void action.run();
                 close();
               }}
               style={({pressed}) => [
                 styles.action,
-                {width: actionWidth},
+                {width: actionWidth, backgroundColor: colors.accent},
                 pressed && styles.pressed,
               ]}
             >
-              <Icon name={action.icon} color="#fff" size={21} />
-              <Text style={styles.title}>{action.title}</Text>
+              <Icon name={action.icon} color={colors.onAccent} size={21} />
+              <Text style={[styles.title, {color: colors.onAccent}]}>{action.title}</Text>
             </Pressable>
           ))}
         </View>
@@ -112,7 +118,6 @@ export function SwipeTrackRow({
 const styles = StyleSheet.create({
   actions: {flexDirection: 'row'},
   action: {
-    backgroundColor: '#005dc7',
     alignItems: 'center',
     justifyContent: 'center',
     paddingHorizontal: 4,

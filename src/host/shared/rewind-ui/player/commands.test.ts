@@ -41,7 +41,7 @@ test('播放整张专辑按目录顺序一次替换随机队列', async () => {
   await ctx.use(queue).await();
   ctx.provide('playback', {play: jest.fn(async () => {})});
   const unbind = bindContext(ctx);
-  ctx.queue.setMode('random');
+  ctx.queue.setShuffle(true);
   const changed = jest.fn();
   const dispose = ctx.queue.subscribe(changed);
   try {
@@ -50,9 +50,9 @@ test('播放整张专辑按目录顺序一次替换随机队列', async () => {
       {id: 7, name: '第二首'},
       {id: 19, name: '第三首'},
     ];
-    await playTracks({song: tracks[0], tracks, index: 0, api: 'netEase', mode: 'list'});
-    const {entries, order, mode, currentId} = ctx.queue.snapshot();
-    expect(mode).toBe('list');
+    await playTracks({song: tracks[0], tracks, index: 0, api: 'netEase', shuffle: false});
+    const {entries, order, shuffle, currentId} = ctx.queue.snapshot();
+    expect(shuffle).toBe(false);
     expect(entries.map(({track}) => track.ref.trackId)).toEqual(['21', '7', '19']);
     expect(order).toEqual(entries.map(({entryId}) => entryId));
     expect(currentId).toBe(entries[0].entryId);

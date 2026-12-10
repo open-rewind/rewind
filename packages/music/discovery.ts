@@ -9,21 +9,38 @@ export interface DiscoveryCard {
   open(): void;
 }
 
-export interface DiscoverySection {
+export const discoverySlots = [
+  'personalized',
+  'charts',
+  'popular',
+  'new_releases',
+  'stations',
+  'categories',
+] as const;
+export type DiscoverySlot = (typeof discoverySlots)[number];
+
+interface DiscoveryEntry {
   readonly id: string;
   readonly sourceId: string;
-  readonly placement: 'home' | 'source';
   readonly title: string;
   readonly order: number;
   readonly requiresAccount?: boolean;
-  readonly featured?: boolean;
-  readonly shortcutIcon?: string;
   open(): void;
+}
+
+export interface DiscoverySection extends DiscoveryEntry {
+  readonly slot: DiscoverySlot;
   load?(signal: AbortSignal): Promise<readonly DiscoveryCard[]>;
 }
 
+export interface SourceShortcut extends DiscoveryEntry {
+  readonly icon: string;
+}
+
+export type DiscoveryContribution = DiscoverySection | SourceShortcut;
+
 declare module 'cordis' {
   interface Context {
-    discovery: Registry<DiscoverySection>;
+    discovery: Registry<DiscoveryContribution>;
   }
 }

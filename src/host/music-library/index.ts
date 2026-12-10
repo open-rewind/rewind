@@ -3,6 +3,7 @@
 import type {Context} from '@openrewind/core';
 import type {Track, TrackRef} from '@openrewind/music';
 import {LibraryCollections, type LibraryCollection} from './collections';
+import {installFavoritePolicy} from './favoritePolicy';
 
 export interface LibraryEntry {
   readonly track: Track;
@@ -99,6 +100,7 @@ export async function apply(ctx: Context) {
   );
   ctx.provide('musicLibrary', library);
   ctx.provide('libraryCollections', collections);
+  ctx.provide('favoritePolicy', await installFavoritePolicy(ctx));
   ctx.effect(() => async () => {
     await Promise.all([library.close(), collections.close()]);
   });

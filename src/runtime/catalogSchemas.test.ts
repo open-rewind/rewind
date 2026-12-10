@@ -3,6 +3,18 @@ import {CatalogSchemas, NeteaseResponses} from '@openrewind/music/catalog';
 const {responses} = NeteaseResponses;
 const {parseResponse} = CatalogSchemas;
 
+test('艺人热门歌曲允许平台未分类的专辑，仍校验专辑类型', () => {
+  const hotSongs = [{id: 1, name: '歌曲', album: {id: 2, type: null}}];
+  const payload = {code: 200, artist: {id: 30285508, name: '王玉萌'}, hotSongs};
+  expect(responses.artist.parse(payload).hotSongs).toEqual(hotSongs);
+  expect(() =>
+    responses.artist.parse({
+      ...payload,
+      hotSongs: [{...hotSongs[0], album: {id: 2, type: 5}}],
+    }),
+  ).toThrow();
+});
+
 test('歌单、榜单与私人电台保留平台合法空字段，仍拒绝错误类型', () => {
   const playlist = {id: 1, name: '歌单', title: null, creator: null};
   expect(responses.topPlaylist.parse({code: 200, playlists: [playlist]}).playlists).toEqual([

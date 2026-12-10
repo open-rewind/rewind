@@ -9,6 +9,7 @@ import NowPlayingModal from '../modals/NowPlayingModal';
 import ChangePlaylistModal from '../modals/ChangePlaylistModal';
 import {toast} from '../../shared/rewind-ui/native/toast';
 import {errorMessage} from '../../shared/rewind-ui/utils/types';
+import {upcomingEntries} from '../../queue';
 
 const parameters = z.object({
   settings: z.custom<Settings>((value) => !!value && typeof value === 'object'),
@@ -40,6 +41,7 @@ export default function PlayerLayer({ctx, params}: {ctx: Context; params?: unkno
     useCallback(() => ctx.queue.snapshot(), [ctx]),
   );
   const projection = getPlayerQueue(ctx);
+  const upcoming = upcomingEntries(queue);
   const [displayNowPlaying, setDisplayNowPlaying] = useState(false);
   const [lyrics, setLyrics] = useState<{lyric: LyricRow[] | null; hasTrans: boolean}>({
     lyric: null,
@@ -89,9 +91,15 @@ export default function PlayerLayer({ctx, params}: {ctx: Context; params?: unkno
               setDisplayNowPlaying={setDisplayNowPlaying}
               show={displayNowPlaying}
               order={queue.order}
-              playMode={queue.mode}
+              shuffle={queue.shuffle}
+              repeat={queue.repeat}
+              priority={upcoming.upNext}
+              contextOrder={upcoming.context}
+              contextTitle={queue.contextTitle}
+              onClearUpcoming={() => ctx.queue.clearUpcoming()}
               getSourceName={(sourceId) => ctx.sources.get(sourceId)?.name}
-              onSetMode={(mode) => ctx.queue.setMode(mode)}
+              onSetShuffle={(enabled) => ctx.queue.setShuffle(enabled)}
+              onSetRepeat={(repeat) => ctx.queue.setRepeat(repeat)}
               history={ctx.get('history')}
               playHistory={(track) => {
                 ctx.queue.insertNext([track]);

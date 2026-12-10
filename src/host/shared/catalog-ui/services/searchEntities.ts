@@ -12,7 +12,7 @@ export interface SearchEntity {
   fans_title?: string;
   dissid?: string | number;
   albumtype?: string;
-  type?: string | number;
+  type?: string | number | null;
   albumname?: string;
   albummid?: string;
   singerMID?: string;

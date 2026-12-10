@@ -150,7 +150,8 @@ test('队列筛选使用当前输入，按歌曲身份播放同名歌曲，空�
         songItem={tracks[0]}
         show
         order={['2', '1', '3']}
-        playMode="random"
+        shuffle
+        repeat="all"
         setDisplayNowPlaying={close}
       />,
     );
@@ -180,7 +181,8 @@ test('队列筛选使用当前输入，按歌曲身份播放同名歌曲，空�
         songItem={tracks[0]}
         show
         order={['2', '1', '3', '4']}
-        playMode="random"
+        shuffle
+        repeat="all"
         setDisplayNowPlaying={close}
       />,
     ),

@@ -1,6 +1,7 @@
 // Copyright 2026 Sanjeever
 // SPDX-License-Identifier: GPL-3.0-only
 import type {Context} from '@openrewind/core';
+import {PlaybackSourceError} from '@openrewind/music';
 import {sourceEntities} from '../../src/host/shared/catalog-ui/services/sourceEntities';
 import {sharedSongId} from '../../src/host/shared/catalog-ui/services/sharedSongLink';
 import {createRequestScope} from '../../src/host/shared/requests';
@@ -69,9 +70,12 @@ export function apply(ctx: Context) {
         br: quality === 'high' ? 320000 : 128000,
       });
       const item = result.data?.[0];
-      if (item?.freeTrialInfo) throw new Error('网易云歌曲仅提供试听');
+      if (item?.freeTrialInfo) throw new PlaybackSourceError('preview', '网易云歌曲仅提供试听');
       if (item?.code !== 200 || !item.url)
-        throw new Error('网易云未返回播放授权（' + item?.code + '）');
+        throw new PlaybackSourceError(
+          'authorization',
+          '网易云未返回播放授权（' + item?.code + '）',
+        );
       return {kind: 'media.uri', payload: {uri: item.url.replace(/^http:/, 'https:')}};
     },
     resolveLink: (url, {signal}) =>

@@ -5,14 +5,15 @@ import PlayButton from './PlayButton';
 import ControlIcon from './ControlIcon';
 import buttons from './buttons';
 import type {TrackFields} from '../../shared/catalog-ui/services/track';
-import type {PlayMode, PlayState, PlayerState} from '../../shared/rewind-ui/player/types';
+import type {PlayState, PlayerState} from '../../shared/rewind-ui/player/types';
 interface Props {
   restoreFocus: boolean;
   playingIndex: number;
   tracks: readonly TrackFields[];
   changeSong(direction: 'pre' | 'next'): void;
   playerOpen(): void;
-  playMode: PlayMode;
+  previousIndex: number;
+  nextIndex: number;
   playState: PlayState;
   togglePlay(): void;
   loadState: PlayerState['loadState'];
@@ -20,7 +21,6 @@ interface Props {
   currentMiniLyric?: string | false;
   playbackError?: string;
   onNowPlaying(): void;
-  randomArray: readonly number[];
   tint?: string;
   onArtworkLoad(uri: string): void;
 }
@@ -32,7 +32,8 @@ class MiniPlayer extends React.PureComponent<Props> {
       tracks,
       changeSong,
       playerOpen,
-      playMode,
+      previousIndex,
+      nextIndex,
       playState,
       togglePlay,
       loadState,
@@ -40,7 +41,6 @@ class MiniPlayer extends React.PureComponent<Props> {
       currentMiniLyric,
       playbackError,
       onNowPlaying,
-      randomArray,
       tint,
       onArtworkLoad,
     } = props;
@@ -66,11 +66,11 @@ class MiniPlayer extends React.PureComponent<Props> {
             return changeSong('pre');
           }}
           playerOpen={playerOpen}
-          playMode={playMode}
+          previousIndex={previousIndex}
+          nextIndex={nextIndex}
           unknown={unknown}
           currentMiniLyric={currentMiniLyric}
           playbackError={playbackError}
-          randomArray={randomArray}
           onArtworkLoad={onArtworkLoad}
         />
         <ReactNative.View

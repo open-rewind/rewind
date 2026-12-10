@@ -1,194 +1,135 @@
 // Copyright 2026 Sanjeever
 // SPDX-License-Identifier: GPL-3.0-only
-import {useEffect, useRef, useState, useSyncExternalStore} from 'react';
+import {useState} from 'react';
+import {Pressable, StyleSheet, Switch, Text, View} from 'react-native';
+import {FloatingSheet} from '@openrewind/core/ui';
 import type {Context} from '@openrewind/core';
-import type {MusicAccount, MusicSource, Track} from '@openrewind/music';
-import {emitter} from '../shared/rewind-ui/events';
+import type {Track} from '@openrewind/music';
 import ActionRow from '../shared/rewind-ui/modals/ActionRow';
 import ControlIcon from '../rewind-player/player/ControlIcon';
-import {offerPlatformPage} from '../shared/catalog-ui/platformPage';
-import {sourceIds} from '../shared/catalog-ui/services/sourceIds';
-import {useRewindFavorite} from './useRewindFavorite';
+import {useDisplayColors} from '../shared/rewind-ui/theme/useDisplayColors';
+import {useFavorite} from './useFavorite';
 
-const noEvents = () => () => {};
 interface Props {
   ctx: Context;
   track: Track;
   player?: boolean;
-  onNavigate?(): void;
 }
 
 export default function FavoriteControl({ctx, track, player}: Props) {
+  const [open, setOpen] = useState(false);
+  const [failure, setFailure] = useState<string>();
+  const favorite = useFavorite(ctx, track, !!player);
+  if (!favorite) return null;
   return (
-    <LocalFavorite
-      key={JSON.stringify([track.ref.sourceId, track.ref.trackId])}
-      ctx={ctx}
-      track={track}
-      player={player}
-    />
+    <>
+      {player ? (
+        <ControlIcon
+          name={favorite.icon}
+          color="#fff"
+          accessibilityLabel={favorite.title}
+          selected={favorite.liked}
+          busy={favorite.busy}
+          onPress={() =>
+            void favorite.run().then((error) => {
+              if (!error) return;
+              setFailure(error);
+              setOpen(true);
+            })
+          }
+          onLongPress={() => setOpen(true)}
+          size={23}
+        />
+      ) : (
+        <ActionRow icon="heart-outline" title="收藏位置" onPress={() => setOpen(true)} />
+      )}
+      {open && (
+        <FavoriteLocations
+          ctx={ctx}
+          track={track}
+          dark={player}
+          failure={failure}
+          onClose={() => {
+            setFailure(undefined);
+            setOpen(false);
+          }}
+        />
+      )}
+    </>
   );
 }
 
-function LocalFavorite({ctx, track, player}: Props) {
-  const action = useRewindFavorite(ctx, track);
-  if (!action) return null;
-  const {icon, title, liked, busy, run} = action;
-  return player ? (
-    <ControlIcon
-      name={icon}
-      color="#fff"
-      accessibilityLabel={title}
-      selected={liked}
-      busy={busy}
-      onPress={() => void run()}
-      size={23}
-    />
-  ) : (
-    <ActionRow icon={icon} title={title} disabled={busy} onPress={() => void run()} />
-  );
-}
-
-export function PlatformFavoriteControl({ctx, track, onNavigate}: Omit<Props, 'player'>) {
-  const id = track.ref.sourceId;
-  const source = useSyncExternalStore(
-    (listener) => ctx.sources.subscribe(listener),
-    () => ctx.sources.get(id),
-  );
-  const accounts = ctx.get('catalogAccounts');
-  const account = useSyncExternalStore(
-    (listener) => accounts?.subscribe(listener) ?? noEvents(),
-    () => accounts?.get(id),
-  );
-  const userId = useSyncExternalStore(
-    (listener) => account?.subscribe(listener) ?? noEvents(),
-    () => account?.snapshot().loginProfile?.userId,
-  );
-  if (!source?.favorites?.set || !account) return null;
-  return (
-    <PlatformFavorite
-      key={JSON.stringify([id, track.ref.trackId, userId])}
-      ctx={ctx}
-      track={track}
-      onNavigate={onNavigate}
-      source={source}
-      account={account}
-      userId={userId == null ? undefined : String(userId)}
-    />
-  );
-}
-
-function PlatformFavorite({
+export function FavoriteLocations({
   ctx,
   track,
-  onNavigate,
-  source,
-  account,
-  userId,
+  dark,
+  failure,
+  onClose,
 }: Props & {
-  source: MusicSource;
-  account?: MusicAccount;
-  userId?: string;
+  dark?: boolean;
+  failure?: string;
+  onClose(): void;
 }) {
-  const favorites = source.favorites!;
-  const [remote, setRemote] = useState<boolean>();
-  const [error, setError] = useState<string>();
-  const [attempt, setAttempt] = useState(0);
-  const [saving, setSaving] = useState(false);
-  const writing = useRef<AbortController | null>(null);
-  const trackId = track.ref.trackId;
-  useEffect(() => {
-    if (!userId) return;
-    const request = new AbortController();
-    setRemote(undefined);
-    setError(undefined);
-    void favorites.has(track, {accountId: userId, signal: request.signal}).then(
-      (value) => {
-        if (!request.signal.aborted) setRemote(value);
-      },
-      (cause: unknown) => {
-        if (!request.signal.aborted)
-          setError(cause instanceof Error ? cause.message : String(cause));
-      },
-    );
-    const subscription = emitter.addListener('FavoriteChanged', (event) => {
-      if (event.sourceId === source.id && event.accountId === userId && event.trackId === trackId) {
-        request.abort();
-        setError(undefined);
-        setRemote(event.liked);
-      }
-    });
-    return () => {
-      request.abort();
-      subscription.remove();
-    };
-  }, [favorites, userId, source, track, trackId, attempt]);
-  useEffect(() => () => writing.current?.abort(), [source, account]);
-  const liked = remote;
-  const pending = saving || (!!userId && liked === undefined && !error);
-  const toggle = async () => {
-    if (writing.current || pending) return;
-    if (!userId) {
-      if (account) {
-        onNavigate?.();
-        ctx.ui.navigate(account.page);
-      }
-      return;
-    }
-    if (error) {
-      setAttempt((v) => v + 1);
-      return;
-    }
-    if (liked === undefined) return;
-    const request = new AbortController();
-    writing.current = request;
-    setSaving(true);
-    try {
-      const options = {accountId: userId, signal: request.signal};
-      try {
-        await favorites.set!(track, !liked, options);
-      } catch (error) {
-        const api =
-          source.id === sourceIds.qqMusic
-            ? 'qqMusic'
-            : source.id === sourceIds.netEase
-              ? 'netEase'
-              : undefined;
-        if (!api || request.signal.aborted) throw error;
-        if (!(await offerPlatformPage(api, 'song', trackId, error, request.signal))) return;
-        if ((await favorites.has(track, options)) === liked) return;
-      }
-      request.signal.throwIfAborted();
-      if (String(account?.snapshot().loginProfile?.userId) !== userId) return;
-      emitter.emit('FavoriteChanged', {
-        sourceId: source.id,
-        trackId,
-        accountId: userId,
-        liked: !liked,
-      });
-    } catch (cause) {
-      if (!request.signal.aborted) {
-        ctx.rewindUi.reportError(cause);
-        setAttempt((v) => v + 1);
-      }
-    } finally {
-      if (!request.signal.aborted) setSaving(false);
-      writing.current = null;
-    }
-  };
-  const label = error
-    ? '重试读取' + source.name + '喜爱状态'
-    : !userId
-      ? '登录' + source.name
-      : pending
-        ? '正在更新喜爱状态'
-        : (liked ? '取消' : '加入') + source.name + '喜爱';
+  const favorite = useFavorite(ctx, track, true);
+  const colors = useDisplayColors(dark);
+  const [showFailure, setShowFailure] = useState(true);
+  if (!favorite) return null;
+  const targets = [
+    {id: 'rewind', title: '回听喜爱', checked: favorite.local, disabled: false},
+    {
+      id: 'source',
+      title: favorite.sourceName ?? '原音源喜爱',
+      checked: !!favorite.remote,
+      disabled: !favorite.writable || favorite.remote === undefined,
+    },
+  ] as const;
+  const error = favorite.failure ?? (showFailure ? failure : undefined);
   return (
-    <ActionRow
-      icon={error ? 'reload' : liked ? 'heart' : 'heart-outline'}
-      title={label}
-      value={error}
-      disabled={pending}
-      onPress={() => void toggle()}
-    />
+    <FloatingSheet open close={onClose} dark={dark}>
+      <View style={styles.body}>
+        <Text accessibilityRole="header" style={[styles.title, {color: colors.text}]}>
+          收藏位置
+        </Text>
+        {targets.map(({id, title, checked, disabled}) => (
+          <View key={id} style={styles.row}>
+            <Text style={[styles.label, {color: colors.text}]}>{title}</Text>
+            <Switch
+              accessibilityLabel={title}
+              value={checked}
+              disabled={disabled || favorite.busy}
+              trackColor={{true: colors.accent, false: colors.border}}
+              onValueChange={(value) => {
+                setShowFailure(false);
+                void favorite.set(id, value);
+              }}
+            />
+          </View>
+        ))}
+        {!!error && (
+          <>
+            <Text accessibilityRole="alert" style={{color: colors.danger}}>
+              {error}
+            </Text>
+            <Pressable
+              accessibilityRole="button"
+              style={styles.row}
+              onPress={() => {
+                setShowFailure(false);
+                favorite.retry();
+              }}
+            >
+              <Text style={{color: colors.accent}}>重读收藏状态</Text>
+            </Pressable>
+          </>
+        )}
+      </View>
+    </FloatingSheet>
   );
 }
+
+const styles = StyleSheet.create({
+  body: {paddingHorizontal: 20, paddingBottom: 12, gap: 4},
+  title: {fontSize: 22, fontWeight: '700', paddingBottom: 8},
+  row: {flexDirection: 'row', alignItems: 'center', minHeight: 48, gap: 12},
+  label: {flex: 1, fontSize: 16},
+});

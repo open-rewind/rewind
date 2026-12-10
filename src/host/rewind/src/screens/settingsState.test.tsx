@@ -25,6 +25,8 @@ jest.unstable_mockModule('../../../shared/rewind-ui/events/index', () => ({emitt
 const sources: never[] = [];
 jest.unstable_mockModule('../../../shared/rewind-ui/runtime', () => ({
   getContext: () => ({
+    get() {},
+    on: () => () => {},
     rewindUi: {navigate() {}},
     sources: {subscribe: () => () => {}, list: () => sources},
     ui: {pages: () => [], subscribe: () => () => {}, getRevision: () => 0},

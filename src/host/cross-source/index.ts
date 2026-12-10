@@ -5,7 +5,7 @@ import type {CrossSourceMatching} from '@openrewind/music';
 import {emptyLyrics, readNeteaseLyrics, readQQLyrics} from '../shared/catalog-ui/lyricData';
 import {createRequestScope} from '../shared/requests';
 import {getSinger, getSong} from '../shared/catalog-ui/services/trackFields';
-import {findMatchingTrack} from './trackMatch';
+import {findMatchingTrack, matchingRecordings} from './trackMatch';
 import {officialCatalog} from '../shared/catalog-ui/services/officialCatalog';
 
 export const name = 'org.openrewind.cross-source';
@@ -22,6 +22,38 @@ export function apply(ctx: Context) {
     return catalog?.kind === 'qqmusic' ? catalog.api.withSignal(signal) : undefined;
   };
   const matching: CrossSourceMatching = {
+    alternatives(track, options) {
+      return scope.run(async (request) => {
+        const query = [track.title, track.artists[0]].filter(Boolean).join(' ').trim();
+        if (!query) return {candidates: [], failures: []};
+        const sources = ctx.sources.list().filter(({id}) => id !== track.ref.sourceId);
+        const results = await Promise.allSettled(
+          sources.map(async (source) => {
+            const {tracks} = await scope.run((signal) => source.search(query, {signal}), request);
+            return ctx.sources.get(source.id) === source
+              ? tracks.filter(({ref}) => ref.sourceId === source.id)
+              : [];
+          }),
+        );
+        request.throwIfAborted();
+        const candidates = matchingRecordings(
+          track,
+          results.flatMap((result) => (result.status === 'fulfilled' ? result.value : [])),
+        );
+        const failures = results.flatMap((result, index) =>
+          result.status === 'rejected' && ctx.sources.get(sources[index].id) === sources[index]
+            ? [
+                {
+                  sourceId: sources[index].id,
+                  message:
+                    result.reason instanceof Error ? result.reason.message : String(result.reason),
+                },
+              ]
+            : [],
+        );
+        return {candidates, failures};
+      }, options?.signal);
+    },
     lyrics(track, {signal}) {
       return scope.run(async (request) => {
         const singer = getSinger(track);
@@ -37,7 +69,7 @@ export function apply(ctx: Context) {
           const match = findMatchingTrack(track, songs ?? []);
           if (match) {
             const lyrics = await readNeteaseLyrics(neteaseApi, match);
-            if (lyrics) return lyrics;
+            if (lyrics?.lyric.length) return {...lyrics, sourceId: 'org.openrewind.netease'};
           }
         }
         const qqApi = qqmusic(request);
@@ -46,7 +78,9 @@ export function apply(ctx: Context) {
         if (!Array.isArray(songs)) throw new Error('QQ 音乐搜索响应无效');
         const match = findMatchingTrack(track, songs);
         const id = match?.mid ?? match?.songmid;
-        return id ? readQQLyrics(qqApi, id) : emptyLyrics();
+        return id
+          ? {...(await readQQLyrics(qqApi, id)), sourceId: 'org.openrewind.qqmusic'}
+          : emptyLyrics();
       }, signal);
     },
     localMatches(tracks, {signal}) {

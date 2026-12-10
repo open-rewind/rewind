@@ -4,6 +4,7 @@ import type {Artist, TrackId} from '../../catalog-ui/services/track';
 import type {Settings} from '../settings/defaults';
 import type {LyricRow} from '../utils/parseLyric';
 import type {Context} from '@openrewind/core';
+import type {PlaybackMode} from '@openrewind/music';
 
 export interface SongInfo {
   song?: string | null;
@@ -41,26 +42,25 @@ export interface PlayerProps extends QueueSnapshot {
   queueView: React.ReactNode;
   onQueueBack(): void;
 }
-export interface PlayerState {
+export interface PlayerState extends PlaybackMode {
   url: string;
   playState: PlayState;
   duration: number;
   expanded: boolean;
   commentPageKey?: string;
   queueFeedback?: string;
-  playMode: PlayMode;
   showLyric: boolean;
   loadState: 'loading' | 'ready' | 'failed';
   playbackError?: string;
   showTrans: boolean;
-  randomArray: number[];
+  previousIndex: number;
+  nextIndex: number;
   isFM: boolean;
   lyricFontSize: number;
   isBackground: boolean;
   hidePlayer?: boolean;
 }
 
-export type PlayMode = 'list' | 'random' | 'circulate';
 export type PlayState = 'playing' | 'paused';
 export interface QueueSelection {
   song: TrackFields;

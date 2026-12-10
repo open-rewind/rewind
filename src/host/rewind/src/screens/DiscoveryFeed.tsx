@@ -4,7 +4,12 @@ import {useEffect, useReducer, useRef, useState, useSyncExternalStore, type Reac
 import {useScrollToTop} from '@react-navigation/native';
 import {ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, View} from 'react-native';
 import type {Context} from '@openrewind/core';
-import type {DiscoveryCard, DiscoverySection} from '@openrewind/music/discovery';
+import type {
+  DiscoveryCard,
+  DiscoveryContribution,
+  DiscoverySection,
+  SourceShortcut,
+} from '@openrewind/music/discovery';
 import {isCatalogAccount} from '../../../shared/catalog-ui/accounts';
 import ArtworkShelf, {ShelfHeading, ShelfTile} from '../../../rewind-library/ArtworkShelf';
 import {useOptionalService} from '../../../shared/rewind-ui/useOptionalService';
@@ -58,7 +63,7 @@ function CatalogShelf({
               key={card.id}
               title={card.title}
               artwork={card.artwork}
-              featured={section.featured}
+              featured={section.slot === 'personalized'}
               onPress={card.open}
             />
           ))}
@@ -138,12 +143,14 @@ export default function DiscoveryFeed({
       <Icon name="chevron-right" size={20} color={palette.secondaryText} />
     </Pressable>
   );
-  const matches = (section: DiscoverySection) =>
-    home ? section.placement === 'home' : section.sourceId === sourceId;
-  const allowed = (section: DiscoverySection) =>
+  const matches = (section: DiscoveryContribution) => home || section.sourceId === sourceId;
+  const allowed = (section: DiscoveryContribution) =>
     !section.requiresAccount || profiles.get(section.sourceId)?.userId != null;
   const visible = sections
-    .filter((section) => matches(section) && !section.shortcutIcon && allowed(section))
+    .filter(
+      (section): section is DiscoverySection =>
+        'slot' in section && section.slot !== 'categories' && matches(section) && allowed(section),
+    )
     .sort((a, b) => a.order - b.order);
   const renderSections = () =>
     visible.map((section) =>
@@ -168,21 +175,13 @@ export default function DiscoveryFeed({
     ? []
     : sections
         .filter(
-          (section) =>
-            matches(section) && section.shortcutIcon && (allowed(section) || sourceAccount),
+          (section): section is SourceShortcut =>
+            'icon' in section && matches(section) && (allowed(section) || !!sourceAccount),
         )
         .sort((a, b) => a.order - b.order);
   const sourcePages = home
     ? []
     : ctx.ui.pages('source').filter(({ctx: owner}) => owner.pluginId === sourceId);
-  if (home && !visible.length && !recent.length && !playlists.length) {
-    const publicShelf = sections
-      .filter(
-        (section) => section.placement === 'source' && !section.requiresAccount && section.load,
-      )
-      .sort((a, b) => a.order - b.order)[0];
-    if (publicShelf) visible.push(publicShelf);
-  }
   return (
     <ScrollView ref={list} contentContainerStyle={styles.feed}>
       {header}
@@ -199,7 +198,7 @@ export default function DiscoveryFeed({
               }
               style={({pressed}) => [styles.shortcut, pressed && styles.pressed]}
             >
-              <Icon name={entry.shortcutIcon!} size={22} color={palette.accent} />
+              <Icon name={entry.icon} size={22} color={palette.accent} />
               <Text style={styles.shortcutLabel}>{entry.title}</Text>
             </Pressable>
           ))}

@@ -6,6 +6,44 @@ import type {Track} from '@openrewind/music';
 import * as music from '../music-services';
 import * as matching from './index';
 
+test('换源候选保留单次录音对应的来源引用，并返回未成功响应的来源', async () => {
+  const ctx = new Context();
+  await ctx.use(music).await();
+  await ctx.use(matching).await();
+  const makeTrack = (sourceId: string, trackId: string, durationMs: number) => ({
+    ref: {sourceId, trackId},
+    title: '同一首歌',
+    artists: ['歌手'],
+    album: '专辑',
+    durationMs,
+  });
+  const current = makeTrack('original', '1', 160_000);
+  const candidate = makeTrack('other', '1', 160_900);
+  ctx.sources.register({
+    id: 'other',
+    name: '另一个音源',
+    search: async () => ({tracks: [candidate, makeTrack('other', 'live', 165_000), current]}),
+    resolve: async () => {
+      throw new Error('无需取流');
+    },
+  });
+  ctx.sources.register({
+    id: 'slow',
+    name: '不可用测试源',
+    search: async () => {
+      throw new Error('请求失败');
+    },
+    resolve: async () => {
+      throw new Error('无需取流');
+    },
+  });
+  await expect(ctx.crossSource.alternatives(current)).resolves.toEqual({
+    candidates: [candidate],
+    failures: [{sourceId: 'slow', message: '请求失败'}],
+  });
+  await ctx.fiber.dispose();
+});
+
 test('本地标记匹配歌名和歌手，停用匹配后本地音源仍可用', async () => {
   const ctx = new Context();
   await ctx.use(music).await();

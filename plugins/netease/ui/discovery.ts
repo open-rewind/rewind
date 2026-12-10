@@ -11,52 +11,64 @@ export function registerDiscovery(ctx: Context) {
   const source = officialCatalog(ctx.sources.get(ctx.pluginId));
   if (source?.kind !== 'netease') throw new Error('网易云目录不可用');
   const sourceId = ctx.pluginId;
-  for (const [screen, title, shortcutIcon, order] of [
-    ['Cloud', locales.CLOUD_DRIVE, 'cloud-outline', 10],
-    ['Msg', locales.INBOX, 'email-outline', 20],
-    ['Radio', locales.RADIOS, 'radio-tower', 30],
+  for (const [screen, title, icon, order, open] of [
+    ['Cloud', locales.CLOUD_DRIVE, 'cloud-outline', 10, () => ctx.rewindUi.navigate('Cloud')],
+    [
+      'ListenRecord',
+      '听歌排行',
+      'history',
+      20,
+      () => {
+        const profile = ctx.catalogAccounts.get(sourceId)?.snapshot().loginProfile;
+        if (profile?.userId != null) ctx.ui.navigate('ListenRecord', {profile});
+      },
+    ],
+    [
+      'PlaylistIntersection',
+      '歌单交集',
+      'set-intersection',
+      30,
+      () => ctx.rewindUi.navigate('PlaylistIntersection'),
+    ],
   ] as const) {
     ctx.discovery.register({
       id: `${sourceId}/shortcut/${screen}`,
       sourceId,
       title,
-      placement: 'source',
       order,
-      shortcutIcon,
+      icon,
       requiresAccount: true,
-      open: () => ctx.rewindUi.navigate(screen),
+      open,
     });
   }
   ctx.inject(['personalRadio'], (scope) => {
     scope.discovery.register({
       id: sourceId + '/personal-fm',
       sourceId,
-      placement: 'source',
       title: locales.PRIVATE_FM,
-      shortcutIcon: 'radio',
+      icon: 'radio',
       order: 40,
       requiresAccount: true,
       open: () => scope.personalRadio.toggle(),
     });
   });
-  for (const [key, title, page, placement, order] of [
-    ['recommended', locales.RECOMMEND, 'MusicRecommend', 'home', 10],
-    ['popular', locales.HOT_PLAYLISTS, 'HotPlaylist', 'source', 20],
-    ['charts', locales.CHARTS, 'Charts', 'source', 30],
-    ['radio', locales.RADIOS, 'Radio', 'source', 40],
+  for (const [slot, title, page, order] of [
+    ['personalized', locales.RECOMMEND, 'MusicRecommend', 10],
+    ['popular', locales.HOT_PLAYLISTS, 'HotPlaylist', 20],
+    ['charts', locales.CHARTS, 'Charts', 30],
+    ['stations', locales.RADIOS, 'Radio', 40],
   ] as const) {
     ctx.discovery.register({
-      id: sourceId + '/' + key,
+      id: sourceId + '/' + slot,
       sourceId,
       title,
-      placement,
+      slot,
       order,
-      requiresAccount: key === 'recommended',
-      featured: key === 'recommended',
+      requiresAccount: slot === 'personalized',
       open: () => ctx.rewindUi.navigate(page),
       async load(signal): Promise<DiscoveryCard[]> {
         const api = source.api.withSignal(signal);
-        if (key === 'radio') {
+        if (slot === 'stations') {
           const response = await api.radio_hot(0, 8);
           if (response.code !== 200 || !response.djRadios)
             throw new Error(response.message || String(response.code));
@@ -68,12 +80,12 @@ export function registerDiscovery(ctx: Context) {
           }));
         }
         let playlists;
-        if (key === 'recommended') {
+        if (slot === 'personalized') {
           const response = await api.recommend_playlists();
           if (response.code !== 200 || !response.recommend)
             throw new Error(response.message || String(response.code));
           playlists = response.recommend;
-        } else if (key === 'charts') {
+        } else if (slot === 'charts') {
           const response = await api.charts();
           if (response.code !== 200 || !response.list)
             throw new Error(response.message || String(response.code));
@@ -85,7 +97,7 @@ export function registerDiscovery(ctx: Context) {
           playlists = response.playlists;
         }
         return playlists.slice(0, 8).flatMap((playlist) => {
-          const route = playlistRoute({api: 'netEase', playlist, isTopList: key === 'charts'});
+          const route = playlistRoute({api: 'netEase', playlist, isTopList: slot === 'charts'});
           if (!route) return [];
           const artwork = neteaseArtwork(
             route.artwork || (typeof playlist.picUrl === 'string' ? playlist.picUrl : undefined),
@@ -106,10 +118,26 @@ export function registerDiscovery(ctx: Context) {
   ctx.discovery.register({
     id: sourceId + '/followed',
     sourceId,
-    placement: 'source',
+    slot: 'new_releases',
     order: 50,
     title: locales.SUB_NEW_SONGS,
     requiresAccount: true,
     open: () => ctx.rewindUi.navigate('SubNewSongs'),
+  });
+  ctx.discovery.register({
+    id: sourceId + '/categories',
+    sourceId,
+    slot: 'categories',
+    title: '浏览分类',
+    order: 0,
+    open: () => ctx.rewindUi.navigate('HotPlaylist'),
+    async load(signal) {
+      signal.throwIfAborted();
+      return source.api.playlist_category_names.slice(1, 25).map(({name}) => ({
+        id: name,
+        title: name,
+        open: () => ctx.rewindUi.navigate('HotPlaylist', {category: name}),
+      }));
+    },
   });
 }

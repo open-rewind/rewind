@@ -84,7 +84,7 @@ test('社区账号注册到账号页，个人发现随登录变化，停用音�
         id: id + '/daily',
         sourceId: id,
         title: '账号推荐',
-        placement: 'source',
+        slot: 'charts',
         requiresAccount: true,
         order: 1,
         load,

@@ -5,16 +5,15 @@ import type {
   HistoryEntry,
   ListeningHistory,
   PlaybackCheckpoint,
-  PlayMode,
+  PlaybackMode,
   QueueSnapshot,
   Track,
   TrackRef,
 } from '@openrewind/music';
 
-interface SavedHistory {
+interface SavedHistory extends PlaybackMode {
   entries: readonly HistoryEntry[];
   checkpoint: PlaybackCheckpoint | null;
-  mode: PlayMode;
 }
 const key = (ref: TrackRef) => JSON.stringify([ref.sourceId, ref.trackId]);
 
@@ -33,7 +32,10 @@ class HistoryService extends Service implements ListeningHistory {
     super(ctx, 'history');
     this.services = {queue: ctx.queue, playback: ctx.playback, storage: ctx.storage};
     this.state = {...saved, pending: Promise.resolve(), restoring: false};
-    if (!ctx.queue.snapshot().entries.length) ctx.queue.setMode(saved.mode);
+    if (!ctx.queue.snapshot().entries.length) {
+      ctx.queue.setShuffle(saved.shuffle);
+      ctx.queue.setRepeat(saved.repeat);
+    }
     ctx.queue.subscribe(() => {
       if (this.state.restoring) return;
       this.capture();
@@ -88,9 +90,12 @@ class HistoryService extends Service implements ListeningHistory {
     const value: SavedHistory = {
       entries: this.state.entries,
       checkpoint: this.state.checkpoint,
-      mode: this.state.mode,
+      shuffle: this.state.shuffle,
+      repeat: this.state.repeat,
     };
-    const pending = this.state.pending.then(() => this.services.storage.set('history', value));
+    const pending = this.state.pending.then(() =>
+      this.services.storage.set('queue-history', value),
+    );
     this.state.pending = pending.catch(() => undefined);
     return pending;
   }
@@ -101,7 +106,7 @@ class HistoryService extends Service implements ListeningHistory {
       return;
     }
     this.state.queueSnapshot = queue;
-    this.state.mode = queue.mode;
+    Object.assign(this.state, {shuffle: queue.shuffle, repeat: queue.repeat});
     const index = queue.entries.findIndex(({entryId}) => entryId === queue.currentId);
     const indices = new Map(queue.entries.map(({entryId}, entryIndex) => [entryId, entryIndex]));
     this.state.checkpoint =
@@ -110,8 +115,12 @@ class HistoryService extends Service implements ListeningHistory {
         : {
             tracks: queue.entries.map(({track}) => track),
             index,
-            mode: queue.mode,
+            shuffle: queue.shuffle,
+            repeat: queue.repeat,
+            contextTitle: queue.contextTitle,
             order: queue.order.map((id) => indices.get(id)!),
+            upNext: queue.upNext.map((id) => indices.get(id)!),
+            inserted: queue.entries.flatMap((entry, index) => (entry.inserted ? [index] : [])),
             positionMs,
           };
   }
@@ -162,10 +171,11 @@ class HistoryService extends Service implements ListeningHistory {
 export const name = 'org.openrewind.history';
 export const inject = ['storage', 'queue', 'playback'];
 export async function apply(ctx: Context) {
-  const saved = await ctx.storage.get<SavedHistory>('history', {
+  const saved = await ctx.storage.get<SavedHistory>('queue-history', {
     entries: [],
     checkpoint: null,
-    mode: 'list',
+    shuffle: false,
+    repeat: 'all',
   });
   new HistoryService(ctx, saved);
 }

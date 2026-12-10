@@ -7,7 +7,7 @@ import renderer, {act} from 'react-test-renderer';
 
 Object.assign(globalThis, {IS_REACT_ACT_ENVIRONMENT: true});
 const save = jest.fn(),
-  favorite = jest.fn();
+  favorite = jest.fn(async () => undefined);
 const provided = createContext<Context | null>(null);
 jest.unstable_mockModule('react-native', () => ({
   View: 'View',
@@ -16,6 +16,7 @@ jest.unstable_mockModule('react-native', () => ({
   ScrollView: 'ScrollView',
   StyleSheet: {create: (styles: object) => styles},
   useWindowDimensions: () => ({width: 400, fontScale: 2}),
+  useColorScheme: () => 'light',
 }));
 jest.unstable_mockModule('../../components/Icon', () => ({default: 'Icon'}));
 jest.unstable_mockModule('./SongRow', () => ({default: 'SongRow'}));
@@ -28,8 +29,8 @@ jest.unstable_mockModule('./useLibraryActions', () => ({
     downloadAction: {title: id === 1 ? '移除下载' : '下载到应用', run: save},
   }),
 }));
-jest.unstable_mockModule('../../../../rewind-library/useRewindFavorite', () => ({
-  useRewindFavorite: (_ctx: Context, track: {ref: {trackId: string}}) => ({
+jest.unstable_mockModule('../../../../rewind-library/useFavorite', () => ({
+  useFavorite: (_ctx: Context, track: {ref: {trackId: string}}) => ({
     title: track.ref.trackId === '1' ? '取消回听收藏' : '收藏到回听',
     run: favorite,
   }),

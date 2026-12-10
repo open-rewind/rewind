@@ -1,4 +1,3 @@
-import type {PlayMode} from '../../shared/rewind-ui/player/types';
 type Direction = 'pre' | 'next';
 const wrap = (index: number, length: number) => (length ? (index + length) % length : -1);
 
@@ -54,23 +53,4 @@ export function reconcilePlayOrder(
   retained.push(...createPlayOrder(added.length).map((index) => added[index]));
   retained.splice((currentKey === undefined ? -1 : retained.indexOf(currentKey)) + 1, 0, ...next);
   return retained.map((key) => indices.get(key)!);
-}
-
-export function getNextPlayIndexByPagerPos({
-  pos,
-  playMode,
-  randomArray,
-  playingIndex,
-  len,
-}: {
-  pos: number;
-  playMode: PlayMode;
-  randomArray: readonly number[];
-  playingIndex: number;
-  len: number;
-}) {
-  if (pos === 1) return playingIndex;
-  const type = pos === 0 ? 'pre' : 'next';
-  if (playMode === 'random') return getRandomIndex({type, randomArray, playingIndex});
-  return wrap(playingIndex + (type === 'pre' ? -1 : 1), len);
 }

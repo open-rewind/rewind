@@ -75,8 +75,8 @@ export function MiniPlayerView({
       tracks={queue.tracks}
       changeSong={actions.changeSong}
       playerOpen={actions.open}
-      playMode={playback.playMode}
-      randomArray={playback.randomArray}
+      previousIndex={playback.previousIndex}
+      nextIndex={playback.nextIndex}
       playState={playback.playState}
       togglePlay={actions.togglePlay}
       loadState={playback.loadState}

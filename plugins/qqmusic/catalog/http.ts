@@ -1,5 +1,6 @@
 const endpoint = 'https://u.y.qq.com/cgi-bin/musicu.fcg';
 import type * as z from 'zod/mini';
+import {PlaybackSourceError} from '@openrewind/music';
 import {QQMusicResponses, CatalogSchemas} from '@openrewind/music/catalog';
 const {audioResponse, detailResponse, cdnResponse} = QQMusicResponses;
 const {response} = CatalogSchemas;
@@ -154,7 +155,10 @@ export function createQQHttp(
       const item = data?.midurlinfo?.[0];
       if (!item) throw new Error('QQ 音乐音源响应缺少授权结果');
       if (item.result !== 0 || !item.purl)
-        throw new Error('QQ 音乐未返回播放授权（' + item.result + '）');
+        throw new PlaybackSourceError(
+          'authorization',
+          'QQ 音乐未返回播放授权（' + item.result + '）',
+        );
       if (/^https?:\/\//.test(item.purl)) return item.purl;
       let hosts = data?.sip?.length ? data.sip : response.req?.data?.sip;
       if (!hosts?.length) {

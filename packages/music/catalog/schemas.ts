@@ -21,7 +21,7 @@ export const artist = z.looseObject({
 });
 const trackArtist = z.extend(artist, {name: z.nullable(z.string())});
 export const album = z.looseObject({
-  type: string,
+  type: z.optional(z.nullable(z.string())),
   size: number,
   id: z.optional(id),
   mid: string,

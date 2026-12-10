@@ -3,6 +3,7 @@
 import {useColorScheme} from 'react-native';
 import {displayColors} from './artworkColors';
 
-export function useDisplayColors() {
-  return displayColors(useColorScheme() === 'light');
+export function useDisplayColors(dark?: boolean) {
+  const system = useColorScheme();
+  return displayColors(!dark && system === 'light');
 }

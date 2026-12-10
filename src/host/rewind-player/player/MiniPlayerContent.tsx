@@ -10,10 +10,8 @@ import type {TrackFields} from '../../shared/catalog-ui/services/track';
 import {extractFullInfo} from '../../shared/catalog-ui/services/trackInfo';
 import Artwork from '../../shared/rewind-ui/components/Artwork';
 import Pager from '../../shared/rewind-ui/components/Pager';
-import type {PlayMode} from '../../shared/rewind-ui/player/types';
 import {palette} from '../../shared/rewind-ui/theme/constants';
 import parseArtist from '../../shared/rewind-ui/utils/parseArtist';
-import {getNextPlayIndexByPagerPos} from './playOrder';
 import TrackTitle from './TrackTitle';
 
 interface Props {
@@ -24,10 +22,10 @@ interface Props {
   index: number;
   data: readonly TrackFields[];
   unknown: boolean;
-  playMode: PlayMode;
+  previousIndex: number;
+  nextIndex: number;
   currentMiniLyric?: string | false;
   playbackError?: string;
-  randomArray: readonly number[];
   onArtworkLoad(uri: string): void;
 }
 export default class MiniPlayerContent extends React.PureComponent<Props> {
@@ -58,15 +56,11 @@ export default class MiniPlayerContent extends React.PureComponent<Props> {
     this.pager?.setPageWithoutAnimation(1);
   };
   private renderTrack = (position: number) => {
-    const {index, data, unknown, playMode, randomArray, currentMiniLyric, playbackError} =
+    const {index, data, unknown, previousIndex, nextIndex, currentMiniLyric, playbackError} =
       this.props;
-    const trackIndex = getNextPlayIndexByPagerPos({
-      pos: position,
-      playMode,
-      playingIndex: index,
-      len: data.length,
-      randomArray,
-    });
+    const trackIndex = [previousIndex, index, nextIndex][position];
+    if (trackIndex < 0 && !(unknown && position === 2))
+      return <View key={position} style={styles.page} collapsable={false} />;
     const track = unknown && position === 2 ? null : extractFullInfo(data[trackIndex]);
     const secondary =
       (position === 1 && (playbackError || currentMiniLyric)) || parseArtist(track?.singer);

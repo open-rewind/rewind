@@ -30,30 +30,45 @@ export interface Track {
 export interface QueueEntry {
   readonly entryId: string;
   readonly track: Track;
+  readonly inserted?: boolean;
 }
-export interface QueueSnapshot {
+export type RepeatMode = 'off' | 'all' | 'one';
+export interface PlaybackMode {
+  readonly shuffle: boolean;
+  readonly repeat: RepeatMode;
+}
+export interface QueueContext {
+  readonly contextTitle?: string;
+  readonly shuffle?: boolean;
+}
+export interface QueueSnapshot extends PlaybackMode {
   readonly entries: readonly QueueEntry[];
   readonly currentId: string | null;
-  readonly mode: PlayMode;
   readonly order: readonly string[];
+  readonly upNext: readonly string[];
+  readonly contextTitle?: string;
 }
-export type PlayMode = 'list' | 'random' | 'circulate';
-export interface QueueRestore {
+export interface QueueRestore extends PlaybackMode {
   readonly tracks: readonly Track[];
   readonly index: number;
-  readonly mode: PlayMode;
   readonly order?: readonly number[];
+  readonly upNext?: readonly number[];
+  readonly inserted?: readonly number[];
+  readonly contextTitle?: string;
 }
 export interface Queue {
   snapshot(): QueueSnapshot;
   subscribe(listener: () => void): Dispose;
-  replace(tracks: readonly Track[], startIndex?: number, mode?: PlayMode): void;
+  replace(tracks: readonly Track[], startIndex?: number, context?: QueueContext): void;
   append(tracks: readonly Track[]): void;
   insertNext(tracks: readonly Track[]): void;
   clear(): void;
-  setMode(mode: PlayMode): void;
+  clearUpcoming(): void;
+  setShuffle(shuffle: boolean): void;
+  setRepeat(repeat: RepeatMode): void;
   restore(queue: QueueRestore): void;
   select(entryId: string): void;
+  replaceEntry(entryId: string, track: Track): void;
   remove(entryId: string): void;
   moveUpcoming(entryId: string, target: 'earlier' | 'later' | {toEntryId: string}): void;
   next(): boolean;
@@ -164,8 +179,14 @@ export interface LyricRow {
 export interface TrackLyrics {
   readonly lyric: LyricRow[];
   readonly hasTrans: boolean;
+  readonly sourceId?: string;
+}
+export interface RecordingAlternatives {
+  readonly candidates: readonly Track[];
+  readonly failures: readonly {sourceId: string; message: string}[];
 }
 export interface CrossSourceMatching {
+  alternatives(track: Track, options?: {signal: AbortSignal}): Promise<RecordingAlternatives>;
   lyrics(track: CatalogTrackFields, options: {signal: AbortSignal}): Promise<TrackLyrics>;
   localMatches(
     tracks: readonly CatalogTrackFields[],
@@ -223,6 +244,17 @@ export interface MusicAccount {
   subscribe(listener: () => void): () => void;
   snapshot(): Readonly<MusicAccountState>;
 }
+export type PlaybackRestriction = 'authorization' | 'preview' | 'source-disabled';
+
+export class PlaybackSourceError extends Error {
+  constructor(
+    readonly restriction: PlaybackRestriction,
+    message: string,
+  ) {
+    super(message);
+  }
+}
+
 export interface PlaybackSnapshot {
   readonly status: 'idle' | 'loading' | 'playing' | 'paused' | 'ended' | 'unavailable' | 'error';
   readonly entry: QueueEntry | null;
@@ -230,6 +262,7 @@ export interface PlaybackSnapshot {
   readonly durationMs?: number;
   readonly backendId?: string;
   readonly error?: string;
+  readonly restriction?: PlaybackRestriction;
 }
 export interface Playback {
   snapshot(): PlaybackSnapshot;
