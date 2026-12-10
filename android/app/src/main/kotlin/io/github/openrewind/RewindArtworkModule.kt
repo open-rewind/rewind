@@ -11,6 +11,7 @@ import com.facebook.imagepipeline.image.CloseableBitmap
 import com.facebook.imagepipeline.request.ImageRequest
 import com.facebook.imagepipeline.request.ImageRequestBuilder
 import com.facebook.react.bridge.Promise
+import com.facebook.react.bridge.Arguments
 import com.facebook.react.bridge.ReactApplicationContext
 import com.facebook.react.bridge.ReactContextBaseJavaModule
 import com.facebook.react.bridge.ReactMethod
@@ -23,7 +24,7 @@ class RewindArtworkModule(context: ReactApplicationContext) : ReactContextBaseJa
     override fun getName() = "RewindArtwork"
 
     @ReactMethod
-    fun color(source: String, promise: Promise) = tasks.execute(promise, "E_ARTWORK_COLOR", "读取封面颜色失败") {
+    fun colors(source: String, promise: Promise) = tasks.execute(promise, "E_ARTWORK_COLOR", "读取封面颜色失败") {
         val uri = Uri.parse(source)
         val level = when (uri.scheme) {
             "http", "https" -> ImageRequest.RequestLevel.DISK_CACHE
@@ -39,8 +40,13 @@ class RewindArtworkModule(context: ReactApplicationContext) : ReactContextBaseJa
             DataSources.waitForFinalResult(image, 3, TimeUnit.SECONDS)?.use { reference ->
                 val bitmap = (reference.get() as? CloseableBitmap)?.underlyingBitmap ?: return@use null
                 val palette = Palette.from(bitmap).maximumColorCount(12).resizeBitmapArea(96 * 96).generate()
-                val swatch = palette.mutedSwatch ?: palette.vibrantSwatch ?: palette.dominantSwatch
-                swatch?.let { String.format(Locale.ROOT, "#%06x", it.rgb and 0xffffff) }
+                val swatches = (listOfNotNull(palette.mutedSwatch, palette.vibrantSwatch,
+                    palette.darkVibrantSwatch, palette.dominantSwatch) +
+                    palette.swatches.sortedByDescending { it.population })
+                    .distinctBy { it.rgb }.take(4)
+                Arguments.createArray().apply {
+                    swatches.forEach { pushString(String.format(Locale.ROOT, "#%06x", it.rgb and 0xffffff)) }
+                }
             }
         } finally {
             image.close()

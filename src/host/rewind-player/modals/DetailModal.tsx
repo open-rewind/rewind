@@ -8,11 +8,10 @@ import {closePlayer, insertTracks} from '../../shared/rewind-ui/player/commands'
 import {toast} from '../../shared/rewind-ui/native/toast';
 import * as React from 'react';
 import * as ReactNative from 'react-native';
-import {SafeAreaView} from 'react-native-safe-area-context';
+import {FloatingSheet} from '@openrewind/core/ui';
 import * as Index from '../../shared/rewind-ui/components/index';
 import Text from '../../shared/rewind-ui/components/Text';
 import LibraryTrackActions from '../../rewind-library/LibraryTrackActions';
-import {ReducedMotionContext} from '../../shared/rewind-ui/theme/motion';
 import providers from '../../shared/catalog-ui/services/providers';
 import * as constants from '../../shared/rewind-ui/theme/constants';
 import TrackActions from './trackActions';
@@ -35,6 +34,9 @@ import {getApi} from '../../shared/catalog-ui/services/trackFields';
 import {albumRoute} from '../../shared/catalog-ui/services/entityRoutes';
 import {toTrack} from '../../shared/catalog-ui/services/cordisTracks';
 import type {Context} from '@openrewind/core';
+import {FavoriteLocations} from '../../rewind-library/FavoriteControl';
+import SourceSwitchSheet from './SourceSwitchSheet';
+import {useDisplayColors} from '../../shared/rewind-ui/theme/useDisplayColors';
 import {
   onlineProvider,
   openTrackArtist,
@@ -59,6 +61,8 @@ interface State {
   tools: Tool[];
   artists: ReturnType<typeof trackArtists>;
   removeFromPlaylist?: TrackDetails['removeFromPlaylist'];
+  replaceInPlaylist?: TrackDetails['replaceInPlaylist'];
+  overlay?: 'favorite' | 'source';
   mainModalShow: boolean;
   artistMode?: 'direct' | 'menu';
   mvid: TrackId | null;
@@ -75,8 +79,6 @@ const D = {
   },
 };
 class DetailModal extends React.PureComponent<{ctx: Context; showLibraryActions?: boolean}, State> {
-  static contextType = ReducedMotionContext;
-  context = false;
   private inserting = false;
   sub?: Subscription;
   state: State = {
@@ -107,11 +109,11 @@ class DetailModal extends React.PureComponent<{ctx: Context; showLibraryActions?
         : undefined;
     const onlineAlbum = entitySourceId ? undefined : trackInfo.extractAlbumItem(songItem, api);
     const values: Partial<Record<TrackAction, string>> = {
-      artist: artists.map((item) => item.name).join('/'),
+      artist: artists.map((item) => item.name).join(' / '),
       album: sourceAlbum?.name ?? onlineAlbum?.name,
     };
     const tools: Tool[] = trackActions(songItem, api, this.props.ctx)
-      .filter((action) => action !== 'album' || sourceAlbum || onlineAlbum)
+      .filter((action) => action !== 'lyric' && (action !== 'album' || sourceAlbum || onlineAlbum))
       .map((action) => ({...TrackActions[action], action, value: values[action]}));
     const mvid = online
       ? (typeof e.song.mv === 'object' ? e.song.mv.vid : e.song.mv) ||
@@ -132,6 +134,8 @@ class DetailModal extends React.PureComponent<{ctx: Context; showLibraryActions?
       removeFromPlaylist: api === e.api ? e.removeFromPlaylist : undefined,
       mvid,
       player: e.player,
+      replaceInPlaylist: e.replaceInPlaylist,
+      overlay: undefined,
     });
   };
   onClose = () => {
@@ -149,6 +153,8 @@ class DetailModal extends React.PureComponent<{ctx: Context; showLibraryActions?
       onlineAlbum: undefined,
       mainModalShow: false,
       artistMode: undefined,
+      overlay: undefined,
+      replaceInPlaylist: undefined,
     });
   };
   back = () => {
@@ -243,7 +249,7 @@ class DetailModal extends React.PureComponent<{ctx: Context; showLibraryActions?
       album: this.onAlbum,
       comment: this.onComment,
       share: this.onShare,
-      lyric: this.onLyric,
+      lyric: () => {},
       deleteLocal: this.deleteFromLocalAlert,
     };
     n[e]?.();
@@ -275,19 +281,6 @@ class DetailModal extends React.PureComponent<{ctx: Context; showLibraryActions?
       queue.playMV(mvid, api);
       this.onClose();
     }
-  };
-  onLyric = () => {
-    const state = this.state;
-    const {songItem} = state;
-    const api = this.onlineApi();
-    if (!api || !songItem) return;
-    const uid = trackInfo.extractFullInfo(songItem).uid;
-    if (uid == null) return;
-    this.navigateTo('LyricPage', {
-      id: uid,
-      item: songItem,
-      api,
-    });
   };
   onShare = () => {
     let message;
@@ -415,189 +408,245 @@ class DetailModal extends React.PureComponent<{ctx: Context; showLibraryActions?
     const state = this.state;
     const {song, removeFromPlaylist, mvid, mainModalShow, artistMode, tools, artists} = state;
     const primary = tools.filter(({action}) => action === 'queue' || action === 'collect');
-    const secondary = tools.filter(({action}) => action !== 'queue' && action !== 'collect');
+    const entities = tools.filter(
+      ({action}) => action === 'album' || action === 'artist' || action === 'comment',
+    );
+    const other = tools.filter(({action}) => action === 'share' || action === 'deleteLocal');
     const source = state.songItem && this.props.ctx.sources.get(trackSourceId(state.songItem));
+    const track = state.songItem && state.api ? toTrack(state.songItem, state.api) : undefined;
+    const canSwitch =
+      track &&
+      this.props.ctx.get('crossSource') &&
+      this.props.ctx.sources.list().some(({id}) => id !== track.ref.sourceId);
+    const needsSwitch =
+      track &&
+      (!source || (state.player && this.props.ctx.get('playback')?.snapshot().restriction));
     const byline =
       song && [utils.parseArtist(song.singer), source?.name].filter(Boolean).join(' · ');
+    if (state.overlay === 'favorite' && track)
+      return (
+        <FavoriteLocations
+          ctx={this.props.ctx}
+          track={track}
+          dark={!!state.player}
+          onClose={this.onClose}
+        />
+      );
+    if (state.overlay === 'source' && track)
+      return (
+        <SourceSwitchSheet
+          ctx={this.props.ctx}
+          track={track}
+          dark={!!state.player}
+          close={this.onClose}
+          replace={state.replaceInPlaylist}
+        />
+      );
     return (
-      <ReactNative.Modal
-        animationType={this.context ? 'none' : 'slide'}
-        transparent
-        onRequestClose={this.back}
-        visible={mainModalShow}
-      >
-        <ReactNative.View style={w.container}>
-          <ReactNative.Pressable
-            accessibilityRole="button"
-            accessibilityLabel="关闭歌曲菜单"
-            style={ReactNative.StyleSheet.absoluteFill}
-            onPress={this.back}
-          />
-          <SafeAreaView edges={['bottom']} style={w.sheet}>
-            {artistMode ? (
-              <>
-                <ReactNative.View style={w.songAvatar}>
-                  <Text accessibilityRole="header" style={w.heading}>
-                    {locales.ARTIST}
-                  </Text>
+      <FloatingSheet open={mainModalShow} close={this.back}>
+        {artistMode ? (
+          <>
+            <ReactNative.View style={w.songAvatar}>
+              <Text accessibilityRole="header" style={w.heading}>
+                {locales.ARTIST}
+              </Text>
+              <Index.TouchableBorderless
+                accessibilityRole="button"
+                accessibilityLabel={artistMode === 'menu' ? '返回歌曲菜单' : locales.CANCEL}
+                onPress={this.back}
+                style={w.iconAction}
+              >
+                <Index.Icon
+                  name={artistMode === 'menu' ? icons.ARROW_LEFT : icons.WINDOW_CLOSE}
+                  size={22}
+                />
+              </Index.TouchableBorderless>
+            </ReactNative.View>
+            <ReactNative.ScrollView style={w.scroll}>
+              {artists.map((artist, index) => (
+                <ActionRow
+                  key={index}
+                  title={artist.name}
+                  onPress={() => this.onSingleArtist(artist)}
+                />
+              ))}
+            </ReactNative.ScrollView>
+          </>
+        ) : (
+          <ReactNative.ScrollView
+            style={w.scroll}
+            showsVerticalScrollIndicator={false}
+            overScrollMode={'never'}
+          >
+            {song ? (
+              <ReactNative.View style={w.songAvatar}>
+                <ReactNative.TouchableOpacity
+                  accessibilityRole="button"
+                  accessibilityLabel="保存封面"
+                  onPress={this.saveCover}
+                >
+                  <ReactNative.Image
+                    source={{
+                      uri: song.img,
+                    }}
+                    style={{
+                      height: 52,
+                      width: 52,
+                      borderRadius: 6,
+                    }}
+                  />
+                </ReactNative.TouchableOpacity>
+                <ReactNative.View style={{flex: 1, gap: 4}}>
+                  <Index.Selectable
+                    numberOfLines={3}
+                    style={[
+                      w.text,
+                      {
+                        fontSize: 18,
+                        fontWeight: 'bold',
+                      },
+                    ]}
+                  >
+                    {song.song}
+                  </Index.Selectable>
+                  <Index.Selectable
+                    style={[
+                      w.text,
+                      {
+                        fontSize: 13,
+                      },
+                    ]}
+                  >
+                    {byline}
+                  </Index.Selectable>
+                </ReactNative.View>
+                {mvid ? (
                   <Index.TouchableBorderless
                     accessibilityRole="button"
-                    accessibilityLabel={artistMode === 'menu' ? '返回歌曲菜单' : locales.CANCEL}
-                    onPress={this.back}
+                    accessibilityLabel="播放 MV"
+                    onPress={this.onMV}
                     style={w.iconAction}
                   >
-                    <Index.Icon
-                      name={artistMode === 'menu' ? icons.ARROW_LEFT : icons.WINDOW_CLOSE}
-                      size={22}
-                    />
+                    <Index.Icon name={icons.VIDEO_OUTLINE} size={22} />
                   </Index.TouchableBorderless>
-                </ReactNative.View>
-                <ReactNative.ScrollView style={w.scroll}>
-                  {artists.map((artist, index) => (
-                    <ActionRow
-                      key={index}
-                      title={artist.name}
-                      onPress={() => this.onSingleArtist(artist)}
-                    />
-                  ))}
-                </ReactNative.ScrollView>
-              </>
-            ) : (
-              <ReactNative.ScrollView
-                style={w.scroll}
-                showsVerticalScrollIndicator={false}
-                overScrollMode={'never'}
-              >
-                {song ? (
-                  <ReactNative.View style={w.songAvatar}>
-                    <ReactNative.TouchableOpacity
-                      accessibilityRole="button"
-                      accessibilityLabel="保存封面"
-                      onPress={this.saveCover}
-                    >
-                      <ReactNative.Image
-                        source={{
-                          uri: song.img,
-                        }}
-                        style={{
-                          height: 52,
-                          width: 52,
-                          borderRadius: 6,
-                        }}
-                      />
-                    </ReactNative.TouchableOpacity>
-                    <ReactNative.View style={{flex: 1, gap: 4}}>
-                      <Index.Selectable
-                        numberOfLines={3}
-                        style={[
-                          w.text,
-                          {
-                            fontSize: 18,
-                            fontWeight: 'bold',
-                          },
-                        ]}
-                      >
-                        {song.song}
-                      </Index.Selectable>
-                      <Index.Selectable
-                        style={[
-                          w.text,
-                          {
-                            fontSize: 13,
-                          },
-                        ]}
-                      >
-                        {byline}
-                      </Index.Selectable>
-                    </ReactNative.View>
-                    {mvid ? (
-                      <Index.TouchableBorderless
-                        accessibilityRole="button"
-                        accessibilityLabel="播放 MV"
-                        onPress={this.onMV}
-                        style={w.iconAction}
-                      >
-                        <Index.Icon name={icons.VIDEO_OUTLINE} size={22} />
-                      </Index.TouchableBorderless>
-                    ) : null}
-                    <Index.TouchableBorderless
-                      accessibilityRole="button"
-                      accessibilityLabel="关闭歌曲菜单"
-                      onPress={this.onClose}
-                      style={w.iconAction}
-                    >
-                      <Index.Icon name={icons.WINDOW_CLOSE} size={22} />
-                    </Index.TouchableBorderless>
-                  </ReactNative.View>
                 ) : null}
-                <ReactNative.View style={w.tool}>
-                  {this.renderTools(primary)}
-                  {state.songItem && state.api && this.props.showLibraryActions && (
-                    <LibraryTrackActions
-                      ctx={this.props.ctx}
-                      song={state.songItem}
-                      api={state.api}
-                      onClose={this.onClose}
-                    />
-                  )}
-                  {this.renderTools(secondary)}
-                  {state.player && (
-                    <ActionRow
-                      title={locales.SLEEP_TIMER}
-                      onPress={() => {
-                        this.onClose();
-                        state.player?.openTimer();
-                      }}
-                    />
-                  )}
-                  {state.player?.recordPlay && (
-                    <ActionRow
-                      title="记录播放次数"
-                      onPress={() => {
-                        this.onClose();
-                        state.player?.recordPlay?.();
-                      }}
-                    />
-                  )}
-                  {removeFromPlaylist && (
-                    <ReactNative.View
-                      style={{
-                        width: '100%',
-                        marginTop: 8,
-                        borderTopWidth: ReactNative.StyleSheet.hairlineWidth,
-                        borderTopColor: constants.palette.border,
-                      }}
-                    >
-                      <ActionRow
-                        destructive
-                        title={D.title}
-                        onPress={this.alertDeleteFromPlaylist}
-                      />
-                    </ReactNative.View>
-                  )}
+                <Index.TouchableBorderless
+                  accessibilityRole="button"
+                  accessibilityLabel="关闭歌曲菜单"
+                  onPress={this.onClose}
+                  style={w.iconAction}
+                >
+                  <Index.Icon name={icons.WINDOW_CLOSE} size={22} />
+                </Index.TouchableBorderless>
+              </ReactNative.View>
+            ) : null}
+            <ReactNative.View style={w.tool}>
+              {needsSwitch && canSwitch && (
+                <ActionRow
+                  title="换源播放"
+                  icon="swap-horizontal"
+                  onPress={() => this.setState({overlay: 'source'})}
+                />
+              )}
+              <ReactNative.View style={w.tiles}>
+                {track && this.props.ctx.get('favoritePolicy') && (
+                  <MenuTile
+                    title="收藏位置"
+                    icon="heart-outline"
+                    run={() => this.setState({overlay: 'favorite'})}
+                  />
+                )}
+                {primary.map((tool) => (
+                  <MenuTile
+                    key={tool.action}
+                    title={tool.action === 'queue' ? '下一首播放' : '加入歌单'}
+                    icon={tool.icon}
+                    run={() => this.onListItem(tool.action)}
+                  />
+                ))}
+              </ReactNative.View>
+              {state.songItem && state.api && this.props.showLibraryActions && (
+                <LibraryTrackActions
+                  ctx={this.props.ctx}
+                  song={state.songItem}
+                  api={state.api}
+                  onClose={this.onClose}
+                />
+              )}
+              {canSwitch && !needsSwitch && (
+                <ActionRow
+                  title="查找其他音源"
+                  icon="swap-horizontal"
+                  onPress={() => this.setState({overlay: 'source'})}
+                />
+              )}
+              <MenuDivider />
+              {this.renderTools(entities)}
+              {mvid && <ActionRow title="播放 MV" icon="music-box-outline" onPress={this.onMV} />}
+              <MenuDivider />
+              {this.renderTools(other.filter(({action}) => action !== 'deleteLocal'))}
+              {state.player && (
+                <ActionRow
+                  title={locales.SLEEP_TIMER}
+                  onPress={() => {
+                    this.onClose();
+                    state.player?.openTimer();
+                  }}
+                />
+              )}
+              {state.player?.recordPlay && (
+                <ActionRow
+                  title="记录播放次数"
+                  onPress={() => {
+                    this.onClose();
+                    state.player?.recordPlay?.();
+                  }}
+                />
+              )}
+              {removeFromPlaylist && (
+                <ReactNative.View
+                  style={{
+                    width: '100%',
+                    marginTop: 8,
+                    borderTopWidth: ReactNative.StyleSheet.hairlineWidth,
+                    borderTopColor: constants.palette.border,
+                  }}
+                >
+                  <ActionRow destructive title={D.title} onPress={this.alertDeleteFromPlaylist} />
                 </ReactNative.View>
-              </ReactNative.ScrollView>
-            )}
-          </SafeAreaView>
-        </ReactNative.View>
-      </ReactNative.Modal>
+              )}
+              {this.renderTools(other.filter(({action}) => action === 'deleteLocal'))}
+            </ReactNative.View>
+          </ReactNative.ScrollView>
+        )}
+      </FloatingSheet>
     );
   }
 }
 export default DetailModal;
+
+function MenuTile({title, icon, run}: {title: string; icon: string; run(): void}) {
+  const colors = useDisplayColors();
+  return (
+    <ReactNative.Pressable
+      accessibilityRole="button"
+      onPress={run}
+      style={({pressed}) => [w.tile, {backgroundColor: pressed ? colors.elevated : colors.page}]}
+    >
+      <Index.Icon name={icon} color={colors.accent} size={22} />
+      <Text style={w.tileLabel} numberOfLines={2}>
+        {title}
+      </Text>
+    </ReactNative.Pressable>
+  );
+}
+
+function MenuDivider() {
+  const colors = useDisplayColors();
+  return <ReactNative.View style={[w.divider, {backgroundColor: colors.hairline}]} />;
+}
+
 const w = ReactNative.StyleSheet.create({
-  container: {
-    flex: 1,
-    justifyContent: 'flex-end',
-    backgroundColor: 'rgba(0,0,0,0.6)',
-  },
-  sheet: {
-    maxHeight: '85%',
-    paddingTop: 16,
-    backgroundColor: constants.palette.surface,
-    borderTopLeftRadius: 20,
-    borderTopRightRadius: 20,
-  },
   text: {
     fontSize: 16,
     textAlign: 'left',
@@ -617,4 +666,22 @@ const w = ReactNative.StyleSheet.create({
     alignSelf: 'center',
     alignItems: 'center',
   },
+  tiles: {
+    alignSelf: 'stretch',
+    flexDirection: 'row',
+    gap: 8,
+    marginHorizontal: 20,
+    marginBottom: 8,
+  },
+  tile: {
+    flex: 1,
+    minHeight: 68,
+    padding: 6,
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 4,
+    borderRadius: 12,
+  },
+  tileLabel: {fontSize: 13, fontWeight: '600', textAlign: 'center'},
+  divider: {height: 0.5, alignSelf: 'stretch', marginHorizontal: 20, marginVertical: 4},
 });

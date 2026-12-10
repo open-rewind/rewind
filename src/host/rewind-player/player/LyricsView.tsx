@@ -1,95 +1,121 @@
-import * as React from 'react';
-import * as ReactNative from 'react-native';
-import LyricLine from './LyricLine';
-import ActionMenu from '../../shared/rewind-ui/components/ActionMenu';
-import Icon from '../../shared/rewind-ui/components/Icon';
-import locales from '../../shared/rewind-ui/locales';
-import {space} from '../../shared/rewind-ui/theme/tokens';
-import type {LyricLineProps} from './LyricLine';
+import {useSyncExternalStore} from 'react';
+import {Animated, Pressable, StyleSheet, Text, View} from 'react-native';
+import LyricLine, {type LyricLineProps} from './LyricLine';
 import type {PlaybackPosition} from './PlayerPresentation';
-type PositionedLyrics = Omit<LyricLineProps, 'currentTime'> & {position: PlaybackPosition};
-type Props = Omit<PositionedLyrics, 'fontSize' | 'getIndex'> & {
-  animatedOpacity: ReactNative.Animated.Value | ReactNative.Animated.AnimatedInterpolation<number>;
-  changeFontSize(size: number): void;
+
+type Props = Omit<LyricLineProps, 'currentTime' | 'getIndex' | 'fontSize'> & {
+  position: PlaybackPosition;
+  animatedOpacity: Animated.Value;
   lyricFontSize: number;
   getLyricIndex: LyricLineProps['getIndex'];
+  matchedSource?: string;
+  onSource?: () => void;
 };
-function PositionedLyricLine({position, ...props}: PositionedLyrics) {
-  const currentTime = React.useSyncExternalStore(position.subscribe, position.snapshot);
-  return <LyricLine {...props} currentTime={currentTime} />;
+
+function PositionedLyrics({position, ...props}: LyricLineProps & {position: PlaybackPosition}) {
+  const seconds = useSyncExternalStore(position.subscribe, position.snapshot);
+  return <LyricLine {...props} currentTime={seconds} />;
 }
 
-class LyricsView extends React.PureComponent<Props> {
-  render() {
-    const props = this.props;
-    const {
-      highContrast,
-      animatedOpacity,
-      lyric,
-      hasTrans,
-      position,
-      onTap,
-      seekTo,
-      showTrans,
-      changeShowTrans,
-      changeFontSize,
-      lyricFontSize,
-      getLyricIndex,
-      playState,
-    } = props;
-    return (
-      <ReactNative.Animated.View style={{flex: 1, width: '100%', opacity: animatedOpacity}}>
-        <ReactNative.View
-          style={{width: '100%', alignItems: 'flex-end', paddingHorizontal: space.xl}}
-        >
-          <ActionMenu
-            label={locales.LYRIC_SETTINGS}
-            actions={[
-              ...(hasTrans
-                ? [
-                    {
-                      title: showTrans ? locales.HIDE_TRANS : locales.SHOW_TRANS,
-                      icon: showTrans ? 'translate-off' : 'translate',
-                      run: changeShowTrans,
-                    },
-                  ]
-                : []),
-              {
-                title: locales.LYRIC_DECREASE_FONT,
-                icon: 'format-font-size-decrease',
-                disabled: lyricFontSize <= 1,
-                run: () => changeFontSize(lyricFontSize - 1),
-              },
-              {
-                title: locales.LYRIC_INCREASE_FONT,
-                icon: 'format-font-size-increase',
-                disabled: lyricFontSize >= 36,
-                run: () => changeFontSize(lyricFontSize + 1),
-              },
-            ]}
-          >
-            <Icon name="cog-outline" color="#fff" size={20} />
-          </ActionMenu>
-        </ReactNative.View>
-        <ReactNative.View style={{flex: 1}}>
-          <PositionedLyricLine
-            playState={playState}
-            lyric={lyric}
-            hasTrans={hasTrans}
-            position={position}
-            onTap={onTap}
-            seekTo={seekTo}
-            highContrast={highContrast}
-            reducedMotion={props.reducedMotion}
-            showTrans={showTrans}
-            changeShowTrans={changeShowTrans}
-            changeFontSize={changeFontSize}
-            fontSize={lyricFontSize}
-            getIndex={getLyricIndex}
+export default function LyricsView({
+  position,
+  animatedOpacity,
+  lyricFontSize,
+  getLyricIndex,
+  matchedSource,
+  onSource,
+  ...props
+}: Props) {
+  return (
+    <Animated.View style={[styles.stage, {opacity: animatedOpacity}]}>
+      <View style={styles.lines}>
+        <PositionedLyrics
+          {...props}
+          position={position}
+          currentTime={0}
+          fontSize={lyricFontSize}
+          getIndex={getLyricIndex}
+        />
+      </View>
+      <View style={styles.tools}>
+        {props.hasTrans && (
+          <LyricTool
+            label="歌词翻译"
+            text="译"
+            selected={props.showTrans}
+            run={props.changeShowTrans}
           />
-        </ReactNative.View>
-      </ReactNative.Animated.View>
-    );
-  }
+        )}
+        <LyricTool
+          label="减小歌词字号"
+          text="A−"
+          disabled={lyricFontSize <= 1}
+          run={() => props.changeFontSize(lyricFontSize - 1)}
+        />
+        <LyricTool
+          label="增大歌词字号"
+          text="A+"
+          disabled={lyricFontSize >= 36}
+          run={() => props.changeFontSize(lyricFontSize + 1)}
+        />
+        {matchedSource && (
+          <LyricTool
+            label={'切换歌词来源，当前匹配自' + matchedSource}
+            text={'匹配自 ' + matchedSource}
+            run={onSource}
+          />
+        )}
+      </View>
+    </Animated.View>
+  );
 }
-export default LyricsView;
+
+function LyricTool({
+  label,
+  text,
+  run,
+  selected,
+  disabled,
+}: {
+  label: string;
+  text: string;
+  run?: () => void;
+  selected?: boolean;
+  disabled?: boolean;
+}) {
+  return (
+    <Pressable
+      accessibilityRole={run ? 'button' : 'text'}
+      accessibilityLabel={label}
+      accessibilityState={{selected, disabled}}
+      disabled={disabled || !run}
+      onPress={run}
+      style={[styles.button, selected && styles.selected, disabled && {opacity: 0.4}]}
+    >
+      <Text numberOfLines={1} style={styles.label}>
+        {text}
+      </Text>
+    </Pressable>
+  );
+}
+
+const styles = StyleSheet.create({
+  stage: {flex: 1, width: '100%'},
+  lines: {flex: 1, minHeight: 0},
+  tools: {
+    flexDirection: 'row',
+    justifyContent: 'center',
+    flexWrap: 'wrap',
+    gap: 6,
+    paddingHorizontal: 16,
+  },
+  button: {
+    minHeight: 44,
+    paddingHorizontal: 12,
+    justifyContent: 'center',
+    borderRadius: 999,
+    backgroundColor: '#ffffff14',
+  },
+  selected: {backgroundColor: '#ffffff38'},
+  label: {color: '#fff', fontWeight: '600', fontSize: 13},
+});

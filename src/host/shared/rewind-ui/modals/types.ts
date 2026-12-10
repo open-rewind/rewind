@@ -8,6 +8,7 @@ export interface TrackDetails {
   index?: number;
   artistPicker?: boolean;
   removeFromPlaylist?(): Promise<void>;
+  replaceInPlaylist?(track: Track): Promise<void>;
   player?: {
     openComments(): void;
     openTimer(): void;

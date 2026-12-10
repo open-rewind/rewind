@@ -36,6 +36,7 @@ jest.unstable_mockModule('../host/shared/rewind-ui/components/FadingEdge', () =>
 jest.unstable_mockModule('../host/shared/rewind-ui/components/Artwork', () => ({
   default: 'Artwork',
 }));
+jest.unstable_mockModule('../host/rewind-player/modals/QueueDrag', () => ({default: 'QueueDrag'}));
 jest.unstable_mockModule('../host/shared/rewind-ui/components/Scrolling', () => ({
   LargeList: 'LargeList',
 }));

@@ -114,7 +114,8 @@ export function trackActions(
     'queue',
     ...(ctx && collectDestinations(ctx, id).length ? (['collect'] as const) : []),
     ...(source?.comments ? (['comment'] as const) : []),
-    ...(source?.trackActions?.filter((action) => action !== 'comment' && action !== 'download') ??
-      []),
+    ...(source?.trackActions?.filter(
+      (action) => action !== 'comment' && action !== 'download' && action !== 'lyric',
+    ) ?? []),
   ];
 }

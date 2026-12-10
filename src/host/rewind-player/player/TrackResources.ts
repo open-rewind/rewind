@@ -15,17 +15,23 @@ interface Host {
 
 export default class TrackResources {
   private lyricRequest = 0;
+  private lyricsAbort?: AbortController;
   constructor(private readonly host: Host) {}
 
   cancelLyrics() {
     this.lyricRequest++;
+    this.lyricsAbort?.abort();
   }
 
   async loadLyrics(api: Provider, info: ReturnType<typeof extractFullInfo>, songItem: TrackFields) {
-    const request = ++this.lyricRequest;
+    this.cancelLyrics();
+    const request = this.lyricRequest;
+    const controller = new AbortController();
+    this.lyricsAbort = controller;
     try {
-      const result = await lyrics.getLyric({api, obj: info, songItem});
-      if (request === this.lyricRequest) this.host.setLyric(result.lyric, result.hasTrans);
+      const result = await lyrics.getLyric({api, obj: info, songItem, signal: controller.signal});
+      if (request === this.lyricRequest)
+        this.host.setLyric(result.lyric, result.hasTrans, result.sourceId);
     } catch (error) {
       if (request !== this.lyricRequest || hasErrorCode(error, 'ERR_CANCELED')) return;
       this.host.setLyric(null, false);

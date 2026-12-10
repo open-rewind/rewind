@@ -111,6 +111,10 @@ export interface NeteaseCatalog {
   comment: NetOptional<'comment', [options: CommentRequest]>;
   comment_radio: NetMethod<'comment_radio', [options: CommentRequest]>;
   comment_add: NetMethod<'comment_add', [options: {id: TrackId; text: string; radio?: boolean}]>;
+  comment_like: NetMethod<
+    'like',
+    [options: {id: TrackId; cid: string; liked: boolean; radio: boolean}]
+  >;
 }
 
 export interface QQSession {

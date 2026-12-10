@@ -110,6 +110,13 @@ export function scopeSource(source: MusicSource) {
     },
     comments: source.comments && {
       ...source.comments,
+      setLiked:
+        source.comments.setLiked &&
+        ((track, id, liked, {signal}) =>
+          run(signal, (request) => {
+            if (track.ref.sourceId !== source.id) throw new Error('歌曲不属于此音源');
+            return source.comments!.setLiked!(track, id, liked, {signal: request});
+          })),
       list: (track, options) =>
         run(options.signal, (signal) => {
           if (track.ref.sourceId !== source.id) throw new Error('歌曲不属于此音源');

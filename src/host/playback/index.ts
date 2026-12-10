@@ -19,6 +19,8 @@ interface Request {
   readonly source: MusicSource;
   autoplay: boolean;
   readonly positionMs: number;
+  quality?: 'standard' | 'high';
+  offline?: boolean;
   ended?: boolean;
   ending?: AbortController;
   backend?: PlaybackBackend;
@@ -165,6 +167,8 @@ class PlaybackCoordinator extends Service implements Playback {
       status: state.status === 'ready' ? 'paused' : state.status,
       entry: request.entry,
       backendId: request.backend?.id,
+      quality: request.quality,
+      offline: request.offline,
     });
     if (state.status !== 'ended') request.ended = false;
     else if (!request.ended) {
@@ -219,13 +223,15 @@ class PlaybackCoordinator extends Service implements Playback {
       if (!this.isCurrent(request)) return;
       if (this.state.releaseError) throw this.state.releaseError;
       const localUri = this.ctx.get('offlineMusic')?.uri(request.entry.track.ref);
+      request.offline = !!localUri;
+      if (!localUri && request.source.supportsQuality && !request.quality)
+        request.quality = await this.ctx.get('rewindUi')?.audioQuality?.('stream');
+      if (!this.isCurrent(request)) return;
       const resource = localUri
         ? {kind: 'media.uri', payload: {uri: localUri}}
         : await request.source.resolve(request.entry.track.ref.trackId, {
             signal: request.abort.signal,
-            quality: request.source.supportsQuality
-              ? await this.ctx.get('rewindUi')?.audioQuality?.('stream')
-              : undefined,
+            quality: request.quality,
           });
       if (!this.isCurrent(request)) return;
       const backend = this.services.backends
@@ -310,7 +316,29 @@ class PlaybackCoordinator extends Service implements Playback {
     await this.load(false, positionMs);
   }
 
-  private async load(autoplay: boolean, positionMs: number) {
+  async setQuality(quality: 'standard' | 'high') {
+    const snapshot = this.snapshot();
+    const entry = this.current();
+    if (
+      !entry ||
+      !this.services.sources.get(entry.track.ref.sourceId)?.supportsQuality ||
+      this.ctx.get('offlineMusic')?.uri(entry.track.ref)
+    )
+      throw new Error('当前歌曲无法切换音质');
+    if (
+      this.state.request?.quality === quality &&
+      ['playing', 'paused', 'loading'].includes(snapshot.status)
+    )
+      return;
+    await this.load(
+      snapshot.status === 'playing' ||
+        (snapshot.status === 'loading' && !!this.state.request?.autoplay),
+      snapshot.positionMs,
+      quality,
+    );
+  }
+
+  private async load(autoplay: boolean, positionMs: number, quality?: Request['quality']) {
     if (this.state.disposed) return;
     const entry = this.current();
     if (!entry) return;
@@ -326,9 +354,22 @@ class PlaybackCoordinator extends Service implements Playback {
       });
       return;
     }
-    const request: Request = {entry, source, abort: new AbortController(), autoplay, positionMs};
+    const request: Request = {
+      entry,
+      source,
+      abort: new AbortController(),
+      autoplay,
+      positionMs,
+      quality,
+    };
     this.state.request = request;
-    this.publish({status: 'loading', entry, positionMs, durationMs: entry.track.durationMs});
+    this.publish({
+      status: 'loading',
+      entry,
+      positionMs,
+      durationMs: entry.track.durationMs,
+      quality,
+    });
     request.done = this.start(request);
     await request.done;
   }

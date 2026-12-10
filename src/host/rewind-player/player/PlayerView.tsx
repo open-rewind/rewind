@@ -1,6 +1,13 @@
 // Copyright 2026 Sanjeever
 // SPDX-License-Identifier: GPL-3.0-only
-import React, {useContext, useEffect, useLayoutEffect, useMemo, useRef, useState} from 'react';
+import React, {
+  useContext,
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+  useSyncExternalStore,
+} from 'react';
 import {
   AccessibilityInfo,
   Pressable,
@@ -16,15 +23,16 @@ import Animated, {
   useAnimatedStyle,
   useSharedValue,
   withTiming,
+  withSpring,
   type SharedValue,
 } from 'react-native-reanimated';
 import {useSafeAreaInsets} from 'react-native-safe-area-context';
-import LinearGradient from 'react-native-linear-gradient';
 import {Icon} from '../../shared/rewind-ui/components';
 import Artwork from '../../shared/rewind-ui/components/Artwork';
 import Text from '../../shared/rewind-ui/components/Text';
 import {extractFullInfo} from '../../shared/catalog-ui/services/trackInfo';
-import {artworkSurface, contrastRatio} from '../../shared/rewind-ui/theme/artworkColors';
+import {artworkSurface} from '../../shared/rewind-ui/theme/artworkColors';
+import {useDisplayColors} from '../../shared/rewind-ui/theme/useDisplayColors';
 import {useArtworkColor} from '../../shared/rewind-ui/theme/useArtworkColor';
 import {motion, ReducedMotionContext} from '../../shared/rewind-ui/theme/motion';
 import parseArtist from '../../shared/rewind-ui/utils/parseArtist';
@@ -38,6 +46,7 @@ import type {PlaybackPosition} from './PlayerPresentation';
 import type {PlayerDrag} from './PlayerSheet';
 import type Player from './index';
 import buttons from './buttons';
+import AmbientArtwork from './AmbientArtwork';
 
 interface Props {
   highContrast: boolean;
@@ -52,6 +61,10 @@ interface Props {
   queueView: React.ReactNode;
   onArtist?: () => void;
   onComments?: () => void;
+  canSwitch: boolean;
+  provenance: string;
+  onProvenance(): void;
+  matchedSource?: string;
   progress: SharedValue<number>;
   drag: PlayerDrag;
   lyricProgress: NativeAnimated.Value;
@@ -64,51 +77,71 @@ export function MiniPlayerView({
   queue,
   actions,
   restoreFocus,
-}: Pick<Props, 'playback' | 'queue' | 'actions'> & {restoreFocus: boolean}) {
+  position,
+  canSwitch,
+}: Pick<Props, 'playback' | 'queue' | 'actions' | 'position' | 'canSwitch'> & {
+  restoreFocus: boolean;
+}) {
   const uri = extractFullInfo(queue.tracks[queue.playingIndex]).img;
   const {swatch, onArtworkLoad} = useArtworkColor(uri);
   const light = useColorScheme() === 'light';
+  const colors = useDisplayColors();
   return (
-    <MiniPlayer
-      restoreFocus={restoreFocus}
-      playingIndex={queue.playingIndex}
-      tracks={queue.tracks}
-      changeSong={actions.changeSong}
-      playerOpen={actions.open}
-      previousIndex={playback.previousIndex}
-      nextIndex={playback.nextIndex}
-      playState={playback.playState}
-      togglePlay={actions.togglePlay}
-      loadState={playback.loadState}
-      onNowPlaying={actions.showQueue}
-      onArtworkLoad={onArtworkLoad}
-      tint={artworkSurface(light, swatch, 'bar')}
-      playbackError={playback.playbackError}
-      unknown={playback.isFM}
-      currentMiniLyric={playback.queueFeedback}
-    />
+    <View style={[styles.mini, {borderColor: colors.hairline, backgroundColor: colors.glass}]}>
+      <MiniPlayer
+        restoreFocus={restoreFocus}
+        playingIndex={queue.playingIndex}
+        tracks={queue.tracks}
+        changeSong={actions.changeSong}
+        playerOpen={actions.open}
+        previousIndex={playback.previousIndex}
+        nextIndex={playback.nextIndex}
+        playState={playback.playState}
+        togglePlay={actions.togglePlay}
+        loadState={playback.loadState}
+        onNowPlaying={actions.showQueue}
+        onArtworkLoad={onArtworkLoad}
+        tint={artworkSurface(light, swatch, 'bar') + 'b8'}
+        playbackError={playback.playbackError}
+        unknown={playback.isFM}
+        currentMiniLyric={playback.queueFeedback}
+        onSwitch={playback.restriction && canSwitch ? actions.switchSource : undefined}
+      />
+      <MiniProgress position={position} duration={playback.duration} accent={colors.accent} />
+    </View>
   );
 }
 
-function coverGradient(swatch?: string): string[] {
-  if (!swatch || !/^#[0-9a-f]{6}$/i.test(swatch)) return ['#414049', '#26242a', '#17161c'];
-  const rgb = [1, 3, 5].map((offset) => Number.parseInt(swatch.slice(offset, offset + 2), 16));
-  return [0.92, 0.76, 0.55].map((weight) => {
-    let hex: string;
-    do {
-      hex =
-        '#' +
-        rgb
-          .map((value) =>
-            Math.round(23 + (value - 23) * weight)
-              .toString(16)
-              .padStart(2, '0'),
-          )
-          .join('');
-      weight *= 0.85;
-    } while (contrastRatio('#d7d3d8', hex) < 4.5);
-    return hex;
-  });
+function MiniProgress({
+  position,
+  duration,
+  accent,
+}: {
+  position: PlaybackPosition;
+  duration: number;
+  accent: string;
+}) {
+  const seconds = useSyncExternalStore(position.subscribe, position.snapshot);
+  const progress = duration > 0 ? Math.max(0, Math.min(1, seconds / duration)) : 0;
+  return (
+    <View pointerEvents="none" style={styles.miniProgress}>
+      <View style={{height: '100%', width: `${progress * 100}%`, backgroundColor: accent}} />
+    </View>
+  );
+}
+
+function TimerLabel({until}: {until: number}) {
+  const [now, setNow] = useState(Date.now);
+  useEffect(() => {
+    const timer = setInterval(() => setNow(Date.now()), 1000);
+    return () => clearInterval(timer);
+  }, []);
+  const seconds = Math.max(0, Math.ceil((until - now) / 1000));
+  return (
+    <Text style={styles.dockLabel}>
+      {Math.floor(seconds / 60)}:{String(seconds % 60).padStart(2, '0')}
+    </Text>
+  );
 }
 
 export default function PlayerView({
@@ -123,6 +156,10 @@ export default function PlayerView({
   queueView,
   onArtist,
   onComments,
+  canSwitch,
+  provenance,
+  onProvenance,
+  matchedSource,
   lyricProgress,
   lyric,
   hasTrans,
@@ -146,11 +183,7 @@ export default function PlayerView({
       active = false;
     };
   }, [expanded]);
-  const {swatch, onArtworkLoad} = useArtworkColor(playback.url);
-  const colors = useMemo(
-    () => (highContrast ? ['#101010', '#101010'] : coverGradient(swatch)),
-    [highContrast, swatch],
-  );
+  const {swatches, onArtworkLoad} = useArtworkColor(playback.url);
   const reduced = useContext(ReducedMotionContext);
   const [stage, setStage] = useState({width, height: Math.max(1, height - 330)});
   const miniCover = queueOpen || playback.showLyric;
@@ -166,7 +199,7 @@ export default function PlayerView({
   const coverScale = useSharedValue(playing ? 1 : 0.75 / 0.87);
   useLayoutEffect(() => {
     const target = playing ? 1 : 0.75 / 0.87;
-    coverScale.set(reduced ? target : withTiming(target, {duration: motion.panel}));
+    coverScale.set(reduced ? 1 : withSpring(target, motion.POP));
     return () => cancelAnimation(coverScale);
   }, [playing, reduced, coverScale]);
   const centerX = insets.left + stage.width / 2;
@@ -267,6 +300,7 @@ export default function PlayerView({
           changeFontSize={actions.changeFontSize}
           lyricFontSize={playback.lyricFontSize}
           getLyricIndex={actions.getLyricIndex}
+          matchedSource={matchedSource}
         />
       ) : (
         <Pressable
@@ -280,8 +314,7 @@ export default function PlayerView({
     </View>
   );
   return (
-    <LinearGradient
-      colors={colors}
+    <View
       style={[
         styles.container,
         {
@@ -292,6 +325,7 @@ export default function PlayerView({
         },
       ]}
     >
+      <AmbientArtwork colors={swatches} highContrast={highContrast} />
       {drag(
         <View collapsable={false}>
           <Pressable
@@ -302,6 +336,17 @@ export default function PlayerView({
             style={styles.handle}
           >
             <View style={styles.grip} />
+          </Pressable>
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="来源与音质"
+            style={styles.provenance}
+            onPress={onProvenance}
+          >
+            <Text numberOfLines={1} style={styles.provenanceLabel}>
+              {provenance}
+            </Text>
+            <Icon name="chevron-down" size={15} color="#fff" />
           </Pressable>
         </View>,
       )}
@@ -320,9 +365,27 @@ export default function PlayerView({
           >
             {!miniCover && metadata}
             {!!playback.playbackError && (
-              <Text accessibilityLiveRegion="polite" style={styles.error} numberOfLines={2}>
-                {playback.playbackError}
-              </Text>
+              <View style={styles.errorBar}>
+                <Text accessibilityLiveRegion="polite" style={styles.error} numberOfLines={2}>
+                  {playback.playbackError}
+                </Text>
+                {canSwitch && playback.restriction && (
+                  <Pressable
+                    accessibilityRole="button"
+                    onPress={actions.switchSource}
+                    style={[styles.errorButton, styles.primaryError]}
+                  >
+                    <Text style={{color: '#141312', fontWeight: '700'}}>换源播放</Text>
+                  </Pressable>
+                )}
+                <Pressable
+                  accessibilityRole="button"
+                  onPress={actions.retry}
+                  style={styles.errorButton}
+                >
+                  <Text style={{color: '#fff'}}>重试</Text>
+                </Pressable>
+              </View>
             )}
             <View style={styles.transport}>
               <PlaybackControls
@@ -331,10 +394,16 @@ export default function PlayerView({
                 position={position}
                 slidingStart={() => actions.slidingStart(entryId)}
                 slidingEnd={(value) => actions.slidingEnd(value, entryId)}
+                slidingPreview={(value) => actions.slidingPreview(value, entryId)}
+                slidingCancel={() => actions.slidingCancel(entryId)}
                 playState={playback.playState}
                 changeSong={actions.changeSong}
                 togglePlay={actions.togglePlay}
                 loadState={playback.loadState}
+                shuffle={playback.shuffle}
+                repeat={playback.repeat}
+                toggleShuffle={actions.toggleShuffle}
+                cycleRepeat={actions.cycleRepeat}
               />
             </View>
             <View style={styles.secondaryActions}>
@@ -348,6 +417,7 @@ export default function PlayerView({
                 <View style={playback.showLyric && !queueOpen && styles.selected}>
                   <Icon name="text-box-outline" color="#fff" size={24} />
                 </View>
+                <Text style={styles.dockLabel}>歌词</Text>
               </Pressable>
               {onComments && (
                 <Pressable
@@ -357,8 +427,24 @@ export default function PlayerView({
                   style={styles.action}
                 >
                   <Icon name="comment-text-outline" color="#fff" size={24} />
+                  <Text style={styles.dockLabel}>
+                    {playback.commentCount ? playback.commentCount.toLocaleString() : '评论'}
+                  </Text>
                 </Pressable>
               )}
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel="睡眠定时"
+                onPress={actions.openTimer}
+                style={styles.action}
+              >
+                <Icon name="timer-outline" color="#fff" size={24} />
+                {playback.sleepUntil ? (
+                  <TimerLabel until={playback.sleepUntil} />
+                ) : (
+                  <Text style={styles.dockLabel}>定时</Text>
+                )}
+              </Pressable>
               <Pressable
                 accessibilityRole="button"
                 accessibilityLabel="播放队列"
@@ -369,6 +455,7 @@ export default function PlayerView({
                 <View style={queueOpen && styles.selected}>
                   <Icon name="format-list-bulleted" color="#fff" size={26} />
                 </View>
+                <Text style={styles.dockLabel}>队列</Text>
               </Pressable>
             </View>
           </Animated.View>
@@ -382,6 +469,9 @@ export default function PlayerView({
             position: 'absolute',
             left: centerX - coverSize / 2,
             top: centerY - coverSize / 2,
+            borderRadius: 16,
+            backgroundColor: '#201a20',
+            elevation: miniCover ? 0 : 10,
           },
           artworkStyle,
         ]}
@@ -390,20 +480,43 @@ export default function PlayerView({
           uri={playback.url}
           onLoad={onArtworkLoad}
           iconSize={56}
-          style={{width: coverSize, height: coverSize, borderRadius: 10}}
+          style={{width: coverSize, height: coverSize, borderRadius: 16}}
         />
       </Animated.View>
-    </LinearGradient>
+    </View>
   );
 }
-const HANDLE_HEIGHT = 48;
+const HANDLE_HEIGHT = 74;
 const styles = StyleSheet.create({
   container: {flex: 1},
   body: {flex: 1, minWidth: 0, minHeight: 0},
   columns: {flexDirection: 'row'},
   landscapeTransport: {flex: 1, minWidth: 0, justifyContent: 'center'},
-  handle: {height: HANDLE_HEIGHT, alignItems: 'center', justifyContent: 'center'},
+  handle: {height: 26, alignItems: 'center', justifyContent: 'center'},
   grip: {width: 34, height: 4, borderRadius: 2, backgroundColor: 'rgba(255,255,255,0.55)'},
+  provenance: {
+    alignSelf: 'center',
+    paddingHorizontal: 12,
+    minHeight: 44,
+    borderRadius: 999,
+    backgroundColor: '#ffffff16',
+    alignItems: 'center',
+    justifyContent: 'center',
+    flexDirection: 'row',
+    gap: 6,
+    maxWidth: '90%',
+    marginBottom: 4,
+  },
+  provenanceLabel: {color: '#fff', fontSize: 13, fontWeight: '600', flexShrink: 1},
+  mini: {flex: 1, borderRadius: 18, borderWidth: 0.5, overflow: 'hidden'},
+  miniProgress: {
+    position: 'absolute',
+    left: 14,
+    right: 14,
+    bottom: 0,
+    height: 2,
+    backgroundColor: '#8882',
+  },
   stage: {flex: 1, minHeight: 0, justifyContent: 'center', alignItems: 'center'},
   track: {flexDirection: 'row', alignItems: 'center', paddingHorizontal: 24, paddingVertical: 8},
   smallTrack: {paddingVertical: 4},
@@ -415,9 +528,21 @@ const styles = StyleSheet.create({
   artistLink: {minHeight: 48, flexDirection: 'row', alignItems: 'center', alignSelf: 'flex-start'},
   artistName: {flexShrink: 1},
   artistPressed: {opacity: 0.7},
-  error: {color: '#fff', marginHorizontal: 28, fontSize: 14},
+  errorBar: {
+    marginHorizontal: 24,
+    paddingHorizontal: 8,
+    borderRadius: 12,
+    backgroundColor: '#3d171db0',
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
+  },
+  error: {color: '#fff', flex: 1, fontSize: 13},
+  errorButton: {justifyContent: 'center', minHeight: 44, paddingHorizontal: 9, borderRadius: 999},
+  primaryError: {backgroundColor: '#ff4d5a'},
   transport: {paddingHorizontal: 25},
   secondaryActions: {flexDirection: 'row', justifyContent: 'space-evenly', minHeight: 48},
   action: {height: 48, width: 58, justifyContent: 'center', alignItems: 'center'},
+  dockLabel: {color: '#ffffffb5', fontSize: 11, fontVariant: ['tabular-nums'], marginTop: 2},
   selected: {backgroundColor: 'rgba(255,255,255,0.24)', borderRadius: 8, padding: 3},
 });

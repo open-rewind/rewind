@@ -1,20 +1,20 @@
 import {showTrackDetails} from '../../shared/rewind-ui/modals/commands';
 import type {Track} from '@openrewind/music';
-import stopTimer from '../../shared/rewind-ui/utils/stopTimer';
+import {FloatingSheet} from '@openrewind/core/ui';
 import {toast} from '../../shared/rewind-ui/native/toast';
 import {getLyricIndex} from './lyricPosition';
 import PlayerSheet from './PlayerSheet';
 import PlayerView, {MiniPlayerView} from './PlayerView';
 import PlayerController from './PlayerController';
-import {onReturnFromComment} from './PlayerPresentation';
 import {isActiveQueue} from '../../shared/rewind-ui/player/types';
 import {getPlayerQueue, toTrack} from '../../shared/catalog-ui/services/cordisTracks';
 import FavoriteControl from '../../rewind-library/FavoriteControl';
 import {openTrackArtist, trackArtists, trackArtistSource} from '../modals/trackCapabilities';
+import SourceSwitchSheet from '../modals/SourceSwitchSheet';
+import CommentPage from '../../shared/catalog-ui/CommentPage';
+import PlayerTimer from '../modals/PlayerTimer';
 
 export default class Player extends PlayerController {
-  private stopWatchingComment?: () => void;
-
   private onRequestClose = () => {
     if (this.props.displayNowPlaying) this.props.onQueueBack();
     else this.presentation.onBackPress();
@@ -30,7 +30,7 @@ export default class Player extends PlayerController {
       index,
       player: {
         openComments: () => this.openComments(track),
-        openTimer: () => void stopTimer.open(),
+        openTimer: () => this.setState({overlay: 'timer'}),
         recordPlay:
           this.props.settings.recordPlayCount && statistics?.sourceId === track.ref.sourceId
             ? () => void statistics.record(track).catch(this.services.rewindUi.reportError)
@@ -39,7 +39,7 @@ export default class Player extends PlayerController {
     });
   };
   onNowPlaying = () => {
-    const reopening = !this.state.expanded || !!this.state.commentPageKey;
+    const reopening = !this.state.expanded;
     if (reopening) this.openPlayer();
     this.props.setDisplayNowPlaying(reopening || !this.props.displayNowPlaying);
   };
@@ -58,43 +58,26 @@ export default class Player extends PlayerController {
     }
     this.presentation.toggleLyric();
   };
-  openPlayer = () => {
-    if (this.state.commentPageKey) {
-      this.stopWatchingComment?.();
-      this.stopWatchingComment = undefined;
-      this.setState({commentPageKey: undefined});
-    }
-    this.presentation.open();
-  };
+  openPlayer = () => this.presentation.open();
   openComments = (track: Track) => {
-    const ui = this.services.ui;
-    if (
-      !this.services.sources.get(track.ref.sourceId)?.comments ||
-      !ui.pages().some(({id}) => id === 'CommentPage')
-    )
+    if (!this.services.sources.get(track.ref.sourceId)?.comments)
       return toast('当前音源未提供评论');
-    ui.navigate('CommentPage', {track});
-    const instance = ui.stack().at(-1);
-    if (!instance) return;
-    this.props.setDisplayNowPlaying(false);
-    this.setState({commentPageKey: instance.key});
-    this.stopWatchingComment?.();
-    this.stopWatchingComment = onReturnFromComment(ui, instance.key, () => {
-      this.stopWatchingComment?.();
-      this.stopWatchingComment = undefined;
-      this.setState({commentPageKey: undefined});
-    });
+    this.setState({overlay: 'comments'});
   };
-
-  componentWillUnmount() {
-    this.stopWatchingComment?.();
-    super.componentWillUnmount();
-  }
+  private closeOverlay = () => this.setState({overlay: undefined});
   actions = {
     changeSong: this.changeSong,
     open: this.openPlayer,
     close: this.closePlayer,
     detail: this.onDetail,
+    switchSource: () => this.setState({overlay: 'switch'}),
+    retry: () => this.run(() => this.services.playback.play()),
+    toggleShuffle: () => this.services.queue.setShuffle(!this.state.shuffle),
+    cycleRepeat: () =>
+      this.services.queue.setRepeat(
+        this.state.repeat === 'off' ? 'all' : this.state.repeat === 'all' ? 'one' : 'off',
+      ),
+    openTimer: () => this.setState({overlay: 'timer'}),
     togglePlay: this.togglePlay,
     showQueue: this.onNowPlaying,
     toggleLyric: this.toggleLyrics,
@@ -109,11 +92,17 @@ export default class Player extends PlayerController {
       if (this.services.queue.snapshot().currentId === entryId)
         this.presentation.slidingEnd(seconds);
     },
+    slidingPreview: (seconds: number, entryId?: string) => {
+      if (this.services.queue.snapshot().currentId === entryId)
+        this.presentation.slidingPreview(seconds);
+    },
+    slidingCancel: (entryId?: string) => {
+      if (this.services.queue.snapshot().currentId === entryId) this.presentation.slidingCancel();
+    },
   };
 
   render() {
-    const {expanded, hidePlayer, commentPageKey} = this.state;
-    const fullscreen = expanded && !commentPageKey;
+    const {expanded: fullscreen, hidePlayer, overlay} = this.state;
     if (hidePlayer || !isActiveQueue(getPlayerQueue(this.services))) return null;
     const {
       bottomInset = 0,
@@ -123,6 +112,7 @@ export default class Player extends PlayerController {
       playingIndex,
       lyric,
       hasTrans,
+      lyricSourceId,
     } = this.activeQueue;
     const queue = {tracks, songItemInfo, playingIndex};
     const {api, songItem: song} = this.activeQueue;
@@ -136,51 +126,110 @@ export default class Player extends PlayerController {
         }
       : undefined;
     const {track} = this.services.queue.snapshot().entries[playingIndex];
-    const hasComments = !!this.services.sources.get(track.ref.sourceId)?.comments;
+    const source = this.services.sources.get(track.ref.sourceId);
+    const hasComments = !!source?.comments;
+    const canSwitch =
+      !!this.services.get('crossSource') &&
+      this.services.sources.list().some(({id}) => id !== track.ref.sourceId);
+    const {quality, offline, backendId} = this.state;
+    const backend = backendId && this.services.backends.get(backendId);
+    const provenance = [
+      source?.name ?? track.ref.sourceId,
+      offline ? '离线' : quality ? (quality === 'high' ? 'HQ 320k' : '标准音质') : undefined,
+      backend && backend.id !== 'org.openrewind.media-engine' ? backend.name : undefined,
+    ]
+      .filter(Boolean)
+      .join(' · ');
     return (
-      <PlayerSheet
-        expanded={fullscreen}
-        showMini={showMiniPlayer}
-        bottomInset={bottomInset}
-        onMiniHeightChange={this.props.onMiniHeightChange}
-        onExpandedChange={this.props.onExpandedChange}
-        onOpen={this.openPlayer}
-        onClose={this.closePlayer}
-        onBack={this.onRequestClose}
-        onDismissed={this.onPlayerDismissed}
-        mini={(active) => (
-          <MiniPlayerView
-            playback={this.state}
-            queue={queue}
-            actions={this.actions}
-            restoreFocus={active && !commentPageKey}
+      <>
+        <PlayerSheet
+          expanded={fullscreen}
+          showMini={showMiniPlayer}
+          bottomInset={bottomInset}
+          onMiniHeightChange={this.props.onMiniHeightChange}
+          onExpandedChange={this.props.onExpandedChange}
+          onOpen={this.openPlayer}
+          onClose={this.closePlayer}
+          onBack={this.onRequestClose}
+          onDismissed={this.onPlayerDismissed}
+          mini={(active) => (
+            <MiniPlayerView
+              playback={this.state}
+              queue={queue}
+              actions={this.actions}
+              restoreFocus={active}
+              position={this.presentation.position}
+              canSwitch={canSwitch}
+            />
+          )}
+        >
+          {(progress, drag) => (
+            <PlayerView
+              playback={this.state}
+              position={this.presentation.position}
+              queue={queue}
+              actions={this.actions}
+              highContrast={this.props.settings.increasePlayerContrast}
+              expanded={fullscreen}
+              keyboardVisible={!showMiniPlayer}
+              favoriteControl={
+                fullscreen && <FavoriteControl ctx={this.services} track={track} player />
+              }
+              queueOpen={this.props.displayNowPlaying}
+              queueView={this.props.queueView}
+              onArtist={onArtist}
+              onComments={hasComments ? () => this.openComments(track) : undefined}
+              canSwitch={canSwitch}
+              provenance={provenance}
+              onProvenance={() => this.setState({overlay: 'provenance'})}
+              matchedSource={
+                lyricSourceId && lyricSourceId !== track.ref.sourceId
+                  ? this.services.sources.get(lyricSourceId)?.name
+                  : undefined
+              }
+              progress={progress}
+              drag={drag}
+              lyricProgress={this.presentation.lyricProgress}
+              lyric={lyric}
+              hasTrans={hasTrans}
+            />
+          )}
+        </PlayerSheet>
+        {(overlay === 'switch' || overlay === 'provenance') && (
+          <SourceSwitchSheet
+            ctx={this.services}
+            track={track}
+            dark={fullscreen}
+            close={this.closeOverlay}
+            showQuality={overlay === 'provenance'}
           />
         )}
-      >
-        {(progress, drag) => (
-          <PlayerView
-            playback={this.state}
-            position={this.presentation.position}
-            queue={queue}
-            actions={this.actions}
-            highContrast={this.props.settings.increasePlayerContrast}
-            expanded={fullscreen}
-            keyboardVisible={!showMiniPlayer}
-            favoriteControl={
-              fullscreen && <FavoriteControl ctx={this.services} track={track} player />
-            }
-            queueOpen={this.props.displayNowPlaying}
-            queueView={this.props.queueView}
-            onArtist={onArtist}
-            onComments={hasComments ? () => this.openComments(track) : undefined}
-            progress={progress}
-            drag={drag}
-            lyricProgress={this.presentation.lyricProgress}
-            lyric={lyric}
-            hasTrans={hasTrans}
+        {overlay === 'comments' && (
+          <FloatingSheet open close={this.closeOverlay} dark>
+            <CommentPage
+              ctx={this.services}
+              dark
+              route={{key: 'player-comments', name: 'CommentPage', params: {track}}}
+              navigation={{
+                navigate: this.services.rewindUi.navigate,
+                goBack: () => {
+                  this.closeOverlay();
+                  this.closePlayer();
+                },
+              }}
+              onTotal={(commentCount) => this.setState({commentCount})}
+            />
+          </FloatingSheet>
+        )}
+        {overlay === 'timer' && (
+          <PlayerTimer
+            dark={fullscreen}
+            close={this.closeOverlay}
+            sleepUntil={this.state.sleepUntil}
+            set={this.setCloseTimer}
           />
         )}
-      </PlayerSheet>
+      </>
     );
   }
 }

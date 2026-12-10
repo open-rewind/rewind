@@ -1,7 +1,7 @@
 import type {RouteProp} from '@react-navigation/native';
 import type {AlbumRoute, ArtistRoute, PlaylistRoute, Track, UserRoute} from '@openrewind/music';
 import type {Provider} from '../../catalog-ui/services/providers';
-import type {TrackFields, TrackId} from '../../catalog-ui/services/track';
+import type {TrackId} from '../../catalog-ui/services/track';
 import type {Playlist, NeteaseAccount} from '../storage/models';
 
 export interface UserProfile extends NeteaseAccount {
@@ -73,7 +73,6 @@ export type AppRoutes = {
   CommentPage: {track: Track};
   ListenRecord: {profile: UserProfile};
   PlaylistIntersection: {item?: Playlist} | undefined;
-  LyricPage: {id: TrackId; api: Provider; item: TrackFields};
   HappyBirthday: {profile: UserProfile & {birthday: number}};
   SubNewSongs: undefined;
   Video: {mvid: TrackId; api: Provider};

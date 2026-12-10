@@ -6,7 +6,6 @@ import ActionRow from '../shared/rewind-ui/modals/ActionRow';
 import type {Context} from '@openrewind/core';
 import {useLibraryActions} from '../shared/rewind-ui/features/tracks/useLibraryActions';
 import locales from '../shared/rewind-ui/locales';
-import FavoriteControl from './FavoriteControl';
 
 export default function LibraryTrackActions({
   ctx,
@@ -37,7 +36,6 @@ export default function LibraryTrackActions({
           onPress={downloadAction.run}
         />
       )}
-      <FavoriteControl ctx={ctx} track={track} />
       {removeAdded && (
         <ActionRow
           title={locales.REMOVE_FROM_LIBRARY}

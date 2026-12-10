@@ -261,6 +261,8 @@ export interface PlaybackSnapshot {
   readonly positionMs: number;
   readonly durationMs?: number;
   readonly backendId?: string;
+  readonly quality?: 'standard' | 'high';
+  readonly offline?: boolean;
   readonly error?: string;
   readonly restriction?: PlaybackRestriction;
 }
@@ -272,6 +274,7 @@ export interface Playback {
   ): Dispose;
   playTrack(track: Track): Promise<void>;
   play(): Promise<void>;
+  setQuality(quality: 'standard' | 'high'): Promise<void>;
   prepare(positionMs?: number): Promise<void>;
   stop(): Promise<void>;
   pause(): Promise<void>;

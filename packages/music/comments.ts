@@ -8,6 +8,8 @@ export interface MusicComment {
   readonly author?: string;
   readonly avatar?: string;
   readonly timestampMs?: number;
+  readonly liked?: boolean;
+  readonly likes?: number;
   readonly authorPage?: {id: string; params: unknown};
   readonly replies?: readonly MusicComment[];
 }
@@ -21,6 +23,12 @@ export interface CommentList {
 export interface SourceComments {
   list(track: Track, options: {signal: AbortSignal; cursor?: string}): Promise<CommentList>;
   post?(track: Track, text: string, options: {signal: AbortSignal}): Promise<MusicComment>;
+  setLiked?(
+    track: Track,
+    id: string,
+    liked: boolean,
+    options: {signal: AbortSignal},
+  ): Promise<void>;
   readonly maxLength?: number;
 }
 declare module './index' {

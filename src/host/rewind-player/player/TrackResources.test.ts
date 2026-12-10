@@ -68,7 +68,7 @@ test('切歌和取消后，旧歌词成功与失败均不能覆盖新歌词或�
   completeOld({lyric: [{txt: '旧歌词', total: 0}], hasTrans: true});
   failOld(new Error('旧请求失败'));
   await Promise.all([first, second]);
-  expect(setLyric.mock.calls).toEqual([[[{txt: '当前', total: 0}], false]]);
+  expect(setLyric.mock.calls).toEqual([[[{txt: '当前', total: 0}], false, undefined]]);
   expect(toast).not.toHaveBeenCalled();
 });
 

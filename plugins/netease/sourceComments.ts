@@ -28,6 +28,8 @@ function format(item: Item): MusicComment {
     id: String(item.commentId),
     content: item.content,
     timestampMs: item.time,
+    liked: item.liked,
+    likes: item.likedCount,
     ...formatAuthor(item),
     replies: item.beReplied?.map((reply) => ({
       content: reply.content ?? '评论内容不可用',
@@ -53,12 +55,7 @@ export function neteaseComments(catalog: (signal: AbortSignal) => NeteaseCatalog
         throw new Error('网易云评论响应缺少列表或总数');
       const {comments, total} = response;
       const next = offset + comments.length;
-      const hot =
-        !cursor && !radio
-          ? response.hotComments?.length
-            ? response.hotComments
-            : comments.slice(0, 15)
-          : [];
+      const hot = !cursor && !radio ? (response.hotComments ?? []) : [];
       return {
         items: comments.map(format),
         hot: hot.map(format),
@@ -83,6 +80,17 @@ export function neteaseComments(catalog: (signal: AbortSignal) => NeteaseCatalog
           result.message || result.msg || '网易云发送评论失败（' + result.code + '）',
         );
       return format(result.comment);
+    },
+    async setLiked(track, cid, liked, {signal}) {
+      const radio = track.catalogTrack?.rid;
+      const result = await catalog(signal).comment_like({
+        id: radio || track.ref.trackId,
+        cid,
+        liked,
+        radio: !!radio,
+      });
+      if (result.code !== 200)
+        throw new Error(result.message || result.msg || '评论点赞失败（' + result.code + '）');
     },
   };
 }

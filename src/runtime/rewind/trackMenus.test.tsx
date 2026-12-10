@@ -27,12 +27,20 @@ jest.unstable_mockModule('react-native', () => ({
   TouchableWithoutFeedback: Host,
   ActivityIndicator: Host,
   Text: Host,
+  useColorScheme: () => 'light',
   StyleSheet: {create: <T,>(value: T) => value, hairlineWidth: 1},
   Alert: {alert: jest.fn()},
   Share: {share: jest.fn()},
   Linking: {openURL},
 }));
 jest.unstable_mockModule('react-native-safe-area-context', () => ({SafeAreaView: Host}));
+jest.unstable_mockModule('@openrewind/core/ui', () => ({FloatingSheet: Host}));
+jest.unstable_mockModule('../../host/rewind-library/FavoriteControl', () => ({
+  FavoriteLocations: Host,
+}));
+jest.unstable_mockModule('../../host/rewind-player/modals/SourceSwitchSheet', () => ({
+  default: Host,
+}));
 jest.unstable_mockModule('@react-native-clipboard/clipboard', () => ({
   default: {setString: jest.fn()},
 }));

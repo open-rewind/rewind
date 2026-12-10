@@ -42,7 +42,7 @@ export default class PlayerController extends React.PureComponent<PlayerProps, P
   }
   resources = new TrackResources({
     isCurrent: (request) => this.mounted && request === this.playbackRequest,
-    setLyric: (lyric, translated) => this.props.setLyric(lyric, translated),
+    setLyric: (lyric, translated, sourceId) => this.props.setLyric(lyric, translated, sourceId),
     setArtwork: (url) => this.setState({url}),
   });
   presentation = new PlayerPresentation({
@@ -84,7 +84,7 @@ export default class PlayerController extends React.PureComponent<PlayerProps, P
     lyricFontSize: defaultLyricFontSize,
     isBackground: false,
   };
-  private run(action: () => void | Promise<void>) {
+  protected run(action: () => void | Promise<void>) {
     Promise.resolve()
       .then(action)
       .catch((error) => {
@@ -194,6 +194,10 @@ export default class PlayerController extends React.PureComponent<PlayerProps, P
       playState: playback.status === 'playing' ? 'playing' : 'paused',
       loadState: failed ? 'failed' : playback.status === 'loading' ? 'loading' : 'ready',
       playbackError,
+      restriction: playback.restriction,
+      quality: playback.quality,
+      backendId: playback.backendId,
+      offline: playback.offline,
       duration: (playback.durationMs ?? entry?.track.durationMs ?? 0) / 1000,
       shuffle: queue.shuffle,
       repeat: queue.repeat,
@@ -202,6 +206,8 @@ export default class PlayerController extends React.PureComponent<PlayerProps, P
       isFM: !!entry?.track.catalogTrack?.isFM,
       ...(changed
         ? {
+            commentCount: undefined,
+            overlay: undefined,
             url: entry
               ? extractFullInfo(fromTrack(entry.track), state.expanded ? 'big' : 'small').img
               : '',
@@ -263,11 +269,14 @@ export default class PlayerController extends React.PureComponent<PlayerProps, P
   setCloseTimer = (minutes: number) => {
     if (this.closeTimer) timer.clearTimeout(this.closeTimer);
     this.closeTimer = null;
+    this.setState({sleepUntil: undefined});
     if (minutes < 1) return toast(locales.COUNTDOWN_CANCELED);
     if (!this.services.queue.snapshot().currentId) return toast(locales.NOT_PLAYED);
     toast(`${minutes}分钟后停止`);
+    this.setState({sleepUntil: Date.now() + minutes * 60000});
     this.closeTimer = timer.setTimeout(() => {
       this.closeTimer = null;
+      this.setState({sleepUntil: undefined});
       this.pauseSound();
       toast(locales.PLAY_STOPPED);
     }, minutes * 60000);

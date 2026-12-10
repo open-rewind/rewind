@@ -54,11 +54,13 @@ class LyricLine extends React.PureComponent<LyricLineProps, {index: number | nul
       clearTimeout(this.timer);
     }
     this.dragged = true;
+    this.forceUpdate();
   };
   scrollEndDrag = () => {
     this.timer = setTimeout(() => {
       this.dragged = false;
       this.locate(true);
+      this.forceUpdate();
     }, 2000);
   };
   emptyComp = function () {
@@ -70,6 +72,7 @@ class LyricLine extends React.PureComponent<LyricLineProps, {index: number | nul
     const seconds = item.total;
     return React.createElement(LyricLineScreen, {
       highlight: this.state.index === index,
+      distance: this.dragged ? 0 : Math.abs((this.state.index ?? 0) - index),
       highContrast: this.props.highContrast,
       lyric: !a && this.renderTxt(item.txt),
       trans: l && this.renderTxt(l.txt),
@@ -115,7 +118,7 @@ class LyricLine extends React.PureComponent<LyricLineProps, {index: number | nul
             style={h.list}
             dataSource={this.dataSource}
             renderItem={this._renderItem}
-            extraData={`${this.state.index}/${this.props.fontSize}/${this.props.showTrans}/${this.props.highContrast}`}
+            extraData={`${this.state.index}/${this.props.fontSize}/${this.props.showTrans}/${this.props.highContrast}/${this.dragged}`}
             ref={this.setList}
             showVerticalScrollBar={false}
             fadingEdgeLength={128}
@@ -143,6 +146,7 @@ interface LineProps {
   lyric?: string | false;
   trans?: string | null;
   highlight: boolean;
+  distance: number;
   highContrast?: boolean;
   onPress?: () => void;
   style?: ReactNative.StyleProp<ReactNative.ViewStyle>;
@@ -150,7 +154,17 @@ interface LineProps {
 }
 class LyricLineScreen extends React.PureComponent<LineProps> {
   render() {
-    const {lyric = '', trans = '', highlight, onPress, style, fontSize} = this.props;
+    const {
+      lyric = '',
+      trans = '',
+      highlight,
+      onPress,
+      style,
+      fontSize,
+      distance,
+      highContrast,
+    } = this.props;
+    const opacity = highlight || highContrast ? 1 : distance < 2 ? 0.72 : 0.42;
     return (
       <ReactNative.TouchableOpacity
         onPress={onPress}
@@ -158,15 +172,17 @@ class LyricLineScreen extends React.PureComponent<LineProps> {
         activeOpacity={0.6}
         accessibilityState={{selected: highlight}}
       >
-        <ReactNative.View style={[h.textCon, style]}>
+        <ReactNative.View style={[h.textCon, {opacity}, style]}>
           <Text
             style={[
               h.text,
               {
-                color: highlight || this.props.highContrast ? '#fff' : '#d7d3d8',
+                color: '#fff',
                 fontWeight: highlight ? '800' : '600',
                 textDecorationLine: highlight && this.props.highContrast ? 'underline' : 'none',
-                fontSize,
+                fontSize: highlight ? fontSize + 1 : fontSize,
+                textShadowColor: '#ffffff35',
+                textShadowRadius: !highContrast && distance > 2 ? 2 : 0,
               },
             ]}
           >

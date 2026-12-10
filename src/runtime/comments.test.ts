@@ -38,7 +38,7 @@ test('网易云歌曲与电台分别读写评论，回复保留作者页面与�
     user: {userId: 4, nickname: '作者'},
     beReplied: [{content: null, user: {userId: 5}}],
   };
-  const response = {code: 200, comments: [item], total: 4, more: true};
+  const response = {code: 200, comments: [item], hotComments: [item], total: 4, more: true};
   const comment = jest.fn(async () => response);
   const comment_radio = jest.fn(async () => ({...response, more: false}));
   const comment_add = jest.fn(async () => ({code: 200, comment: item}));

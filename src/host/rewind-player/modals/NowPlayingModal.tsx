@@ -12,11 +12,9 @@ import Artwork from '../../shared/rewind-ui/components/Artwork';
 import * as React from 'react';
 import * as ReactNative from 'react-native';
 import FadingEdge from '../../shared/rewind-ui/components/FadingEdge';
-import * as reactNativeLargelist from '../../shared/rewind-ui/components/Scrolling';
 import * as components from '../../shared/rewind-ui/components/index';
 import parseArtist from '../../shared/rewind-ui/utils/parseArtist';
 import icons from '../../shared/rewind-ui/theme/icons';
-import tabIcons from '../../shared/rewind-ui/theme/tabIcons';
 import * as utils from '../../shared/rewind-ui/utils/index';
 import '../../shared/rewind-ui/utils/types';
 import * as b from '../../shared/catalog-ui/services/trackInfo';
@@ -28,6 +26,7 @@ import Text from '../../shared/rewind-ui/components/Text';
 import type {RewindTrack} from '../../shared/catalog-ui/services/cordisTracks';
 import {getApi} from '../../shared/catalog-ui/services/trackFields';
 import type {ListeningHistory, PlaybackMode, RepeatMode, Track} from '@openrewind/music';
+import QueueDrag from './QueueDrag';
 
 function entryId(track: RewindTrack) {
   if (!track.queueEntryId) throw new Error('播放队列行缺少条目标识');
@@ -173,29 +172,6 @@ class NowPlayingModal extends React.PureComponent<
             {this.props.history && (
               <QueueButton label="历史记录" icon="history" onPress={() => this.onMode(x.history)} />
             )}
-            <components.Icon
-              name={icons.MAGNIFY}
-              color="#fff"
-              accessibilityLabel="搜索队列"
-              accessibilityRole="button"
-              style={{minWidth: 48, minHeight: 48}}
-              onPress={() => {
-                return this.onMode(x.filtering);
-              }}
-            />
-            <components.Icon
-              name={tabIcons.DISC.name}
-              color="#fff"
-              accessibilityLabel="切换歌单"
-              accessibilityRole="button"
-              style={{minWidth: 48, minHeight: 48}}
-              onPress={this.changePlaylist}
-            />
-            <QueueButton
-              label="编辑队列"
-              icon="sort-variant"
-              onPress={() => this.onMode(x.deleting)}
-            />
           </React.Fragment>
         );
       case x.deleting:
@@ -285,11 +261,11 @@ class NowPlayingModal extends React.PureComponent<
       void moveUpcoming(g.id, {toEntryId: target});
     }
   };
-  renderItem = (item: TrackFields, index: number, rows: readonly TrackFields[]) => {
+  renderItem = (item: TrackFields, index: number, rows: readonly TrackFields[], mixed: boolean) => {
     const o = b.extractFullInfo(item);
     const i = this.getSongRowExtra(item, index);
     const api = getApi(item);
-    const source = item.sourceRef && this.props.getSourceName?.(item.sourceRef.sourceId);
+    const source = mixed && item.sourceRef && this.props.getSourceName?.(item.sourceRef.sourceId);
     if (i.deleteBtn) {
       const title = o.song ?? '';
       const id = entryId(item);
@@ -320,8 +296,8 @@ class NowPlayingModal extends React.PureComponent<
       );
     }
     const id = entryId(item);
-    return (
-      <ReactNative.View style={[E.editRow, this.state.target === id && E.target]}>
+    const row = (
+      <ReactNative.View style={E.editRow}>
         <ReactNative.Pressable
           accessibilityRole="button"
           onPress={() => this.playFiltedMusic(item, api)}
@@ -338,31 +314,22 @@ class NowPlayingModal extends React.PureComponent<
             </Text>
           </ReactNative.View>
         </ReactNative.Pressable>
-        {this.state.mode === x.normal && (
-          <ReactNative.View
-            accessible
-            accessibilityRole="adjustable"
-            accessibilityLabel={'调整顺序 ' + o.song}
-            accessibilityActions={[
-              {name: 'decrement', label: '上移'},
-              {name: 'increment', label: '下移'},
-            ]}
-            onAccessibilityAction={({nativeEvent}) => {
-              if (nativeEvent.actionName === 'decrement' || nativeEvent.actionName === 'increment')
-                void moveUpcoming(id, nativeEvent.actionName === 'decrement' ? 'earlier' : 'later');
-            }}
-            onStartShouldSetResponder={() => true}
-            onResponderGrant={({nativeEvent}) => this.beginDrag(id, nativeEvent.pageY, index, rows)}
-            onResponderMove={({nativeEvent}) => this.updateDrag(nativeEvent.pageY)}
-            onResponderRelease={({nativeEvent}) => this.finishDrag(true, nativeEvent.pageY)}
-            onResponderTerminationRequest={() => false}
-            onResponderTerminate={() => this.finishDrag(false)}
-            style={E.queueButton}
-          >
-            <components.Icon name="menu" size={22} color="#e8e5e9" />
-          </ReactNative.View>
-        )}
       </ReactNative.View>
+    );
+    if (this.state.mode !== x.normal) return row;
+    return (
+      <QueueDrag
+        title={o.song ?? ''}
+        height={ROW_HEIGHT}
+        before={index}
+        after={rows.length - index - 1}
+        start={() => this.beginDrag(id, 0, index, rows)}
+        finish={(commit, offset) => this.finishDrag(commit, offset)}
+        move={(direction) => void moveUpcoming(id, direction)}
+        remove={() => this.deleteFromQueue(item, index)}
+      >
+        {row}
+      </QueueDrag>
     );
   };
   getSongRowExtra = (e: TrackFields, t: number) => {
@@ -434,7 +401,13 @@ class NowPlayingModal extends React.PureComponent<
     const priorityIds = new Set(props.priority);
     const priority = searching ? [] : props.data.filter((track) => priorityIds.has(entryId(track)));
     priority.sort((a, b) => props.order.indexOf(entryId(a)) - props.order.indexOf(entryId(b)));
-    const sections = priority.length ? [priority, visibleTracks] : [visibleTracks];
+    const sections = priority.length
+      ? [
+          {key: 'priority', data: priority},
+          {key: 'context', data: visibleTracks},
+        ]
+      : [{key: 'context', data: visibleTracks}];
+    const mixed = new Set(props.data.map((track) => track.sourceRef?.sourceId)).size > 1;
     return (
       <ReactNative.View style={E.container}>
         <ReactNative.View style={E.btnsBar}>{this.renderTools()}</ReactNative.View>
@@ -443,32 +416,33 @@ class NowPlayingModal extends React.PureComponent<
         ) : (
           <>
             <FadingEdge>
-              <reactNativeLargelist.LargeList
+              <ReactNative.SectionList
                 key={currentId}
-                data={sections.map((items) => ({items}))}
-                heightForIndexPath={() => ROW_HEIGHT}
+                sections={sections}
+                keyExtractor={entryId}
+                stickySectionHeadersEnabled={false}
                 scrollEnabled={!state.dragging}
-                renderIndexPath={({section, row}) =>
-                  this.renderItem(sections[section][row], row, sections[section])
+                renderItem={({section, index, item}) =>
+                  this.renderItem(item, index, section.data, mixed)
                 }
-                renderSection={(section) => (
+                renderSectionHeader={({section}) => (
                   <ReactNative.View style={E.editRow}>
                     <Text accessibilityRole="header" style={E.nextLabel}>
                       {searching
                         ? '搜索结果'
-                        : section === 0 && priority.length
+                        : section.key === 'priority'
                           ? '接下来 · 插播'
                           : props.contextTitle
                             ? '继续播放自 · ' + props.contextTitle
                             : '接下来'}
                     </Text>
-                    {section === 0 && priority.length > 0 && (
+                    {section.key === 'priority' && (
                       <QueueButton label="清空" onPress={() => props.onClearUpcoming?.()} />
                     )}
                   </ReactNative.View>
                 )}
                 keyboardShouldPersistTaps="handled"
-                renderEmpty={() => (
+                ListEmptyComponent={() => (
                   <Text style={E.empty}>{searching ? '无匹配歌曲' : '没有其他曲目'}</Text>
                 )}
               />
@@ -515,7 +489,7 @@ function HistoryList({history, play}: {history: ListeningHistory; play(track: Tr
                 {track.title}
               </Text>
               <Text style={E.subtitle} numberOfLines={1}>
-                {track.artists.join('、')}
+                {track.artists.join(' / ')}
               </Text>
             </ReactNative.View>
           </ReactNative.Pressable>
@@ -551,11 +525,10 @@ function QueueButton({
         (pressed || disabled) && E.dimmed,
       ]}
     >
-      {icon ? (
-        <components.Icon name={icon} size={21} color="#fff" />
-      ) : (
-        <Text style={E.buttonLabel}>{label}</Text>
-      )}
+      {icon && <components.Icon name={icon} size={17} color="#fff" />}
+      <Text style={E.buttonLabel} numberOfLines={1}>
+        {label}
+      </Text>
     </ReactNative.Pressable>
   );
 }
@@ -577,7 +550,11 @@ const E = ReactNative.StyleSheet.create({
   queueButton: {
     minWidth: 48,
     minHeight: 48,
-    paddingHorizontal: 8,
+    paddingHorizontal: 10,
+    borderRadius: 999,
+    flexDirection: 'row',
+    gap: 5,
+    backgroundColor: '#ffffff17',
     alignItems: 'center',
     justifyContent: 'center',
   },

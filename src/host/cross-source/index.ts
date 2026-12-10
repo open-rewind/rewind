@@ -72,7 +72,7 @@ export function apply(ctx: Context) {
             if (lyrics?.lyric.length) return {...lyrics, sourceId: 'org.openrewind.netease'};
           }
         }
-        const qqApi = qqmusic(request);
+        const qqApi = track.api === 'qqMusic' ? undefined : qqmusic(request);
         if (!qqApi) return emptyLyrics();
         const songs = await qqApi.searchSong(query);
         if (!Array.isArray(songs)) throw new Error('QQ 音乐搜索响应无效');

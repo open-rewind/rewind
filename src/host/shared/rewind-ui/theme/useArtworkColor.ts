@@ -4,16 +4,16 @@ import {useCallback, useLayoutEffect, useRef, useState} from 'react';
 import {NativeModules} from 'react-native';
 
 const native = NativeModules.RewindArtwork as
-  | {color(uri: string): Promise<string | null>}
+  | {colors(uri: string): Promise<string[] | null>}
   | undefined;
-const colors = new Map<string, Promise<string | null>>();
+const colors = new Map<string, Promise<string[] | null>>();
 const maxColors = 48;
 
 function sample(uri: string) {
   const cached = colors.get(uri);
   if (cached) return cached;
   if (!native) return Promise.resolve(null);
-  const pending = native.color(uri).catch(() => null);
+  const pending = native.colors(uri).catch(() => null);
   colors.set(uri, pending);
   if (colors.size > maxColors) colors.delete(colors.keys().next().value!);
   void pending.then((color) => {
@@ -23,7 +23,7 @@ function sample(uri: string) {
 }
 
 export function useArtworkColor(uri?: string | null) {
-  const [current, setCurrent] = useState<{uri: string; color: string | null}>();
+  const [current, setCurrent] = useState<{uri: string; colors: string[] | null}>();
   const request = useRef(0);
   useLayoutEffect(
     () => () => {
@@ -35,16 +35,17 @@ export function useArtworkColor(uri?: string | null) {
     (loadedUri: string) => {
       if (loadedUri !== uri) return;
       const id = ++request.current;
-      void sample(loadedUri).then((color) => {
+      void sample(loadedUri).then((colors) => {
         if (id === request.current)
           setCurrent((previous) =>
-            previous?.uri === loadedUri && previous.color === color
+            previous?.uri === loadedUri && previous.colors === colors
               ? previous
-              : {uri: loadedUri, color},
+              : {uri: loadedUri, colors},
           );
       });
     },
     [uri],
   );
-  return {swatch: current?.uri === uri ? (current?.color ?? undefined) : undefined, onArtworkLoad};
+  const swatches = current?.uri === uri ? (current?.colors ?? undefined) : undefined;
+  return {swatch: swatches?.[0], swatches, onArtworkLoad};
 }

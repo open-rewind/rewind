@@ -1,0 +1,227 @@
+// Copyright 2026 Sanjeever
+// SPDX-License-Identifier: GPL-3.0-only
+import {useEffect, useState} from 'react';
+import {ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, View} from 'react-native';
+import {FloatingSheet} from '@openrewind/core/ui';
+import type {Context} from '@openrewind/core';
+import type {RecordingAlternatives, Track} from '@openrewind/music';
+import {useDisplayColors} from '../../shared/rewind-ui/theme/useDisplayColors';
+import {useOptionalService} from '../../shared/rewind-ui/useOptionalService';
+import {errorMessage} from '../../shared/rewind-ui/utils/types';
+import Artwork from '../../shared/rewind-ui/components/Artwork';
+import SourceMark from '../../shared/catalog-ui/SourceMark';
+import {trackKey} from '../../music-library';
+
+export default function SourceSwitchSheet({
+  ctx,
+  track,
+  close,
+  dark,
+  showQuality,
+  replace,
+}: {
+  ctx: Context;
+  track: Track;
+  close(): void;
+  dark?: boolean;
+  showQuality?: boolean;
+  replace?(replacement: Track): Promise<void>;
+}) {
+  const colors = useDisplayColors(dark);
+  const service = useOptionalService(ctx, 'crossSource');
+  const [result, setResult] = useState<RecordingAlternatives>();
+  const [failure, setFailure] = useState<string>();
+  const [attempt, retry] = useState(0);
+  const [selected, setSelected] = useState<Track>();
+  const [busy, setBusy] = useState(false);
+  const snapshot = ctx.playback.snapshot();
+  const source = ctx.sources.get(track.ref.sourceId);
+  useEffect(() => {
+    if (!service) return;
+    const request = new AbortController();
+    setFailure(undefined);
+    setResult(undefined);
+    void service.alternatives(track, {signal: request.signal}).then(
+      (data) => {
+        if (!request.signal.aborted) setResult(data);
+      },
+      (error) => {
+        if (!request.signal.aborted) setFailure(errorMessage(error));
+      },
+    );
+    return () => request.abort();
+  }, [attempt, service, track]);
+  async function play(candidate: Track, save: boolean) {
+    if (busy) return;
+    setBusy(true);
+    setFailure(undefined);
+    try {
+      if (save && replace) await replace(candidate);
+      const queue = ctx.queue.snapshot();
+      const current = queue.entries.find(({entryId}) => entryId === queue.currentId);
+      if (current && trackKey(current.track.ref) === trackKey(track.ref)) {
+        ctx.queue.replaceEntry(current.entryId, candidate);
+        await ctx.playback.play();
+      } else await ctx.playback.playTrack(candidate);
+      close();
+    } catch (error) {
+      setFailure(errorMessage(error));
+    } finally {
+      setBusy(false);
+    }
+  }
+  return (
+    <FloatingSheet open close={close} dark={dark}>
+      <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={styles.body}>
+        <Text accessibilityRole="header" style={[styles.title, {color: colors.text}]}>
+          {showQuality ? '来源与音质' : '换源播放'}
+        </Text>
+        <Text style={{color: colors.secondaryText}} numberOfLines={2}>
+          {[
+            track.title,
+            source?.name,
+            showQuality && snapshot.backendId
+              ? ctx.backends.get(snapshot.backendId)?.name
+              : undefined,
+          ]
+            .filter(Boolean)
+            .join(' · ')}
+        </Text>
+        {showQuality && source?.supportsQuality && !snapshot.offline && (
+          <View style={styles.actions}>
+            {(['standard', 'high'] as const).map((quality) => (
+              <Pressable
+                key={quality}
+                accessibilityRole="radio"
+                accessibilityState={{checked: snapshot.quality === quality}}
+                onPress={() => {
+                  close();
+                  void ctx.playback.setQuality(quality).catch(ctx.rewindUi.reportError);
+                }}
+                style={[
+                  styles.button,
+                  {backgroundColor: snapshot.quality === quality ? colors.accent : colors.elevated},
+                ]}
+              >
+                <Text style={{color: snapshot.quality === quality ? colors.onAccent : colors.text}}>
+                  {quality === 'high' ? 'HQ 320k' : '标准音质'}
+                </Text>
+              </Pressable>
+            ))}
+          </View>
+        )}
+        {showQuality && (
+          <Text accessibilityRole="header" style={[styles.heading, {color: colors.text}]}>
+            其他音源
+          </Text>
+        )}
+        {!service ? (
+          <Text style={{color: colors.secondaryText}}>换源服务不可用</Text>
+        ) : !result && !failure ? (
+          <ActivityIndicator color={colors.accent} style={{padding: 12}} />
+        ) : result?.candidates.length ? (
+          result.candidates.map((candidate) => {
+            const provider = ctx.sources.get(candidate.ref.sourceId);
+            const diff =
+              track.durationMs && candidate.durationMs
+                ? Math.round((candidate.durationMs - track.durationMs) / 1000)
+                : undefined;
+            const offset =
+              diff === undefined
+                ? undefined
+                : diff === 0
+                  ? '±0s'
+                  : (diff > 0 ? '+' : '') + diff + 's';
+            const offline = ctx.get('offlineMusic')?.uri(candidate.ref);
+            return (
+              <View key={JSON.stringify(candidate.ref)}>
+                <Pressable
+                  accessibilityRole="button"
+                  disabled={busy}
+                  onPress={() => (replace ? setSelected(candidate) : void play(candidate, false))}
+                  style={({pressed}) => [
+                    styles.row,
+                    {backgroundColor: pressed ? colors.elevated : colors.bar},
+                  ]}
+                >
+                  <Artwork uri={candidate.artwork} style={styles.cover} />
+                  <View style={styles.copy}>
+                    <Text style={[styles.label, {color: colors.text}]} numberOfLines={1}>
+                      {candidate.title}
+                    </Text>
+                    <Text style={[styles.meta, {color: colors.secondaryText}]} numberOfLines={2}>
+                      {[
+                        provider?.name ?? candidate.ref.sourceId,
+                        candidate.album,
+                        offset,
+                        offline ? '离线' : provider?.supportsQuality ? '支持 HQ' : undefined,
+                      ]
+                        .filter(Boolean)
+                        .join(' · ')}
+                    </Text>
+                  </View>
+                  {provider && <SourceMark id={provider.id} name={provider.name} />}
+                </Pressable>
+                {selected === candidate && (
+                  <View style={styles.actions}>
+                    <Pressable
+                      disabled={busy}
+                      onPress={() => void play(candidate, false)}
+                      style={styles.button}
+                    >
+                      <Text style={{color: colors.accent}}>仅本次播放</Text>
+                    </Pressable>
+                    <Pressable
+                      disabled={busy}
+                      onPress={() => void play(candidate, true)}
+                      style={styles.button}
+                    >
+                      <Text style={{color: colors.accent}}>替换歌单条目</Text>
+                    </Pressable>
+                  </View>
+                )}
+              </View>
+            );
+          })
+        ) : result ? (
+          <Text style={{color: colors.secondaryText}}>其他音源暂未找到同一录音</Text>
+        ) : null}
+        {result?.failures.map(({sourceId, message}) => (
+          <Text key={sourceId} style={{color: colors.secondaryText}}>
+            {ctx.sources.get(sourceId)?.name ?? sourceId} · {message}
+          </Text>
+        ))}
+        {!!failure && (
+          <Text accessibilityRole="alert" style={{color: colors.danger}}>
+            {failure}
+          </Text>
+        )}
+        {(failure || !!result?.failures.length) && (
+          <Pressable onPress={() => retry((value) => value + 1)} style={styles.button}>
+            <Text style={{color: colors.accent}}>重试查找</Text>
+          </Pressable>
+        )}
+      </ScrollView>
+    </FloatingSheet>
+  );
+}
+
+const styles = StyleSheet.create({
+  body: {paddingHorizontal: 20, paddingBottom: 16, gap: 10},
+  title: {fontSize: 22, fontWeight: '700'},
+  heading: {fontSize: 16, fontWeight: '700', marginTop: 6},
+  cover: {width: 42, height: 42},
+  row: {
+    flexDirection: 'row',
+    gap: 10,
+    alignItems: 'center',
+    minHeight: 58,
+    borderRadius: 12,
+    padding: 8,
+  },
+  copy: {flex: 1, gap: 2},
+  label: {fontSize: 15, fontWeight: '600'},
+  meta: {fontSize: 12, fontVariant: ['tabular-nums']},
+  actions: {flexDirection: 'row', gap: 8, flexWrap: 'wrap'},
+  button: {minHeight: 44, paddingHorizontal: 14, borderRadius: 999, justifyContent: 'center'},
+});

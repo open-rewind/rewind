@@ -1,6 +1,4 @@
 import {jest} from '@jest/globals';
-import {Context} from '@openrewind/core';
-import * as uiPlugin from '../../ui';
 import type PlayerPresentation from './PlayerPresentation';
 const tasks = new Map<number, () => void>();
 let timerId = 0;
@@ -56,34 +54,7 @@ jest.unstable_mockModule('./timer', () => ({
   },
 }));
 jest.unstable_mockModule('./lyricPreferences', () => ({default: {save}}));
-const {default: Presentation, onReturnFromComment} = await import('./PlayerPresentation');
-
-test('评论返回按打开时的标签栈恢复，切换标签和退出另一页评论都不展开播放器', async () => {
-  const ctx = new Context();
-  await ctx.use(uiPlugin).await();
-  await ctx.inject(['ui'], (owner) => {
-    owner.ui.registerPage({id: 'home', title: '主页', component: () => null});
-    owner.ui.registerPage({
-      id: 'comment',
-      location: 'hidden',
-      title: '评论',
-      component: () => null,
-    });
-  });
-  ctx.ui.selectStack('search');
-  ctx.ui.navigate('comment', {track: 'a'});
-  const restore = jest.fn();
-  const stop = onReturnFromComment(ctx.ui, ctx.ui.stack().at(-1)!.key, restore);
-  ctx.ui.selectStack('library');
-  ctx.ui.navigate('comment', {track: 'b'});
-  ctx.ui.back();
-  ctx.ui.selectStack('search');
-  expect(restore).not.toHaveBeenCalled();
-  ctx.ui.back();
-  expect(restore).toHaveBeenCalledTimes(1);
-  stop();
-  await ctx.fiber.dispose();
-});
+const {default: Presentation} = await import('./PlayerPresentation');
 
 function createPresentation(reducedMotion = false) {
   type State = ReturnType<ConstructorParameters<typeof PlayerPresentation>[0]['getState']>;

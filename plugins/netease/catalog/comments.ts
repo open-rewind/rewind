@@ -33,5 +33,21 @@ export function createComments(http: NeteaseHttp) {
     );
   };
 
-  return {comment, comment_radio, comment_add};
+  const comment_like = ({
+    id,
+    cid,
+    liked,
+    radio,
+  }: {
+    id: TrackId;
+    cid: string;
+    liked: boolean;
+    radio: boolean;
+  }) =>
+    http.cryptoRequest(responses.like, '/weapi/v1/comment/' + (liked ? 'like' : 'unlike'), {
+      threadId: (radio ? 'A_DJ_1_' : 'R_SO_4_') + id,
+      cid,
+    });
+
+  return {comment, comment_radio, comment_add, comment_like};
 }

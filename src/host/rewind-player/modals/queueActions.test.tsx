@@ -24,6 +24,7 @@ const tracks: TrackFields[] = [
   {id: 3, name: '其它', queueEntryId: '3'},
 ];
 jest.unstable_mockModule('react-native', () => ({
+  SectionList: List,
   View: Host,
   FlatList: List,
   Text: Host,
@@ -52,6 +53,7 @@ jest.unstable_mockModule('react-native', () => ({
   LayoutAnimation: {configureNext() {}, Presets: {easeInEaseOut: {}}},
   StyleSheet: {create: <T,>(value: T) => value},
 }));
+jest.unstable_mockModule('./QueueDrag', () => ({default: Host}));
 jest.unstable_mockModule('react-native-safe-area-context', () => ({SafeAreaView: Host}));
 jest.unstable_mockModule('../../playlists/rewind/CreatePlaylist', () => ({default: Host}));
 jest.unstable_mockModule('../../playlists/rewind/PlaylistModal', () => ({default: Host}));
@@ -157,7 +159,9 @@ test('队列筛选使用当前输入，按歌曲身份播放同名歌曲，空�
     );
   });
   const modal = tree.root.findByType(NowPlaying).instance as InstanceType<typeof NowPlaying>;
-  expect(tree.root.findByType(List).props.data).toEqual([{items: [tracks[2], tracks[1]]}]);
+  expect(tree.root.findByType(List).props.sections).toEqual([
+    {key: 'context', data: [tracks[2], tracks[1]]},
+  ]);
   await act(async () => modal.onMode('deleting'));
   expect(modal.getSongRowExtra(tracks[0], 0).deleteBtn).toBeUndefined();
   expect(modal.getSongRowExtra(tracks[1], 1).deleteBtn).toEqual(expect.any(Function));
@@ -171,7 +175,7 @@ test('队列筛选使用当前输入，按歌曲身份播放同名歌曲，空�
   expect(play).toHaveBeenLastCalledWith(expect.objectContaining({song: tracks[1], index: 1}));
   await act(async () => modal.onChangeText('没有结果'));
   expect(modal.state.filterList).toEqual([]);
-  expect(tree.root.findByType(List).props.data).toEqual([{items: []}]);
+  expect(tree.root.findByType(List).props.sections).toEqual([{key: 'context', data: []}]);
   await act(async () =>
     tree.update(
       <NowPlaying

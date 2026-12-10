@@ -4,7 +4,7 @@ import type {Artist, TrackId} from '../../catalog-ui/services/track';
 import type {Settings} from '../settings/defaults';
 import type {LyricRow} from '../utils/parseLyric';
 import type {Context} from '@openrewind/core';
-import type {PlaybackMode} from '@openrewind/music';
+import type {PlaybackMode, PlaybackRestriction} from '@openrewind/music';
 
 export interface SongInfo {
   song?: string | null;
@@ -36,7 +36,8 @@ export interface PlayerProps extends QueueSnapshot {
   light?: boolean;
   lyric: LyricRow[] | null;
   hasTrans: boolean;
-  setLyric(lyric: LyricRow[] | null, hasTrans: boolean): void;
+  lyricSourceId?: string;
+  setLyric(lyric: LyricRow[] | null, hasTrans: boolean, sourceId?: string): void;
   setDisplayNowPlaying(show: boolean): void;
   displayNowPlaying: boolean;
   queueView: React.ReactNode;
@@ -47,11 +48,17 @@ export interface PlayerState extends PlaybackMode {
   playState: PlayState;
   duration: number;
   expanded: boolean;
-  commentPageKey?: string;
+  overlay?: 'comments' | 'provenance' | 'switch' | 'timer';
+  commentCount?: number;
   queueFeedback?: string;
   showLyric: boolean;
   loadState: 'loading' | 'ready' | 'failed';
   playbackError?: string;
+  restriction?: PlaybackRestriction;
+  quality?: 'standard' | 'high';
+  backendId?: string;
+  offline?: boolean;
+  sleepUntil?: number;
   showTrans: boolean;
   previousIndex: number;
   nextIndex: number;

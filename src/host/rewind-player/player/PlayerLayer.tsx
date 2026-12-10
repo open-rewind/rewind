@@ -43,7 +43,11 @@ export default function PlayerLayer({ctx, params}: {ctx: Context; params?: unkno
   const projection = getPlayerQueue(ctx);
   const upcoming = upcomingEntries(queue);
   const [displayNowPlaying, setDisplayNowPlaying] = useState(false);
-  const [lyrics, setLyrics] = useState<{lyric: LyricRow[] | null; hasTrans: boolean}>({
+  const [lyrics, setLyrics] = useState<{
+    lyric: LyricRow[] | null;
+    hasTrans: boolean;
+    lyricSourceId?: string;
+  }>({
     lyric: null,
     hasTrans: false,
   });
@@ -110,7 +114,7 @@ export default function PlayerLayer({ctx, params}: {ctx: Context; params?: unkno
             />
           )
         }
-        setLyric={(lyric, hasTrans) => setLyrics({lyric, hasTrans})}
+        setLyric={(lyric, hasTrans, lyricSourceId) => setLyrics({lyric, hasTrans, lyricSourceId})}
         setDisplayNowPlaying={setDisplayNowPlaying}
       />
       <ChangePlaylistModal songItem={projection.songItem} />

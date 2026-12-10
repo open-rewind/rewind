@@ -6,14 +6,6 @@ import type {TrackFields} from '../../shared/catalog-ui/services/track';
 import timer from './timer';
 import lyricPreferences from './lyricPreferences';
 import type {PlayerState} from '../../shared/rewind-ui/player/types';
-import type {UserInterface} from '@openrewind/core';
-
-export function onReturnFromComment(ui: UserInterface, key: string, restore: () => void) {
-  const origin = ui.currentStack;
-  return ui.subscribe(() => {
-    if (ui.currentStack === origin && !ui.stack(origin).some((page) => page.key === key)) restore();
-  });
-}
 
 type PresentationState = Pick<
   PlayerState,
@@ -132,6 +124,13 @@ export default class PlayerPresentation {
   slidingStart = () => {
     this.cancelScrub();
     this.sliding = true;
+  };
+  slidingPreview = (seconds: number) => {
+    if (this.sliding) this.publishPosition(seconds);
+  };
+  slidingCancel = () => {
+    this.cancelScrub();
+    this.publishPosition(this.nativePosition);
   };
   slidingEnd = (seconds: number) => {
     this.cancelScrub();

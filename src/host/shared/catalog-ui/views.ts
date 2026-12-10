@@ -3,7 +3,6 @@
 import type {Context} from '@openrewind/core';
 import {registerRewindScreen} from '../rewind-ui/navigation/contributions';
 import type {OnlineProvider} from './services/providers';
-import LyricPage from './LyricPage';
 import Playlist from './Playlist';
 import Video from './Video';
 import {registerCatalogSearch} from './search';
@@ -22,7 +21,6 @@ export function registerCatalogViews(ctx: Context, api: OnlineProvider) {
         withSwipeTrackList(scope, Playlist),
       );
     }).dispose,
-    registerRewindScreen(ctx, 'LyricPage', {title: '歌词', accepts}, LyricPage),
     registerRewindScreen(ctx, 'Video', {title: 'MV', accepts}, Video),
   ];
 }
