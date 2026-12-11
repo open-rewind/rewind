@@ -290,7 +290,7 @@ export default class SearchSuggestions extends React.PureComponent<SuggestionPro
                   {name}
                 </Text>
                 {!!subName && (
-                  <Text style={styles.sourceLabel} numberOfLines={1}>
+                  <Text style={styles.songMeta} numberOfLines={1}>
                     {subName}
                   </Text>
                 )}
@@ -399,6 +399,7 @@ const resolveStyles = themedStyles((themeColors) =>
       backgroundColor: themeColors.bar,
       paddingHorizontal: 12,
     },
+    songMeta: {color: themeColors.secondaryText, fontSize: 13, flexShrink: 1},
     sourceLabel: {color: themeColors.text, fontSize: 13, fontWeight: '600'},
   }),
 );

@@ -11,9 +11,10 @@ import {
   View,
 } from 'react-native';
 import Clipboard from '@react-native-clipboard/clipboard';
+import {useSafeAreaInsets} from 'react-native-safe-area-context';
 import type {ArtistRoute, CatalogPageTarget, MusicSource} from '@openrewind/music';
 import {getContext} from '../rewind-ui/runtime';
-import {Icon, PageContainer, TextButton} from '../rewind-ui/components';
+import {Icon, TextButton} from '../rewind-ui/components';
 import MediaRow from '../rewind-ui/components/MediaRow';
 import Text from '../rewind-ui/components/Text';
 import OverflowMenu from '../rewind-ui/features/tracks/OverflowMenu';
@@ -94,6 +95,8 @@ function ArtistDetails({
   const tracks = artist.value?.tracks ?? [];
   const webUrl = artist.value?.webUrl;
   const colors = useDisplayColors();
+  const insets = useSafeAreaInsets();
+  const [scrolled, setScrolled] = useState(false);
   const report = ctx.rewindUi.reportError;
   const recent = useSyncExternalStore(
     (notify) => ctx.playback.subscribe(notify),
@@ -110,10 +113,19 @@ function ArtistDetails({
     () => ctx.sources.list(),
   );
   const normalize = (value: string) => value.normalize('NFKC').trim().toLocaleLowerCase();
+  const primaryName = (value: string) =>
+    normalize(
+      value
+        .replace(/\s*[（(][^）)]*[）)]\s*/g, ' ')
+        .split(/[·/]/)
+        .map((part) => part.trim())
+        .find(Boolean) ?? value,
+    );
   useEffect(() => {
     const request = new AbortController();
     setAlternative(undefined);
     if (!artist.value?.title) return;
+    const expected = primaryName(title);
     const alt = sources.filter(
       ({id, entities}) => sourceId !== id && entities?.kinds.includes('singers'),
     );
@@ -123,7 +135,10 @@ function ArtistDetails({
           signal: request.signal,
           offset: 0,
         });
-        const match = result.items.find((item) => normalize(item.title) === normalize(title));
+        const match = result.items.find(
+          (item) =>
+            normalize(item.title) === normalize(title) || primaryName(item.title) === expected,
+        );
         if (match?.page) return {title: provider.name, page: match.page};
       }),
     ).then((results) => {
@@ -210,29 +225,26 @@ function ArtistDetails({
       {adapter?.videos && !videos.value && loading(videos.error, videos.retry)}
     </>
   );
+  const overlayTint = scrolled ? colors.bar : 'rgba(16,16,18,0.42)';
+  const overlayIcon = scrolled ? colors.text : '#fff';
   return (
-    <PageContainer
-      title={title}
-      goBack={goBack}
-      rightIcon={() => (
-        <OverflowMenu
-          followed={false}
-          onCopy={() => Clipboard.setString(title)}
-          onOpenUrl={webUrl ? () => void Linking.openURL(webUrl).catch(report) : undefined}
-          onShare={webUrl ? () => void Share.share({message: webUrl}).catch(report) : undefined}
-        />
-      )}
-    >
+    <View style={[styles.root, {backgroundColor: colors.page}]}>
       {source && adapter ? (
         <FlatList
           data={showAll ? tracks : tracks.slice(0, 5)}
           keyExtractor={(track, index) => trackKey(track.ref) + '/' + index}
+          onScroll={({nativeEvent}) => {
+            const next = nativeEvent.contentOffset.y > 180;
+            if (next !== scrolled) setScrolled(next);
+          }}
+          scrollEventThrottle={32}
           ListHeaderComponent={
             <>
               <View style={styles.hero}>
                 <Artwork uri={artwork} iconSize={54} style={styles.heroImage} />
                 <LinearGradient
-                  colors={['#00000000', colors.page]}
+                  colors={['rgba(0,0,0,0.28)', 'rgba(0,0,0,0)', colors.page]}
+                  locations={[0, 0.42, 1]}
                   style={StyleSheet.absoluteFill}
                 />
                 <View style={styles.heroText}>
@@ -308,14 +320,73 @@ function ArtistDetails({
           ListFooterComponent={footer}
         />
       ) : (
-        <Text style={styles.status}>{locales.FAVORITE_SOURCE_DISABLED}</Text>
+        <Text style={[styles.status, {paddingTop: insets.top + 64}]}>
+          {locales.FAVORITE_SOURCE_DISABLED}
+        </Text>
       )}
-    </PageContainer>
+      <View
+        pointerEvents="box-none"
+        style={[
+          styles.topBar,
+          {paddingTop: insets.top + 6},
+          scrolled && {
+            backgroundColor: colors.glass,
+            borderBottomWidth: 0.5,
+            borderBottomColor: colors.hairline,
+          },
+        ]}
+      >
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel="返回"
+          hitSlop={4}
+          onPress={goBack}
+          style={[styles.topCircle, {backgroundColor: overlayTint}]}
+        >
+          <Icon name="arrow-left" size={22} color={overlayIcon} />
+        </Pressable>
+        <Text
+          numberOfLines={1}
+          style={[styles.topTitle, {color: colors.text, opacity: scrolled ? 1 : 0}]}
+        >
+          {title}
+        </Text>
+        <View style={[styles.topCircle, {backgroundColor: overlayTint}]}>
+          <OverflowMenu
+            followed={false}
+            iconColor={overlayIcon}
+            onCopy={() => Clipboard.setString(title)}
+            onOpenUrl={webUrl ? () => void Linking.openURL(webUrl).catch(report) : undefined}
+            onShare={webUrl ? () => void Share.share({message: webUrl}).catch(report) : undefined}
+          />
+        </View>
+      </View>
+    </View>
   );
 }
 
 const styles = StyleSheet.create({
-  hero: {aspectRatio: 1.45, justifyContent: 'flex-end'},
+  root: {flex: 1},
+  topBar: {
+    position: 'absolute',
+    top: 0,
+    left: 0,
+    right: 0,
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingHorizontal: 16,
+    paddingBottom: 8,
+    gap: 10,
+  },
+  topCircle: {
+    width: 40,
+    height: 40,
+    borderRadius: 20,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  topTitle: {flex: 1, fontSize: 17, fontWeight: '600'},
+  hero: {aspectRatio: 1.15, justifyContent: 'flex-end'},
   heroImage: {...StyleSheet.absoluteFill, borderRadius: 0},
   heroText: {paddingHorizontal: 20, paddingBottom: 5},
   heroTitle: {fontSize: 34, fontWeight: '800'},

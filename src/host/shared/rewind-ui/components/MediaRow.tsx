@@ -25,7 +25,12 @@ interface Props {
   onMorePress?(): void;
   moreLabel?: string;
   moreIcon?: string;
-  disclosure?: {label: string; expanded: boolean};
+  disclosure?: {
+    label: string;
+    accessibilityLabel?: string;
+    dots?: readonly string[];
+    expanded: boolean;
+  };
 }
 
 export default function MediaRow({
@@ -64,7 +69,14 @@ export default function MediaRow({
       )}
       <Pressable
         accessibilityRole="button"
-        accessibilityLabel={[title, subtitle, detail, duration, trailing?.label, disclosure?.label]
+        accessibilityLabel={[
+          title,
+          subtitle,
+          detail,
+          duration,
+          trailing?.label,
+          disclosure?.accessibilityLabel ?? disclosure?.label,
+        ]
           .filter(Boolean)
           .join('，')}
         accessibilityState={{expanded: disclosure?.expanded, selected: active}}
@@ -105,6 +117,20 @@ export default function MediaRow({
             style={[styles.disclosure, {backgroundColor: colors.bar}]}
             importantForAccessibility="no-hide-descendants"
           >
+            {!!disclosure.dots?.length && (
+              <View style={styles.dots}>
+                {disclosure.dots.map((tone, index) => (
+                  <View
+                    key={`${tone}-${index}`}
+                    style={[
+                      styles.dot,
+                      {backgroundColor: tone, borderColor: colors.bar},
+                      index > 0 && styles.dotOverlap,
+                    ]}
+                  />
+                ))}
+              </View>
+            )}
             <Text numberOfLines={1} style={[styles.disclosureLabel, {color: colors.secondaryText}]}>
               {disclosure.label}
             </Text>
@@ -162,12 +188,15 @@ const styles = StyleSheet.create({
     minHeight: 28,
     paddingHorizontal: 8,
     paddingVertical: 3,
-    borderRadius: 7,
+    borderRadius: 999,
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 3,
+    gap: 4,
   },
-  disclosureLabel: {flexShrink: 1, fontSize: 12},
+  dots: {flexDirection: 'row', alignItems: 'center'},
+  dot: {width: 8, height: 8, borderRadius: 4, borderWidth: 1},
+  dotOverlap: {marginLeft: -3},
+  disclosureLabel: {flexShrink: 1, fontSize: 12, fontWeight: '600', fontVariant: ['tabular-nums']},
   expanded: {transform: [{rotate: '180deg'}]},
   more: {width: 48, height: 48, alignItems: 'center', justifyContent: 'center', borderRadius: 8},
 });

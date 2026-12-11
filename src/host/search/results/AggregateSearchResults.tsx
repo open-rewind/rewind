@@ -159,7 +159,16 @@ export default function AggregateSearchResults({
               subtitle={subtitle}
               duration={duration}
               artwork={track.artwork ?? options?.find((option) => option.artwork)?.artwork}
-              disclosure={options ? {label: '●● ' + options.length, expanded: open} : undefined}
+              disclosure={
+                options
+                  ? {
+                      label: String(options.length),
+                      accessibilityLabel: `${options.length} 个音源`,
+                      dots: OptionDots(options),
+                      expanded: open,
+                    }
+                  : undefined
+              }
               onPress={options ? () => setExpandedKey(open ? undefined : key) : () => play(track)}
               onLongPress={options ? undefined : () => showTrackActions({item: song})}
               onMorePress={() => showTrackDetails({song, api: song.api})}
@@ -201,6 +210,18 @@ export default function AggregateSearchResults({
 function play(track: Track) {
   const song = fromTrack(track);
   return playTracks({song, tracks: [song], index: 0, api: song.api, type: 'insert'});
+}
+
+const sourceTone: Record<string, string> = {
+  'org.openrewind.netease': '#c93b44',
+  'org.openrewind.qqmusic': '#1e8e5a',
+  'org.openrewind.local': '#8b6532',
+};
+
+function OptionDots(options: readonly Track[]) {
+  return [...new Set(options.map((option) => option.ref.sourceId))]
+    .slice(0, 3)
+    .map((id) => sourceTone[id] ?? '#76a9e0');
 }
 
 function SourceOption({track, label}: {track: Track; label: string}) {

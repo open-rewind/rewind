@@ -12,6 +12,7 @@ export default function OverflowMenu({
   onLike,
   onInsertNext,
   favoriteSource,
+  iconColor,
   extra,
 }: {
   onWebview?(): void;
@@ -22,6 +23,7 @@ export default function OverflowMenu({
   onLike?(): void;
   onInsertNext?(): void;
   favoriteSource?: string;
+  iconColor?: string;
   extra?: {title: string; icon: string; run(): void; confirmation?: string};
 }) {
   const actions = [
@@ -46,7 +48,7 @@ export default function OverflowMenu({
       label={locales.MORE_ACTIONS}
       actions={actions.flatMap((action) => (action?.run ? [{...action, run: action.run}] : []))}
     >
-      <Icon name={icons.DOTS_VERTICAL} size={23} />
+      <Icon name={icons.DOTS_VERTICAL} size={23} color={iconColor} />
     </ActionMenu>
   );
 }

@@ -12,11 +12,13 @@ import {
 import {useFocusEffect, useScrollToTop} from '@react-navigation/native';
 import {SafeAreaView} from 'react-native-safe-area-context';
 import Clipboard from '@react-native-clipboard/clipboard';
-import {TabBar, TabView} from 'react-native-tab-view';
+import {TabView} from 'react-native-tab-view';
 import {PluginView} from '@openrewind/core';
 import type {CatalogEntityKind, MusicSource} from '@openrewind/music';
 import {Icon} from '../shared/rewind-ui/components';
+import ActionMenu from '../shared/rewind-ui/components/ActionMenu';
 import ScopeChips from '../shared/rewind-ui/components/ScopeChips';
+import SourceMark from '../shared/catalog-ui/SourceMark';
 import BestSearchResult from './results/BestSearchResult';
 import RecentSearches from './results/RecentSearches';
 import {toast} from '../shared/rewind-ui/native/toast';
@@ -180,7 +182,7 @@ export default function SearchPage({
   const latestText = useRef(text);
   const input = useRef<React.ComponentRef<typeof TextInput>>(null);
   const [query, setQuery] = useState('');
-  const [focusing, setFocusing] = useState(true);
+  const [focusing, setFocusing] = useState(!embedded || Boolean(text));
   const [resultType, setResultType] = useState('songs');
   const index = Math.max(
     0,
@@ -194,7 +196,7 @@ export default function SearchPage({
     setQuery('');
     setResultType('songs');
     setEditing(false);
-    setFocusing(true);
+    setFocusing(false);
     onEditingChange?.(false);
   }, [onEditingChange]);
   useFocusEffect(
@@ -280,7 +282,7 @@ export default function SearchPage({
             accessibilityRole="button"
             accessibilityLabel="返回"
             onPress={() => (embedded ? endSearch() : navigation.goBack())}
-            style={styles.button}
+            style={({pressed}) => [styles.button, styles.backButton, pressed && {opacity: 0.65}]}
           >
             <Icon name={icons.ARROW_LEFT} color={colors.text} />
           </Pressable>
@@ -301,7 +303,7 @@ export default function SearchPage({
             accessibilityLabel="搜索音乐"
             value={text}
             style={styles.input}
-            placeholder="搜索歌曲、艺人、专辑、歌单或粘贴链接"
+            placeholder="歌曲、艺人、专辑或粘贴链接"
             placeholderTextColor={colors.secondaryText}
             selectionColor={colors.accent}
             returnKeyType="search"
@@ -314,7 +316,7 @@ export default function SearchPage({
               onEditingChange?.(true);
             }}
           />
-          {!!text && (
+          {text ? (
             <Pressable
               accessibilityRole="button"
               accessibilityLabel="清空关键词"
@@ -323,31 +325,95 @@ export default function SearchPage({
             >
               <Icon name={icons.WINDOW_CLOSE} size={20} color={colors.secondaryText} />
             </Pressable>
-          )}
-          {focusing && !text && (
-            <Pressable accessibilityRole="button" onPress={pasteLink} style={styles.paste}>
-              <Text style={styles.pasteLabel}>粘贴链接</Text>
+          ) : (
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel="粘贴链接"
+              onPress={pasteLink}
+              style={({pressed}) => [styles.paste, pressed && {opacity: 0.72}]}
+            >
+              <Icon name="link-variant" size={15} color={colors.accent} />
+              <Text style={styles.pasteLabel}>链接</Text>
             </Pressable>
           )}
         </View>
-        {!editing && (
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel="粘贴链接"
-            onPress={pasteLink}
-            style={styles.button}
-          >
-            <Icon name="link-variant" color={colors.accent} />
-          </Pressable>
-        )}
       </View>
-      {editing && (
+      {editing && focusing && (
         <ScopeChips
           items={scopes}
           selected={selected}
           onChange={setSelection}
           label={locales.SEARCH_SCOPE}
         />
+      )}
+      {editing && !focusing && !!query && (
+        <View style={styles.resultBar}>
+          <ScrollView
+            horizontal
+            showsHorizontalScrollIndicator={false}
+            contentContainerStyle={styles.resultRail}
+            accessibilityRole="tablist"
+          >
+            {routes.length > 1 &&
+              routes.map((item) => {
+                const active = item.key === routes[index].key;
+                return (
+                  <Pressable
+                    key={item.key}
+                    accessibilityRole="tab"
+                    accessibilityState={{selected: active}}
+                    onPress={() => setResultType(item.key)}
+                    style={[styles.chip, {backgroundColor: active ? colors.accent : colors.bar}]}
+                  >
+                    <Text
+                      style={[styles.chipLabel, {color: active ? colors.onAccent : colors.text}]}
+                    >
+                      {item.title}
+                    </Text>
+                  </Pressable>
+                );
+              })}
+            {routes.length > 1 && (
+              <View style={[styles.divider, {backgroundColor: colors.hairline}]} />
+            )}
+            <ActionMenu
+              label={locales.SEARCH_SCOPE}
+              actions={scopes.map(({id, name}) => ({
+                id,
+                title: name,
+                icon:
+                  id === 'all'
+                    ? 'layers-outline'
+                    : id === 'library'
+                      ? 'music-box-multiple'
+                      : 'music-note',
+                leading:
+                  id !== 'all' && id !== 'library' ? <SourceMark id={id} name={name} /> : undefined,
+                selected: id === selected,
+                run: () => setSelection(id),
+              }))}
+              triggerStyle={[
+                styles.scopeTrigger,
+                {backgroundColor: selected !== 'all' ? colors.elevated : colors.bar},
+              ]}
+            >
+              <Text
+                numberOfLines={1}
+                style={[
+                  styles.chipLabel,
+                  {color: selected !== 'all' ? colors.accent : colors.text},
+                ]}
+              >
+                {scopes.find(({id}) => id === selected)?.name ?? '全部'}
+              </Text>
+              <Icon
+                name="chevron-down"
+                size={16}
+                color={selected !== 'all' ? colors.accent : colors.secondaryText}
+              />
+            </ActionMenu>
+          </ScrollView>
+        </View>
       )}
       {!editing ? (
         <ScrollView ref={browseList} contentContainerStyle={styles.categories}>
@@ -390,16 +456,7 @@ export default function SearchPage({
             navigationState={{index, routes}}
             onIndexChange={(next) => setResultType(routes[next].key)}
             lazy
-            renderTabBar={(props) => (
-              <TabBar
-                {...props}
-                style={styles.tabBar}
-                scrollEnabled
-                indicatorStyle={styles.indicator}
-                activeColor={colors.accent}
-                inactiveColor={colors.secondaryText}
-              />
-            )}
+            renderTabBar={() => null}
             renderScene={({route: scene}) => {
               if (scene.key === 'songs') return results();
               if (scene.key === 'tracks') return results(false);
@@ -424,7 +481,15 @@ export default function SearchPage({
 const createStyles = (colors: DisplayColors) =>
   StyleSheet.create({
     container: {flex: 1, backgroundColor: colors.page},
-    toolbar: {flexDirection: 'row', alignItems: 'center', paddingHorizontal: 20, paddingTop: 4},
+    toolbar: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      paddingHorizontal: 20,
+      paddingTop: 4,
+      paddingBottom: 6,
+      gap: 4,
+    },
+    backButton: {marginLeft: -12, backgroundColor: 'transparent'},
     field: {
       flex: 1,
       flexDirection: 'row',
@@ -432,18 +497,37 @@ const createStyles = (colors: DisplayColors) =>
       backgroundColor: colors.bar,
       borderRadius: radius.pill,
     },
-    button: {width: 48, height: 48, alignItems: 'center', justifyContent: 'center'},
+    button: {width: 44, height: 48, alignItems: 'center', justifyContent: 'center'},
     paste: {
-      minHeight: 44,
-      marginRight: 5,
+      minHeight: 34,
+      marginRight: 7,
       paddingHorizontal: 10,
-      justifyContent: 'center',
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 4,
       borderRadius: radius.pill,
       backgroundColor: colors.elevated,
     },
-    pasteLabel: {fontSize: 13, color: colors.accent, fontWeight: '600'},
-    input: {flex: 1, minHeight: 48, paddingVertical: 8, color: colors.text, fontSize: 16},
+    pasteLabel: {fontSize: 12.5, color: colors.accent, fontWeight: '600'},
+    input: {flex: 1, minHeight: 48, paddingVertical: 8, color: colors.text, fontSize: 15},
+    resultBar: {paddingVertical: 4},
+    resultRail: {paddingHorizontal: 20, alignItems: 'center', gap: 8},
+    chip: {
+      minHeight: 38,
+      paddingHorizontal: 14,
+      borderRadius: radius.pill,
+      justifyContent: 'center',
+      alignItems: 'center',
+    },
+    chipLabel: {fontSize: 13.5, fontWeight: '600'},
+    divider: {width: 0.5, height: 18, marginHorizontal: 2},
+    scopeTrigger: {
+      minHeight: 38,
+      paddingHorizontal: 12,
+      flexDirection: 'row',
+      gap: 4,
+      alignItems: 'center',
+      borderRadius: radius.pill,
+    },
     categories: {padding: 20},
-    tabBar: {backgroundColor: 'transparent', elevation: 0},
-    indicator: {backgroundColor: colors.accent},
   });

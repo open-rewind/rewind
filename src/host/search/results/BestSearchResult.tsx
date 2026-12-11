@@ -149,9 +149,9 @@ export default function BestSearchResult({
 }
 
 const styles = StyleSheet.create({
-  section: {gap: 8, paddingBottom: 12, marginHorizontal: -10},
-  heading: {marginHorizontal: 10, fontWeight: '700', fontSize: 20},
-  card: {borderRadius: 16, marginHorizontal: 10, padding: 12, gap: 8},
+  section: {gap: 8, paddingBottom: 12, marginHorizontal: -20},
+  heading: {marginHorizontal: 20, fontWeight: '700', fontSize: 20},
+  card: {borderRadius: 16, marginHorizontal: 20, padding: 12, gap: 8},
   row: {flexDirection: 'row', alignItems: 'center', gap: 9},
   link: {flex: 1, minWidth: 0, flexDirection: 'row', alignItems: 'center', gap: 12},
   copy: {flex: 1, gap: 4},
