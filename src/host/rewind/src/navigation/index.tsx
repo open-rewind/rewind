@@ -1,5 +1,6 @@
 import React from 'react';
 import {DeviceEventEmitter, View} from 'react-native';
+import LinearGradient from 'react-native-linear-gradient';
 import {SafeAreaView} from 'react-native-safe-area-context';
 import type {Context} from '@openrewind/core';
 import {
@@ -134,8 +135,16 @@ function Navigation({
             showBottomBar &&
             !(page && utilityScreens.has(page.name)) &&
             instance?.page.id !== 'plugins';
+          const pageColor = displayColors(light).page;
           return (
-            <View pointerEvents="box-none">
+            <View pointerEvents="box-none" style={{backgroundColor: pageColor}}>
+              {showBottomBar && (showTabs || miniHeight > 0) && (
+                <LinearGradient
+                  pointerEvents="none"
+                  colors={[pageColor + '00', pageColor]}
+                  style={{position: 'absolute', left: 0, right: 0, top: -20, height: 20}}
+                />
+              )}
               {showBottomBar && <View style={{height: miniHeight}} />}
               <SafeAreaView
                 edges={showBottomBar ? ['bottom', 'left', 'right'] : []}

@@ -341,7 +341,7 @@ const resolveEStyles = themedStyles((themeColors) =>
   ReactNative.StyleSheet.create({
     list: {paddingBottom: 16},
     subtitle: {textAlign: 'center', fontSize: 14, color: themeColors.secondaryText},
-    actions: {flexDirection: 'row', gap: 4, alignItems: 'center'},
+    actions: {flexDirection: 'row', gap: 8, alignItems: 'center'},
     byline: {minHeight: 48, flexDirection: 'row', alignItems: 'center', gap: 4},
     status: {alignItems: 'center', gap: 8},
   }),

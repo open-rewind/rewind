@@ -15,6 +15,8 @@ import {
 } from 'react-native';
 import type {Context, PluginStatus, PluginManifest} from '@openrewind/core';
 import Icon from '../shared/rewind-ui/components/Icon';
+import EmptyState from '../shared/rewind-ui/components/EmptyState';
+import PageContainer from '../shared/rewind-ui/components/PageContainer';
 import locales from '../shared/rewind-ui/locales';
 import {errorMessage} from '../shared/rewind-ui/utils/types';
 import type {MusicSource} from '@openrewind/music';
@@ -278,6 +280,7 @@ function Manager({ctx}: {ctx: Context}) {
     () => ctx.ui.getRevision(),
   );
   const [catalog, setCatalog] = useState<readonly PluginManifest[]>();
+  const [scrolled, setScrolled] = useState(false);
   const {error, busy, run} = useOperation();
   const installed = new Set(records.map(({manifest}) => manifest.id));
   const kind = (id: string) =>
@@ -289,120 +292,142 @@ function Manager({ctx}: {ctx: Context}) {
   const filtered = records.filter(({manifest}) => kind(manifest.id) === tab);
 
   return (
-    <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={styles.page}>
-      <LargeHeading
-        title={locales.SOURCES_AND_PLUGINS}
-        actions={
-          <Action
-            label="安装插件"
-            primary
-            disabled={busy}
-            onPress={() => void run(ctx.plugins.install)}
-          />
-        }
-      />
-      <ScopeChips items={tabs} selected={tab} onChange={setTab} label="插件分类" />
-      <View style={styles.actions}>
-        {busy && <ActivityIndicator color={colors.accent} accessibilityLabel="处理中" />}
-      </View>
-      <View style={styles.catalog}>
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel="内置插件"
-          accessibilityState={{expanded: catalog !== undefined, disabled: busy}}
-          disabled={busy}
-          onPress={() => {
-            if (catalog !== undefined) setCatalog(undefined);
-            else void run(async () => setCatalog(await ctx.plugins.catalog()));
-          }}
-          style={({pressed}) => [styles.catalogHeading, pressed && styles.dimmed]}
-        >
-          <Text style={styles.title}>内置插件</Text>
-          <Icon
-            name={catalog === undefined ? 'chevron-right' : 'chevron-down'}
-            color={themeColors.secondaryText}
-            size={20}
-            importantForAccessibility="no-hide-descendants"
-          />
-        </Pressable>
-        {catalog
-          ?.filter((entry) => kind(entry.id) === tab)
-          .map((entry) => {
-            const label = installed.has(entry.id) ? '重新安装' : '安装';
-            return (
-              <View key={entry.id} style={styles.catalogRow}>
-                <View style={styles.identity}>
-                  <Text style={styles.title}>{entry.name}</Text>
-                  <Text style={styles.secondary}>{entry.version}</Text>
-                </View>
-                <Action
-                  label={label}
-                  accessibilityLabel={`${label} ${entry.name}`}
-                  disabled={busy}
-                  onPress={() => void run(() => ctx.plugins.installBundled(entry.id))}
-                />
-              </View>
-            );
-          })}
-        {catalog?.length === 0 && <Text style={styles.secondary}>暂无内置插件</Text>}
-      </View>
-      {error && (
-        <Text accessibilityRole="alert" selectable style={styles.danger}>
-          {error}
-        </Text>
-      )}
-      <View style={styles.installed}>
-        {tab === 'sources' &&
-          sources
-            .filter(({id}) => !installed.has(id))
-            .map((source) => (
-              <View key={source.id} style={[styles.card, styles.sourceRow]}>
-                <View style={[styles.emblem, {backgroundColor: colors.elevated}]}>
-                  <SourceMark id={source.id} name={source.name} size={25} />
-                </View>
-                <SourceIdentity ctx={ctx} source={source} />
-              </View>
-            ))}
-        {tab === 'backends' &&
-          backends
-            .filter(({id}) => !installed.has(id))
-            .map((backend) => (
-              <View key={backend.id} style={[styles.card, styles.sourceRow]}>
-                <View style={[styles.emblem, {backgroundColor: colors.elevated}]}>
-                  <Icon name="speaker" size={22} color={colors.accent} />
-                </View>
-                <View style={styles.identity}>
-                  <Text style={styles.title}>{backend.name}</Text>
-                  <Text style={styles.secondary}>运行中</Text>
-                </View>
-              </View>
-            ))}
-        {filtered.map((record) => (
-          <PluginRow
-            key={record.manifest.id + record.manifest.version}
-            ctx={ctx}
-            record={record}
-            source={sources.find(({id}) => id === record.manifest.id)}
-          />
-        ))}
-        {tab === 'extensions' &&
-          ctx.ui
-            .pages('extension')
-            .map((page) => (
-              <Action key={page.id} label={page.title} onPress={() => ctx.ui.navigate(page.id)} />
-            ))}
-        {tab === 'extensions' && !filtered.length && !ctx.ui.pages('extension').length && (
-          <Text style={styles.secondary}>暂无社区扩展</Text>
+    <PageContainer
+      title={scrolled ? locales.SOURCES_AND_PLUGINS : ''}
+      goBack={() => void ctx.ui.back()}
+      headerStyle={{borderBottomWidth: scrolled ? StyleSheet.hairlineWidth : 0}}
+    >
+      <ScrollView
+        keyboardShouldPersistTaps="handled"
+        contentContainerStyle={styles.page}
+        onScroll={({nativeEvent}) => {
+          const next = nativeEvent.contentOffset.y > 48;
+          if (next !== scrolled) setScrolled(next);
+        }}
+        scrollEventThrottle={32}
+      >
+        <LargeHeading
+          title={locales.SOURCES_AND_PLUGINS}
+          actions={
+            <Action
+              label="安装插件"
+              primary
+              disabled={busy}
+              onPress={() => void run(ctx.plugins.install)}
+            />
+          }
+        />
+        <ScopeChips items={tabs} selected={tab} onChange={setTab} label="插件分类" />
+        {busy && (
+          <View style={styles.busyRow}>
+            <ActivityIndicator color={colors.accent} accessibilityLabel="处理中" />
+          </View>
         )}
-      </View>
-    </ScrollView>
+        <View style={styles.catalog}>
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="内置插件"
+            accessibilityState={{expanded: catalog !== undefined, disabled: busy}}
+            disabled={busy}
+            onPress={() => {
+              if (catalog !== undefined) setCatalog(undefined);
+              else void run(async () => setCatalog(await ctx.plugins.catalog()));
+            }}
+            style={({pressed}) => [styles.catalogHeading, pressed && styles.dimmed]}
+          >
+            <Text style={styles.title}>内置插件</Text>
+            <Icon
+              name={catalog === undefined ? 'chevron-right' : 'chevron-down'}
+              color={themeColors.secondaryText}
+              size={20}
+              importantForAccessibility="no-hide-descendants"
+            />
+          </Pressable>
+          {catalog
+            ?.filter((entry) => kind(entry.id) === tab)
+            .map((entry) => {
+              const label = installed.has(entry.id) ? '重新安装' : '安装';
+              return (
+                <View key={entry.id} style={styles.catalogRow}>
+                  <View style={styles.identity}>
+                    <Text style={styles.title}>{entry.name}</Text>
+                    <Text style={styles.secondary}>{entry.version}</Text>
+                  </View>
+                  <Action
+                    label={label}
+                    accessibilityLabel={`${label} ${entry.name}`}
+                    disabled={busy}
+                    onPress={() => void run(() => ctx.plugins.installBundled(entry.id))}
+                  />
+                </View>
+              );
+            })}
+          {catalog?.length === 0 && <Text style={styles.secondary}>暂无内置插件</Text>}
+        </View>
+        {error && (
+          <Text accessibilityRole="alert" selectable style={[styles.danger, styles.inset]}>
+            {error}
+          </Text>
+        )}
+        <View style={styles.installed}>
+          {tab === 'sources' &&
+            sources
+              .filter(({id}) => !installed.has(id))
+              .map((source) => (
+                <View key={source.id} style={[styles.card, styles.sourceRow]}>
+                  <View style={[styles.emblem, {backgroundColor: colors.elevated}]}>
+                    <SourceMark id={source.id} name={source.name} size={25} />
+                  </View>
+                  <SourceIdentity ctx={ctx} source={source} />
+                </View>
+              ))}
+          {tab === 'backends' &&
+            backends
+              .filter(({id}) => !installed.has(id))
+              .map((backend) => (
+                <View key={backend.id} style={[styles.card, styles.sourceRow]}>
+                  <View style={[styles.emblem, {backgroundColor: colors.elevated}]}>
+                    <Icon name="speaker" size={22} color={colors.accent} />
+                  </View>
+                  <View style={styles.identity}>
+                    <Text style={styles.title}>{backend.name}</Text>
+                    <Text style={styles.secondary}>运行中</Text>
+                  </View>
+                </View>
+              ))}
+          {filtered.map((record) => (
+            <PluginRow
+              key={record.manifest.id + record.manifest.version}
+              ctx={ctx}
+              record={record}
+              source={sources.find(({id}) => id === record.manifest.id)}
+            />
+          ))}
+          {tab === 'extensions' &&
+            ctx.ui
+              .pages('extension')
+              .map((page) => (
+                <Action key={page.id} label={page.title} onPress={() => ctx.ui.navigate(page.id)} />
+              ))}
+          {tab === 'extensions' && !filtered.length && !ctx.ui.pages('extension').length && (
+            <EmptyState
+              icon="layers-outline"
+              title="暂无社区扩展"
+              description="点右上角「安装插件」导入已签名的 .orp 插件包。"
+            />
+          )}
+        </View>
+      </ScrollView>
+    </PageContainer>
   );
 }
 
 const resolveStyles = themedStyles((themeColors) =>
   StyleSheet.create({
-    page: {padding: 20, gap: 16},
-    installed: {gap: 10},
+    page: {paddingTop: 4, paddingBottom: 24, gap: 12},
+    inset: {marginHorizontal: 20},
+    busyRow: {marginHorizontal: 20, alignItems: 'flex-start'},
+    installed: {marginHorizontal: 20, gap: 10},
     card: {padding: 16, gap: 12, borderRadius: 16, backgroundColor: themeColors.bar},
     sourceRow: {flexDirection: 'row', alignItems: 'center', gap: 12},
     emblem: {
@@ -412,7 +437,12 @@ const resolveStyles = themedStyles((themeColors) =>
       alignItems: 'center',
       justifyContent: 'center',
     },
-    catalog: {paddingHorizontal: 16, borderRadius: 16, backgroundColor: themeColors.bar},
+    catalog: {
+      marginHorizontal: 20,
+      paddingHorizontal: 16,
+      borderRadius: 16,
+      backgroundColor: themeColors.bar,
+    },
     catalogHeading: {
       minHeight: 52,
       flexDirection: 'row',
@@ -443,7 +473,12 @@ const resolveStyles = themedStyles((themeColors) =>
       backgroundColor: themeColors.elevated,
     },
     actionLabel: {color: themeColors.text, fontWeight: '600', textAlign: 'center'},
-    primary: {backgroundColor: themeColors.accent, minHeight: 48},
+    primary: {
+      backgroundColor: themeColors.accent,
+      minHeight: 38,
+      borderRadius: 999,
+      paddingHorizontal: 16,
+    },
     primaryLabel: {color: themeColors.onAccent},
     dimmed: {opacity: 0.6},
     config: {gap: 8},
@@ -467,6 +502,7 @@ export function apply(ctx: Context) {
     id: 'plugins',
     title: locales.SOURCES_AND_PLUGINS,
     location: 'hidden',
+    fullScreen: true,
     order: 100,
     component: Manager,
   });

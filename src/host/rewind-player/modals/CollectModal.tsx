@@ -8,8 +8,8 @@ import {
   type PlaylistDestination,
   watchPlaylistOwner,
 } from '../../playlists/destinations';
+import {FloatingSheet} from '@openrewind/core/ui';
 import CreatePlaylist from '../../playlists/rewind/CreatePlaylist';
-import PlaylistModal from '../../playlists/rewind/PlaylistModal';
 import {toTrack} from '../../shared/catalog-ui/services/cordisTracks';
 import {emitter} from '../../shared/rewind-ui/events';
 import {subscribeModal} from '../../shared/rewind-ui/modals/commands';
@@ -21,6 +21,7 @@ import type {DisplayColors} from '../../shared/rewind-ui/theme/artworkColors';
 import {ReducedMotionContext} from '../../shared/rewind-ui/theme/motion';
 import {errorMessage} from '../../shared/rewind-ui/utils/types';
 import SourceFilters from '../../rewind-library/SourceFilters';
+import EmptyState from '../../shared/rewind-ui/components/EmptyState';
 import {Icon} from '../../shared/rewind-ui/components';
 import icons from '../../shared/rewind-ui/theme/icons';
 
@@ -174,9 +175,9 @@ export class CollectModal extends React.PureComponent<{colors: DisplayColors}, S
         />
       );
     return (
-      <PlaylistModal
-        animationType={this.context ? 'none' : 'slide'}
-        onRequestClose={() => {
+      <FloatingSheet
+        open
+        close={() => {
           if (!this.writing) this.close();
         }}
       >
@@ -256,7 +257,7 @@ export class CollectModal extends React.PureComponent<{colors: DisplayColors}, S
           }
           ListEmptyComponent={
             !loading && !error && !needsLogin ? (
-              <Text style={styles.source}>暂无可添加歌曲的歌单</Text>
+              <EmptyState icon="playlist-music" title="暂无可添加歌曲的歌单" />
             ) : undefined
           }
           renderItem={({item}) => (
@@ -273,7 +274,7 @@ export class CollectModal extends React.PureComponent<{colors: DisplayColors}, S
             </Pressable>
           )}
         />
-      </PlaylistModal>
+      </FloatingSheet>
     );
   }
 }
