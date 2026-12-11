@@ -17,6 +17,9 @@ jest.unstable_mockModule(
 jest.unstable_mockModule('../../../src/host/shared/rewind-ui/features/tracks/SongRow', () => ({
   default: undefined,
 }));
+jest.unstable_mockModule('../../../src/host/shared/rewind-ui/components/EmptyState', () => ({
+  default: undefined,
+}));
 jest.unstable_mockModule('../../../src/host/shared/rewind-ui/components/MediaRow', () => ({
   default: undefined,
 }));
@@ -31,6 +34,13 @@ jest.unstable_mockModule('../../../src/host/shared/rewind-ui/utils/index', () =>
 jest.unstable_mockModule('../../../src/host/shared/rewind-ui/events/index', () => ({}));
 jest.unstable_mockModule('react-native', () => ({}));
 const {default: Recommend} = await import('./MusicRecommend');
+const {createDiscovery} = await import('../catalog/discovery');
+beforeEach(() => {
+  dislike.mockReset();
+  songs.mockReset();
+  playlists.mockReset();
+  toast.mockReset();
+});
 test('推荐歌曲失败时仍可读取推荐歌单并结束加载', async () => {
   const page = new Recommend({
     navigation: {navigate() {}, goBack() {}},
@@ -47,7 +57,47 @@ test('推荐歌曲失败时仍可读取推荐歌单并结束加载', async () =>
   await page.getRe();
   expect(page.state.playlistData).toEqual([{id: 1, name: '推荐歌单'}]);
   expect(page.state.loaded).toBe(true);
+  expect(page.state.songError).toBe('推荐歌曲暂不可用');
   expect(toast).toHaveBeenCalledWith('推荐歌曲暂不可用');
+});
+test('服务端返回 200 且 data 为 null 时归一化为空推荐，缺失 data 或非 200 仍暴露错误', async () => {
+  const cryptoRequest = jest.fn<() => Promise<unknown>>();
+  const discovery = createDiscovery({
+    getCsrfToken: async () => 'token',
+    cryptoRequest,
+  } as unknown as Parameters<typeof createDiscovery>[0]);
+  cryptoRequest.mockResolvedValueOnce({code: 200, data: null});
+  await expect(discovery.recommend_songs()).resolves.toEqual({
+    code: 200,
+    data: null,
+    recommend: [],
+  });
+  cryptoRequest.mockResolvedValueOnce({code: 200});
+  await expect(discovery.recommend_songs()).resolves.toEqual({code: 200, recommend: undefined});
+  cryptoRequest.mockResolvedValueOnce({code: 400, data: null});
+  await expect(discovery.recommend_songs()).resolves.toEqual({
+    code: 400,
+    data: null,
+    recommend: undefined,
+  });
+  const page = new Recommend({
+    navigation: {navigate() {}, goBack() {}},
+    route: {key: 'recommend', name: 'MusicRecommend'},
+  });
+  page.setState = (update) => {
+    page.state = {
+      ...page.state,
+      ...(typeof update === 'function' ? update(page.state, page.props) : update),
+    };
+  };
+  songs.mockResolvedValue({code: 200, recommend: []});
+  playlists.mockResolvedValue({code: 200, recommend: []});
+  await page.getRe();
+  expect(page.state.data).toEqual([]);
+  expect(page.state.songError).toBe('');
+  expect(page.state.playlistError).toBe('');
+  expect(page.state.loaded).toBe(true);
+  expect(toast).not.toHaveBeenCalled();
 });
 test('不感兴趣请求失败保留原歌曲，成功后才替换，卸载使迟到响应失效', async () => {
   const page = new Recommend({

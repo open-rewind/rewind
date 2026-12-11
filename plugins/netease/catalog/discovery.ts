@@ -11,7 +11,10 @@ export function createDiscovery(http: NeteaseHttp) {
       '/weapi/v3/discovery/recommend/songs?csrf_token=' + (csrf || ''),
       {afresh: false},
     );
-    return {...result, recommend: result.data?.dailySongs};
+    return {
+      ...result,
+      recommend: result.code === 200 && result.data === null ? [] : result.data?.dailySongs,
+    };
   };
   const recommend_dislike = function ({id, type}: {id: TrackId; type?: 'song' | 'playlist'}) {
     const query = `resId=${id}&resType=${(type === undefined ? 'song' : type) === 'song' ? 4 : 1000}`;

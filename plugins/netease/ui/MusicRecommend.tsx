@@ -21,6 +21,7 @@ import type {Provider} from '../../../src/host/shared/catalog-ui/services/provid
 import type {PagerViewOnPageSelectedEvent} from 'react-native-pager-view';
 import {errorMessage} from '../../../src/host/shared/rewind-ui/utils/types';
 import TrackListPlaceholder from '../../../src/host/shared/rewind-ui/components/TrackListPlaceholder';
+import EmptyState from '../../../src/host/shared/rewind-ui/components/EmptyState';
 import MediaRow from '../../../src/host/shared/rewind-ui/components/MediaRow';
 import {neteaseArtwork} from '../../../src/host/shared/catalog-ui/services/netease/artwork';
 const tabNames = [locales.ARTIST_SONGS, locales.MIX];
@@ -33,6 +34,8 @@ interface State {
   data: TrackFields[];
   loaded: boolean;
   playlistData: Playlist[];
+  songError: string;
+  playlistError: string;
   tabIndex: number;
   dislikeMode: boolean;
 }
@@ -49,6 +52,8 @@ class MusicRecommend extends React.Component<
     data: [],
     loaded: false,
     playlistData: [],
+    songError: '',
+    playlistError: '',
     tabIndex: 0,
     dislikeMode: false,
   };
@@ -62,17 +67,23 @@ class MusicRecommend extends React.Component<
       true)
     );
   };
+  reload = () => {
+    this.setState({loaded: false, songError: '', playlistError: ''});
+    void this.getRe();
+  };
   getRe = async () => {
     const request = ++this.requestVersion;
-    const results = await Promise.allSettled([
+    const [songResult, playlistResult] = await Promise.allSettled([
       this.getReSongs(request),
       this.getRePlaylist(request),
     ]);
     if (request !== this.requestVersion) return;
-    for (const result of results) {
-      if (result.status === 'rejected') toast(errorMessage(result.reason));
-    }
-    this.setState({loaded: true});
+    const songError = songResult.status === 'rejected' ? errorMessage(songResult.reason) : '';
+    const playlistError =
+      playlistResult.status === 'rejected' ? errorMessage(playlistResult.reason) : '';
+    if (songError) toast(songError);
+    if (playlistError) toast(playlistError);
+    this.setState({loaded: true, songError, playlistError});
   };
   getReSongs = async (request: number) => {
     const response = await services.Netease.recommend_songs();
@@ -132,7 +143,16 @@ class MusicRecommend extends React.Component<
             </reactNativeSpringScrollview.SpringScrollView>
           );
         }
-        return this.state.loaded ? <ReactNative.View /> : <TrackListPlaceholder />;
+        return this.state.loaded ? (
+          <EmptyState
+            icon="music-note"
+            title={state.songError ? '推荐歌曲读取失败' : '暂无每日推荐歌曲'}
+            description={state.songError || '网易云未下发今日推荐，可检查个性化推荐设置后重试。'}
+            action={{label: '重新加载', onPress: this.reload}}
+          />
+        ) : (
+          <TrackListPlaceholder />
+        );
       case '2':
         if (playlistData?.length > 0) {
           return (
@@ -147,7 +167,16 @@ class MusicRecommend extends React.Component<
             </reactNativeSpringScrollview.SpringScrollView>
           );
         }
-        return this.state.loaded ? <ReactNative.View /> : <components.Spinkit />;
+        return this.state.loaded ? (
+          <EmptyState
+            icon="playlist-music"
+            title={state.playlistError ? '推荐歌单读取失败' : '暂无每日推荐歌单'}
+            description={state.playlistError || undefined}
+            action={{label: '重新加载', onPress: this.reload}}
+          />
+        ) : (
+          <components.Spinkit />
+        );
       default:
         return null;
     }
