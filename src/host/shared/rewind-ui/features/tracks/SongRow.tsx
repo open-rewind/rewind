@@ -1,4 +1,5 @@
 import {themedStyles, useDisplayColors} from '../../theme/useDisplayColors';
+import type {DisplayColors} from '../../theme/artworkColors';
 import {DisplayThemeContext} from '@openrewind/core';
 import {showTrackActions} from '../../modals/commands';
 import Text from '../../components/Text';
@@ -119,6 +120,7 @@ class SongRow extends React.PureComponent<SongRowProps> {
             b({
               img,
               addToQueue,
+              themeColors,
             })
           )}
           {!showArtwork &&
@@ -129,6 +131,7 @@ class SongRow extends React.PureComponent<SongRowProps> {
               playing,
               showRank,
               lastRank,
+              themeColors,
             })}
           {I({
             textStyle,
@@ -138,6 +141,7 @@ class SongRow extends React.PureComponent<SongRowProps> {
             isExist,
             singers,
             album,
+            themeColors,
           })}
           {showMV && onMV ? <E onPress={onMV} /> : null}
           {detail
@@ -206,8 +210,12 @@ const h = function ({
     </TouchableScale>
   );
 };
-const y = ({showRank, lastRank, index}: Pick<SongRowProps, 'showRank' | 'lastRank' | 'index'>) => {
-  const themeColors = useDisplayColors();
+const y = ({
+  showRank,
+  lastRank,
+  index,
+  themeColors,
+}: Pick<SongRowProps, 'showRank' | 'lastRank' | 'index'> & {themeColors: DisplayColors}) => {
   const T = resolveTStyles(themeColors);
 
   if (showRank) {
@@ -236,8 +244,11 @@ const y = ({showRank, lastRank, index}: Pick<SongRowProps, 'showRank' | 'lastRan
     );
   }
 };
-const b = ({img, addToQueue}: Pick<SongRowProps, 'img' | 'addToQueue'>) => {
-  const themeColors = useDisplayColors();
+const b = ({
+  img,
+  addToQueue,
+  themeColors,
+}: Pick<SongRowProps, 'img' | 'addToQueue'> & {themeColors: DisplayColors}) => {
   const T = resolveTStyles(themeColors);
 
   if (img) {
@@ -262,8 +273,10 @@ const p = ({
   playing,
   showRank,
   lastRank,
-}: Pick<SongRowProps, 'index' | 'img' | 'addToQueue' | 'playing' | 'showRank' | 'lastRank'>) => {
-  const themeColors = useDisplayColors();
+  themeColors,
+}: Pick<SongRowProps, 'index' | 'img' | 'addToQueue' | 'playing' | 'showRank' | 'lastRank'> & {
+  themeColors: DisplayColors;
+}) => {
   const T = resolveTStyles(themeColors);
 
   if (index !== null && !img) {
@@ -279,6 +292,7 @@ const p = ({
             showRank,
             lastRank,
             index,
+            themeColors,
           })}
         </ReactNative.View>
       </ReactNative.TouchableOpacity>
@@ -293,10 +307,11 @@ const I = ({
   isExist,
   singers,
   album,
+  themeColors,
 }: Pick<SongRowProps, 'textStyle' | 'song' | 'playing' | 'alias' | 'isExist' | 'album'> & {
   singers?: string | null;
+  themeColors: DisplayColors;
 }) => {
-  const themeColors = useDisplayColors();
   const T = resolveTStyles(themeColors);
   return (
     <ReactNative.View style={[T.textCon, textStyle]}>
@@ -386,6 +401,7 @@ const resolveTStyles = themedStyles((themeColors) =>
       color: themeColors.secondaryText,
       fontSize: 14,
       fontWeight: '400',
+      fontVariant: ['tabular-nums'],
     },
     next: {
       height: constants.ITEM_HEIGHT,
