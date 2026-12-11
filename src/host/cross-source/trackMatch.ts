@@ -35,7 +35,17 @@ export function matchingRecordings(track: Track, candidates: readonly Track[]) {
     return [{candidate, sameAlbum, difference}];
   });
   matches.sort((a, b) => Number(b.sameAlbum) - Number(a.sameAlbum) || a.difference - b.difference);
-  return matches.map(({candidate}) => candidate);
+  const seen = new Set<string>();
+  return matches.flatMap(({candidate}) => {
+    const key = JSON.stringify([
+      candidate.ref.sourceId,
+      normalize(candidate.album ?? ''),
+      candidate.durationMs == null ? null : Math.round(candidate.durationMs / 1000),
+    ]);
+    if (seen.has(key)) return [];
+    seen.add(key);
+    return [candidate];
+  });
 }
 
 export function findMatchingTrack<T extends TrackFields>(source: TrackFields, candidates: T[]) {

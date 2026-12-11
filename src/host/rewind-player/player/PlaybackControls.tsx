@@ -52,14 +52,6 @@ export default function PlaybackControls({
           color="#fff"
           size={40}
         />
-        <ControlIcon
-          accessibilityLabel={{off: '关闭循环', all: '列表循环', one: '单曲循环'}[repeat]}
-          name={repeat === 'one' ? buttons.CIRLUATE.name : buttons.REPEAT.name}
-          color={repeat === 'off' ? '#ffffffa0' : '#ff8090'}
-          selected={repeat !== 'off'}
-          onPress={cycleRepeat}
-          size={22}
-        />
         <PlayButton
           playState={playState}
           onPress={togglePlay}
@@ -75,6 +67,14 @@ export default function PlaybackControls({
           onPress={() => changeSong('next')}
           color="#fff"
           size={40}
+        />
+        <ControlIcon
+          accessibilityLabel={{off: '关闭循环', all: '列表循环', one: '单曲循环'}[repeat]}
+          name={repeat === 'one' ? buttons.CIRLUATE.name : buttons.REPEAT.name}
+          color={repeat === 'off' ? '#ffffffa0' : '#ff8090'}
+          selected={repeat !== 'off'}
+          onPress={cycleRepeat}
+          size={22}
         />
       </View>
     </>

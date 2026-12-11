@@ -45,7 +45,6 @@ import PlaybackControls from './PlaybackControls';
 import type {PlaybackPosition} from './PlayerPresentation';
 import type {PlayerDrag} from './PlayerSheet';
 import type Player from './index';
-import buttons from './buttons';
 import AmbientArtwork from './AmbientArtwork';
 
 interface Props {
@@ -259,14 +258,18 @@ export default function PlayerView({
           </Text>
         )}
       </View>
-      {favoriteControl}
-      <ControlIcon
-        accessibilityLabel="更多播放操作"
-        name={buttons.MORE.name}
-        color="#fff"
-        size={26}
-        onPress={actions.detail}
-      />
+      <View style={styles.metaActions}>
+        {favoriteControl && <View style={styles.metaCircle}>{favoriteControl}</View>}
+        <View style={styles.metaCircle}>
+          <ControlIcon
+            accessibilityLabel="更多播放操作"
+            name="dots-vertical"
+            color="#fff"
+            size={21}
+            onPress={actions.detail}
+          />
+        </View>
+      </View>
     </View>
   );
   const stageContent = (
@@ -343,6 +346,16 @@ export default function PlayerView({
             style={styles.provenance}
             onPress={onProvenance}
           >
+            <View
+              style={[
+                styles.provenanceDot,
+                {
+                  backgroundColor:
+                    sourceDotColor[queue.tracks[queue.playingIndex]?.sourceRef?.sourceId ?? ''] ??
+                    '#ffffff99',
+                },
+              ]}
+            />
             <Text numberOfLines={1} style={styles.provenanceLabel}>
               {provenance}
             </Text>
@@ -486,6 +499,11 @@ export default function PlayerView({
     </View>
   );
 }
+const sourceDotColor: Record<string, string> = {
+  'org.openrewind.netease': '#f06d75',
+  'org.openrewind.qqmusic': '#47c58a',
+  'org.openrewind.local': '#d4a862',
+};
 const HANDLE_HEIGHT = 74;
 const styles = StyleSheet.create({
   container: {flex: 1},
@@ -507,6 +525,7 @@ const styles = StyleSheet.create({
     maxWidth: '90%',
     marginBottom: 4,
   },
+  provenanceDot: {width: 7, height: 7, borderRadius: 4},
   provenanceLabel: {color: '#fff', fontSize: 13, fontWeight: '600', flexShrink: 1},
   mini: {flex: 1, borderRadius: 18, borderWidth: 0.5, overflow: 'hidden'},
   miniProgress: {
@@ -530,12 +549,23 @@ const styles = StyleSheet.create({
   artistPressed: {opacity: 0.7},
   errorBar: {
     marginHorizontal: 24,
-    paddingHorizontal: 8,
-    borderRadius: 12,
-    backgroundColor: '#3d171db0',
+    paddingLeft: 12,
+    paddingRight: 6,
+    paddingVertical: 3,
+    borderRadius: 14,
+    backgroundColor: '#3d171db8',
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 5,
+    gap: 6,
+  },
+  metaActions: {flexDirection: 'row', alignItems: 'center', gap: 8, marginLeft: 8},
+  metaCircle: {
+    width: 38,
+    height: 38,
+    borderRadius: 19,
+    backgroundColor: '#ffffff1c',
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   error: {color: '#fff', flex: 1, fontSize: 13},
   errorButton: {justifyContent: 'center', minHeight: 44, paddingHorizontal: 9, borderRadius: 999},

@@ -412,7 +412,11 @@ class NowPlayingModal extends React.PureComponent<
       <ReactNative.View style={E.container}>
         <ReactNative.View style={E.btnsBar}>{this.renderTools()}</ReactNative.View>
         {state.mode === x.history && props.history && props.playHistory ? (
-          <HistoryList history={props.history} play={props.playHistory} />
+          <HistoryList
+            history={props.history}
+            play={props.playHistory}
+            getSourceName={props.getSourceName}
+          />
         ) : (
           <>
             <FadingEdge>
@@ -426,8 +430,12 @@ class NowPlayingModal extends React.PureComponent<
                   this.renderItem(item, index, section.data, mixed)
                 }
                 renderSectionHeader={({section}) => (
-                  <ReactNative.View style={E.editRow}>
-                    <Text accessibilityRole="header" style={E.nextLabel}>
+                  <ReactNative.View style={E.sectionHeader}>
+                    <Text
+                      accessibilityRole="header"
+                      numberOfLines={1}
+                      style={[E.nextLabel, E.sectionTitle]}
+                    >
                       {searching
                         ? '搜索结果'
                         : section.key === 'priority'
@@ -454,7 +462,15 @@ class NowPlayingModal extends React.PureComponent<
   }
 }
 
-function HistoryList({history, play}: {history: ListeningHistory; play(track: Track): void}) {
+function HistoryList({
+  history,
+  play,
+  getSourceName,
+}: {
+  history: ListeningHistory;
+  play(track: Track): void;
+  getSourceName?(sourceId: string): string | undefined;
+}) {
   const entries = React.useSyncExternalStore(
     React.useCallback(
       (listener) => {
@@ -467,6 +483,7 @@ function HistoryList({history, play}: {history: ListeningHistory; play(track: Tr
     ),
     React.useCallback(() => history.snapshot(), [history]),
   );
+  const mixed = new Set(entries.map(({track}) => track.ref.sourceId)).size > 1;
   return (
     <>
       <Text accessibilityRole="header" style={E.nextLabel}>
@@ -477,23 +494,26 @@ function HistoryList({history, play}: {history: ListeningHistory; play(track: Tr
         keyboardShouldPersistTaps="handled"
         keyExtractor={({track}) => JSON.stringify([track.ref.sourceId, track.ref.trackId])}
         ListEmptyComponent={<Text style={E.empty}>暂无播放记录</Text>}
-        renderItem={({item: {track}}) => (
-          <ReactNative.Pressable
-            accessibilityRole="button"
-            onPress={() => play(track)}
-            style={[E.editRow, {height: ROW_HEIGHT, gap: 10}]}
-          >
-            <Artwork uri={track.artwork} style={E.editCover} />
-            <ReactNative.View style={{flex: 1}}>
-              <Text style={E.trackTitle} numberOfLines={1}>
-                {track.title}
-              </Text>
-              <Text style={E.subtitle} numberOfLines={1}>
-                {track.artists.join(' / ')}
-              </Text>
-            </ReactNative.View>
-          </ReactNative.Pressable>
-        )}
+        renderItem={({item: {track}}) => {
+          const source = mixed ? getSourceName?.(track.ref.sourceId) : undefined;
+          return (
+            <ReactNative.Pressable
+              accessibilityRole="button"
+              onPress={() => play(track)}
+              style={[E.editRow, {height: ROW_HEIGHT, gap: 10}]}
+            >
+              <Artwork uri={track.artwork} style={E.editCover} />
+              <ReactNative.View style={{flex: 1}}>
+                <Text style={E.trackTitle} numberOfLines={1}>
+                  {track.title}
+                </Text>
+                <Text style={E.subtitle} numberOfLines={1}>
+                  {[track.artists.join(' / '), source].filter(Boolean).join(' · ')}
+                </Text>
+              </ReactNative.View>
+            </ReactNative.Pressable>
+          );
+        }}
       />
     </>
   );
@@ -546,7 +566,16 @@ const E = ReactNative.StyleSheet.create({
   track: {flex: 1, flexDirection: 'row', height: '100%', alignItems: 'center', gap: 10},
   trackTitle: {color: '#fff', fontSize: 16, fontWeight: '600'},
   subtitle: {color: '#e8e5e9', fontSize: 13},
-  target: {backgroundColor: 'rgba(255,255,255,0.24)', borderRadius: 8},
+  target: {backgroundColor: 'rgba(255,255,255,0.24)'},
+  sectionHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingLeft: 16,
+    paddingRight: 16,
+    gap: 8,
+  },
+  sectionTitle: {flex: 1, paddingHorizontal: 0},
   queueButton: {
     minWidth: 48,
     minHeight: 48,

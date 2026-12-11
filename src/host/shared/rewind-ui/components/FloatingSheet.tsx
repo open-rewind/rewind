@@ -88,7 +88,11 @@ export default function FloatingSheet({
             style={styles.backdrop}
           />
           <Animated.View
-            style={[styles.sheet, {backgroundColor: dark ? colors.glass : colors.bar}, motionStyle]}
+            style={[
+              styles.sheet,
+              {backgroundColor: dark ? 'rgba(22,22,26,0.96)' : colors.bar},
+              motionStyle,
+            ]}
           >
             <SafeAreaView
               ref={sheet}

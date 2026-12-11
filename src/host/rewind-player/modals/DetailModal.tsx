@@ -592,6 +592,7 @@ class DetailModal extends React.PureComponent<{ctx: Context; showLibraryActions?
               {this.renderTools(other.filter(({action}) => action !== 'deleteLocal'))}
               {state.player && (
                 <ActionRow
+                  icon="timer-outline"
                   title={locales.SLEEP_TIMER}
                   onPress={() => {
                     this.onClose();
@@ -617,7 +618,12 @@ class DetailModal extends React.PureComponent<{ctx: Context; showLibraryActions?
                     borderTopColor: themeColors.border,
                   }}
                 >
-                  <ActionRow destructive title={D.title} onPress={this.alertDeleteFromPlaylist} />
+                  <ActionRow
+                    destructive
+                    icon="delete-outline"
+                    title={D.title}
+                    onPress={this.alertDeleteFromPlaylist}
+                  />
                 </ReactNative.View>
               )}
               {this.renderTools(other.filter(({action}) => action === 'deleteLocal'))}

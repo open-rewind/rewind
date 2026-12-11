@@ -78,47 +78,47 @@ export default function MiniPlayer(props: Props) {
       {onSwitch ? (
         <ReactNative.Pressable
           accessibilityRole="button"
+          accessibilityLabel="换源播放"
+          hitSlop={6}
           onPress={onSwitch}
           style={{
-            minHeight: 44,
+            minHeight: 34,
             justifyContent: 'center',
-            marginRight: 8,
+            marginRight: 2,
             borderRadius: 999,
             paddingHorizontal: 12,
             backgroundColor: colors.accent,
           }}
         >
-          <ReactNative.Text style={{color: colors.onAccent, fontWeight: '700'}}>
-            换源播放
+          <ReactNative.Text style={{color: colors.onAccent, fontSize: 13, fontWeight: '700'}}>
+            换源
           </ReactNative.Text>
         </ReactNative.Pressable>
       ) : (
-        <>
-          <ReactNative.View
-            style={{
-              width: 48,
-              height: '100%',
-              alignItems: 'center',
-              justifyContent: 'center',
-            }}
-          >
-            <PlayButton
-              size={25}
-              spinSize={30}
-              playState={playState}
-              loadState={loadState}
-              onPress={togglePlay}
-              onLongPress={onNowPlaying}
-            />
-          </ReactNative.View>
-          <ControlIcon
-            accessibilityLabel="下一首"
-            name={buttons.NEXT.name}
-            size={24}
-            onPress={() => changeSong('next')}
+        <ReactNative.View
+          style={{
+            width: 48,
+            height: '100%',
+            alignItems: 'center',
+            justifyContent: 'center',
+          }}
+        >
+          <PlayButton
+            size={25}
+            spinSize={30}
+            playState={playState}
+            loadState={loadState}
+            onPress={togglePlay}
+            onLongPress={onNowPlaying}
           />
-        </>
+        </ReactNative.View>
       )}
+      <ControlIcon
+        accessibilityLabel="下一首"
+        name={buttons.NEXT.name}
+        size={24}
+        onPress={() => changeSong('next')}
+      />
     </ReactNative.View>
   );
 }

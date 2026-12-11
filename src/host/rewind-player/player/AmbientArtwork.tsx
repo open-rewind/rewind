@@ -67,7 +67,7 @@ export default function AmbientArtwork({
             />
           </Animated.View>
           <LinearGradient
-            colors={['#03020580', '#09070aa0', '#0b090ce6']}
+            colors={['#05040842', '#09070a66', '#0b090cc2']}
             style={StyleSheet.absoluteFill}
           />
         </>
