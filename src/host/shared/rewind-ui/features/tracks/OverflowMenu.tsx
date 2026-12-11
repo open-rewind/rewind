@@ -1,3 +1,4 @@
+import type {StyleProp, ViewStyle} from 'react-native';
 import ActionMenu from '../../components/ActionMenu';
 import Icon from '../../components/Icon';
 import icons from '../../theme/icons';
@@ -13,6 +14,7 @@ export default function OverflowMenu({
   onInsertNext,
   favoriteSource,
   iconColor,
+  triggerStyle,
   extra,
 }: {
   onWebview?(): void;
@@ -24,6 +26,7 @@ export default function OverflowMenu({
   onInsertNext?(): void;
   favoriteSource?: string;
   iconColor?: string;
+  triggerStyle?: StyleProp<ViewStyle>;
   extra?: {title: string; icon: string; run(): void; confirmation?: string};
 }) {
   const actions = [
@@ -46,6 +49,7 @@ export default function OverflowMenu({
   return (
     <ActionMenu
       label={locales.MORE_ACTIONS}
+      triggerStyle={triggerStyle}
       actions={actions.flatMap((action) => (action?.run ? [{...action, run: action.run}] : []))}
     >
       <Icon name={icons.DOTS_VERTICAL} size={23} color={iconColor} />

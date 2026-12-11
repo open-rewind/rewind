@@ -31,7 +31,7 @@ const f = ReactNative.StyleSheet.create({
   alias: {
     marginLeft: 15,
     fontSize: 13,
-    color: 'rgba(255,255,255,0.7)',
+    opacity: 0.65,
     fontWeight: 'normal',
   },
 });

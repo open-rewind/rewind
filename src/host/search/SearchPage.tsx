@@ -354,28 +354,6 @@ export default function SearchPage({
             contentContainerStyle={styles.resultRail}
             accessibilityRole="tablist"
           >
-            {routes.length > 1 &&
-              routes.map((item) => {
-                const active = item.key === routes[index].key;
-                return (
-                  <Pressable
-                    key={item.key}
-                    accessibilityRole="tab"
-                    accessibilityState={{selected: active}}
-                    onPress={() => setResultType(item.key)}
-                    style={[styles.chip, {backgroundColor: active ? colors.accent : colors.bar}]}
-                  >
-                    <Text
-                      style={[styles.chipLabel, {color: active ? colors.onAccent : colors.text}]}
-                    >
-                      {item.title}
-                    </Text>
-                  </Pressable>
-                );
-              })}
-            {routes.length > 1 && (
-              <View style={[styles.divider, {backgroundColor: colors.hairline}]} />
-            )}
             <ActionMenu
               label={locales.SEARCH_SCOPE}
               actions={scopes.map(({id, name}) => ({
@@ -412,6 +390,28 @@ export default function SearchPage({
                 color={selected !== 'all' ? colors.accent : colors.secondaryText}
               />
             </ActionMenu>
+            {routes.length > 1 && (
+              <View style={[styles.divider, {backgroundColor: colors.hairline}]} />
+            )}
+            {routes.length > 1 &&
+              routes.map((item) => {
+                const active = item.key === routes[index].key;
+                return (
+                  <Pressable
+                    key={item.key}
+                    accessibilityRole="tab"
+                    accessibilityState={{selected: active}}
+                    onPress={() => setResultType(item.key)}
+                    style={[styles.chip, {backgroundColor: active ? colors.accent : colors.bar}]}
+                  >
+                    <Text
+                      style={[styles.chipLabel, {color: active ? colors.onAccent : colors.text}]}
+                    >
+                      {item.title}
+                    </Text>
+                  </Pressable>
+                );
+              })}
           </ScrollView>
         </View>
       )}
@@ -510,7 +510,7 @@ const createStyles = (colors: DisplayColors) =>
     },
     pasteLabel: {fontSize: 12.5, color: colors.accent, fontWeight: '600'},
     input: {flex: 1, minHeight: 48, paddingVertical: 8, color: colors.text, fontSize: 15},
-    resultBar: {paddingVertical: 4},
+    resultBar: {paddingTop: 4, paddingBottom: 8},
     resultRail: {paddingHorizontal: 20, alignItems: 'center', gap: 8},
     chip: {
       minHeight: 38,

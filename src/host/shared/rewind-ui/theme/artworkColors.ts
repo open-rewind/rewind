@@ -12,7 +12,7 @@ const backgrounds = {
     danger: '#ff6b6b',
     border: '#39383b',
     hairline: 'rgba(255,255,255,0.12)',
-    glass: 'rgba(26,26,30,0.90)',
+    glass: 'rgba(26,26,30,0.96)',
     muted: '#6f6c67',
   },
   light: {
@@ -26,7 +26,7 @@ const backgrounds = {
     danger: '#c62828',
     border: '#d9d5cd',
     hairline: 'rgba(20,19,18,0.10)',
-    glass: 'rgba(246,244,240,0.92)',
+    glass: 'rgba(250,249,247,0.97)',
     muted: '#8e8a84',
   },
 };

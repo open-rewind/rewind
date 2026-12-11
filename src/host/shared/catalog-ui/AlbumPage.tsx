@@ -301,6 +301,7 @@ class AlbumPage extends React.PureComponent<Props & {source?: MusicSource}, Stat
                   {!!data.length && <AlbumDownload items={data} sourceId={sourceId} id={id} />}
                   {loaded && (
                     <OverflowMenu
+                      triggerStyle={E.headerAction}
                       onInsertNext={data.length ? this.addToPlaylist : undefined}
                       followed={false}
                       onWebview={webUrl ? this.onWebview : undefined}
@@ -342,6 +343,14 @@ const resolveEStyles = themedStyles((themeColors) =>
     list: {paddingBottom: 16},
     subtitle: {textAlign: 'center', fontSize: 14, color: themeColors.secondaryText},
     actions: {flexDirection: 'row', gap: 8, alignItems: 'center'},
+    headerAction: {
+      minWidth: 40,
+      minHeight: 40,
+      width: 40,
+      height: 40,
+      borderRadius: 20,
+      backgroundColor: themeColors.bar,
+    },
     byline: {minHeight: 48, flexDirection: 'row', alignItems: 'center', gap: 4},
     status: {alignItems: 'center', gap: 8},
   }),

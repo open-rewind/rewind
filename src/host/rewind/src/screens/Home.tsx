@@ -266,6 +266,7 @@ const styles = StyleSheet.create({
     minHeight: 60,
     borderRadius: radius.pill,
     borderWidth: 0.5,
+    overflow: 'hidden',
   },
   indicator: {position: 'absolute', top: 4, bottom: 4, left: 4, borderRadius: radius.pill},
   tab: {
