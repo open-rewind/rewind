@@ -23,6 +23,7 @@ import Artwork from '../../../shared/rewind-ui/components/Artwork';
 import {Icon} from '../../../shared/rewind-ui/components';
 import locales from '../../../shared/rewind-ui/locales';
 import {sourceIds} from '../../../shared/catalog-ui/services/sourceIds';
+import {allFavoritesSourceId} from '../../../rewind-library/AllFavorites';
 import DeviceScope from './DeviceScope';
 
 const empty = [] as const;
@@ -200,12 +201,82 @@ export default function DiscoveryFeed({
         open(section.title, 'music-note', section.open, section.id)
       ),
     );
-  const playlists = accounts
+  const homeAccounts = accounts
     .filter(isCatalogAccount)
     .filter(
-      (account) => account.id === scope && account.home && account.snapshot().playlists?.length,
-    );
+      (account) =>
+        account.home &&
+        account.snapshot().playlists?.length &&
+        enabled.some(({id}) => id === account.id) &&
+        (!scope || account.id === scope),
+    )
+    .sort((a, b) => (a.home?.order ?? 0) - (b.home?.order ?? 0));
+  const playlists = scope ? homeAccounts : [];
   const sourceAccount = accounts.find(({id}) => id === scope);
+  const personalFm = sections.find(
+    (section): section is SourceShortcut =>
+      'icon' in section &&
+      section.id.endsWith('/personal-fm') &&
+      matches(section) &&
+      allowed(section),
+  );
+  const quickItems: {
+    key: string;
+    title: string;
+    subtitle?: string;
+    artwork?: string;
+    icon?: string;
+    onPress(): void;
+  }[] = [];
+  if (home && !scope && (homeAccounts.length > 0 || recent.length > 0)) {
+    quickItems.push({
+      key: 'all-favorites',
+      title: '全部喜爱',
+      subtitle: '跨音源',
+      icon: 'heart',
+      onPress: () =>
+        ctx.rewindUi.navigate('PlaylistPage', {
+          sourceId: allFavoritesSourceId,
+          id: 'all',
+          title: '全部喜爱',
+        }),
+    });
+  }
+  if (home) {
+    const quickLimit = !scope || visible.length === 0 ? 6 : 4;
+    const reserve = !scope && personalFm ? 1 : 0;
+    const perAccount = homeAccounts.map((account) => ({
+      account,
+      items: account.snapshot().playlists ?? [],
+      owner: account.snapshot().loginProfile,
+    }));
+    const depth = perAccount.reduce((max, entry) => Math.max(max, entry.items.length), 0);
+    for (let index = 0; index < depth && quickItems.length < quickLimit - reserve; index++) {
+      for (const {account, items, owner} of perAccount) {
+        if (index >= items.length || quickItems.length >= quickLimit - reserve) continue;
+        const playlist = items[index];
+        const info = account.home!.displayPlaylist(playlist);
+        quickItems.push({
+          key: `${account.id}:${playlist.id ?? index}`,
+          title: info.title ?? '',
+          subtitle: !scope ? account.home!.label : info.subtitle,
+          artwork: info.img,
+          onPress: () => account.home!.openPlaylist(playlist, index, owner),
+        });
+      }
+    }
+    if (!scope && personalFm && quickItems.length < quickLimit) {
+      quickItems.push({
+        key: personalFm.id,
+        title: personalFm.title,
+        subtitle: '即时漫游',
+        icon: 'radio',
+        onPress: personalFm.open,
+      });
+    }
+  }
+  const quickKeys = new Set(quickItems.map((item) => item.key));
+  const activeSourceName = scope ? enabled.find(({id}) => id === scope)?.name : undefined;
   const shortcuts = !scope
     ? []
     : sections
@@ -271,26 +342,48 @@ export default function DiscoveryFeed({
         {sourcePages.map((page) =>
           open(page.title, 'music-note', () => ctx.ui.navigate(page.id), page.id),
         )}
+        {home && quickItems.length > 0 && (
+          <View style={styles.quickGrid}>
+            {quickItems.map((item) => (
+              <Pressable
+                key={item.key}
+                accessibilityRole="button"
+                accessibilityLabel={[item.title, item.subtitle].filter(Boolean).join('，')}
+                onPress={item.onPress}
+                style={({pressed}) => [
+                  styles.quickCard,
+                  {backgroundColor: pressed ? colors.elevated : colors.bar},
+                ]}
+              >
+                {item.icon ? (
+                  <View style={[styles.quickBadge, {backgroundColor: colors.accent}]}>
+                    <Icon name={item.icon} size={22} color="#fff" />
+                  </View>
+                ) : (
+                  <Artwork uri={item.artwork} style={styles.quickCover} />
+                )}
+                <View style={styles.quickText}>
+                  <Text
+                    numberOfLines={item.subtitle ? 1 : 2}
+                    style={[styles.quickTitle, {color: colors.text}]}
+                  >
+                    {item.title}
+                  </Text>
+                  {!!item.subtitle && (
+                    <Text
+                      numberOfLines={1}
+                      style={[styles.quickSub, {color: colors.secondaryText}]}
+                    >
+                      {item.subtitle}
+                    </Text>
+                  )}
+                </View>
+              </Pressable>
+            ))}
+          </View>
+        )}
         {home && recent.length > 0 && (
           <View>
-            <View style={styles.quickGrid}>
-              {recent.slice(0, 6).map(({track}) => (
-                <Pressable
-                  key={JSON.stringify(track.ref)}
-                  accessibilityRole="button"
-                  onPress={() => void ctx.playback.playTrack(track).catch(ctx.rewindUi.reportError)}
-                  style={({pressed}) => [
-                    styles.quickCard,
-                    {backgroundColor: pressed ? colors.elevated : colors.bar},
-                  ]}
-                >
-                  <Artwork uri={track.artwork} style={styles.quickCover} />
-                  <Text numberOfLines={2} style={[styles.quickTitle, {color: colors.text}]}>
-                    {track.title}
-                  </Text>
-                </Pressable>
-              ))}
-            </View>
             <ShelfHeading title="继续聆听" onPress={() => ctx.rewindUi.navigate('MusicHistory')} />
             <ArtworkShelf>
               {recent.slice(0, 8).map(({track}) => (
@@ -311,24 +404,28 @@ export default function DiscoveryFeed({
           </View>
         )}
         {playlists.map((account) => {
-          const home = account.home!;
-          const {playlists, loginProfile: owner} = account.snapshot();
+          const homeAdapter = account.home!;
+          const {playlists: listItems, loginProfile: owner} = account.snapshot();
+          const remaining = listItems!
+            .map((playlist, index) => ({playlist, index}))
+            .filter(({playlist, index}) => !quickKeys.has(`${account.id}:${playlist.id ?? index}`));
+          if (!remaining.length) return null;
           return (
             <View key={account.key}>
               <ShelfHeading
-                title={sourceId === undefined ? home.label : locales.LIBRARY_PLAYLISTS}
+                title={sourceId === undefined ? homeAdapter.label : locales.LIBRARY_PLAYLISTS}
                 onPress={() => ctx.rewindUi.navigate('LibraryPlaylists', {sourceId: account.id})}
               />
               <ArtworkShelf>
-                {playlists!.slice(0, 8).map((playlist, index) => {
-                  const item = home.displayPlaylist(playlist);
+                {remaining.slice(0, 8).map(({playlist, index}) => {
+                  const item = homeAdapter.displayPlaylist(playlist);
                   return (
                     <ShelfTile
                       key={playlist.id ?? index}
                       title={item.title ?? ''}
                       artwork={item.img}
                       subtitle={item.subtitle}
-                      onPress={() => home.openPlaylist(playlist, index, owner)}
+                      onPress={() => homeAdapter.openPlaylist(playlist, index, owner)}
                     />
                   );
                 })}
@@ -337,18 +434,24 @@ export default function DiscoveryFeed({
           );
         })}
         {renderSections()}
+        {home && !!activeSourceName && visible.length === 0 && quickItems.length > 0 && (
+          <Text style={[styles.note, {color: colors.muted}]}>
+            {activeSourceName}当前未提供公开推荐栏目，可从上方访问歌单或前往搜索。
+          </Text>
+        )}
         {!header &&
           !shortcuts.length &&
           !sourcePages.length &&
           !visible.length &&
           !recent.length &&
+          !quickItems.length &&
           !playlists.length && (
             <Text style={[styles.empty, {color: colors.secondaryText}]}>
               {enabled.length ? locales.EMPTY_FEED : locales.NO_SOURCES}
             </Text>
           )}
       </Animated.ScrollView>
-      {home && <CollapsingHeader title={locales.HOME_TAB} offset={offset} />}
+      {home && <CollapsingHeader title={locales.HOME_TAB} offset={offset} actions={actions} />}
     </View>
   );
 }
@@ -379,16 +482,22 @@ const styles = StyleSheet.create({
   status: {marginHorizontal: 20, gap: 4},
   retry: {paddingVertical: 12},
   empty: {marginHorizontal: 20, marginTop: 12},
+  note: {marginHorizontal: 20, marginTop: 6, fontSize: 12, lineHeight: 18},
   provenance: {marginHorizontal: 20, fontSize: 12, marginBottom: -9},
-  quickGrid: {flexDirection: 'row', flexWrap: 'wrap', paddingHorizontal: 20, gap: 8},
+  quickGrid: {flexDirection: 'row', flexWrap: 'wrap', paddingHorizontal: 20, gap: 9},
   quickCard: {
-    width: '48.7%',
-    minHeight: 52,
-    borderRadius: 8,
+    width: '48.6%',
+    height: 54,
+    borderRadius: 12,
+    overflow: 'hidden',
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 8,
+    gap: 10,
+    paddingRight: 10,
   },
-  quickCover: {width: 52, height: 52},
-  quickTitle: {flex: 1, fontSize: 13, fontWeight: '700', paddingRight: 4},
+  quickCover: {width: 54, height: 54, borderRadius: 0},
+  quickBadge: {width: 54, height: 54, alignItems: 'center', justifyContent: 'center'},
+  quickText: {flex: 1, minWidth: 0, gap: 1},
+  quickTitle: {fontSize: 13, fontWeight: '700'},
+  quickSub: {fontSize: 11},
 });

@@ -26,7 +26,7 @@ export function registerDiscovery(ctx: Context) {
     [
       'PlaylistIntersection',
       '歌单交集',
-      'set-intersection',
+      'vector-intersection',
       30,
       () => ctx.rewindUi.navigate('PlaylistIntersection'),
     ],

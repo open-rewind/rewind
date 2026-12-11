@@ -23,6 +23,34 @@ export const tabs = [
 ] as const;
 export type HomeTab = (typeof tabs)[number]['id'];
 
+function SourcesAction() {
+  const ctx = getContext();
+  const colors = useDisplayColors();
+  const sources = useOptionalService(ctx, 'sources');
+  const count = useSyncExternalStore(
+    (notify) => sources?.subscribe(notify) ?? (() => {}),
+    () => sources?.list().length ?? 0,
+  );
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={
+        count ? `${locales.SOURCES_AND_PLUGINS}，已启用 ${count} 个` : locales.SOURCES_AND_PLUGINS
+      }
+      hitSlop={4}
+      style={[styles.action, {backgroundColor: colors.bar}]}
+      onPress={() => ctx.ui.navigate('plugins')}
+    >
+      <Icon name="layers-outline" size={20} />
+      {count > 0 && (
+        <View style={[styles.countDot, {backgroundColor: colors.accent}]}>
+          <Text style={[styles.countLabel, {color: colors.onAccent}]}>{count}</Text>
+        </View>
+      )}
+    </Pressable>
+  );
+}
+
 const empty = [] as const;
 function NewPlaylistAction({onPress}: {onPress(): void}) {
   const ctx = getContext();
@@ -182,17 +210,11 @@ export default function Home({tab}: {tab: HomeTab}) {
           ctx={ctx}
           actions={
             <>
-              <Pressable
-                accessibilityRole="button"
-                accessibilityLabel={locales.SOURCES_AND_PLUGINS}
-                style={[styles.action, {backgroundColor: colors.bar}]}
-                onPress={() => ctx.ui.navigate('plugins')}
-              >
-                <Icon name="layers-outline" size={20} />
-              </Pressable>
+              <SourcesAction />
               <Pressable
                 accessibilityRole="button"
                 accessibilityLabel={locales.SETTING}
+                hitSlop={4}
                 style={[styles.action, {backgroundColor: colors.bar}]}
                 onPress={() => ctx.rewindUi.navigate('Settings')}
               >
@@ -218,12 +240,24 @@ const styles = StyleSheet.create({
   },
   title: {flex: 1, fontSize: 32, fontWeight: '700'},
   action: {
-    minWidth: 48,
-    minHeight: 48,
-    borderRadius: 24,
+    width: 42,
+    height: 42,
+    borderRadius: 21,
     alignItems: 'center',
     justifyContent: 'center',
   },
+  countDot: {
+    position: 'absolute',
+    top: 2,
+    right: 2,
+    minWidth: 16,
+    height: 16,
+    paddingHorizontal: 3,
+    borderRadius: 8,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  countLabel: {fontSize: 10, fontWeight: '700', fontVariant: ['tabular-nums']},
   tabs: {
     flexDirection: 'row',
     marginHorizontal: dockInset,

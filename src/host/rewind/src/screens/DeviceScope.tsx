@@ -4,6 +4,7 @@ import {useEffect, useState, type ReactNode} from 'react';
 import {ActivityIndicator, FlatList, Pressable, StyleSheet, Text, View} from 'react-native';
 import type {Context} from '@openrewind/core';
 import type {MusicSource, Track} from '@openrewind/music';
+import EmptyState from '../../../shared/rewind-ui/components/EmptyState';
 import MediaRow from '../../../shared/rewind-ui/components/MediaRow';
 import {useDisplayColors} from '../../../shared/rewind-ui/theme/useDisplayColors';
 import ArtworkShelf, {ShelfTile} from '../../../rewind-library/ArtworkShelf';
@@ -120,7 +121,11 @@ export default function DeviceScope({
             {failure}
           </Text>
         ) : tracks ? (
-          <Text style={[styles.empty, {color: colors.secondaryText}]}>设备上暂无音频</Text>
+          <EmptyState
+            icon="headphones"
+            title="设备上暂无音频"
+            description="存入音频文件后可点右上角刷新；本地 MIDI 文件可搭配独立后端播放。"
+          />
         ) : (
           <ActivityIndicator color={colors.accent} />
         )

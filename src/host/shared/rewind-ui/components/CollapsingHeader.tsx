@@ -67,7 +67,7 @@ export default function CollapsingHeader({
           {title}
         </Text>
       </Animated.View>
-      {actions}
+      {actions && <Animated.View style={[styles.actions, chrome]}>{actions}</Animated.View>}
     </View>
   );
 }
@@ -78,10 +78,12 @@ const styles = StyleSheet.create({
     top: 0,
     left: 0,
     right: 0,
-    height: collapsedHeaderHeight,
+    minHeight: 58,
     flexDirection: 'row',
+    alignItems: 'center',
   },
   large: {minHeight: 58, paddingHorizontal: 20, flexDirection: 'row', alignItems: 'center', gap: 8},
+  actions: {flexDirection: 'row', alignItems: 'center', gap: 8, paddingRight: 20},
   title: {fontSize: 32, fontWeight: '700', flex: 1},
   compact: {flex: 1, justifyContent: 'center', paddingHorizontal: 20},
   withLeading: {paddingLeft: 0},
