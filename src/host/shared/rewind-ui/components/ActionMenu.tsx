@@ -21,6 +21,7 @@ interface Action {
   id?: string;
   title: string;
   icon: string;
+  leading?: ReactNode;
   run(): void;
   disabled?: boolean;
   confirmation?: string;
@@ -109,7 +110,7 @@ export default function ActionMenu({
                   action.disabled && styles.disabled,
                 ]}
               >
-                <Icon name={action.icon} size={22} color={color} />
+                {action.leading ?? <Icon name={action.icon} size={22} color={color} />}
                 <Text style={[styles.title, {color}]}>{action.title}</Text>
                 {action.selected && <Icon name="check" size={20} color={colors.accent} />}
               </Pressable>

@@ -1,12 +1,14 @@
 // Copyright 2026 Sanjeever
 // SPDX-License-Identifier: GPL-3.0-only
-import {useState, useSyncExternalStore} from 'react';
+import {useEffect, useRef, useState, useSyncExternalStore} from 'react';
 import {FlatList, Pressable, StyleSheet, Text, TextInput, View} from 'react-native';
 import type {PluginViewProps} from '@openrewind/core';
 import {Icon} from '../shared/rewind-ui/components';
 import ActionMenu from '../shared/rewind-ui/components/ActionMenu';
+import EmptyState from '../shared/rewind-ui/components/EmptyState';
 import ScopeChips from '../shared/rewind-ui/components/ScopeChips';
 import MediaRow from '../shared/rewind-ui/components/MediaRow';
+import SourceMark from '../shared/catalog-ui/SourceMark';
 import {useDisplayColors} from '../shared/rewind-ui/theme/useDisplayColors';
 import {useOptionalService} from '../shared/rewind-ui/useOptionalService';
 import {trackKey} from '../music-library';
@@ -38,12 +40,23 @@ const deviceId = 'device-files';
 
 export default function LibraryHome({ctx, params}: PluginViewProps) {
   const colors = useDisplayColors();
-  const filterOpen = (params as {filterOpen?: boolean} | undefined)?.filterOpen;
+  const viewParams = params as {filterOpen?: boolean; createRequest?: number} | undefined;
+  const filterOpen = viewParams?.filterOpen;
+  const createRequest = viewParams?.createRequest ?? 0;
   const [category, setCategory] = useState<Category>('playlists');
   const [sourceId, setSourceId] = useState('');
   const [input, setInput] = useState('');
   const [grid, setGrid] = useState(false);
   const [sort, setSort] = useState<(typeof sorting)[number]['id']>('added');
+  const [creating, setCreating] = useState(false);
+  const lastCreate = useRef(0);
+  useEffect(() => {
+    if (createRequest > lastCreate.current) {
+      lastCreate.current = createRequest;
+      setCategory('playlists');
+      setCreating(true);
+    }
+  }, [createRequest]);
   const query = filterOpen ? input.trim().toLocaleLowerCase() : '';
   const available = useLibrarySources(ctx, category === 'downloads');
   const local = useSyncExternalStore(
@@ -80,16 +93,36 @@ export default function LibraryHome({ctx, params}: PluginViewProps) {
           actions={sources.map(({id, name}) => ({
             id,
             title: name,
-            icon: id ? 'music-note' : 'layers-outline',
+            icon: !id
+              ? 'layers-outline'
+              : id === rewindSource.id
+                ? 'heart'
+                : id === deviceId
+                  ? 'headphones'
+                  : 'music-note',
+            leading:
+              id && id !== rewindSource.id && id !== deviceId ? (
+                <SourceMark id={id} name={name} />
+              ) : undefined,
             selected: id === selection.id,
             run: () => setSourceId(id),
           }))}
-          triggerStyle={[styles.source, {backgroundColor: colors.bar}]}
+          triggerStyle={[
+            styles.source,
+            {backgroundColor: selection.id ? colors.elevated : colors.bar},
+          ]}
         >
-          <Text numberOfLines={1} style={[styles.label, {color: colors.text}]}>
+          <Text
+            numberOfLines={1}
+            style={[styles.label, {color: selection.id ? colors.accent : colors.text}]}
+          >
             {selection.name}
           </Text>
-          <Icon name="chevron-down" size={17} color={colors.secondaryText} />
+          <Icon
+            name="chevron-down"
+            size={17}
+            color={selection.id ? colors.accent : colors.secondaryText}
+          />
         </ActionMenu>
         <View style={[styles.split, {backgroundColor: colors.hairline}]} />
         <ScopeChips
@@ -100,15 +133,28 @@ export default function LibraryHome({ctx, params}: PluginViewProps) {
         />
       </View>
       {filterOpen && (
-        <TextInput
-          autoFocus
-          accessibilityLabel="筛选资料库"
-          placeholder="筛选资料库"
-          value={input}
-          onChangeText={setInput}
-          placeholderTextColor={colors.secondaryText}
-          style={[styles.input, {backgroundColor: colors.bar, color: colors.text}]}
-        />
+        <View style={[styles.inputBox, {backgroundColor: colors.bar}]}>
+          <Icon name="magnify" size={18} color={colors.secondaryText} />
+          <TextInput
+            autoFocus
+            accessibilityLabel="筛选资料库"
+            placeholder="筛选资料库"
+            value={input}
+            onChangeText={setInput}
+            placeholderTextColor={colors.secondaryText}
+            style={[styles.input, {color: colors.text}]}
+          />
+          {!!input && (
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel="清空筛选"
+              hitSlop={8}
+              onPress={() => setInput('')}
+            >
+              <Icon name="close" size={18} color={colors.secondaryText} />
+            </Pressable>
+          )}
+        </View>
       )}
       <View style={styles.tools}>
         <ActionMenu
@@ -116,14 +162,21 @@ export default function LibraryHome({ctx, params}: PluginViewProps) {
           actions={sorting.map(({id, title}) => ({
             id,
             title,
-            icon: 'sort',
+            icon:
+              id === 'title'
+                ? 'sort-alphabetical-ascending'
+                : id === 'recent'
+                  ? 'history'
+                  : 'clock-outline',
             selected: sort === id,
             run: () => setSort(id),
           }))}
           triggerStyle={styles.tool}
         >
           <Icon name="sort-variant" size={19} color={colors.secondaryText} />
-          <Text style={{color: colors.secondaryText}}>排序</Text>
+          <Text style={{color: colors.secondaryText}}>
+            {sorting.find(({id}) => id === sort)?.title ?? '排序'}
+          </Text>
         </ActionMenu>
         {gridAvailable && (
           <Pressable
@@ -141,17 +194,16 @@ export default function LibraryHome({ctx, params}: PluginViewProps) {
         )}
       </View>
       {selection.id === deviceId ? (
-        <Pressable
-          accessibilityRole="button"
-          onPress={() => navigate('LocalMusic')}
-          style={[styles.device, {backgroundColor: colors.bar}]}
-        >
-          <Icon name="headphones" size={22} />
-          <Text style={[styles.deviceLabel, {color: colors.text}]}>{locales.DEVICE_MUSIC}</Text>
-          <Icon name="chevron-right" size={20} color={colors.secondaryText} />
-        </Pressable>
+        <EmptyState
+          icon="headphones"
+          title="设备文件不含云端歌单"
+          description="可直接浏览本机音频，或新建回听跨音源歌单收录曲目。"
+          action={{label: '查看' + locales.DEVICE_MUSIC, onPress: () => navigate('LocalMusic')}}
+        />
       ) : category === 'playlists' ? (
         <HomeContent
+          create={creating}
+          onCreateClose={() => setCreating(false)}
           sourceFilter={selection.id}
           navigation={{navigate, goBack: () => void ctx.ui.back()}}
           query={query}
@@ -166,7 +218,11 @@ export default function LibraryHome({ctx, params}: PluginViewProps) {
           data={historyItems}
           keyExtractor={({track}) => trackKey(track.ref)}
           ListEmptyComponent={
-            <Text style={[styles.empty, {color: colors.secondaryText}]}>暂无播放记录</Text>
+            <EmptyState
+              icon="history"
+              title="暂无播放记录"
+              description={query ? '尝试更换筛选关键词。' : '播放过的曲目会按时间显示在这里。'}
+            />
           }
           renderItem={({item: {track}, index}) => (
             <MediaRow
@@ -216,17 +272,15 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     gap: 4,
   },
-  input: {marginHorizontal: 20, minHeight: 44, borderRadius: 999, paddingHorizontal: 16},
-  device: {
+  inputBox: {
     marginHorizontal: 20,
+    minHeight: 44,
+    borderRadius: 999,
     paddingHorizontal: 14,
-    minHeight: 55,
-    borderRadius: 12,
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 12,
+    gap: 8,
   },
-  deviceLabel: {flex: 1, fontSize: 16},
+  input: {flex: 1, minHeight: 44},
   history: {paddingHorizontal: 20},
-  empty: {paddingVertical: 32, textAlign: 'center'},
 });

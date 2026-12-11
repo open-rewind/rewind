@@ -1,5 +1,6 @@
 // Copyright 2026 Sanjeever
 // SPDX-License-Identifier: GPL-3.0-only
+import type {ReactNode} from 'react';
 import {Pressable, StyleSheet, Text} from 'react-native';
 import Artwork from '../shared/rewind-ui/components/Artwork';
 import {useDisplayColors} from '../shared/rewind-ui/theme/useDisplayColors';
@@ -8,6 +9,7 @@ export default function LibraryGridTile({
   title,
   subtitle,
   artwork,
+  cover,
   round,
   open,
   onLongPress,
@@ -15,6 +17,7 @@ export default function LibraryGridTile({
   title: string;
   subtitle?: string;
   artwork?: string | null;
+  cover?: ReactNode;
   round?: boolean;
   open(): void;
   onLongPress?(): void;
@@ -27,7 +30,9 @@ export default function LibraryGridTile({
       onLongPress={onLongPress}
       style={({pressed}) => [styles.tile, pressed && {opacity: 0.74}]}
     >
-      <Artwork uri={artwork} style={[styles.cover, round && styles.round]} iconSize={30} />
+      {cover ?? (
+        <Artwork uri={artwork} style={[styles.cover, round && styles.round]} iconSize={30} />
+      )}
       <Text numberOfLines={2} style={[styles.title, {color: colors.text}]}>
         {title}
       </Text>

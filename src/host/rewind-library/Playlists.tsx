@@ -5,6 +5,8 @@ import {DisplayThemeContext} from '@openrewind/core';
 import React from 'react';
 import {Alert, FlatList, Pressable, StyleSheet, Text, View} from 'react-native';
 import type {Dispose, MusicAccount, MusicSource, SourcePlaylist} from '@openrewind/music';
+import Icon from '../shared/rewind-ui/components/Icon';
+import EmptyState from '../shared/rewind-ui/components/EmptyState';
 import MediaRow from '../shared/rewind-ui/components/MediaRow';
 import locales from '../shared/rewind-ui/locales/index';
 import playlistFiles from '../shared/rewind-ui/storage/playlistFiles';
@@ -24,6 +26,7 @@ import {allFavoritesSourceId} from './AllFavorites';
 
 interface Props {
   create?: boolean;
+  onCreateClose?(): void;
   sourceId?: string;
   sourceFilter?: string;
   header?: React.ReactNode;
@@ -139,6 +142,9 @@ export default class Playlists extends React.PureComponent<
       this.watchAccounts();
       void this.loadSourcePlaylists(true);
     }
+    if (this.props.create && !previous.create && !this.state.showModal) {
+      this.setState({showModal: true, createFor: this.props.sourceFilter || undefined});
+    }
   }
 
   loadSourcePlaylists = async (reset = false, sourceId?: string) => {
@@ -206,6 +212,7 @@ export default class Playlists extends React.PureComponent<
     const created = await target.create(title, signal, artwork);
     if (signal.aborted || this.lifetime.signal.aborted) return;
     this.setState({showModal: false, selected: sourceId});
+    this.props.onCreateClose?.();
     if (sourceId !== sourceIds.local)
       emitter.emit('SourcePlaylistChanged', {sourceId, playlistId: created.id});
   };
@@ -397,7 +404,7 @@ export default class Playlists extends React.PureComponent<
           numColumns={grid ? 2 : 1}
           data={rows}
           keyExtractor={({id}) => id}
-          contentContainerStyle={styles.content}
+          contentContainerStyle={[styles.content, grid && styles.gridContent]}
           refreshing={this.state.refreshing}
           onRefresh={() => void this.refresh()}
           ListHeaderComponent={
@@ -457,20 +464,26 @@ export default class Playlists extends React.PureComponent<
             </View>
           }
           ListEmptyComponent={
-            error || needsLogin ? undefined : <Text style={styles.empty}>暂无歌单</Text>
+            error || needsLogin ? undefined : (
+              <EmptyState icon="playlist-music" title={term ? '没有匹配的歌单' : '暂无歌单'} />
+            )
           }
           renderItem={({item}) => {
-            const subtitle = [
-              item.subtitle,
-              !selected && item.source.id !== allFavoritesSourceId && item.source.name,
-            ]
+            const isAllFavorites = item.source.id === allFavoritesSourceId;
+            const subtitle = [item.subtitle, !selected && !isAllFavorites && item.source.name]
               .filter(Boolean)
               .join(' · ');
+            const favArt = isAllFavorites ? (
+              <View style={[grid ? styles.favGridCover : styles.favRowCover, styles.favArt]}>
+                <Icon name="heart" size={grid ? 44 : 22} color="#fff" />
+              </View>
+            ) : undefined;
             return grid ? (
               <LibraryGridTile
                 title={item.title}
                 subtitle={subtitle}
                 artwork={item.image}
+                cover={favArt}
                 open={item.open}
                 onLongPress={item.remove}
               />
@@ -479,6 +492,7 @@ export default class Playlists extends React.PureComponent<
                 title={item.title}
                 subtitle={subtitle}
                 artwork={item.image}
+                leading={favArt}
                 onPress={item.open}
                 onLongPress={item.remove}
               />
@@ -489,7 +503,10 @@ export default class Playlists extends React.PureComponent<
           <CreatePlaylist
             destinations={creatable}
             initialSource={selected?.id}
-            closeModal={() => this.setState({showModal: false})}
+            closeModal={() => {
+              this.setState({showModal: false});
+              this.props.onCreateClose?.();
+            }}
             createPL={this.createPL}
           />
         )}
@@ -501,8 +518,24 @@ export default class Playlists extends React.PureComponent<
 const resolveStyles = themedStyles((themeColors) =>
   StyleSheet.create({
     root: {flex: 1},
-    content: {paddingHorizontal: 12, paddingBottom: 16},
-    header: {paddingHorizontal: 8},
+    content: {paddingHorizontal: 20, paddingBottom: 16},
+    gridContent: {paddingHorizontal: 15},
+    header: {paddingHorizontal: 0},
+    favArt: {backgroundColor: themeColors.accent},
+    favRowCover: {
+      width: 46,
+      height: 46,
+      borderRadius: 8,
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
+    favGridCover: {
+      width: '100%',
+      aspectRatio: 1,
+      borderRadius: 12,
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
     playlistHeader: {alignItems: 'flex-end'},
     add: {minHeight: 48, justifyContent: 'center', paddingHorizontal: 6},
     action: {color: themeColors.accent, fontWeight: '600'},

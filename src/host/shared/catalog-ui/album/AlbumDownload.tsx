@@ -63,6 +63,7 @@ export function CollectionDownload({
       accessibilityValue={running ? {min: 0, max: tracks.length, now: count} : undefined}
       disabled={complete && !running}
       accessibilityState={{disabled: complete && !running, busy: running}}
+      hitSlop={4}
       onPress={() => {
         if (running) offline.cancelAlbum(key);
         else void offline.saveAlbum(key, tracks).catch(ctx.rewindUi.reportError);
@@ -88,9 +89,9 @@ export function CollectionDownload({
 }
 const styles = StyleSheet.create({
   button: {
-    minHeight: 48,
-    minWidth: 48,
-    borderRadius: 24,
+    minHeight: 40,
+    minWidth: 40,
+    borderRadius: 20,
     alignItems: 'center',
     justifyContent: 'center',
     paddingHorizontal: 6,

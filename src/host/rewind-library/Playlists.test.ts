@@ -33,6 +33,8 @@ const toast = jest.fn();
 jest.unstable_mockModule('../shared/rewind-ui/storage/playlistFiles', () => ({
   default: {getPlaylist: async () => document, create, remove},
 }));
+jest.unstable_mockModule('../shared/rewind-ui/components/Icon', () => ({default: undefined}));
+jest.unstable_mockModule('../shared/rewind-ui/components/EmptyState', () => ({default: undefined}));
 jest.unstable_mockModule('../shared/rewind-ui/components/MediaRow', () => ({default: undefined}));
 jest.unstable_mockModule('./LibraryGridTile', () => ({default: undefined}));
 jest.unstable_mockModule('./SourceFilterBar', () => ({default: undefined}));

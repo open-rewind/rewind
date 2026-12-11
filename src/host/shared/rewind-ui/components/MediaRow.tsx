@@ -15,6 +15,7 @@ interface Props {
   duration?: string;
   playing?: boolean;
   trailing?: {label: string; content: ReactNode};
+  leading?: ReactNode;
   artwork?: string | null;
   round?: boolean;
   onPress(): void;
@@ -34,6 +35,7 @@ export default function MediaRow({
   duration,
   playing,
   trailing,
+  leading,
   artwork,
   round,
   onPress,
@@ -46,9 +48,10 @@ export default function MediaRow({
   disclosure,
 }: Props) {
   const colors = useDisplayColors();
-  const cover = <Artwork uri={artwork} style={[styles.cover, round && styles.round]} />;
+  const cover = leading ?? <Artwork uri={artwork} style={[styles.cover, round && styles.round]} />;
+  const active = playing !== undefined;
   return (
-    <View style={styles.row}>
+    <View style={[styles.row, active && styles.activeRow, active && {backgroundColor: colors.bar}]}>
       {onArtworkPress && (
         <Pressable
           accessibilityRole="button"
@@ -64,13 +67,13 @@ export default function MediaRow({
         accessibilityLabel={[title, subtitle, detail, duration, trailing?.label, disclosure?.label]
           .filter(Boolean)
           .join('，')}
-        accessibilityState={{expanded: disclosure?.expanded, selected: playing !== undefined}}
+        accessibilityState={{expanded: disclosure?.expanded, selected: active}}
         onPress={onPress}
         onLongPress={onLongPress}
         style={({pressed}) => [
           styles.media,
           onArtworkPress && styles.afterArtwork,
-          (pressed || playing !== undefined) && {backgroundColor: colors.bar},
+          pressed && !active && {backgroundColor: colors.bar},
         ]}
       >
         {!onArtworkPress && cover}
@@ -129,7 +132,8 @@ export default function MediaRow({
 }
 
 const styles = StyleSheet.create({
-  row: {flexDirection: 'row', alignItems: 'center'},
+  row: {flexDirection: 'row', alignItems: 'center', borderRadius: 10},
+  activeRow: {paddingHorizontal: 8, marginHorizontal: -8},
   media: {
     flex: 1,
     minHeight: 62,

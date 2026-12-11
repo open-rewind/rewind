@@ -1,6 +1,6 @@
 // Copyright 2026 Sanjeever
 // SPDX-License-Identifier: GPL-3.0-only
-import {useEffect, useMemo, useState, useSyncExternalStore} from 'react';
+import {useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore} from 'react';
 import {
   ActivityIndicator,
   Alert,
@@ -18,6 +18,7 @@ import type {Context, PluginViewProps} from '@openrewind/core';
 import type {PlaylistRoute, Track} from '@openrewind/music';
 import {Icon, PageContainer} from '../shared/rewind-ui/components';
 import ActionMenu from '../shared/rewind-ui/components/ActionMenu';
+import EmptyState from '../shared/rewind-ui/components/EmptyState';
 import MediaRow from '../shared/rewind-ui/components/MediaRow';
 import {fromTrack} from '../shared/catalog-ui/services/cordisTracks';
 import {collectTracks, showTrackDetails} from '../shared/rewind-ui/modals/commands';
@@ -32,7 +33,13 @@ import {
   useCollectionArtwork,
 } from '../shared/catalog-ui/CollectionHeader';
 import {CollectionDownload} from '../shared/catalog-ui/album/AlbumDownload';
-import {allFavoritesSourceId, readAllFavorites} from './AllFavorites';
+import {
+  allFavoritesSourceId,
+  createFavoritesCursor,
+  readAllFavoritesPage,
+  type FavoritesCursor,
+  type FavoritesSourceError,
+} from './AllFavorites';
 import CollectionFavorite from './CollectionFavorite';
 import {trackKey} from '../music-library';
 import {useOptionalService} from '../shared/rewind-ui/useOptionalService';
@@ -125,29 +132,82 @@ function CollectionPage({
     };
   }, [all, ctx, sourceId, id]);
   const load = useMemo(() => {
-    if (all) return (signal: AbortSignal) => readAllFavorites(ctx, signal);
+    if (all) return undefined;
     if (kind === 'playlist' && source?.playlists)
       return (signal: AbortSignal) => source.playlists!.tracks(id, {signal});
     if (kind !== 'playlist' && source?.entityTracks)
       return (signal: AbortSignal) => source.entityTracks!(kind, id, {signal});
-  }, [all, ctx, source, kind, id]);
+  }, [all, source, kind, id]);
   const [result, setResult] = useState<{
     load: typeof load;
     tracks?: readonly Track[];
     error?: string;
   }>();
+  const [favorites, setFavorites] = useState<{
+    tracks: readonly Track[];
+    cursor?: FavoritesCursor;
+    errors: readonly FavoritesSourceError[];
+    loading: boolean;
+  }>({tracks: empty, errors: [], loading: false});
+  const favoritesRequest = useRef<AbortController>(undefined);
+  const favoritesState = useRef(favorites);
+  favoritesState.current = favorites;
+  const fetchFavorites = useCallback(
+    (cursor: FavoritesCursor, replace: boolean, seed: readonly Track[]) => {
+      favoritesRequest.current?.abort();
+      const request = new AbortController();
+      favoritesRequest.current = request;
+      setFavorites((previous) => ({
+        tracks: replace ? seed : previous.tracks,
+        cursor,
+        errors: replace ? [] : previous.errors,
+        loading: true,
+      }));
+      void readAllFavoritesPage(ctx, cursor, request.signal).then((page) => {
+        if (request.signal.aborted) return;
+        setFavorites((previous) => ({
+          tracks: replace ? [...seed, ...page.tracks] : [...previous.tracks, ...page.tracks],
+          cursor: page.next,
+          errors: replace
+            ? page.errors
+            : [
+                ...previous.errors.filter(
+                  (item) => !cursor.sources.some(({sourceId: id}) => id === item.sourceId),
+                ),
+                ...page.errors,
+              ],
+          loading: false,
+        }));
+      });
+    },
+    [ctx],
+  );
+  const [showHeaderTitle, setShowHeaderTitle] = useState(false);
   const [filterOpen, setFilterOpen] = useState(false);
   const [query, setQuery] = useState('');
   const [sort, setSort] = useState<'default' | 'title' | 'artist'>('default');
   const [selecting, setSelecting] = useState(false);
   const [selection, setSelection] = useState<ReadonlySet<string>>(new Set());
-  const tracks = local?.tracks ?? (result?.load === load ? result?.tracks : undefined) ?? empty;
+  const tracks = all
+    ? favorites.tracks
+    : (local?.tracks ?? (result?.load === load ? result?.tracks : undefined) ?? empty);
   const titleText = local?.title ?? title;
   const cover = local?.artwork || artwork || tracks.find((track) => track.artwork)?.artwork;
   const artworkColors = useCollectionArtwork(cover);
   const colors = artworkColors.controls;
   useEffect(() => {
-    if (!load || local) return;
+    if (!all) return;
+    const {initial, cursor} = createFavoritesCursor(ctx);
+    if (!cursor) {
+      favoritesRequest.current?.abort();
+      setFavorites({tracks: initial, errors: [], loading: false});
+      return;
+    }
+    fetchFavorites(cursor, true, initial);
+    return () => favoritesRequest.current?.abort();
+  }, [all, attempt, ctx, fetchFavorites]);
+  useEffect(() => {
+    if (all || !load || local) return;
     const request = new AbortController();
     setResult(undefined);
     void load(request.signal).then(
@@ -159,7 +219,26 @@ function CollectionPage({
       },
     );
     return () => request.abort();
-  }, [attempt, load, local]);
+  }, [all, attempt, load, local]);
+  const loadMoreFavorites = () => {
+    const state = favoritesState.current;
+    if (all && state.cursor && !state.loading) fetchFavorites(state.cursor, false, empty);
+  };
+  const retryFavoritesErrors = () => {
+    const state = favoritesState.current;
+    if (!state.errors.length || state.loading) return;
+    const retrySources = state.errors.map((item) => item.retry);
+    const merged = state.cursor
+      ? [
+          ...state.cursor.sources,
+          ...retrySources.filter(
+            (item) => !state.cursor!.sources.some(({sourceId: id}) => id === item.sourceId),
+          ),
+        ]
+      : retrySources;
+    const seen = new Set(state.tracks.map((track) => trackKey(track.ref)));
+    fetchFavorites({sources: merged, seen}, false, empty);
+  };
 
   const term = filterOpen ? query.trim().toLocaleLowerCase() : '';
   const visible = tracks.filter(
@@ -204,7 +283,7 @@ function CollectionPage({
   const mixed = new Set(tracks.map((track) => track.ref.sourceId)).size > 1;
   return (
     <PageContainer
-      title={titleText}
+      title={showHeaderTitle ? titleText : ''}
       goBack={goBack}
       headerStyle={{backgroundColor: artworkColors.top, borderBottomWidth: 0}}
       rightIcon={() => (
@@ -227,6 +306,7 @@ function CollectionPage({
           )}
           <ActionMenu
             label="歌单操作"
+            triggerStyle={[styles.headerAction, {backgroundColor: colors.bar}]}
             actions={[
               {
                 title: filterOpen ? '收起筛选' : '筛选曲目',
@@ -283,6 +363,13 @@ function CollectionPage({
         keyboardShouldPersistTaps="handled"
         keyExtractor={(track, index) => trackKey(track.ref) + '/' + index}
         contentContainerStyle={styles.list}
+        onScroll={({nativeEvent}) => {
+          const next = nativeEvent.contentOffset.y > 220;
+          if (next !== showHeaderTitle) setShowHeaderTitle(next);
+        }}
+        scrollEventThrottle={32}
+        onEndReached={loadMoreFavorites}
+        onEndReachedThreshold={0.4}
         ListHeaderComponent={
           <>
             <CollectionOverview
@@ -303,7 +390,7 @@ function CollectionPage({
               }
               subtitle={[
                 local || all ? '回听' : source?.name,
-                tracks.length + ' 首',
+                tracks.length + (all && favorites.cursor ? '+ 首' : ' 首'),
                 total ? time.parseTime(total / 1000) : undefined,
               ]
                 .filter(Boolean)
@@ -368,13 +455,35 @@ function CollectionPage({
                 {result.error} · 重试
               </Text>
             </Pressable>
-          ) : !local && load && result?.load !== load ? (
+          ) : (all && favorites.loading) || (!all && !local && load && result?.load !== load) ? (
             <ActivityIndicator color={colors.accent} style={styles.empty} />
           ) : (
-            <Text style={[styles.empty, {color: colors.secondaryText}]}>
-              {local || load ? (term ? '没有匹配的曲目' : '暂无曲目') : '音源不可用'}
-            </Text>
+            <EmptyState
+              icon={all ? 'heart-outline' : 'playlist-music'}
+              title={all || local || load ? (term ? '没有匹配的曲目' : '暂无曲目') : '音源不可用'}
+            />
           )
+        }
+        ListFooterComponent={
+          all && (favorites.loading || favorites.errors.length > 0) ? (
+            <View style={styles.footer}>
+              {favorites.loading && tracks.length > 0 && (
+                <ActivityIndicator color={colors.accent} />
+              )}
+              {favorites.errors.length > 0 && (
+                <Pressable
+                  accessibilityRole="button"
+                  style={styles.retryRow}
+                  onPress={retryFavoritesErrors}
+                >
+                  <Text style={{color: colors.secondaryText, fontSize: 13}}>
+                    {favorites.errors.map((item) => `${item.name}：${item.message}`).join('；')}
+                  </Text>
+                  <Text style={{color: colors.accent, fontSize: 13, fontWeight: '600'}}>重试</Text>
+                </Pressable>
+              )}
+            </View>
+          ) : undefined
         }
         renderItem={({item, index}) => {
           const key = trackKey(item.ref);
@@ -399,7 +508,7 @@ function CollectionPage({
                         label: selection.has(key) ? '已选中' : '未选中',
                         content: (
                           <Icon
-                            name={selection.has(key) ? 'checkbox-marked' : 'checkbox-blank-outline'}
+                            name={selection.has(key) ? 'check-circle' : 'circle-outline'}
                             color={colors.accent}
                           />
                         ),
@@ -457,8 +566,18 @@ function CollectionPage({
 
 const styles = StyleSheet.create({
   list: {paddingBottom: 24},
-  actions: {flexDirection: 'row', alignItems: 'center'},
+  actions: {flexDirection: 'row', alignItems: 'center', gap: 8},
+  headerAction: {minWidth: 40, minHeight: 40, width: 40, height: 40, borderRadius: 20},
   row: {paddingHorizontal: 20},
+  footer: {paddingHorizontal: 20, paddingVertical: 16, alignItems: 'center', gap: 8},
+  retryRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    flexWrap: 'wrap',
+    justifyContent: 'center',
+    gap: 8,
+    minHeight: 44,
+  },
   byline: {minHeight: 44, flexDirection: 'row', alignItems: 'center', gap: 4},
   field: {
     minHeight: 44,

@@ -34,6 +34,7 @@ export default class HomeContent extends React.PureComponent<
   {
     navigation: Navigation;
     create?: boolean;
+    onCreateClose?(): void;
     sourceId?: string;
     sourceFilter?: string;
     header?: React.ReactNode;
@@ -203,6 +204,7 @@ export default class HomeContent extends React.PureComponent<
         <FadingEdge top={0}>
           <Playlists
             create={this.props.create}
+            onCreateClose={this.props.onCreateClose}
             sourceId={this.props.sourceId}
             sourceFilter={this.props.sourceFilter}
             header={this.props.header}

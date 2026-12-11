@@ -131,6 +131,7 @@ export default function CollectionFavorite({
         accessibilityHint="长按选择收藏位置"
         accessibilityState={{selected, busy, disabled: busy}}
         disabled={busy}
+        hitSlop={4}
         onPress={() => void toggle(targets, !selected)}
         onLongPress={() => setOpen(true)}
         style={({pressed}) => [
@@ -192,9 +193,9 @@ export default function CollectionFavorite({
 
 const styles = StyleSheet.create({
   button: {
-    minWidth: 48,
-    minHeight: 48,
-    borderRadius: 24,
+    width: 40,
+    height: 40,
+    borderRadius: 20,
     alignItems: 'center',
     justifyContent: 'center',
   },

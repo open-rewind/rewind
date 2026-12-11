@@ -24,7 +24,7 @@ export const tabs = [
 export type HomeTab = (typeof tabs)[number]['id'];
 
 const empty = [] as const;
-function NewPlaylistAction() {
+function NewPlaylistAction({onPress}: {onPress(): void}) {
   const ctx = getContext();
   const colors = useDisplayColors();
   const sources = useOptionalService(ctx, 'sources');
@@ -64,7 +64,7 @@ function NewPlaylistAction() {
     <Pressable
       accessibilityRole="button"
       accessibilityLabel={locales.NEW_PLAYLIST}
-      onPress={() => ctx.rewindUi.navigate('LibraryPlaylists', {create: true})}
+      onPress={onPress}
       style={[styles.action, {backgroundColor: colors.bar}]}
     >
       <Icon name="playlist-plus" size={22} />
@@ -128,6 +128,7 @@ export default function Home({tab}: {tab: HomeTab}) {
   const ctx = getContext();
   const [searchActive, setSearchActive] = useState(false);
   const [filterOpen, setFilterOpen] = useState(false);
+  const [createRequest, setCreateRequest] = useState(0);
   useSyncExternalStore(
     (listener) => ctx.ui.subscribe(listener),
     () => ctx.ui.getRevision(),
@@ -148,7 +149,7 @@ export default function Home({tab}: {tab: HomeTab}) {
             {tabs.find(({id}) => id === tab)?.title}
           </Text>
           {tab === 'library' && ctx.ui.pages().some(({id}) => id === 'LibraryPlaylists') && (
-            <NewPlaylistAction />
+            <NewPlaylistAction onPress={() => setCreateRequest((count) => count + 1)} />
           )}
           {tab === 'library' && (
             <Pressable
@@ -156,9 +157,9 @@ export default function Home({tab}: {tab: HomeTab}) {
               accessibilityLabel={locales.SEARCH + ' · ' + locales.MUSIC_LIBRARY}
               accessibilityState={{expanded: filterOpen}}
               onPress={() => setFilterOpen((value) => !value)}
-              style={[styles.action, {backgroundColor: colors.bar}]}
+              style={[styles.action, {backgroundColor: filterOpen ? colors.elevated : colors.bar}]}
             >
-              <Icon name="magnify" size={22} />
+              <Icon name="magnify" size={22} color={filterOpen ? colors.accent : colors.text} />
             </Pressable>
           )}
         </View>
@@ -166,7 +167,9 @@ export default function Home({tab}: {tab: HomeTab}) {
       {tab === 'library' ? (
         ctx.ui
           .entries('rewind.home')
-          .map((entry) => <PluginView key={entry.id} entry={entry} params={{filterOpen}} />)
+          .map((entry) => (
+            <PluginView key={entry.id} entry={entry} params={{filterOpen, createRequest}} />
+          ))
       ) : tab === 'search' ? (
         <SearchPage
           embedded

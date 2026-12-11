@@ -1,12 +1,12 @@
 // Copyright 2026 Sanjeever
 // SPDX-License-Identifier: GPL-3.0-only
 import {useCallback, useMemo, useState, useSyncExternalStore} from 'react';
-import {FlatList, StyleSheet} from 'react-native';
+import {FlatList} from 'react-native';
 import type {HistoryEntry, MusicAccount, Track} from '@openrewind/music';
 import {getContext} from '../shared/rewind-ui/runtime';
 import {PageContainer} from '../shared/rewind-ui/components';
+import EmptyState from '../shared/rewind-ui/components/EmptyState';
 import MediaRow from '../shared/rewind-ui/components/MediaRow';
-import Text from '../shared/rewind-ui/components/Text';
 import PagedMediaList, {
   type MediaResult,
   type MediaResultSource,
@@ -21,7 +21,6 @@ import SourceFilterBar from './SourceFilterBar';
 import {rewindSource} from '../shared/catalog-ui/services/sourceIds';
 import {downloadSourceName, useLibrarySources} from './useLibrarySources';
 import {albumFavoritesFor} from '../shared/catalog-ui/album/albumFavoriteState';
-import {useDisplayColors} from '../shared/rewind-ui/theme/useDisplayColors';
 
 export const categoryLabels = {
   artists: locales.LIBRARY_ARTISTS,
@@ -48,7 +47,6 @@ export function Downloads({
   sort?: Sort;
 }) {
   const ctx = getContext();
-  const colors = useDisplayColors();
   const entries = useSyncExternalStore(ctx.musicLibrary.subscribe, ctx.musicLibrary.snapshot);
   const recent = new Map(
     ctx
@@ -79,9 +77,13 @@ export function Downloads({
       contentContainerStyle={{paddingHorizontal: 20}}
       data={tracks}
       ListEmptyComponent={
-        <Text style={[styles.empty, {color: colors.secondaryText}]}>
-          {query ? '没有匹配的下载' : '暂无下载'}
-        </Text>
+        <EmptyState
+          icon="arrow-down"
+          title={query ? '没有匹配的下载' : '暂无离线曲目'}
+          description={
+            query ? '尝试更换筛选关键词。' : '在专辑、歌单或歌曲菜单中下载后，可在此离线管理。'
+          }
+        />
       }
       keyExtractor={(item) => trackKey(item.ref)}
       renderItem={({item, index}) => {
@@ -365,7 +367,3 @@ export default function LibrarySongs({route, navigation}: ScreenProps<'LibrarySo
     </PageContainer>
   );
 }
-
-const styles = StyleSheet.create({
-  empty: {paddingVertical: 48, textAlign: 'center'},
-});
