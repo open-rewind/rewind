@@ -40,14 +40,20 @@ const audioPermission = () =>
     ? PermissionsAndroid.PERMISSIONS.READ_MEDIA_AUDIO
     : PermissionsAndroid.PERMISSIONS.READ_EXTERNAL_STORAGE;
 
+export class AudioPermissionError extends Error {
+  constructor(readonly blocked: boolean) {
+    super('未获得读取本地音乐权限');
+  }
+}
 async function permission(signal: AbortSignal) {
   signal.throwIfAborted();
   const audio = audioPermission();
-  if (
-    !(await PermissionsAndroid.check(audio)) &&
-    (await PermissionsAndroid.request(audio)) !== PermissionsAndroid.RESULTS.GRANTED
-  )
-    throw new Error('未获得读取本地音乐权限');
+  if (!(await PermissionsAndroid.check(audio))) {
+    signal.throwIfAborted();
+    const result = await PermissionsAndroid.request(audio);
+    if (result !== PermissionsAndroid.RESULTS.GRANTED)
+      throw new AudioPermissionError(result === PermissionsAndroid.RESULTS.NEVER_ASK_AGAIN);
+  }
   signal.throwIfAborted();
 }
 
@@ -143,8 +149,13 @@ export function apply(ctx: Context) {
         };
       },
     },
-    async search(query, {signal, cursor}) {
-      await permission(signal);
+    async search(query, {signal, cursor, requestPermission = true}) {
+      if (requestPermission) await permission(signal);
+      else {
+        signal.throwIfAborted();
+        if (!(await PermissionsAndroid.check(audioPermission()))) return {tracks: []};
+        signal.throwIfAborted();
+      }
       const term = query.trim();
       if (cursor !== undefined && (!term || !/^\d+$/.test(cursor)))
         throw new Error('本地音乐搜索游标无效');

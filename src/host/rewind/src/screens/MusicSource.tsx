@@ -59,7 +59,7 @@ export default function MusicSourceScreen({route, navigation}: ScreenProps<'Musi
     source &&
     [
       source.playlists && '歌单',
-      source.lyrics && '歌词',
+      (source.lyrics || source.trackActions?.includes('lyric')) && '歌词',
       source.supportsQuality && '高音质',
       source.trackActions?.includes('download') && '下载',
       source.comments && (source.comments.post ? '互动评论' : '阅读评论'),

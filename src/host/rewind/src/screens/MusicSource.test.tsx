@@ -31,7 +31,6 @@ jest.unstable_mockModule('react-native-reanimated', () => ({
   useSharedValue: () => ({set() {}}),
 }));
 jest.unstable_mockModule('react-native-linear-gradient', () => ({default: Host}));
-jest.unstable_mockModule('./DeviceScope', () => ({default: Host}));
 jest.unstable_mockModule('../../../shared/rewind-ui/components/CollapsingHeader', () => ({
   default: Host,
   LargeHeading: Host,

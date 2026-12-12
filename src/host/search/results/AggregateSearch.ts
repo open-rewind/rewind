@@ -36,6 +36,7 @@ export function rankSearchMatches(query: string, groups: readonly SearchGroup[])
 
 /** 各音源独立分页；撤回音源、改词或关闭页面后丢弃晚到结果。 */
 export class AggregateSearch {
+  constructor(private readonly requestPermission = false) {}
   private query = '';
   private groups = new Map<string, RequestGroup>();
   private state: readonly SearchGroup[] = [];
@@ -82,7 +83,11 @@ export class AggregateSearch {
     this.pending.push(async () => {
       if (request.signal.aborted) return;
       try {
-        const result = await source.search(query, {signal: request.signal, cursor});
+        const result = await source.search(query, {
+          signal: request.signal,
+          cursor,
+          requestPermission: this.requestPermission,
+        });
         if (request.signal.aborted) return;
         const tracks = new Map(
           group.state.tracks.map((track) => [JSON.stringify(track.ref), track]),

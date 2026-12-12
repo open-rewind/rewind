@@ -39,7 +39,9 @@ export default function AggregateSearchResults({
   emptyMessage,
   savedTracks,
   headerHasMatches,
+  requestPermission = false,
 }: {
+  requestPermission?: boolean;
   query: string;
   sources: readonly MusicSource[];
   header?: ReactElement;
@@ -75,7 +77,7 @@ export default function AggregateSearchResults({
         : undefined;
     },
   );
-  const search = useMemo(() => new AggregateSearch(), []);
+  const search = useMemo(() => new AggregateSearch(requestPermission), [requestPermission]);
   const groups = useSyncExternalStore(search.subscribe, search.snapshot);
 
   useEffect(() => {

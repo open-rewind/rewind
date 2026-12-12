@@ -125,7 +125,7 @@ export interface MusicSource {
   ): Promise<readonly Track[]>;
   search(
     query: string,
-    options: {signal: AbortSignal; cursor?: string},
+    options: {signal: AbortSignal; cursor?: string; requestPermission?: boolean},
   ): Promise<{
     tracks: readonly Track[];
     cursor?: string;

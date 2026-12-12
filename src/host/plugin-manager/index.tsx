@@ -51,7 +51,11 @@ function SourceIdentity({
     <Pressable
       accessibilityRole="button"
       style={styles.identity}
-      onPress={() => ctx.rewindUi.navigate('MusicSource', {sourceId: source.id})}
+      onPress={() =>
+        source.id === sourceIds.local
+          ? ctx.rewindUi.navigate('LocalMusic')
+          : ctx.rewindUi.navigate('MusicSource', {sourceId: source.id})
+      }
     >
       <Text style={styles.title}>{source.name}</Text>
       <Text style={styles.secondary}>{[version, '运行中'].filter(Boolean).join(' · ')}</Text>

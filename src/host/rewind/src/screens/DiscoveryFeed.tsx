@@ -15,7 +15,6 @@ import {isCatalogAccount} from '../../../shared/catalog-ui/accounts';
 import ArtworkShelf, {ShelfHeading, ShelfTile} from '../../../rewind-library/ArtworkShelf';
 import {useOptionalService} from '../../../shared/rewind-ui/useOptionalService';
 import {useDisplayColors} from '../../../shared/rewind-ui/theme/useDisplayColors';
-import DeviceScope from './DeviceScope';
 import LinearGradient from 'react-native-linear-gradient';
 import type {Track} from '@openrewind/music';
 import {groupRecordings} from '../../../search/results/recordings';
@@ -425,8 +424,6 @@ export default function DiscoveryFeed({
   const sourcePages = !scope
     ? []
     : ctx.ui.pages('source').filter(({ctx: owner}) => owner.pluginId === scope);
-  if (scope === sourceIds.local && device)
-    return <DeviceScope ctx={ctx} source={device} header={header} />;
   return (
     <View style={styles.root}>
       <Animated.ScrollView

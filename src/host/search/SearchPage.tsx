@@ -146,7 +146,9 @@ export default function SearchPage({
   const scopes = [
     {id: 'all', name: '全部'},
     {id: 'library', name: locales.MUSIC_LIBRARY},
-    ...available,
+    ...available.map((source) =>
+      source.id === 'org.openrewind.local' ? {id: source.id, name: '设备文件'} : source,
+    ),
   ];
   const routes = [
     {key: 'songs', title: '综合'},
@@ -269,6 +271,7 @@ export default function SearchPage({
     ) : (
       <AggregateSearchResults
         key={query}
+        requestPermission={selected !== 'all'}
         query={query}
         sources={sources}
         header={overview ? <BestSearchResult query={query} sources={sources} /> : undefined}

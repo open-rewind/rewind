@@ -29,7 +29,10 @@ export function apply(ctx: Context) {
         const sources = ctx.sources.list().filter(({id}) => id !== track.ref.sourceId);
         const results = await Promise.allSettled(
           sources.map(async (source) => {
-            const {tracks} = await scope.run((signal) => source.search(query, {signal}), request);
+            const {tracks} = await scope.run(
+              (signal) => source.search(query, {signal, requestPermission: false}),
+              request,
+            );
             return ctx.sources.get(source.id) === source
               ? tracks.filter(({ref}) => ref.sourceId === source.id)
               : [];
@@ -87,7 +90,7 @@ export function apply(ctx: Context) {
       return scope.run(async (request) => {
         const local = ctx.sources.get('org.openrewind.local');
         if (!local) return [];
-        const {tracks: media} = await local.search('', {signal: request});
+        const {tracks: media} = await local.search('', {signal: request, requestPermission: false});
         const byTitle = new Map<string, string>();
         const byTitleAndArtist = new Map<string, string>();
         for (const track of media) {

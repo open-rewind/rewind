@@ -333,6 +333,21 @@ test('本地音源直接查询媒体库，以记录 ID 生成播放资源并明�
   expect(scan).not.toHaveBeenCalled();
 });
 
+test('聚合搜索和跨源匹配跳过未授权的设备媒体库，不弹出系统权限请求', async () => {
+  const ctx = await runtime();
+  await ctx.use(local).await();
+  check.mockResolvedValue(false);
+  const source = ctx.sources.get(local.manifest.id)!;
+  for (const query of ['歌名', '']) {
+    expect(await source.search(query, {signal: signal(), requestPermission: false})).toEqual({
+      tracks: [],
+    });
+  }
+  expect(permission).not.toHaveBeenCalled();
+  expect(scan).not.toHaveBeenCalled();
+  expect(searchMedia).not.toHaveBeenCalled();
+});
+
 test('本地音乐关键词分页按最后交付的媒体 ID 续查', async () => {
   const ctx = await runtime();
   await ctx.use(local).await();

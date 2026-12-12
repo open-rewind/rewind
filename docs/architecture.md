@@ -98,7 +98,7 @@
 
 目录调用方通过 `catalog.api.withSignal(signal)` 绑定自身作用域。界面插件在撤回页面前取消目录请求，音源和其他消费者继续运行。按分钟设置的睡眠定时由播放器界面在退出作用域时清理。播放协调器在当前曲目结束时优先处理 `sleepAtEnd`，暂停并复位进度，跳过电台续播与循环。切换曲目会清除标记，换源时保留。
 
-本地音源通过 Android 媒体权限读取 MediaStore，以媒体记录 ID 定位歌曲。关键词查询按歌名、艺人和专辑筛选，每页最多返回 50 首，使用最后一首的记录 ID 续查。设备歌曲浏览和本地匹配仍可读取完整列表。停用音源会撤回设备音乐页面、封面读取和媒体文件删除服务，设备文件保留。[本地音源](../plugins/local/index.ts) · [媒体查询](../android/app/src/main/kotlin/io/github/openrewind/RewindMediaStoreModule.kt)
+本地音源通过 Android 媒体权限读取 MediaStore，以媒体记录 ID 定位歌曲。全局搜索、资料库聚合和跨源匹配传入 `requestPermission: false`，未授权时跳过设备曲目。用户打开设备文件或指定设备来源搜索时可申请权限。关键词查询按歌名、艺人和专辑筛选，每页最多返回 50 首，使用最后一首的记录 ID 续查。设备歌曲浏览和本地匹配仍可读取完整列表。停用音源会撤回设备音乐页面、封面读取和媒体文件删除服务，设备文件保留。[本地音源](../plugins/local/index.ts) · [媒体查询](../android/app/src/main/kotlin/io/github/openrewind/RewindMediaStoreModule.kt)
 
 宿主按原始曲目引用保存入库时间、回听收藏和离线文件索引，也按来源与标识保存收藏的艺人和专辑。平台收藏通过带来源名的操作提交，宿主等待平台确认后更新对应账号状态。歌曲、艺人和歌单收藏失败时，用户可以打开平台原页，返回后重新读取状态。离线下载写入应用专用目录，完成后登记索引。播放时优先使用该文件，仍检查来源是否启用。清理播放缓存、移除应用下载和删除设备媒体是三个独立操作。[资料库](../src/host/music-library/index.ts) · [收藏控件](../src/host/rewind-library/FavoriteControl.tsx) · [平台页面](../src/host/shared/catalog-ui/platformPage.ts) · [离线下载](../src/host/music-library/offline.ts)
 
