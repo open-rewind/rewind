@@ -168,6 +168,19 @@ test('队列筛选使用当前输入，按歌曲身份播放同名歌曲，空�
   await act(async () => modal.onMode('deleting'));
   expect(modal.getSongRowExtra(tracks[0], 0).deleteBtn).toBeUndefined();
   expect(modal.getSongRowExtra(tracks[1], 1).deleteBtn).toEqual(expect.any(Function));
+  let row!: renderer.ReactTestRenderer;
+  await act(async () => {
+    row = renderer.create(modal.renderItem(tracks[1], 1, [tracks[2], tracks[1]], false));
+  });
+  const actions = row.root.findAllByProps({accessibilityRole: 'button'});
+  expect(actions.map(({props}) => props.accessibilityLabel)).toEqual([
+    '上移 同名',
+    '下移 同名',
+    '移出队列 同名',
+  ]);
+  expect(actions[1].props.disabled).toBe(true);
+  expect(JSON.stringify(row.toJSON()).match(/同名/g)).toHaveLength(1);
+  await act(async () => row.unmount());
   await act(async () => modal.onMode('filtering'));
   await act(async () => modal.onChangeText('同名'));
   expect(modal.state.filterList.map((track) => track.id)).toEqual([1, 2]);

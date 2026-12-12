@@ -276,18 +276,21 @@ class NowPlayingModal extends React.PureComponent<
             {title}
           </Text>
           <QueueButton
+            iconOnly
             icon="arrow-up"
             label={'上移 ' + title}
             disabled={index === 0}
             onPress={() => void moveUpcoming(id, 'earlier')}
           />
           <QueueButton
+            iconOnly
             icon="arrow-down"
             label={'下移 ' + title}
             disabled={index === rows.length - 1}
             onPress={() => void moveUpcoming(id, 'later')}
           />
           <QueueButton
+            iconOnly
             icon={icons.WINDOW_CLOSE}
             label={'移出队列 ' + title}
             onPress={i.deleteBtn}
@@ -503,7 +506,7 @@ function HistoryList({
             <ReactNative.Pressable
               accessibilityRole="button"
               onPress={() => play(track)}
-              style={[E.editRow, {height: ROW_HEIGHT, gap: 10}]}
+              style={[E.editRow, {gap: 10}]}
             >
               <Artwork uri={track.artwork} style={E.editCover} />
               <ReactNative.View style={{flex: 1}}>
@@ -527,31 +530,33 @@ function QueueButton({
   onPress,
   icon,
   disabled,
-  selected,
+  iconOnly,
 }: {
   label: string;
   onPress(): void;
   icon?: string;
   disabled?: boolean;
-  selected?: boolean;
+  iconOnly?: boolean;
 }) {
   return (
     <ReactNative.Pressable
       accessibilityRole="button"
       accessibilityLabel={label}
-      accessibilityState={{disabled, selected}}
+      accessibilityState={{disabled}}
       disabled={disabled}
       onPress={onPress}
       style={({pressed}) => [
         E.queueButton,
-        selected && E.target,
+        iconOnly && E.rowButton,
         (pressed || disabled) && E.dimmed,
       ]}
     >
-      {icon && <components.Icon name={icon} size={17} color="#fff" />}
-      <Text style={E.buttonLabel} numberOfLines={1}>
-        {label}
-      </Text>
+      {icon && <components.Icon name={icon} size={iconOnly ? 22 : 17} color="#fff" />}
+      {!iconOnly && (
+        <Text style={E.buttonLabel} numberOfLines={1}>
+          {label}
+        </Text>
+      )}
     </ReactNative.Pressable>
   );
 }
@@ -563,13 +568,19 @@ const E = ReactNative.StyleSheet.create({
     paddingBottom: 4,
     overflow: 'hidden',
   },
-  editRow: {flex: 1, paddingLeft: 16, paddingRight: 8, flexDirection: 'row', alignItems: 'center'},
+  editRow: {
+    height: ROW_HEIGHT,
+    paddingLeft: 16,
+    paddingRight: 8,
+    flexDirection: 'row',
+    alignItems: 'center',
+  },
   editCover: {width: 40, height: 40, borderRadius: 6},
   editTitle: {flex: 1, paddingLeft: 10, color: '#fff', fontSize: 15},
   track: {flex: 1, flexDirection: 'row', height: '100%', alignItems: 'center', gap: 10},
   trackTitle: {color: '#fff', fontSize: 16, fontWeight: '600'},
   subtitle: {color: '#e8e5e9', fontSize: 13},
-  target: {backgroundColor: 'rgba(255,255,255,0.24)'},
+  rowButton: {width: 48, backgroundColor: 'transparent'},
   sectionHeader: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -580,6 +591,7 @@ const E = ReactNative.StyleSheet.create({
   },
   sectionTitle: {flex: 1, paddingHorizontal: 0},
   queueButton: {
+    flexShrink: 1,
     minWidth: 48,
     minHeight: 48,
     paddingHorizontal: 10,
