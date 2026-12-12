@@ -256,6 +256,7 @@ const b = ({
       <TouchableScale onPress={addToQueue}>
         <ReactNative.View style={T.key}>
           <ReactNative.Image
+            resizeMethod="resize"
             style={[T.img]}
             source={{
               uri: img,

@@ -459,6 +459,7 @@ function CollectionPage({
 
       <FlatList
         data={visible}
+        windowSize={7}
         keyboardShouldPersistTaps="handled"
         keyExtractor={(track, index) => trackKey(track.ref) + '/' + index}
         contentContainerStyle={styles.list}

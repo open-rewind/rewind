@@ -27,6 +27,7 @@ export default function Artwork({
     >
       {uri && uri !== failedUri ? (
         <Image
+          resizeMethod="resize"
           source={{uri}}
           style={StyleSheet.absoluteFill}
           onError={() => setFailedUri(uri)}

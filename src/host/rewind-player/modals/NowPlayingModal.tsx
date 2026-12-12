@@ -424,6 +424,7 @@ class NowPlayingModal extends React.PureComponent<
               <ReactNative.SectionList
                 key={currentId}
                 sections={sections}
+                windowSize={5}
                 keyExtractor={entryId}
                 stickySectionHeadersEnabled={false}
                 scrollEnabled={!state.dragging}
@@ -497,6 +498,7 @@ function HistoryList({
       </Text>
       <ReactNative.FlatList
         data={entries}
+        windowSize={5}
         keyboardShouldPersistTaps="handled"
         keyExtractor={({track}) => JSON.stringify([track.ref.sourceId, track.ref.trackId])}
         ListEmptyComponent={<Text style={E.empty}>暂无播放记录</Text>}
