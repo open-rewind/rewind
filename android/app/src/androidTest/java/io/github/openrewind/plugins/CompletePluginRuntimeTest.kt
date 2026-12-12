@@ -165,6 +165,7 @@ class CompletePluginRuntimeTest {
             text("播放")
             inspectSearchSource(true)
             click("资料库")
+            text("喜爱歌曲")
             click("歌单")
             click(reveal("Rewind SDK Playlist"))
             text("返回")
