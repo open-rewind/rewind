@@ -13,6 +13,36 @@ export interface LibraryEntry {
 }
 export const trackKey = ({sourceId, trackId}: TrackRef) => JSON.stringify([sourceId, trackId]);
 
+export class SourcePreferences {
+  private pending = Promise.resolve();
+  constructor(
+    private choices: readonly string[],
+    private persist: (choices: readonly string[]) => Promise<void>,
+  ) {}
+  preferred(options: readonly Track[]) {
+    if (!this.choices.length) return;
+    const candidates = new Map(options.map((t) => [trackKey(t.ref), t]));
+    for (const key of this.choices) {
+      const match = candidates.get(key);
+      if (match) return match;
+    }
+  }
+  remember(track: Track) {
+    const key = trackKey(track.ref);
+    const write = this.pending.then(async () => {
+      if (this.choices[0] === key) return;
+      const next = [key, ...this.choices.filter((id) => id !== key).slice(0, 199)];
+      await this.persist(next);
+      this.choices = next;
+    });
+    this.pending = write.catch(() => {});
+    return write;
+  }
+  flush() {
+    return this.pending;
+  }
+}
+
 export class MusicLibrary {
   private entries: Map<string, LibraryEntry>;
   private value: readonly LibraryEntry[];
@@ -83,6 +113,7 @@ export class MusicLibrary {
 declare module 'cordis' {
   interface Context {
     musicLibrary: MusicLibrary;
+    sourcePreferences: SourcePreferences;
     libraryCollections: LibraryCollections;
   }
 }
@@ -90,18 +121,23 @@ declare module 'cordis' {
 export const name = 'org.openrewind.music-library';
 export const inject = ['storage'];
 export async function apply(ctx: Context) {
-  const [entries, saved] = await Promise.all([
+  const [entries, saved, choices] = await Promise.all([
     ctx.storage.get<LibraryEntry[]>('tracks', []),
     ctx.storage.get<LibraryCollection[]>('collections', []),
+    ctx.storage.get<string[]>('recording-choices', []),
   ]);
   const library = new MusicLibrary(entries, (value) => ctx.storage.set('tracks', value));
   const collections = new LibraryCollections(saved, (value) =>
     ctx.storage.set('collections', value),
   );
+  const preferences = new SourcePreferences(choices, (value) =>
+    ctx.storage.set('recording-choices', value),
+  );
+  ctx.provide('sourcePreferences', preferences);
   ctx.provide('musicLibrary', library);
   ctx.provide('libraryCollections', collections);
   ctx.provide('favoritePolicy', await installFavoritePolicy(ctx));
   ctx.effect(() => async () => {
-    await Promise.all([library.close(), collections.close()]);
+    await Promise.all([library.close(), collections.close(), preferences.flush()]);
   });
 }

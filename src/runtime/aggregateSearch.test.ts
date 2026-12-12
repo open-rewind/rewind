@@ -3,7 +3,7 @@
 import {expect, jest, test} from '@jest/globals';
 import type {MusicSource, Track} from '@openrewind/music';
 import {AggregateSearch, rankSearchMatches} from '../host/search/results/AggregateSearch';
-import {groupRecordings} from '../host/search/results/recordings';
+import {groupRecordings, preferredRecording} from '../host/search/results/recordings';
 
 const tick = () => new Promise((resolve) => setTimeout(resolve, 0));
 const track = (sourceId: string, trackId = '1'): Track => ({
@@ -21,6 +21,17 @@ function deferred<T>() {
   });
   return {promise, resolve};
 }
+
+test('聚合点播尊重手选引用，断网时优先设备文件和已下载版本', () => {
+  const device = track('org.openrewind.local');
+  const account = track('stream');
+  const saved = track('saved');
+  const offline = (t: Track) => t === saved;
+  expect(preferredRecording([saved, device, account], account, offline, true)).toBe(account);
+  expect(preferredRecording([account, saved, device], account, offline, false)).toBe(device);
+  expect(preferredRecording([account, saved], device, offline, true)).toBe(saved);
+  expect(preferredRecording([account, saved], saved, offline, false)).toBe(saved);
+});
 
 test('聚合搜索优先展示精确标题与歌手，并保留各来源的同名曲目', () => {
   const a = {...track('a'), title: 'YOUNG', artists: ['蔡徐坤']};

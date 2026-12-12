@@ -71,7 +71,7 @@ export default function BestSearchResult({
   return (
     <View style={styles.section}>
       <Text accessibilityRole="header" style={[styles.heading, {color: colors.text}]}>
-        最佳结果
+        相关结果
       </Text>
       <View style={[styles.card, {backgroundColor: colors.bar}]}>
         <View style={styles.row}>
@@ -93,8 +93,9 @@ export default function BestSearchResult({
               </Text>
             </View>
           </Pressable>
-          {(selected.source.artistDetails ||
-            selected.source.albumDetails ||
+          {((selected.kind === 'singers'
+            ? selected.source.artistDetails
+            : selected.source.albumDetails) ||
             selected.source.entityTracks) && (
             <Pressable
               accessibilityRole="button"

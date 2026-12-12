@@ -5,6 +5,18 @@ import type {Track} from '@openrewind/music';
 const durationToleranceMs = 2000;
 const normalize = (value: string) => value.normalize('NFKC').trim().toLowerCase();
 
+export function preferredRecording(
+  options: readonly Track[],
+  choice: Track | undefined,
+  downloaded: (track: Track) => boolean,
+  online: boolean,
+) {
+  const local = (t: Track) => t.ref.sourceId === 'org.openrewind.local';
+  if (choice && options.includes(choice) && (online || local(choice) || downloaded(choice)))
+    return choice;
+  return options.find(local) ?? options.find(downloaded) ?? options[0];
+}
+
 export function groupRecordings(tracks: readonly Track[]) {
   const buckets = new Map<string, {track: Track; duration: number}[]>();
   for (const track of tracks) {

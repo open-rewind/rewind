@@ -120,11 +120,11 @@
 
 宿主匹配服务提供在线歌词匹配和平台歌单的本地曲目标记。离线下载按选定曲目的原始来源取流。[匹配服务](../src/host/cross-source/index.ts) · [离线下载](../src/host/music-library/offline.ts)
 
-搜索范围通过单行胶囊切换全部、资料库和已启用音源。闲置页展示近期搜索与带来源的主题分类。提交后，「综合」显示高匹配实体及单曲。实体分类由音源能力生成。匹配到多个来源的同一录音可展开查看来源、专辑和时长。单个音源的搜索失败可在原页重试。[搜索入口](../src/host/search/SearchPage.tsx) · [多音源结果](../src/host/search/results/AggregateSearchResults.tsx)
+搜索框旁的筛选菜单可切换全部、资料库和已启用音源。闲置页展示近期搜索与带来源的主题分类。提交后，「综合」显示高匹配实体及单曲。实体分类由音源能力生成。点来源数量打开面板，查看专辑、时长和下载状态。单个音源的搜索失败可在原页重试。[搜索入口](../src/host/search/SearchPage.tsx) · [多音源结果](../src/host/search/results/AggregateSearchResults.tsx)
 
 Android 接收共享文本后，将歌曲链接交给已启用的音源识别。官方音源核对平台链接和曲目标识，再查询对应歌曲。链接详情沿用统一的播放、插播和加入歌单操作。播放协调器按原始来源解析播放资源，平台歌单按曲目来源和目标账号校验写入。[链接页](../src/host/search/TrackLinkPage.tsx) · [音源接口](../packages/music/index.ts)
 
-聚合结果按标准化后的歌名、歌手与专辑匹配录音，时长差在两秒以内且每个来源仅匹配一项时合为一行。展开后按来源选择播放，各曲目仍保留自己的身份。各来源独立维护加载、错误与分页游标，单个来源失败不抹除其它结果。切换来源、提交新关键词或页面退出后，旧请求不能覆盖当前结果。资料库搜索包含保存的曲目、本地歌单与设备歌曲。[搜索入口](../src/host/search/SearchPage.tsx) · [在线建议](../src/host/search/results/catalogSuggestions.ts) · [录音匹配](../src/host/search/results/recordings.ts) · [聚合请求与匹配回归](../src/runtime/aggregateSearch.test.ts)
+聚合结果按标准化后的歌名、歌手与专辑匹配录音，时长差在两秒以内且每个来源仅匹配一项时合为一行。点歌名优先播放最近手选成功的候选，断网时跳过未下载的在线偏好。无可用偏好时依次选设备文件、已下载版本和首个候选。播放授权与后端可用性在取流和准备时确认。各曲目仍保留自己的身份。各来源独立维护加载、错误与分页游标，单个来源失败不抹除其它结果。切换来源、提交新关键词或页面退出后，旧请求不能覆盖当前结果。资料库搜索包含保存的曲目、本地歌单与设备歌曲。[搜索入口](../src/host/search/SearchPage.tsx) · [在线建议](../src/host/search/results/catalogSuggestions.ts) · [录音匹配](../src/host/search/results/recordings.ts) · [聚合请求与匹配回归](../src/runtime/aggregateSearch.test.ts)
 
 ## 安装与数据保护
 

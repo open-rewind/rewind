@@ -17,7 +17,7 @@ import {PluginView} from '@openrewind/core';
 import type {CatalogEntityKind, MusicSource} from '@openrewind/music';
 import {Icon} from '../shared/rewind-ui/components';
 import ActionMenu from '../shared/rewind-ui/components/ActionMenu';
-import ScopeChips from '../shared/rewind-ui/components/ScopeChips';
+
 import SourceMark from '../shared/catalog-ui/SourceMark';
 import BestSearchResult from './results/BestSearchResult';
 import RecentSearches from './results/RecentSearches';
@@ -337,14 +337,50 @@ export default function SearchPage({
             </Pressable>
           )}
         </View>
-      </View>
-      {editing && focusing && (
-        <ScopeChips
-          items={scopes}
-          selected={selected}
-          onChange={setSelection}
+        <ActionMenu
           label={locales.SEARCH_SCOPE}
-        />
+          triggerStyle={styles.scopeTrigger}
+          actions={scopes.map(({id, name}) => ({
+            id,
+            title: name,
+            icon:
+              id === 'all'
+                ? 'layers-outline'
+                : id === 'library'
+                  ? 'music-box-multiple'
+                  : 'music-note',
+            leading:
+              id !== 'all' && id !== 'library' ? <SourceMark id={id} name={name} /> : undefined,
+            selected: id === selected,
+            run: () => setSelection(id),
+          }))}
+        >
+          <Icon
+            name="tune-variant"
+            size={25}
+            color={selected === 'all' ? colors.text : colors.accent}
+          />
+        </ActionMenu>
+      </View>
+      {selected !== 'all' && (
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel="清除音源筛选"
+          onPress={() => setSelection('all')}
+          style={{
+            marginLeft: 20,
+            alignSelf: 'flex-start',
+            flexDirection: 'row',
+            alignItems: 'center',
+            gap: 6,
+            minHeight: 40,
+          }}
+        >
+          <Text style={{color: colors.accent, fontWeight: '600'}}>
+            {scopes.find((s) => s.id === selected)?.name}
+          </Text>
+          <Icon name="close" size={17} color={colors.accent} />
+        </Pressable>
       )}
       {editing && !focusing && !!query && (
         <View style={styles.resultBar}>
@@ -354,45 +390,6 @@ export default function SearchPage({
             contentContainerStyle={styles.resultRail}
             accessibilityRole="tablist"
           >
-            <ActionMenu
-              label={locales.SEARCH_SCOPE}
-              actions={scopes.map(({id, name}) => ({
-                id,
-                title: name,
-                icon:
-                  id === 'all'
-                    ? 'layers-outline'
-                    : id === 'library'
-                      ? 'music-box-multiple'
-                      : 'music-note',
-                leading:
-                  id !== 'all' && id !== 'library' ? <SourceMark id={id} name={name} /> : undefined,
-                selected: id === selected,
-                run: () => setSelection(id),
-              }))}
-              triggerStyle={[
-                styles.scopeTrigger,
-                {backgroundColor: selected !== 'all' ? colors.elevated : colors.bar},
-              ]}
-            >
-              <Text
-                numberOfLines={1}
-                style={[
-                  styles.chipLabel,
-                  {color: selected !== 'all' ? colors.accent : colors.text},
-                ]}
-              >
-                {scopes.find(({id}) => id === selected)?.name ?? '全部'}
-              </Text>
-              <Icon
-                name="chevron-down"
-                size={16}
-                color={selected !== 'all' ? colors.accent : colors.secondaryText}
-              />
-            </ActionMenu>
-            {routes.length > 1 && (
-              <View style={[styles.divider, {backgroundColor: colors.hairline}]} />
-            )}
             {routes.length > 1 &&
               routes.map((item) => {
                 const active = item.key === routes[index].key;
@@ -402,11 +399,9 @@ export default function SearchPage({
                     accessibilityRole="tab"
                     accessibilityState={{selected: active}}
                     onPress={() => setResultType(item.key)}
-                    style={[styles.chip, {backgroundColor: active ? colors.accent : colors.bar}]}
+                    style={[styles.chip, {backgroundColor: active ? colors.text : colors.bar}]}
                   >
-                    <Text
-                      style={[styles.chipLabel, {color: active ? colors.onAccent : colors.text}]}
-                    >
+                    <Text style={[styles.chipLabel, {color: active ? colors.page : colors.text}]}>
                       {item.title}
                     </Text>
                   </Pressable>
@@ -495,7 +490,7 @@ const createStyles = (colors: DisplayColors) =>
       flexDirection: 'row',
       alignItems: 'center',
       backgroundColor: colors.bar,
-      borderRadius: radius.pill,
+      borderRadius: 14,
     },
     button: {width: 44, height: 48, alignItems: 'center', justifyContent: 'center'},
     paste: {
@@ -520,14 +515,6 @@ const createStyles = (colors: DisplayColors) =>
       alignItems: 'center',
     },
     chipLabel: {fontSize: 13.5, fontWeight: '600'},
-    divider: {width: 0.5, height: 18, marginHorizontal: 2},
-    scopeTrigger: {
-      minHeight: 38,
-      paddingHorizontal: 12,
-      flexDirection: 'row',
-      gap: 4,
-      alignItems: 'center',
-      borderRadius: radius.pill,
-    },
+    scopeTrigger: {minHeight: 48, width: 48, marginRight: -10},
     categories: {padding: 20},
   });

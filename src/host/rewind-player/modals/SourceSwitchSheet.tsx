@@ -70,6 +70,7 @@ export default function SourceSwitchSheet({
         await playback.playTrack(candidate);
         if (playback.snapshot().error) throw new Error(playback.snapshot().error);
       }
+      await ctx.get('sourcePreferences')?.remember(candidate);
       if (save && replace) await replace(candidate);
       close();
     } catch (error) {

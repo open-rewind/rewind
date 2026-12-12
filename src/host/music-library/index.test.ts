@@ -1,8 +1,24 @@
 // Copyright 2026 Sanjeever
 // SPDX-License-Identifier: GPL-3.0-only
 import {jest} from '@jest/globals';
-import {MusicLibrary} from './index';
+import {MusicLibrary, SourcePreferences} from './index';
 import {LibraryCollections, type LibraryCollection} from './collections';
+
+test('录音偏好优先最近手选的完整引用，失败写入不改变偏好', async () => {
+  const a = {ref: {sourceId: 'a', trackId: '1'}, title: 'A', artists: []};
+  const b = {...a, ref: {sourceId: 'b', trackId: '1'}};
+  const persist = jest
+    .fn<(keys: readonly string[]) => Promise<void>>()
+    .mockResolvedValue(undefined);
+  const choices = new SourcePreferences([], persist);
+  await Promise.all([choices.remember(a), choices.remember(b)]);
+  expect(choices.preferred([a, b])).toBe(b);
+  expect(choices.preferred([a])).toBe(a);
+  persist.mockRejectedValueOnce(new Error('只读'));
+  await expect(choices.remember(a)).rejects.toThrow('只读');
+  expect(choices.preferred([a, b])).toBe(b);
+  expect(new SourcePreferences(persist.mock.calls[1][0], persist).preferred([a, b])).toBe(b);
+});
 
 test('资料库串行保存来源身份、入库和喜爱，失败保留上次快照', async () => {
   const persist = jest.fn<() => Promise<void>>().mockResolvedValue(undefined);

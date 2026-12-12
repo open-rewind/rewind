@@ -28,7 +28,7 @@ interface Props {
   disclosure?: {
     label: string;
     accessibilityLabel?: string;
-    dots?: readonly string[];
+    onPress?(): void;
     expanded: boolean;
   };
 }
@@ -49,7 +49,7 @@ export default function MediaRow({
   artworkLabel,
   onMorePress,
   moreLabel,
-  moreIcon = 'dots-vertical',
+  moreIcon = 'dots-horizontal',
   disclosure,
 }: Props) {
   const colors = useDisplayColors();
@@ -69,14 +69,7 @@ export default function MediaRow({
       )}
       <Pressable
         accessibilityRole="button"
-        accessibilityLabel={[
-          title,
-          subtitle,
-          detail,
-          duration,
-          trailing?.label,
-          disclosure?.accessibilityLabel ?? disclosure?.label,
-        ]
+        accessibilityLabel={[title, subtitle, detail, duration, trailing?.label]
           .filter(Boolean)
           .join('，')}
         accessibilityState={{expanded: disclosure?.expanded, selected: active}}
@@ -107,42 +100,31 @@ export default function MediaRow({
             </Text>
           )}
         </View>
-        {playing !== undefined && <EqualizerBars playing={playing} color={colors.accent} />}
+        {playing && <EqualizerBars playing={playing} color={colors.accent} />}
         {!!duration && (
           <Text style={[styles.duration, {color: colors.secondaryText}]}>{duration}</Text>
         )}
         {trailing?.content}
-        {disclosure && (
-          <View
-            style={[styles.disclosure, {backgroundColor: colors.bar}]}
-            importantForAccessibility="no-hide-descendants"
-          >
-            {!!disclosure.dots?.length && (
-              <View style={styles.dots}>
-                {disclosure.dots.map((tone, index) => (
-                  <View
-                    key={`${tone}-${index}`}
-                    style={[
-                      styles.dot,
-                      {backgroundColor: tone, borderColor: colors.bar},
-                      index > 0 && styles.dotOverlap,
-                    ]}
-                  />
-                ))}
-              </View>
-            )}
-            <Text numberOfLines={1} style={[styles.disclosureLabel, {color: colors.secondaryText}]}>
-              {disclosure.label}
-            </Text>
-            <Icon
-              name="chevron-down"
-              size={16}
-              color={colors.secondaryText}
-              iconStyle={disclosure.expanded ? styles.expanded : undefined}
-            />
-          </View>
-        )}
       </Pressable>
+      {disclosure && (
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={disclosure.accessibilityLabel ?? disclosure.label}
+          accessibilityState={{expanded: disclosure.expanded}}
+          onPress={disclosure.onPress ?? onPress}
+          style={({pressed}) => [styles.disclosure, pressed && {backgroundColor: colors.bar}]}
+        >
+          <Text numberOfLines={1} style={[styles.disclosureLabel, {color: colors.secondaryText}]}>
+            {disclosure.label}
+          </Text>
+          <Icon
+            name="chevron-down"
+            size={16}
+            color={colors.secondaryText}
+            iconStyle={disclosure.expanded ? styles.expanded : undefined}
+          />
+        </Pressable>
+      )}
       {onMorePress && (
         <Pressable
           accessibilityRole="button"
@@ -162,14 +144,14 @@ const styles = StyleSheet.create({
   activeRow: {paddingHorizontal: 8, marginHorizontal: -8},
   media: {
     flex: 1,
-    minHeight: 62,
+    minHeight: 68,
     flexDirection: 'row',
     alignItems: 'center',
     gap: 12,
     borderRadius: 8,
   },
-  cover: {width: 46, height: 46, borderRadius: 8},
-  round: {borderRadius: 23},
+  cover: {width: 50, height: 50, borderRadius: 8},
+  round: {borderRadius: 25},
   artworkButton: {
     width: 48,
     height: 48,
@@ -185,7 +167,7 @@ const styles = StyleSheet.create({
   pressed: {opacity: 0.8},
   disclosure: {
     maxWidth: '48%',
-    minHeight: 28,
+    minHeight: 48,
     paddingHorizontal: 8,
     paddingVertical: 3,
     borderRadius: 999,
@@ -193,9 +175,6 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: 4,
   },
-  dots: {flexDirection: 'row', alignItems: 'center'},
-  dot: {width: 8, height: 8, borderRadius: 4, borderWidth: 1},
-  dotOverlap: {marginLeft: -3},
   disclosureLabel: {flexShrink: 1, fontSize: 12, fontWeight: '600', fontVariant: ['tabular-nums']},
   expanded: {transform: [{rotate: '180deg'}]},
   more: {width: 48, height: 48, alignItems: 'center', justifyContent: 'center', borderRadius: 8},
