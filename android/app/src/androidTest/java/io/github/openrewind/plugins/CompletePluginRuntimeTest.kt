@@ -37,7 +37,8 @@ class CompletePluginRuntimeTest {
     }
 
     private fun named(name: String) = nodes().filter {
-        it.isVisibleToUser && (it.contentDescription?.toString() == name || it.text?.toString() == name)
+        val label = it.contentDescription?.toString()
+        it.isVisibleToUser && (label == name || label?.startsWith("$name，") == true || it.text?.toString() == name)
     }
 
     private fun await(description: String, check: () -> Boolean) {
@@ -65,7 +66,7 @@ class CompletePluginRuntimeTest {
 
     private fun reveal(vararg names: String): String {
         var match: String? = null
-        var lastScroll = 0L
+        var lastScroll = SystemClock.elapsedRealtime()
         await("滚动查找 ${names.joinToString(" / ")}") {
             match = names.firstOrNull { named(it).isNotEmpty() }
             if (match != null) return@await true
@@ -82,23 +83,17 @@ class CompletePluginRuntimeTest {
 
     private fun home() {
         repeat(10) {
-            if (named("更多操作").isNotEmpty() && named("主页").isNotEmpty()) return
+            if (named("音源与设置").isNotEmpty() && named("首页").isNotEmpty()) return
             instrumentation.sendKeyDownUpSync(KeyEvent.KEYCODE_BACK)
             SystemClock.sleep(350)
         }
-        text("更多操作")
-    }
-
-    private fun extensions() {
-        home()
-        click("更多操作")
-        click("设置")
-        click(reveal("音源与插件"))
+        text("音源与设置")
     }
 
     private fun manager() {
-        extensions()
-        click(reveal("插件管理"))
+        home()
+        click("音源与设置")
+        click("插件管理")
         text("安装插件")
         text("内置插件")
     }
@@ -117,7 +112,8 @@ class CompletePluginRuntimeTest {
 
     private fun control() {
         if (named("测试打开页面").isNotEmpty()) return
-        extensions()
+        manager()
+        click("社区扩展")
         click(reveal("测试控制"))
         text("测试打开页面")
     }
@@ -125,14 +121,13 @@ class CompletePluginRuntimeTest {
     private fun inspectSearchSource(installed: Boolean) {
         home()
         click("搜索")
-        click("搜索音乐")
-        click("搜索范围 · 全部音源")
-        text("全部音源")
+        click("搜索范围")
+        text("全部")
         if (installed) text("社区试听音源") else absent("社区试听音源")
         instrumentation.sendKeyDownUpSync(KeyEvent.KEYCODE_BACK)
-        click("返回")
-        text("更多操作")
-        absent("搜索范围 · 全部音源")
+        absent("全部")
+        click("首页")
+        text("音源与设置")
     }
 
     private fun writeAudio() {
@@ -170,7 +165,7 @@ class CompletePluginRuntimeTest {
             text("播放")
             inspectSearchSource(true)
             click("资料库")
-            click("播放列表")
+            click("歌单")
             click(reveal("Rewind SDK Playlist"))
             text("返回")
             text("Rewind SDK Tone")
