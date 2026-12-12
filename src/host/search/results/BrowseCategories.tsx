@@ -3,31 +3,22 @@
 import {useEffect, useState} from 'react';
 import {Pressable, StyleSheet, Text, View} from 'react-native';
 import type {DiscoveryCard, DiscoverySection} from '@openrewind/music/discovery';
-import {displayColors} from '../../shared/rewind-ui/theme/artworkColors';
+import LinearGradient from 'react-native-linear-gradient';
+import Icon from '../../shared/rewind-ui/components/Icon';
 import {useDisplayColors} from '../../shared/rewind-ui/theme/useDisplayColors';
 import {radius} from '../../shared/rewind-ui/theme/tokens';
 import {errorMessage} from '../../shared/rewind-ui/utils/types';
 import Artwork from '../../shared/rewind-ui/components/Artwork';
 
-const lightTones = [
-  '#e9dcd5',
-  '#d9e4dc',
-  '#dae1ea',
-  '#ebe3d1',
-  '#e3dae8',
-  '#d7e5e5',
-  '#ecdbe0',
-  '#e0e3d6',
-];
-const darkTones = [
-  '#2c201d',
-  '#1d2821',
-  '#1e2530',
-  '#2c261b',
-  '#27202d',
-  '#1c292a',
-  '#2e1f25',
-  '#23271e',
+const tones = [
+  '#a43950',
+  '#086962',
+  '#4357aa',
+  '#a04d24',
+  '#76509f',
+  '#136180',
+  '#a53465',
+  '#536b37',
 ];
 
 export default function BrowseCategories({
@@ -38,7 +29,6 @@ export default function BrowseCategories({
   source: string;
 }) {
   const colors = useDisplayColors();
-  const tones = colors.page === displayColors(true).page ? lightTones : darkTones;
   const [cards, setCards] = useState<readonly DiscoveryCard[]>();
   const [failure, setFailure] = useState<string>();
   const [attempt, setAttempt] = useState(0);
@@ -58,12 +48,14 @@ export default function BrowseCategories({
   if (!cards?.length && !failure) return null;
   return (
     <View style={styles.section}>
-      <Text accessibilityRole="header" style={[styles.heading, {color: colors.text}]}>
-        {section.title}
-      </Text>
-      <Text style={{color: colors.secondaryText}}>来自 {source}</Text>
+      <View style={styles.headingRow}>
+        <Text accessibilityRole="header" style={[styles.heading, {color: colors.text}]}>
+          {section.title}
+        </Text>
+        <Text style={{color: colors.secondaryText, fontSize: 13}}>{source}</Text>
+      </View>
       {failure ? (
-        <Pressable onPress={() => setAttempt((value) => value + 1)} style={styles.card}>
+        <Pressable onPress={() => setAttempt((value) => value + 1)} style={styles.retry}>
           <Text style={{color: colors.accent}}>{failure} · 重试</Text>
         </Pressable>
       ) : (
@@ -79,15 +71,27 @@ export default function BrowseCategories({
                 pressed && {opacity: 0.78},
               ]}
             >
+              <LinearGradient
+                pointerEvents="none"
+                style={StyleSheet.absoluteFill}
+                start={{x: 0, y: 0}}
+                end={{x: 1, y: 1}}
+                colors={['#00000022', '#ffffff1c']}
+              />
               {card.artwork ? (
                 <Artwork uri={card.artwork} style={styles.artwork} />
               ) : (
                 <View
                   pointerEvents="none"
-                  style={[styles.artwork, styles.placeholder, {borderColor: colors.hairline}]}
-                />
+                  importantForAccessibility="no-hide-descendants"
+                  style={styles.disc}
+                >
+                  <Icon name="album" color="#ffffff42" size={91} />
+                </View>
               )}
-              <Text style={[styles.label, {color: colors.text}]}>{card.title}</Text>
+              <Text style={styles.label} numberOfLines={2}>
+                {card.title}
+              </Text>
             </Pressable>
           ))}
         </View>
@@ -98,13 +102,20 @@ export default function BrowseCategories({
 
 const styles = StyleSheet.create({
   section: {gap: 6, marginBottom: 20},
-  heading: {fontSize: 21, fontWeight: '700'},
+  headingRow: {
+    flexDirection: 'row',
+    gap: 10,
+    alignItems: 'center',
+    justifyContent: 'space-between',
+  },
+  heading: {fontSize: 21, fontWeight: '700', flexShrink: 1},
+  retry: {minHeight: 48, justifyContent: 'center'},
   grid: {flexDirection: 'row', flexWrap: 'wrap', gap: 10, marginTop: 4},
   card: {
     width: '48.4%',
-    minHeight: 82,
+    minHeight: 90,
     borderRadius: radius.shelf,
-    justifyContent: 'flex-end',
+    justifyContent: 'flex-start',
     padding: 13,
     overflow: 'hidden',
   },
@@ -117,6 +128,6 @@ const styles = StyleSheet.create({
     borderRadius: 10,
     transform: [{rotate: '18deg'}],
   },
-  placeholder: {backgroundColor: 'rgba(128,124,118,0.14)', borderWidth: 0.5},
-  label: {fontSize: 16, fontWeight: '700'},
+  disc: {position: 'absolute', bottom: -29, right: -22, transform: [{rotate: '-18deg'}]},
+  label: {fontSize: 18, fontWeight: '700', color: '#fff', marginRight: 14},
 });
