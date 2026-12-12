@@ -6,6 +6,7 @@ export interface DiscoveryCard {
   readonly id: string;
   readonly title: string;
   readonly artwork?: string;
+  readonly playlistId?: string;
   open(): void;
 }
 

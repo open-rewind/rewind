@@ -32,7 +32,11 @@ function CatalogShelf({
   section,
   load,
   provenance,
+  promote,
+  beforeShelf,
 }: {
+  beforeShelf?: ReactNode;
+  promote?: Context;
   section: DiscoverySection;
   load: NonNullable<DiscoverySection['load']>;
   provenance?: string;
@@ -55,39 +59,66 @@ function CatalogShelf({
       });
     return () => request.abort();
   }, [load, attempt]);
+  const first = cards?.[0];
+  const source = promote?.sources.get(section.sourceId);
+  const playlistId = first?.playlistId;
+  const featured = promote && playlistId && source?.playlists && first && (
+    <FeaturedPlaylist
+      ctx={promote}
+      key={playlistId}
+      title={first.title}
+      subtitle={[section.title, source.name].join(' · ')}
+      artwork={first.artwork}
+      open={first.open}
+      tracks={async (signal) => {
+        const tracks = await source.playlists!.tracks(playlistId, {signal});
+        if (source !== promote.sources.get(section.sourceId)) throw new Error('音源已变更');
+        return tracks;
+      }}
+    />
+  );
+  const remaining = cards?.slice(featured ? 1 : 0);
   return (
-    <View>
-      {!!provenance && (
-        <Text style={[styles.provenance, {color: colors.secondaryText}]}>来自 {provenance}</Text>
-      )}
-      <ShelfHeading title={section.title} onPress={section.open} />
-      {failure ? (
-        <View style={styles.status}>
-          <Text style={{color: colors.secondaryText}} selectable>
-            {failure}
-          </Text>
-          <Pressable accessibilityRole="button" onPress={() => setAttempt((v) => v + 1)}>
-            <Text style={[styles.retry, {color: colors.accent}]}>{locales.RETRY_ACCOUNT}</Text>
-          </Pressable>
+    <>
+      {featured}
+      {beforeShelf}
+      {!(featured && !remaining?.length) && (
+        <View>
+          {!!provenance && (
+            <Text style={[styles.provenance, {color: colors.secondaryText}]}>
+              来自 {provenance}
+            </Text>
+          )}
+          <ShelfHeading title={section.title} onPress={section.open} />
+          {failure ? (
+            <View style={styles.status}>
+              <Text style={{color: colors.secondaryText}} selectable>
+                {failure}
+              </Text>
+              <Pressable accessibilityRole="button" onPress={() => setAttempt((v) => v + 1)}>
+                <Text style={[styles.retry, {color: colors.accent}]}>{locales.RETRY_ACCOUNT}</Text>
+              </Pressable>
+            </View>
+          ) : !cards ? (
+            <ActivityIndicator color={colors.accent} />
+          ) : remaining?.length ? (
+            <ArtworkShelf>
+              {remaining.map((card) => (
+                <ShelfTile
+                  key={card.id}
+                  title={card.title}
+                  artwork={card.artwork}
+                  featured={section.slot === 'personalized'}
+                  onPress={card.open}
+                />
+              ))}
+            </ArtworkShelf>
+          ) : (
+            <Text style={[styles.empty, {color: colors.secondaryText}]}>{locales.EMPTY_FEED}</Text>
+          )}
         </View>
-      ) : !cards ? (
-        <ActivityIndicator color={colors.accent} />
-      ) : cards.length ? (
-        <ArtworkShelf>
-          {cards.map((card) => (
-            <ShelfTile
-              key={card.id}
-              title={card.title}
-              artwork={card.artwork}
-              featured={section.slot === 'personalized'}
-              onPress={card.open}
-            />
-          ))}
-        </ArtworkShelf>
-      ) : (
-        <Text style={[styles.empty, {color: colors.secondaryText}]}>{locales.EMPTY_FEED}</Text>
       )}
-    </View>
+    </>
   );
 }
 
@@ -149,7 +180,7 @@ function FeaturedPlaylist({
         <View pointerEvents="none" style={{flex: 1}}>
           <Text
             style={styles.featureTitle}
-            numberOfLines={1}
+            numberOfLines={2}
             adjustsFontSizeToFit
             minimumFontScale={0.75}
           >
@@ -285,11 +316,32 @@ export default function DiscoveryFeed({
         'slot' in section && section.slot !== 'categories' && matches(section) && allowed(section),
     )
     .sort((a, b) => a.order - b.order);
+  const historyShelf = home && recent.length > 0 && (
+    <View>
+      <ShelfHeading title="继续收听" onPress={() => ctx.rewindUi.navigate('MusicHistory')} />
+      <ArtworkShelf>
+        {recent.map((track, index) => (
+          <ShelfTile
+            key={JSON.stringify(track.ref)}
+            title={track.title}
+            artwork={track.artwork}
+            subtitle={track.artists.join(' / ')}
+            onPress={() => {
+              ctx.queue.replace(recent, index, {contextTitle: '最近播放', shuffle: false});
+              void ctx.playback.play().catch(ctx.rewindUi.reportError);
+            }}
+          />
+        ))}
+      </ArtworkShelf>
+    </View>
+  );
   const renderSections = () =>
-    visible.map((section) =>
+    visible.map((section, index) =>
       section.load ? (
         <CatalogShelf
           key={JSON.stringify([section.id, profiles.get(section.sourceId)?.userId])}
+          promote={home && !feature && index === 0 ? ctx : undefined}
+          beforeShelf={index === 0 ? historyShelf : undefined}
           section={section}
           load={section.load}
           provenance={!scope ? enabled.find(({id}) => id === section.sourceId)?.name : undefined}
@@ -385,12 +437,6 @@ export default function DiscoveryFeed({
       >
         {home && <LargeHeading title={locales.HOME_TAB} actions={actions} />}
         {home && feature && <FeaturedPlaylist key={feature.id} ctx={ctx} {...feature} />}
-        {home && !feature && !recent.length && (
-          <>
-            {device && open('设备文件', 'cellphone', () => ctx.rewindUi.navigate('LocalMusic'))}
-            {open('连接音源', 'account-circle-outline', () => ctx.rewindUi.navigate('Settings'))}
-          </>
-        )}
         {header}
         {shortcuts.length > 0 && (
           <View style={styles.shortcutRow}>
@@ -417,26 +463,14 @@ export default function DiscoveryFeed({
         {sourcePages.map((page) =>
           open(page.title, 'music-note', () => ctx.ui.navigate(page.id), page.id),
         )}
-        {home && recent.length > 0 && (
-          <View>
-            <ShelfHeading title="继续收听" onPress={() => ctx.rewindUi.navigate('MusicHistory')} />
-            <ArtworkShelf>
-              {recent.map((track, index) => (
-                <ShelfTile
-                  key={JSON.stringify(track.ref)}
-                  title={track.title}
-                  artwork={track.artwork}
-                  subtitle={track.artists.join(' / ')}
-                  onPress={() => {
-                    ctx.queue.replace(recent, index, {contextTitle: '最近播放', shuffle: false});
-                    void ctx.playback.play().catch(ctx.rewindUi.reportError);
-                  }}
-                />
-              ))}
-            </ArtworkShelf>
-          </View>
-        )}
+        {!visible[0]?.load && historyShelf}
         {renderSections()}
+        {home && !feature && !recent.length && (
+          <>
+            {device && open('设备文件', 'cellphone', () => ctx.rewindUi.navigate('LocalMusic'))}
+            {open('连接音源', 'account-circle-outline', () => ctx.rewindUi.navigate('Settings'))}
+          </>
+        )}
         {homeAccounts.map((account) => {
           const homeAdapter = account.home!;
           const {playlists: listItems, loginProfile: owner} = account.snapshot();

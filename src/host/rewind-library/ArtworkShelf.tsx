@@ -79,9 +79,6 @@ export function ShelfTile({
               </Text>
             )}
           </View>
-          <View style={styles.heroPlay} importantForAccessibility="no-hide-descendants">
-            <Icon name="play" size={18} color="#141312" />
-          </View>
         </View>
       </Pressable>
     );
@@ -141,14 +138,6 @@ const resolveStyles = themedStyles((themeColors) =>
     heroText: {flex: 1, gap: 2},
     heroTitle: {color: '#fff', fontSize: 17, fontWeight: '700', lineHeight: 21},
     heroSubtitle: {color: 'rgba(255,255,255,0.82)', fontSize: 12},
-    heroPlay: {
-      width: 34,
-      height: 34,
-      borderRadius: 17,
-      backgroundColor: 'rgba(255,255,255,0.92)',
-      alignItems: 'center',
-      justifyContent: 'center',
-    },
     title: {color: themeColors.text, fontSize: 15, fontWeight: '600'},
     subtitle: {color: themeColors.secondaryText, fontSize: 13},
     pressed: {opacity: 0.72},

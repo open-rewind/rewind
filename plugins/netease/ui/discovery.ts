@@ -106,6 +106,7 @@ export function registerDiscovery(ctx: Context) {
           return [
             {
               id: route.id,
+              playlistId: route.id,
               title: route.title,
               artwork,
               open: () => ctx.rewindUi.navigate('PlaylistPage', {...route, artwork}),
