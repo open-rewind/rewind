@@ -360,7 +360,7 @@ export default function PlayerView({
     >
       <AmbientArtwork colors={swatches} highContrast={highContrast} />
       {drag(
-        <View collapsable={false} style={styles.topBar}>
+        <Animated.View collapsable={false} style={[styles.topBar, transportStyle]}>
           <Pressable
             ref={handle}
             accessibilityRole="button"
@@ -380,7 +380,7 @@ export default function PlayerView({
             size={28}
             onPress={actions.detail}
           />
-        </View>,
+        </Animated.View>,
       )}
       <View style={[styles.body, landscape && styles.columns]}>
         <View style={styles.body}>

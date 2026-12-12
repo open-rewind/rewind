@@ -176,6 +176,7 @@ class LyricLineScreen extends React.PureComponent<LineProps> {
         accessibilityState={{selected: highlight}}
       >
         <Text
+          textBreakStrategy="balanced"
           style={[
             h.text,
             {

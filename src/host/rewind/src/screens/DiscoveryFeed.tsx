@@ -179,6 +179,7 @@ function FeaturedPlaylist({
         <View pointerEvents="none" style={{flex: 1}}>
           <Text
             style={styles.featureTitle}
+            textBreakStrategy="balanced"
             numberOfLines={2}
             adjustsFontSizeToFit
             minimumFontScale={0.75}
