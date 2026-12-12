@@ -26,7 +26,7 @@ jest.unstable_mockModule('../shared/rewind-ui/modals/ActionRow', () => ({default
 jest.unstable_mockModule('../rewind-player/player/ControlIcon', () => ({default: Icon}));
 const {default: FavoriteControl} = await import('./FavoriteControl');
 
-test('播放器默认同步原音源，长按可独立收藏，退出平台账号时回落回听', async () => {
+test('默认存回听，改为同步原音源后长按可独立收藏，退出平台账号时回落回听', async () => {
   const ctx = new Context();
   await ctx.use(music);
   const library = new MusicLibrary([], async () => {});
@@ -37,6 +37,8 @@ test('播放器默认同步原音源，长按可独立收藏，退出平台账�
     delete: async () => {},
   });
   ctx.provide('favoritePolicy', await installFavoritePolicy(ctx));
+  expect(ctx.favoritePolicy.snapshot()).toBe('rewind');
+  await ctx.favoritePolicy.setPolicy('source');
   const listeners = new Set<() => void>();
   let state: MusicAccountState = {loginProfile: {userId: '42'}};
   let platformLiked = false;

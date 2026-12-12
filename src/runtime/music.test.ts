@@ -90,6 +90,89 @@ async function register(ctx: Context, sources: MusicSource[], backends: Playback
   return fiber;
 }
 
+test('换源在准备成功后提交，保留暂停位置、插播和同曲的其他队列项', async () => {
+  const {ctx} = await setup();
+  const original = track('a');
+  const candidate = track('b');
+  const target = session().session;
+  const pending = deferred<PlaybackSession>();
+  const preparing = deferred<void>();
+  await register(
+    ctx,
+    [source('a'), source('b'), source('c')],
+    [
+      {
+        id: 'test',
+        name: 'test',
+        supports: () => true,
+        async prepare(_, {track}) {
+          if (track.ref.sourceId === 'c') throw new Error('拒绝播放');
+          if (track.ref.sourceId === 'a') return session().session;
+          preparing.resolve();
+          return pending.promise;
+        },
+      },
+    ],
+  );
+  ctx.queue.replace([original, original]);
+  ctx.queue.insertNext([track('a', 'next')]);
+  await ctx.playback.prepare(75000);
+  const before = ctx.queue.snapshot();
+  expect(await ctx.playback.switchSource(before.currentId!, track('c'))).toBe(false);
+  expect(ctx.playback.failureFor(track('c').ref)).toBe('拒绝播放');
+  expect(ctx.queue.snapshot()).toBe(before);
+  const swap = ctx.playback.switchSource(before.currentId!, candidate);
+  await preparing.promise;
+  expect(ctx.queue.snapshot()).toBe(before);
+  pending.resolve(target);
+  expect(await swap).toBe(true);
+  expect(target.play).not.toHaveBeenCalled();
+  expect(ctx.playback.snapshot()).toMatchObject({
+    entry: {track: candidate},
+    status: 'paused',
+    positionMs: 75000,
+  });
+  expect(ctx.queue.snapshot().entries[2].track).toBe(original);
+  expect(ctx.queue.snapshot().upNext).toEqual(before.upNext);
+  await ctx.playback.next();
+  expect(ctx.playback.failureFor(track('c').ref)).toBeUndefined();
+  expect(await ctx.playback.switchSource(before.currentId!, candidate)).toBe(false);
+  await ctx.fiber.dispose();
+});
+
+test('换源期间跳歌会释放迟到的会话', async () => {
+  const {ctx} = await setup();
+  const pending = deferred<PlaybackSession>();
+  const preparing = deferred<void>();
+  const stale = session().session;
+  await register(
+    ctx,
+    [source('a'), source('b')],
+    [
+      {
+        id: 'test',
+        name: 'test',
+        supports: () => true,
+        async prepare(_, {track}) {
+          if (track.ref.sourceId === 'a') return session().session;
+          preparing.resolve();
+          return pending.promise;
+        },
+      },
+    ],
+  );
+  ctx.queue.replace([track('a'), track('a', 'two')]);
+  await ctx.playback.play();
+  const swap = ctx.playback.switchSource(ctx.queue.snapshot().currentId!, track('b'));
+  await preparing.promise;
+  await ctx.playback.next();
+  pending.resolve(stale);
+  expect(await swap).toBe(false);
+  expect(stale.dispose).toHaveBeenCalledTimes(1);
+  expect(ctx.playback.snapshot().entry?.track.title).toBe('two');
+  await ctx.fiber.dispose();
+});
+
 test('注册与订阅归调用插件所有，撤回后仍可重新注册', async () => {
   const {ctx} = await setup();
   const observed = jest.fn();

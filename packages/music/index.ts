@@ -275,6 +275,8 @@ export interface Playback {
     handler: (entry: QueueEntry, options: {signal: AbortSignal}) => boolean | Promise<boolean>,
   ): Dispose;
   playTrack(track: Track): Promise<void>;
+  switchSource(entryId: string, track: Track): Promise<boolean>;
+  failureFor(ref: TrackRef): string | undefined;
   play(): Promise<void>;
   setQuality(quality: 'standard' | 'high'): Promise<void>;
   prepare(positionMs?: number): Promise<void>;

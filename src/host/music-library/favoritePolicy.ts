@@ -33,7 +33,7 @@ export function writableFavorite(ctx: Context, track: Track) {
 
 export async function installFavoritePolicy(ctx: Context) {
   const scope = createRequestScope(ctx);
-  let policy = await ctx.storage.get<FavoritePolicy>('favorite-policy', 'source');
+  let policy = await ctx.storage.get<FavoritePolicy>('favorite-policy', 'rewind');
   if (!favoritePolicies.some(({value}) => value === policy)) throw new Error('默认喜爱位置无效');
   const listeners = new Set<() => void>();
   const writes = new Map<string, Promise<unknown>>();

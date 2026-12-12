@@ -90,7 +90,9 @@
 
 `crossSource.alternatives()` 向其它已启用音源查找同一录音。匹配使用归一化标题、艺人、专辑和时长，各候选保留自己的曲目引用。调用方可取消请求，单个音源的失败与其它音源返回的候选一同交回调用方。[换源匹配](../src/host/cross-source/index.ts)
 
-默认喜爱位置为「同步原音源」。当前账号已登录且音源支持写入时使用平台喜爱，其他情况存入回听。用户可改为「仅存回听」或「同时收藏」。歌曲、歌单、艺人和专辑的心形按钮可长按选择收藏位置。平台写入须核对当前账号，收到确认后才发布状态。[喜爱策略](../src/host/music-library/favoritePolicy.ts) · [歌曲收藏](../src/host/rewind-library/FavoriteControl.tsx) · [集合收藏](../src/host/rewind-library/CollectionFavorite.tsx)
+播放器通过 `playback.switchSource(entryId, track)` 换源。协调器先释放原会话，等候选准备和定位成功再替换队列项，保留暂停意图与插播顺序。失败时保留原引用，重新播放需要重新取流。换源面板按当前队列项、曲目引用和账号记录失败原因。[换源回归](../src/runtime/music.test.ts)
+
+喜爱默认存入回听，已有偏好继续生效。「同步原音源」和「同时收藏」在账号已登录且支持写入时使用平台喜爱，其他情况存入回听。歌曲、歌单、艺人和专辑的心形按钮可长按选择收藏位置。平台写入须核对当前账号，收到确认后才发布状态。[喜爱策略](../src/host/music-library/favoritePolicy.ts) · [歌曲收藏](../src/host/rewind-library/FavoriteControl.tsx) · [集合收藏](../src/host/rewind-library/CollectionFavorite.tsx)
 
 音源实现搜索与播放资源解析，可按需提供歌单、歌词、歌手与专辑曲目、账号喜爱及评论。宿主按能力显示入口，向音源传入稳定的曲目标识和取消信号。内置音源的详细目录页面使用内部适配器，各自维护授权会话并校验平台响应。[音源接口](../packages/music/index.ts) · [账号喜爱](../packages/music/favorites.ts) · [评论](../packages/music/comments.ts) · [平台目录适配](../src/host/shared/catalog-ui/services/officialCatalog.ts)
 

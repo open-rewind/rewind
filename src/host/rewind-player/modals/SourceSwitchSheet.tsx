@@ -59,13 +59,18 @@ export default function SourceSwitchSheet({
     setFailure(undefined);
     try {
       if (!playback) throw new Error('播放服务不可用');
-      if (save && replace) await replace(candidate);
       const queue = ctx.queue.snapshot();
       const current = queue.entries.find(({entryId}) => entryId === queue.currentId);
       if (current && trackKey(current.track.ref) === trackKey(track.ref)) {
-        ctx.queue.replaceEntry(current.entryId, candidate);
-        await playback.play();
-      } else await playback.playTrack(candidate);
+        if (!(await playback.switchSource(current.entryId, candidate))) {
+          setFailure(playback.failureFor(candidate.ref) ?? '播放已切换');
+          return;
+        }
+      } else {
+        await playback.playTrack(candidate);
+        if (playback.snapshot().error) throw new Error(playback.snapshot().error);
+      }
+      if (save && replace) await replace(candidate);
       close();
     } catch (error) {
       setFailure(errorMessage(error));
@@ -77,12 +82,12 @@ export default function SourceSwitchSheet({
     <FloatingSheet open close={close} dark={dark}>
       <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={styles.body}>
         <Text accessibilityRole="header" style={[styles.title, {color: colors.text}]}>
-          {showQuality ? '来源与音质' : '换源播放'}
+          {snapshot?.error ? '换源播放' : '播放来源'}
         </Text>
         <Text style={{color: colors.secondaryText}} numberOfLines={2}>
           {[
             track.title,
-            source?.name,
+            track.artists.join(' / '),
             showQuality && snapshot?.backendId
               ? backends?.get(snapshot.backendId)?.name
               : undefined,
@@ -90,29 +95,60 @@ export default function SourceSwitchSheet({
             .filter(Boolean)
             .join(' · ')}
         </Text>
-        {showQuality && playback && snapshot && source?.supportsQuality && !snapshot.offline && (
-          <View style={styles.actions}>
-            {(['standard', 'high'] as const).map((quality) => (
-              <Pressable
-                key={quality}
-                accessibilityRole="radio"
-                accessibilityState={{checked: snapshot.quality === quality}}
-                onPress={() => {
-                  close();
-                  void playback.setQuality(quality).catch(ctx.rewindUi.reportError);
-                }}
-                style={[
-                  styles.button,
-                  {backgroundColor: snapshot.quality === quality ? colors.accent : colors.elevated},
-                ]}
-              >
-                <Text style={{color: snapshot.quality === quality ? colors.onAccent : colors.text}}>
-                  {quality === 'high' ? 'HQ 320k' : '标准音质'}
-                </Text>
-              </Pressable>
-            ))}
+        <View style={styles.row}>
+          <SourceMark id={track.ref.sourceId} name={source?.name ?? track.ref.sourceId} size={26} />
+          <View style={styles.copy}>
+            <Text style={[styles.label, {color: colors.text}]}>
+              {source?.name ?? track.ref.sourceId}
+            </Text>
+            <Text style={{color: colors.secondaryText}}>
+              {playback?.failureFor(track.ref) ??
+                (!source
+                  ? '音源已停用'
+                  : snapshot?.entry && trackKey(snapshot.entry.track.ref) === trackKey(track.ref)
+                    ? snapshot.offline
+                      ? '当前使用 · 已下载'
+                      : '当前使用'
+                    : '原来源')}
+            </Text>
           </View>
-        )}
+        </View>
+        {showQuality &&
+          playback &&
+          snapshot &&
+          !snapshot.error &&
+          source?.supportsQuality &&
+          !snapshot.offline && (
+            <View style={styles.actions}>
+              <Text style={[styles.heading, {color: colors.text, width: '100%'}]}>
+                本次播放音质
+              </Text>
+              {(['standard', 'high'] as const).map((quality) => (
+                <Pressable
+                  key={quality}
+                  accessibilityRole="radio"
+                  accessibilityState={{checked: snapshot.quality === quality}}
+                  onPress={() => {
+                    close();
+                    void playback.setQuality(quality).catch(ctx.rewindUi.reportError);
+                  }}
+                  style={[
+                    styles.button,
+                    {
+                      backgroundColor:
+                        snapshot.quality === quality ? colors.accent : colors.elevated,
+                    },
+                  ]}
+                >
+                  <Text
+                    style={{color: snapshot.quality === quality ? colors.onAccent : colors.text}}
+                  >
+                    {quality === 'high' ? '高音质' : '标准音质'}
+                  </Text>
+                </Pressable>
+              ))}
+            </View>
+          )}
         {showQuality && (
           <Text accessibilityRole="header" style={[styles.heading, {color: colors.text}]}>
             其他音源
@@ -157,7 +193,14 @@ export default function SourceSwitchSheet({
                         provider?.name ?? candidate.ref.sourceId,
                         candidate.album,
                         offset,
-                        offline ? '离线' : provider?.supportsQuality ? '支持 HQ' : undefined,
+                        playback?.failureFor(candidate.ref) ??
+                          (offline
+                            ? '已下载'
+                            : provider?.id === 'org.openrewind.local'
+                              ? '设备文件'
+                              : provider?.supportsQuality
+                                ? '支持高音质 · 待验证'
+                                : '待验证'),
                       ]
                         .filter(Boolean)
                         .join(' · ')}
@@ -199,7 +242,23 @@ export default function SourceSwitchSheet({
             {failure}
           </Text>
         )}
-        {(failure || !!result?.failures.length) && (
+        {busy && <ActivityIndicator color={colors.accent} accessibilityLabel="正在准备播放" />}
+        {snapshot?.error &&
+          playback &&
+          snapshot.entry &&
+          trackKey(snapshot.entry.track.ref) === trackKey(track.ref) && (
+            <Pressable
+              style={styles.button}
+              disabled={busy}
+              onPress={() => {
+                close();
+                void playback.next().catch(ctx.rewindUi.reportError);
+              }}
+            >
+              <Text style={{color: colors.accent}}>跳过这首</Text>
+            </Pressable>
+          )}
+        {((failure && !result) || !!result?.failures.length) && (
           <Pressable onPress={() => retry((value) => value + 1)} style={styles.button}>
             <Text style={{color: colors.accent}}>重试查找</Text>
           </Pressable>
@@ -226,5 +285,5 @@ const styles = StyleSheet.create({
   label: {fontSize: 15, fontWeight: '600'},
   meta: {fontSize: 12, fontVariant: ['tabular-nums']},
   actions: {flexDirection: 'row', gap: 8, flexWrap: 'wrap'},
-  button: {minHeight: 44, paddingHorizontal: 14, borderRadius: 999, justifyContent: 'center'},
+  button: {minHeight: 48, paddingHorizontal: 14, borderRadius: 999, justifyContent: 'center'},
 });

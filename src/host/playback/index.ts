@@ -11,11 +11,15 @@ import type {
   PlaybackSnapshot,
   QueueEntry,
   Track,
+  TrackRef,
 } from '@openrewind/music';
 
 interface Request {
   readonly abort: AbortController;
-  readonly entry: QueueEntry;
+  entry: QueueEntry;
+  replacement?: Track;
+  original?: PlaybackSnapshot;
+  committing?: boolean;
   readonly source: MusicSource;
   autoplay: boolean;
   readonly positionMs: number;
@@ -36,6 +40,7 @@ interface EndedHandler {
 }
 
 class PlaybackCoordinator extends Service implements Playback {
+  private readonly failures = new Map<string, {message: string; account: unknown}>();
   private readonly services: Pick<Context, 'queue' | 'sources' | 'backends'>;
   private readonly reportCleanup: (error: unknown) => void;
   private readonly listeners = new Set<() => void>();
@@ -47,6 +52,7 @@ class PlaybackCoordinator extends Service implements Playback {
     release: Promise<void>;
     releaseError?: Error;
     disposed: boolean;
+    pausedIntent?: boolean;
   } = {
     snapshot: {status: 'idle', entry: null, positionMs: 0},
     release: Promise.resolve(),
@@ -98,8 +104,31 @@ class PlaybackCoordinator extends Service implements Playback {
 
   private publish(snapshot: PlaybackSnapshot) {
     if (this.state.disposed) return;
+    if (snapshot.entry) {
+      const ref = this.state.request?.replacement?.ref ?? snapshot.entry.track.ref;
+      if (snapshot.error && !this.failureFor(ref)) this.rememberFailure(ref, snapshot.error);
+      if (snapshot.status === 'playing' || (snapshot.status === 'paused' && this.state.active))
+        this.failures.delete(this.key(ref));
+    }
     this.state.snapshot = snapshot;
     for (const listener of this.listeners) listener();
+  }
+
+  private key(ref: TrackRef) {
+    return JSON.stringify([ref.sourceId, ref.trackId]);
+  }
+
+  private account(ref: TrackRef) {
+    return this.ctx.get('catalogAccounts')?.get(ref.sourceId)?.snapshot().loginProfile;
+  }
+
+  private rememberFailure(ref: TrackRef, message: string) {
+    this.failures.set(this.key(ref), {message, account: this.account(ref)});
+  }
+
+  failureFor(ref: TrackRef) {
+    const prior = this.failures.get(this.key(ref));
+    return prior && prior.account === this.account(ref) ? prior.message : undefined;
   }
 
   private current() {
@@ -134,6 +163,15 @@ class PlaybackCoordinator extends Service implements Playback {
   private queueChanged() {
     const entry = this.current();
     if (entry?.entryId === this.snapshot().entry?.entryId) return;
+    const request = this.state.request;
+    if (entry && request?.committing && request.replacement === entry.track) {
+      request.entry = entry;
+      request.replacement = undefined;
+      this.publish({...this.snapshot(), entry, durationMs: entry.track.durationMs});
+      return;
+    }
+    this.failures.clear();
+    this.state.pausedIntent = false;
     this.invalidate();
     this.publish({status: 'idle', entry, positionMs: 0, durationMs: entry?.track.durationMs});
   }
@@ -222,14 +260,15 @@ class PlaybackCoordinator extends Service implements Playback {
       await this.state.release;
       if (!this.isCurrent(request)) return;
       if (this.state.releaseError) throw this.state.releaseError;
-      const localUri = this.ctx.get('offlineMusic')?.uri(request.entry.track.ref);
+      const track = request.replacement ?? request.entry.track;
+      const localUri = this.ctx.get('offlineMusic')?.uri(track.ref);
       request.offline = !!localUri;
       if (!localUri && request.source.supportsQuality && !request.quality)
         request.quality = await this.ctx.get('rewindUi')?.audioQuality?.('stream');
       if (!this.isCurrent(request)) return;
       const resource = localUri
         ? {kind: 'media.uri', payload: {uri: localUri}}
-        : await request.source.resolve(request.entry.track.ref.trackId, {
+        : await request.source.resolve(track.ref.trackId, {
             signal: request.abort.signal,
             quality: request.quality,
           });
@@ -238,6 +277,7 @@ class PlaybackCoordinator extends Service implements Playback {
         .list()
         .find((candidate) => candidate.supports(resource.kind));
       if (!backend) {
+        if (request.replacement) throw new Error('没有可用的播放后端');
         this.publish({
           ...this.snapshot(),
           status: 'unavailable',
@@ -248,8 +288,13 @@ class PlaybackCoordinator extends Service implements Playback {
       request.backend = backend;
       prepared = await backend.prepare(resource, {
         signal: request.abort.signal,
-        track: request.entry.track,
+        track,
       });
+      if (this.isCurrent(request) && request.replacement) {
+        if (request.positionMs) await prepared.seek(request.positionMs);
+        const state = prepared.snapshot();
+        if (state.status === 'error') throw new Error(state.error ?? '准备播放失败');
+      }
       if (!this.isCurrent(request)) {
         const stale = prepared;
         prepared = undefined;
@@ -260,11 +305,18 @@ class PlaybackCoordinator extends Service implements Playback {
         }
         return;
       }
+      const replacing = !!request.replacement;
+      if (replacing) {
+        request.committing = true;
+        this.services.queue.replaceEntry(request.entry.entryId, track);
+        request.committing = false;
+        request.original = undefined;
+      }
       const session = prepared;
       const unsubscribe = session.subscribe(() => this.receive(request, session));
       this.state.active = {session, unsubscribe};
       prepared = undefined;
-      if (request.positionMs) await session.seek(request.positionMs);
+      if (!replacing && request.positionMs) await session.seek(request.positionMs);
       if (!this.isCurrent(request)) return;
       if (request.autoplay) await session.play();
       this.receive(request, session);
@@ -277,13 +329,21 @@ class PlaybackCoordinator extends Service implements Playback {
         }
       }
       if (!this.isCurrent(request)) return;
+      const message = error instanceof Error ? error.message : String(error);
+      const attempted = request.replacement;
       this.invalidate();
-      this.publish({
-        ...this.snapshot(),
-        status: 'error',
-        error: error instanceof Error ? error.message : String(error),
-        restriction: error instanceof PlaybackSourceError ? error.restriction : undefined,
-      });
+      if (attempted) {
+        this.rememberFailure(attempted.ref, message);
+        const original = request.original!;
+        this.publish(original.error ? original : {...original, status: 'paused'});
+      } else {
+        this.publish({
+          ...this.snapshot(),
+          status: 'error',
+          error: message,
+          restriction: error instanceof PlaybackSourceError ? error.restriction : undefined,
+        });
+      }
     }
   }
 
@@ -294,6 +354,7 @@ class PlaybackCoordinator extends Service implements Playback {
 
   async play() {
     if (this.state.disposed) return;
+    this.state.pausedIntent = false;
     const entry = this.current();
     if (!entry) return;
     if (this.state.active && this.state.request?.entry.entryId === entry.entryId) {
@@ -338,12 +399,32 @@ class PlaybackCoordinator extends Service implements Playback {
     );
   }
 
-  private async load(autoplay: boolean, positionMs: number, quality?: Request['quality']) {
+  async switchSource(entryId: string, track: Track) {
+    const current = this.snapshot();
+    if (this.state.disposed || current.entry?.entryId !== entryId) return false;
+    const source = this.services.sources.get(track.ref.sourceId);
+    if (!source) throw new Error('音源已停用');
+    const position =
+      track.durationMs && current.positionMs >= track.durationMs ? 0 : current.positionMs;
+    await this.load(!this.state.pausedIntent, position, undefined, track);
+    const result = this.snapshot();
+    return (
+      result.entry?.track === track && (result.status === 'playing' || result.status === 'paused')
+    );
+  }
+
+  private async load(
+    autoplay: boolean,
+    positionMs: number,
+    quality?: Request['quality'],
+    replacement?: Track,
+  ) {
     if (this.state.disposed) return;
     const entry = this.current();
     if (!entry) return;
     this.invalidate();
-    const source = this.services.sources.get(entry.track.ref.sourceId);
+    this.state.pausedIntent = !autoplay;
+    const source = this.services.sources.get((replacement ?? entry.track).ref.sourceId);
     if (!source) {
       this.publish({
         status: 'unavailable',
@@ -356,6 +437,8 @@ class PlaybackCoordinator extends Service implements Playback {
     }
     const request: Request = {
       entry,
+      replacement,
+      original: replacement ? this.snapshot() : undefined,
       source,
       abort: new AbortController(),
       autoplay,
@@ -393,6 +476,7 @@ class PlaybackCoordinator extends Service implements Playback {
   }
 
   async pause() {
+    this.state.pausedIntent = true;
     this.state.request?.ending?.abort();
     if (this.snapshot().status === 'loading') {
       this.invalidate();
