@@ -299,16 +299,9 @@ export default function PlayerView({
     >
       <View
         collapsable={false}
-        style={[StyleSheet.absoluteFill, {display: queueOpen ? 'flex' : 'none'}]}
-      >
-        {queueOpen && queueView}
-      </View>
-      <View
-        collapsable={false}
-        style={[
-          StyleSheet.absoluteFill,
-          {display: !queueOpen && playback.showLyric ? 'flex' : 'none'},
-        ]}
+        pointerEvents={queueOpen || !playback.showLyric ? 'none' : 'auto'}
+        importantForAccessibility={queueOpen ? 'no-hide-descendants' : 'auto'}
+        style={[StyleSheet.absoluteFill, queueOpen && {opacity: 0}]}
       >
         {playback.showLyric && (
           <LyricsView
@@ -332,6 +325,11 @@ export default function PlayerView({
           />
         )}
       </View>
+      {queueOpen && (
+        <View collapsable={false} style={StyleSheet.absoluteFill}>
+          {queueView}
+        </View>
+      )}
       {!miniCover &&
         drag(
           <View collapsable={false} style={styles.coverTouch}>

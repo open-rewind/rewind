@@ -30,7 +30,9 @@ class LyricLine extends React.PureComponent<LyricLineProps, {index: number | nul
   timer?: ReturnType<typeof setTimeout>;
   dragged = false;
   state: {index: number | null} = {
-    index: null,
+    index: this.props.lyric?.length
+      ? this.props.getIndex(this.props.lyric, this.props.currentTime)
+      : null,
   };
   private locate = (force: boolean) => {
     const {currentTime, lyric, getIndex, playState} = this.props;
@@ -166,33 +168,32 @@ class LyricLineScreen extends React.PureComponent<LineProps> {
     } = this.props;
     const opacity = highlight || highContrast ? 1 : distance < 2 ? 0.72 : 0.42;
     return (
-      <ReactNative.TouchableOpacity
+      <ReactNative.Pressable
+        collapsable={false}
         onPress={onPress}
         accessibilityRole={onPress ? 'button' : undefined}
-        activeOpacity={0.6}
+        style={({pressed}) => [h.textCon, {opacity: pressed ? opacity * 0.6 : opacity}, style]}
         accessibilityState={{selected: highlight}}
       >
-        <ReactNative.View style={[h.textCon, {opacity}, style]}>
-          <Text
-            style={[
-              h.text,
-              {
-                color: '#fff',
-                fontWeight: highlight ? '800' : '600',
-                textDecorationLine: highlight && this.props.highContrast ? 'underline' : 'none',
-                fontSize: highlight ? fontSize + 1 : fontSize,
-                textShadowColor: '#ffffff35',
-                textShadowRadius: !highContrast && distance > 2 ? 2 : 0,
-              },
-            ]}
-          >
-            {lyric}
-          </Text>
-          {!!trans && (
-            <Text style={[h.translation, {fontSize: Math.max(1, fontSize - 3)}]}>{trans}</Text>
-          )}
-        </ReactNative.View>
-      </ReactNative.TouchableOpacity>
+        <Text
+          style={[
+            h.text,
+            {
+              color: '#fff',
+              fontWeight: highlight ? '800' : '600',
+              textDecorationLine: highlight && this.props.highContrast ? 'underline' : 'none',
+              fontSize: highlight ? fontSize + 1 : fontSize,
+              textShadowColor: '#ffffff35',
+              textShadowRadius: !highContrast && distance > 2 ? 2 : 0,
+            },
+          ]}
+        >
+          {lyric}
+        </Text>
+        {!!trans && (
+          <Text style={[h.translation, {fontSize: Math.max(1, fontSize - 3)}]}>{trans}</Text>
+        )}
+      </ReactNative.Pressable>
     );
   }
 }

@@ -101,6 +101,7 @@ test('暂停时首次打开歌词，以播放位置高亮并定位当前行', ()
     dataSource: new LyricDataSource(lyric),
     renderItem: () => null,
   });
+  expect(view.state.index).toBe(1);
   list.scrollToIndex = jest.fn();
   view._list = list;
   view.setState = (update) => {
