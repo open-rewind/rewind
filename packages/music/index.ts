@@ -258,6 +258,7 @@ export class PlaybackSourceError extends Error {
 }
 
 export interface PlaybackSnapshot {
+  readonly sleepAtEnd?: boolean;
   readonly status: 'idle' | 'loading' | 'playing' | 'paused' | 'ended' | 'unavailable' | 'error';
   readonly entry: QueueEntry | null;
   readonly positionMs: number;
@@ -278,6 +279,7 @@ export interface Playback {
   switchSource(entryId: string, track: Track): Promise<boolean>;
   failureFor(ref: TrackRef): string | undefined;
   play(): Promise<void>;
+  setSleepAtEnd(enabled: boolean): void;
   setQuality(quality: 'standard' | 'high'): Promise<void>;
   prepare(positionMs?: number): Promise<void>;
   stop(): Promise<void>;

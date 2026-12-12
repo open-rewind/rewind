@@ -82,7 +82,7 @@ export default function MiniPlayer(props: Props) {
           hitSlop={6}
           onPress={onSwitch}
           style={{
-            minHeight: 34,
+            minHeight: 40,
             justifyContent: 'center',
             marginRight: 2,
             borderRadius: 999,
@@ -104,7 +104,8 @@ export default function MiniPlayer(props: Props) {
           }}
         >
           <PlayButton
-            size={25}
+            color="#fff"
+            size={29}
             spinSize={30}
             playState={playState}
             loadState={loadState}
@@ -116,7 +117,8 @@ export default function MiniPlayer(props: Props) {
       <ControlIcon
         accessibilityLabel="下一首"
         name={buttons.NEXT.name}
-        size={24}
+        color="#fff"
+        size={28}
         onPress={() => changeSong('next')}
       />
     </ReactNative.View>

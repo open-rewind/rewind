@@ -86,6 +86,7 @@ export default class LyricList<T> extends React.PureComponent<Props<T>, {revisio
     } = this.props;
     return (
       <FlatList<T>
+        removeClippedSubviews={false}
         {...props}
         ref={(list) => {
           this.list = list;

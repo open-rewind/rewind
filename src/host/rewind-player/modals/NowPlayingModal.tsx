@@ -50,6 +50,7 @@ interface Props extends PlaybackMode {
   priority?: readonly string[];
   contextOrder?: readonly string[];
   contextTitle?: string;
+  chooseMusic?(): void;
   onClearUpcoming?(): void;
   onSetShuffle?(enabled: boolean): void;
   onSetRepeat?(repeat: RepeatMode): void;
@@ -153,21 +154,11 @@ class NowPlayingModal extends React.PureComponent<
       case x.normal:
         return (
           <React.Fragment>
+            <QueueButton label="搜索队列" icon="magnify" onPress={() => this.onMode(x.filtering)} />
             <QueueButton
-              label="随机播放"
-              icon={icons.SHUFFLE}
-              selected={this.props.shuffle}
-              onPress={() => this.props.onSetShuffle?.(!this.props.shuffle)}
-            />
-            <QueueButton
-              label={{off: '关闭循环', all: '列表循环', one: '单曲循环'}[this.props.repeat]}
-              icon={this.props.repeat === 'one' ? icons.REPEAT_ONCE : 'repeat'}
-              selected={this.props.repeat !== 'off'}
-              onPress={() =>
-                this.props.onSetRepeat?.(
-                  {off: 'all', all: 'one', one: 'off'}[this.props.repeat] as RepeatMode,
-                )
-              }
+              label="编辑"
+              icon="playlist-music"
+              onPress={() => this.onMode(x.deleting)}
             />
             {this.props.history && (
               <QueueButton label="历史记录" icon="history" onPress={() => this.onMode(x.history)} />
@@ -215,8 +206,17 @@ class NowPlayingModal extends React.PureComponent<
     }
   };
   onClear = () => {
-    clearQueue();
-    this.forceClose();
+    ReactNative.Alert.alert('清空播放队列？', '当前播放也会停止。', [
+      {text: '取消', style: 'cancel'},
+      {
+        text: '清空',
+        style: 'destructive',
+        onPress: () => {
+          clearQueue();
+          this.forceClose();
+        },
+      },
+    ]);
   };
   upcomingTracks = (current: string) => {
     const {order, data, contextOrder} = this.props;
@@ -401,12 +401,10 @@ class NowPlayingModal extends React.PureComponent<
     const priorityIds = new Set(props.priority);
     const priority = searching ? [] : props.data.filter((track) => priorityIds.has(entryId(track)));
     priority.sort((a, b) => props.order.indexOf(entryId(a)) - props.order.indexOf(entryId(b)));
-    const sections = priority.length
-      ? [
-          {key: 'priority', data: priority},
-          {key: 'context', data: visibleTracks},
-        ]
-      : [{key: 'context', data: visibleTracks}];
+    const sections = [
+      {key: 'priority', data: priority},
+      {key: 'context', data: visibleTracks},
+    ].filter((section) => section.data.length);
     const mixed = new Set(props.data.map((track) => track.sourceRef?.sourceId)).size > 1;
     return (
       <ReactNative.View style={E.container}>
@@ -439,9 +437,9 @@ class NowPlayingModal extends React.PureComponent<
                       {searching
                         ? '搜索结果'
                         : section.key === 'priority'
-                          ? '接下来 · 插播'
+                          ? '插播'
                           : props.contextTitle
-                            ? '继续播放自 · ' + props.contextTitle
+                            ? '接下来 · ' + props.contextTitle
                             : '接下来'}
                     </Text>
                     {section.key === 'priority' && (
@@ -451,7 +449,12 @@ class NowPlayingModal extends React.PureComponent<
                 )}
                 keyboardShouldPersistTaps="handled"
                 ListEmptyComponent={() => (
-                  <Text style={E.empty}>{searching ? '无匹配歌曲' : '没有其他曲目'}</Text>
+                  <ReactNative.View style={{alignItems: 'center'}}>
+                    <Text style={E.empty}>{searching ? '无匹配歌曲' : '没有待播歌曲'}</Text>
+                    {!searching && this.props.chooseMusic && (
+                      <QueueButton label="去选歌" icon="magnify" onPress={this.props.chooseMusic} />
+                    )}
+                  </ReactNative.View>
                 )}
               />
             </FadingEdge>

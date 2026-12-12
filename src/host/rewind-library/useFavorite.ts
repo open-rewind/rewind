@@ -9,7 +9,7 @@ import {emitter} from '../shared/rewind-ui/events';
 import {errorMessage} from '../shared/rewind-ui/utils/types';
 
 const noop = () => () => {};
-export function useFavorite(ctx: Context, track: Track, readSource = false) {
+export function useFavorite(ctx: Context, track: Track, read: boolean | 'default' = false) {
   const {sourceId, trackId} = track.ref;
   const library = useOptionalService(ctx, 'musicLibrary');
   const service = useOptionalService(ctx, 'favoritePolicy');
@@ -29,13 +29,14 @@ export function useFavorite(ctx: Context, track: Track, readSource = false) {
   );
   const policy = useSyncExternalStore(
     service?.subscribe ?? noop,
-    () => service?.snapshot() ?? 'source',
+    () => service?.snapshot() ?? 'rewind',
   );
   const local = useSyncExternalStore(
     library?.subscribe ?? noop,
     () => !!library?.entry(track.ref)?.liked,
   );
   const writable = !!source?.favorites?.set && userId != null;
+  const readSource = read === 'default' ? policy !== 'rewind' : read;
   const key = JSON.stringify([sourceId, trackId, userId]);
   const [remote, setRemote] = useState<{key: string; liked?: boolean; error?: string}>();
   const [failure, setFailure] = useState<string>();
@@ -103,6 +104,7 @@ export function useFavorite(ctx: Context, track: Track, readSource = false) {
     local,
     sourceName: source?.name,
     writable,
+    loginPage: source?.favorites?.set && account && userId == null ? account.page : undefined,
     remote: sourceState?.liked,
     failure: failure ?? sourceState?.error,
     retry: () => {

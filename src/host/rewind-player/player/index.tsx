@@ -71,7 +71,7 @@ export default class Player extends PlayerController {
     close: this.closePlayer,
     detail: this.onDetail,
     switchSource: () => this.setState({overlay: 'switch'}),
-    retry: () => this.run(() => this.services.playback.play()),
+
     toggleShuffle: () => this.services.queue.setShuffle(!this.state.shuffle),
     cycleRepeat: () =>
       this.services.queue.setRepeat(
@@ -127,7 +127,7 @@ export default class Player extends PlayerController {
       : undefined;
     const {track} = this.services.queue.snapshot().entries[playingIndex];
     const source = this.services.sources.get(track.ref.sourceId);
-    const hasComments = !!source?.comments;
+
     const canSwitch =
       !!this.services.get('crossSource') &&
       this.services.sources.list().some(({id}) => id !== track.ref.sourceId);
@@ -135,7 +135,15 @@ export default class Player extends PlayerController {
     const backend = backendId && this.services.backends.get(backendId);
     const provenance = [
       source?.name ?? track.ref.sourceId,
-      offline ? '离线' : quality ? (quality === 'high' ? 'HQ 320k' : '标准音质') : undefined,
+      this.state.playbackError
+        ? '播放受限'
+        : offline
+          ? '已下载'
+          : quality
+            ? quality === 'high'
+              ? '高音质'
+              : '标准音质'
+            : undefined,
       backend && backend.id !== 'org.openrewind.media-engine' ? backend.name : undefined,
     ]
       .filter(Boolean)
@@ -178,14 +186,12 @@ export default class Player extends PlayerController {
               queueOpen={this.props.displayNowPlaying}
               queueView={this.props.queueView}
               onArtist={onArtist}
-              onComments={hasComments ? () => this.openComments(track) : undefined}
+              origin={this.services.queue.snapshot().contextTitle ?? '正在播放'}
               canSwitch={canSwitch}
               provenance={provenance}
               onProvenance={() => this.setState({overlay: 'provenance'})}
               matchedSource={
-                lyricSourceId && lyricSourceId !== track.ref.sourceId
-                  ? this.services.sources.get(lyricSourceId)?.name
-                  : undefined
+                lyricSourceId ? this.services.sources.get(lyricSourceId)?.name : source?.name
               }
               progress={progress}
               drag={drag}
@@ -226,6 +232,7 @@ export default class Player extends PlayerController {
             dark={fullscreen}
             close={this.closeOverlay}
             sleepUntil={this.state.sleepUntil}
+            sleepAtEnd={this.state.sleepAtEnd}
             set={this.setCloseTimer}
           />
         )}

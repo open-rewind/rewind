@@ -175,10 +175,17 @@ export default class PlayerController extends React.PureComponent<PlayerProps, P
     this.presentation.syncPosition(position);
     const failed = playback.status === 'error' || playback.status === 'unavailable';
     const playbackError = failed
-      ? playback.error === 'Source error'
-        ? '音频加载失败'
-        : playback.error?.replace(/Network Error|Network request failed/g, '网络连接失败') ||
-          '播放失败'
+      ? playback.restriction === 'authorization'
+        ? '未获播放授权'
+        : playback.restriction === 'preview'
+          ? '仅提供试听'
+          : playback.restriction === 'source-disabled'
+            ? '音源已停用'
+            : playback.error?.includes('后端')
+              ? '播放后端不可用'
+              : /Network|网络/.test(playback.error ?? '')
+                ? '网络连接失败'
+                : '播放失败'
       : undefined;
     let previousIndex: number | undefined;
     let nextIndex: number | undefined;
@@ -194,6 +201,7 @@ export default class PlayerController extends React.PureComponent<PlayerProps, P
       playState: playback.status === 'playing' ? 'playing' : 'paused',
       loadState: failed ? 'failed' : playback.status === 'loading' ? 'loading' : 'ready',
       playbackError,
+      sleepAtEnd: playback.sleepAtEnd,
       restriction: playback.restriction,
       quality: playback.quality,
       backendId: playback.backendId,
@@ -270,15 +278,15 @@ export default class PlayerController extends React.PureComponent<PlayerProps, P
     if (this.closeTimer) timer.clearTimeout(this.closeTimer);
     this.closeTimer = null;
     this.setState({sleepUntil: undefined});
-    if (minutes < 1) return toast(locales.COUNTDOWN_CANCELED);
+    this.services.playback.setSleepAtEnd(minutes === -1);
+    if (minutes <= 0) return;
     if (!this.services.queue.snapshot().currentId) return toast(locales.NOT_PLAYED);
-    toast(`${minutes}分钟后停止`);
+
     this.setState({sleepUntil: Date.now() + minutes * 60000});
     this.closeTimer = timer.setTimeout(() => {
       this.closeTimer = null;
       this.setState({sleepUntil: undefined});
       this.pauseSound();
-      toast(locales.PLAY_STOPPED);
     }, minutes * 60000);
   };
 }

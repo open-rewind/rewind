@@ -8,7 +8,7 @@ import type {RecordingAlternatives, Track} from '@openrewind/music';
 import {useDisplayColors} from '../../shared/rewind-ui/theme/useDisplayColors';
 import {useOptionalService} from '../../shared/rewind-ui/useOptionalService';
 import {errorMessage} from '../../shared/rewind-ui/utils/types';
-import Artwork from '../../shared/rewind-ui/components/Artwork';
+import {Icon} from '../../shared/rewind-ui/components';
 import SourceMark from '../../shared/catalog-ui/SourceMark';
 import {trackKey} from '../../music-library';
 
@@ -63,7 +63,7 @@ export default function SourceSwitchSheet({
       const current = queue.entries.find(({entryId}) => entryId === queue.currentId);
       if (current && trackKey(current.track.ref) === trackKey(track.ref)) {
         if (!(await playback.switchSource(current.entryId, candidate))) {
-          setFailure(playback.failureFor(candidate.ref) ?? '播放已切换');
+          if (!playback.failureFor(candidate.ref)) setFailure('播放已切换');
           return;
         }
       } else {
@@ -82,9 +82,19 @@ export default function SourceSwitchSheet({
   return (
     <FloatingSheet open close={close} dark={dark}>
       <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={styles.body}>
-        <Text accessibilityRole="header" style={[styles.title, {color: colors.text}]}>
-          {snapshot?.error ? '换源播放' : '播放来源'}
-        </Text>
+        <View style={{flexDirection: 'row', alignItems: 'center'}}>
+          <Text accessibilityRole="header" style={[styles.title, {color: colors.text, flex: 1}]}>
+            {snapshot?.error ? '换源播放' : '播放来源'}
+          </Text>
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="关闭"
+            onPress={close}
+            style={{height: 48, width: 48, alignItems: 'center', justifyContent: 'center'}}
+          >
+            <Icon name="close" color={colors.text} size={23} />
+          </Pressable>
+        </View>
         <Text style={{color: colors.secondaryText}} numberOfLines={2}>
           {[
             track.title,
@@ -166,12 +176,8 @@ export default function SourceSwitchSheet({
               track.durationMs && candidate.durationMs
                 ? Math.round((candidate.durationMs - track.durationMs) / 1000)
                 : undefined;
-            const offset =
-              diff === undefined
-                ? undefined
-                : diff === 0
-                  ? '±0s'
-                  : (diff > 0 ? '+' : '') + diff + 's';
+            const offset = diff ? `时长${diff > 0 ? '+' : ''}${diff} 秒` : undefined;
+            const reason = playback?.failureFor(candidate.ref);
             const offline = ctx.get('offlineMusic')?.uri(candidate.ref);
             return (
               <View key={JSON.stringify(candidate.ref)}>
@@ -184,17 +190,21 @@ export default function SourceSwitchSheet({
                     {backgroundColor: pressed ? colors.elevated : colors.bar},
                   ]}
                 >
-                  <Artwork uri={candidate.artwork} style={styles.cover} />
+                  <SourceMark
+                    id={candidate.ref.sourceId}
+                    name={provider?.name ?? candidate.ref.sourceId}
+                    size={26}
+                  />
                   <View style={styles.copy}>
                     <Text style={[styles.label, {color: colors.text}]} numberOfLines={1}>
-                      {candidate.title}
+                      {provider?.name ?? candidate.ref.sourceId}
                     </Text>
                     <Text style={[styles.meta, {color: colors.secondaryText}]} numberOfLines={2}>
                       {[
-                        provider?.name ?? candidate.ref.sourceId,
+                        candidate.title !== track.title && candidate.title,
                         candidate.album,
                         offset,
-                        playback?.failureFor(candidate.ref) ??
+                        reason ??
                           (offline
                             ? '已下载'
                             : provider?.id === 'org.openrewind.local'
@@ -207,7 +217,11 @@ export default function SourceSwitchSheet({
                         .join(' · ')}
                     </Text>
                   </View>
-                  {provider && <SourceMark id={provider.id} name={provider.name} />}
+                  {reason ? (
+                    <Text style={{color: colors.accent}}>重试</Text>
+                  ) : (
+                    <Icon name="chevron-right" color={colors.secondaryText} size={22} />
+                  )}
                 </Pressable>
                 {selected === candidate && (
                   <View style={styles.actions}>
@@ -273,7 +287,6 @@ const styles = StyleSheet.create({
   body: {paddingHorizontal: 20, paddingBottom: 16, gap: 10},
   title: {fontSize: 22, fontWeight: '700'},
   heading: {fontSize: 16, fontWeight: '700', marginTop: 6},
-  cover: {width: 42, height: 42},
   row: {
     flexDirection: 'row',
     gap: 10,

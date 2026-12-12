@@ -1,5 +1,8 @@
 // Copyright 2026 Sanjeever
 // SPDX-License-Identifier: GPL-3.0-only
+import {GestureDetector, usePanGesture} from 'react-native-gesture-handler';
+import {scheduleOnRN} from 'react-native-worklets';
+import {DisplayThemeContext} from '@openrewind/core';
 import React, {
   useContext,
   useEffect,
@@ -13,7 +16,6 @@ import {
   Pressable,
   StyleSheet,
   View,
-  useColorScheme,
   useWindowDimensions,
   type Animated as NativeAnimated,
 } from 'react-native';
@@ -31,8 +33,8 @@ import {Icon} from '../../shared/rewind-ui/components';
 import Artwork from '../../shared/rewind-ui/components/Artwork';
 import Text from '../../shared/rewind-ui/components/Text';
 import {extractFullInfo} from '../../shared/catalog-ui/services/trackInfo';
-import {artworkSurface} from '../../shared/rewind-ui/theme/artworkColors';
-import {useDisplayColors} from '../../shared/rewind-ui/theme/useDisplayColors';
+import {artworkSurface, displayColors} from '../../shared/rewind-ui/theme/artworkColors';
+
 import {useArtworkColor} from '../../shared/rewind-ui/theme/useArtworkColor';
 import {motion, ReducedMotionContext} from '../../shared/rewind-ui/theme/motion';
 import parseArtist from '../../shared/rewind-ui/utils/parseArtist';
@@ -59,7 +61,7 @@ interface Props {
   queueOpen: boolean;
   queueView: React.ReactNode;
   onArtist?: () => void;
-  onComments?: () => void;
+  origin: string;
   canSwitch: boolean;
   provenance: string;
   onProvenance(): void;
@@ -83,30 +85,31 @@ export function MiniPlayerView({
 }) {
   const uri = extractFullInfo(queue.tracks[queue.playingIndex]).img;
   const {swatch, onArtworkLoad} = useArtworkColor(uri);
-  const light = useColorScheme() === 'light';
-  const colors = useDisplayColors();
+  const colors = displayColors(false);
   return (
-    <View style={[styles.mini, {borderColor: colors.hairline, backgroundColor: colors.glass}]}>
-      <MiniPlayer
-        restoreFocus={restoreFocus}
-        playingIndex={queue.playingIndex}
-        tracks={queue.tracks}
-        changeSong={actions.changeSong}
-        playerOpen={actions.open}
-        previousIndex={playback.previousIndex}
-        nextIndex={playback.nextIndex}
-        playState={playback.playState}
-        togglePlay={actions.togglePlay}
-        loadState={playback.loadState}
-        onNowPlaying={actions.showQueue}
-        onArtworkLoad={onArtworkLoad}
-        tint={artworkSurface(light, swatch, 'bar') + 'b8'}
-        playbackError={playback.playbackError}
-        unknown={playback.isFM}
-        currentMiniLyric={playback.queueFeedback}
-        onSwitch={playback.restriction && canSwitch ? actions.switchSource : undefined}
-      />
-      <MiniProgress position={position} duration={playback.duration} accent={colors.accent} />
+    <View style={[styles.mini, {backgroundColor: artworkSurface(false, swatch)}]}>
+      <DisplayThemeContext.Provider value={colors}>
+        <MiniPlayer
+          restoreFocus={restoreFocus}
+          playingIndex={queue.playingIndex}
+          tracks={queue.tracks}
+          changeSong={actions.changeSong}
+          playerOpen={actions.open}
+          previousIndex={playback.previousIndex}
+          nextIndex={playback.nextIndex}
+          playState={playback.playState}
+          togglePlay={actions.togglePlay}
+          loadState={playback.loadState}
+          onNowPlaying={actions.showQueue}
+          onArtworkLoad={onArtworkLoad}
+
+          playbackError={playback.playbackError}
+          unknown={playback.isFM}
+          currentMiniLyric={playback.queueFeedback}
+          onSwitch={playback.playbackError && canSwitch ? actions.switchSource : undefined}
+        />
+      </DisplayThemeContext.Provider>
+      <MiniProgress position={position} duration={playback.duration} accent="#fff" />
     </View>
   );
 }
@@ -154,7 +157,7 @@ export default function PlayerView({
   queueOpen,
   queueView,
   onArtist,
-  onComments,
+  origin,
   canSwitch,
   provenance,
   onProvenance,
@@ -201,6 +204,23 @@ export default function PlayerView({
     coverScale.set(reduced ? 1 : withSpring(target, motion.POP));
     return () => cancelAnimation(coverScale);
   }, [playing, reduced, coverScale]);
+  const coverOffset = useSharedValue(0);
+  const changeSong = actions.changeSong;
+  const swipe = usePanGesture({
+    enabled: !miniCover,
+    activeOffsetX: [-12, 12],
+    failOffsetY: [-10, 10],
+    onActivate: () => cancelAnimation(coverOffset),
+    onUpdate: ({translationX}) => {
+      if (!reduced) coverOffset.set(translationX * 0.65);
+    },
+    onDeactivate: ({canceled, translationX, velocityX}) => {
+      const distance = translationX + velocityX * 0.13;
+      if (!canceled && Math.abs(distance) > coverSize * 0.26)
+        scheduleOnRN(changeSong, distance < 0 ? 'next' : 'pre');
+      coverOffset.set(reduced ? 0 : withSpring(0, motion.SNAP));
+    },
+  });
   const centerX = insets.left + stage.width / 2;
   const centerY = insets.top + HANDLE_HEIGHT + stage.height / 2;
   const startX = 43 - centerX;
@@ -213,7 +233,10 @@ export default function PlayerView({
     const scale = interpolate(compact, [0, 1], [coverScale.get(), 54 / coverSize]);
     return {
       transform: [
-        {translateX: startX * (1 - open) + open * compact * thumbnailX},
+        {
+          translateX:
+            startX * (1 - open) + open * compact * thumbnailX + coverOffset.get() * (1 - compact),
+        },
         {translateY: startY * (1 - open) + open * compact * thumbnailOffsetY},
         {scale: interpolate(open, [0, 1], [42 / coverSize, scale])},
       ],
@@ -258,18 +281,7 @@ export default function PlayerView({
           </Text>
         )}
       </View>
-      <View style={styles.metaActions}>
-        {favoriteControl && <View style={styles.metaCircle}>{favoriteControl}</View>}
-        <View style={styles.metaCircle}>
-          <ControlIcon
-            accessibilityLabel="更多播放操作"
-            name="dots-vertical"
-            color="#fff"
-            size={21}
-            onPress={actions.detail}
-          />
-        </View>
-      </View>
+      {favoriteControl}
     </View>
   );
   const stageContent = (
@@ -285,35 +297,53 @@ export default function PlayerView({
         }
       }}
     >
-      {queueOpen ? (
-        queueView
-      ) : playback.showLyric ? (
-        <LyricsView
-          animatedOpacity={lyricProgress}
-          lyric={lyric}
-          hasTrans={hasTrans}
-          playState={playback.playState}
-          position={position}
-          onTap={actions.toggleLyric}
-          seekTo={actions.seek}
-          highContrast={highContrast}
-          reducedMotion={reduced}
-          showTrans={playback.showTrans}
-          changeShowTrans={actions.toggleTranslation}
-          changeFontSize={actions.changeFontSize}
-          lyricFontSize={playback.lyricFontSize}
-          getLyricIndex={actions.getLyricIndex}
-          matchedSource={matchedSource}
-        />
-      ) : (
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel="显示歌词"
-          onPress={actions.toggleLyric}
-          onLongPress={actions.detail}
-          style={{width: coverSize, height: coverSize}}
-        />
-      )}
+      <View
+        collapsable={false}
+        style={[StyleSheet.absoluteFill, {display: queueOpen ? 'flex' : 'none'}]}
+      >
+        {queueOpen && queueView}
+      </View>
+      <View
+        collapsable={false}
+        style={[
+          StyleSheet.absoluteFill,
+          {display: !queueOpen && playback.showLyric ? 'flex' : 'none'},
+        ]}
+      >
+        {playback.showLyric && (
+          <LyricsView
+            animatedOpacity={lyricProgress}
+            lyric={lyric}
+            hasTrans={hasTrans}
+            playState={playback.playState}
+            position={position}
+            onTap={actions.toggleLyric}
+            seekTo={actions.seek}
+            highContrast={highContrast}
+            reducedMotion={reduced}
+            showTrans={playback.showTrans}
+            changeShowTrans={actions.toggleTranslation}
+            changeFontSize={actions.changeFontSize}
+            lyricFontSize={playback.lyricFontSize}
+            getLyricIndex={actions.getLyricIndex}
+            matchedSource={matchedSource}
+          />
+        )}
+      </View>
+      {!miniCover &&
+        drag(
+          <View collapsable={false} style={styles.coverTouch}>
+            <GestureDetector gesture={swipe}>
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel="显示歌词"
+                onPress={actions.toggleLyric}
+                onLongPress={actions.detail}
+                style={{width: coverSize, height: coverSize}}
+              />
+            </GestureDetector>
+          </View>,
+        )}
     </View>
   );
   return (
@@ -330,7 +360,7 @@ export default function PlayerView({
     >
       <AmbientArtwork colors={swatches} highContrast={highContrast} />
       {drag(
-        <View collapsable={false}>
+        <View collapsable={false} style={styles.topBar}>
           <Pressable
             ref={handle}
             accessibilityRole="button"
@@ -338,35 +368,24 @@ export default function PlayerView({
             onPress={actions.close}
             style={styles.handle}
           >
-            <View style={styles.grip} />
+            <Icon name="chevron-down" color="#fff" size={32} />
           </Pressable>
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel="来源与音质"
-            style={styles.provenance}
-            onPress={onProvenance}
-          >
-            <View
-              style={[
-                styles.provenanceDot,
-                {
-                  backgroundColor:
-                    sourceDotColor[queue.tracks[queue.playingIndex]?.sourceRef?.sourceId ?? ''] ??
-                    '#ffffff99',
-                },
-              ]}
-            />
-            <Text numberOfLines={1} style={styles.provenanceLabel}>
-              {provenance}
-            </Text>
-            <Icon name="chevron-down" size={15} color="#fff" />
-          </Pressable>
+          <Text numberOfLines={1} style={styles.origin}>
+            {queueOpen ? '播放队列' : playback.showLyric ? '歌词' : origin}
+          </Text>
+          <ControlIcon
+            accessibilityLabel="更多播放操作"
+            name="dots-horizontal"
+            color="#fff"
+            size={28}
+            onPress={actions.detail}
+          />
         </View>,
       )}
       <View style={[styles.body, landscape && styles.columns]}>
         <View style={styles.body}>
           {miniCover && drag(metadata)}
-          {miniCover ? stageContent : drag(stageContent)}
+          {stageContent}
         </View>
         {!hideTransport && (
           <Animated.View
@@ -382,22 +401,15 @@ export default function PlayerView({
                 <Text accessibilityLiveRegion="polite" style={styles.error} numberOfLines={2}>
                   {playback.playbackError}
                 </Text>
-                {canSwitch && playback.restriction && (
+                {canSwitch && (
                   <Pressable
                     accessibilityRole="button"
                     onPress={actions.switchSource}
                     style={[styles.errorButton, styles.primaryError]}
                   >
-                    <Text style={{color: '#141312', fontWeight: '700'}}>换源播放</Text>
+                    <Text style={{color: '#141312', fontWeight: '700'}}>其他来源</Text>
                   </Pressable>
                 )}
-                <Pressable
-                  accessibilityRole="button"
-                  onPress={actions.retry}
-                  style={styles.errorButton}
-                >
-                  <Text style={{color: '#fff'}}>重试</Text>
-                </Pressable>
               </View>
             )}
             <View style={styles.transport}>
@@ -430,34 +442,44 @@ export default function PlayerView({
                 <View style={playback.showLyric && !queueOpen && styles.selected}>
                   <Icon name="text-box-outline" color="#fff" size={24} />
                 </View>
-                <Text style={styles.dockLabel}>歌词</Text>
               </Pressable>
-              {onComments && (
-                <Pressable
-                  accessibilityRole="button"
-                  accessibilityLabel={locales.COMMENT}
-                  onPress={onComments}
-                  style={styles.action}
-                >
-                  <Icon name="comment-text-outline" color="#fff" size={24} />
-                  <Text style={styles.dockLabel}>
-                    {playback.commentCount ? playback.commentCount.toLocaleString() : '评论'}
-                  </Text>
-                </Pressable>
-              )}
               <Pressable
                 accessibilityRole="button"
-                accessibilityLabel="睡眠定时"
-                onPress={actions.openTimer}
-                style={styles.action}
+                accessibilityLabel={'来源与音质，' + provenance}
+                style={styles.provenance}
+                onPress={onProvenance}
               >
-                <Icon name="timer-outline" color="#fff" size={24} />
-                {playback.sleepUntil ? (
-                  <TimerLabel until={playback.sleepUntil} />
-                ) : (
-                  <Text style={styles.dockLabel}>定时</Text>
-                )}
+                <View
+                  style={[
+                    styles.provenanceDot,
+                    {
+                      backgroundColor:
+                        sourceDotColor[
+                          queue.tracks[queue.playingIndex]?.sourceRef?.sourceId ?? ''
+                        ] ?? '#ffffff99',
+                    },
+                  ]}
+                />
+                <Text numberOfLines={1} style={styles.provenanceLabel}>
+                  {provenance}
+                </Text>
+                <Icon name="chevron-down" size={16} color="#fff" />
               </Pressable>
+              {(!!playback.sleepUntil || playback.sleepAtEnd) && (
+                <Pressable
+                  accessibilityRole="button"
+                  accessibilityLabel="睡眠定时"
+                  style={styles.action}
+                  onPress={actions.openTimer}
+                >
+                  <Icon name="timer-outline" color="#fff" size={21} />
+                  {playback.sleepUntil ? (
+                    <TimerLabel until={playback.sleepUntil} />
+                  ) : (
+                    <Text style={styles.dockLabel}>本曲结束</Text>
+                  )}
+                </Pressable>
+              )}
               <Pressable
                 accessibilityRole="button"
                 accessibilityLabel="播放队列"
@@ -466,9 +488,8 @@ export default function PlayerView({
                 style={styles.action}
               >
                 <View style={queueOpen && styles.selected}>
-                  <Icon name="format-list-bulleted" color="#fff" size={26} />
+                  <Icon name="playlist-music" color="#fff" size={29} />
                 </View>
-                <Text style={styles.dockLabel}>队列</Text>
               </Pressable>
             </View>
           </Animated.View>
@@ -504,44 +525,51 @@ const sourceDotColor: Record<string, string> = {
   'org.openrewind.qqmusic': '#47c58a',
   'org.openrewind.local': '#d4a862',
 };
-const HANDLE_HEIGHT = 74;
+const HANDLE_HEIGHT = 56;
 const styles = StyleSheet.create({
   container: {flex: 1},
   body: {flex: 1, minWidth: 0, minHeight: 0},
   columns: {flexDirection: 'row'},
   landscapeTransport: {flex: 1, minWidth: 0, justifyContent: 'center'},
-  handle: {height: 26, alignItems: 'center', justifyContent: 'center'},
-  grip: {width: 34, height: 4, borderRadius: 2, backgroundColor: 'rgba(255,255,255,0.55)'},
+  topBar: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    height: HANDLE_HEIGHT,
+    paddingHorizontal: 14,
+  },
+  origin: {color: '#fff', fontWeight: '600', fontSize: 15, textAlign: 'center', flex: 1},
+  handle: {width: 48, height: 48, alignItems: 'center', justifyContent: 'center'},
   provenance: {
     alignSelf: 'center',
     paddingHorizontal: 12,
-    minHeight: 44,
+    minHeight: 48,
     borderRadius: 999,
     backgroundColor: '#ffffff16',
     alignItems: 'center',
     justifyContent: 'center',
     flexDirection: 'row',
     gap: 6,
-    maxWidth: '90%',
+    flexShrink: 1,
     marginBottom: 4,
   },
   provenanceDot: {width: 7, height: 7, borderRadius: 4},
   provenanceLabel: {color: '#fff', fontSize: 13, fontWeight: '600', flexShrink: 1},
-  mini: {flex: 1, borderRadius: 18, borderWidth: 0.5, overflow: 'hidden'},
+  mini: {flex: 1, borderRadius: 16, overflow: 'hidden'},
   miniProgress: {
     position: 'absolute',
-    left: 14,
-    right: 14,
+    left: 8,
+    right: 8,
     bottom: 0,
     height: 2,
     backgroundColor: '#8882',
   },
+  coverTouch: {...StyleSheet.absoluteFill, alignItems: 'center', justifyContent: 'center'},
   stage: {flex: 1, minHeight: 0, justifyContent: 'center', alignItems: 'center'},
   track: {flexDirection: 'row', alignItems: 'center', paddingHorizontal: 24, paddingVertical: 8},
   smallTrack: {paddingVertical: 4},
   thumbnail: {width: 54, height: 54, borderRadius: 6, marginRight: 10},
   trackText: {flex: 1, gap: 2},
-  title: {fontSize: 22, fontWeight: '700', color: '#fff'},
+  title: {fontSize: 25, fontWeight: '700', color: '#fff'},
   compactTitle: {fontSize: 17},
   artist: {color: '#e8e5e9', fontSize: 16},
   artistLink: {minHeight: 48, flexDirection: 'row', alignItems: 'center', alignSelf: 'flex-start'},
@@ -553,25 +581,22 @@ const styles = StyleSheet.create({
     paddingRight: 6,
     paddingVertical: 3,
     borderRadius: 14,
-    backgroundColor: '#3d171db8',
+    backgroundColor: '#0004',
     flexDirection: 'row',
     alignItems: 'center',
     gap: 6,
   },
-  metaActions: {flexDirection: 'row', alignItems: 'center', gap: 8, marginLeft: 8},
-  metaCircle: {
-    width: 38,
-    height: 38,
-    borderRadius: 19,
-    backgroundColor: '#ffffff1c',
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
   error: {color: '#fff', flex: 1, fontSize: 13},
   errorButton: {justifyContent: 'center', minHeight: 44, paddingHorizontal: 9, borderRadius: 999},
-  primaryError: {backgroundColor: '#ff4d5a'},
+  primaryError: {backgroundColor: '#fff'},
   transport: {paddingHorizontal: 25},
-  secondaryActions: {flexDirection: 'row', justifyContent: 'space-evenly', minHeight: 48},
+  secondaryActions: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingHorizontal: 18,
+    justifyContent: 'space-between',
+    minHeight: 56,
+  },
   action: {height: 48, width: 58, justifyContent: 'center', alignItems: 'center'},
   dockLabel: {color: '#ffffffb5', fontSize: 11, fontVariant: ['tabular-nums'], marginTop: 2},
   selected: {backgroundColor: 'rgba(255,255,255,0.24)', borderRadius: 8, padding: 3},

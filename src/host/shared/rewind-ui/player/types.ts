@@ -59,6 +59,7 @@ export interface PlayerState extends PlaybackMode {
   backendId?: string;
   offline?: boolean;
   sleepUntil?: number;
+  sleepAtEnd?: boolean;
   showTrans: boolean;
   previousIndex: number;
   nextIndex: number;

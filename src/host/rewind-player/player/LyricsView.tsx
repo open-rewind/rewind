@@ -25,7 +25,7 @@ export default function LyricsView({
   ...props
 }: Props) {
   return (
-    <Animated.View style={[styles.stage, {opacity: animatedOpacity}]}>
+    <Animated.View collapsable={false} style={[styles.stage, {opacity: animatedOpacity}]}>
       <View style={styles.lines}>
         <PositionedLyrics
           {...props}
@@ -59,7 +59,7 @@ export default function LyricsView({
         {matchedSource && (
           <View style={styles.button}>
             <Text numberOfLines={1} style={styles.label}>
-              匹配自 {matchedSource}
+              歌词 · {matchedSource}
             </Text>
           </View>
         )}

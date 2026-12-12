@@ -140,6 +140,34 @@ test('换源在准备成功后提交，保留暂停位置、插播和同曲的�
   await ctx.fiber.dispose();
 });
 
+test('本曲结束定时优先于循环与音源续播，并在手动切歌后撤销', async () => {
+  const {ctx} = await setup();
+  const first = session();
+  const resume = jest.fn(() => false);
+  await register(
+    ctx,
+    [source('a')],
+    [{id: 'backend', name: 'test', supports: () => true, prepare: async () => first.session}],
+  );
+  ctx.playback.onEnded(resume);
+  ctx.queue.replace([track('a'), track('a', 'two')]);
+  ctx.queue.setRepeat('one');
+  await ctx.playback.play();
+  ctx.playback.setSleepAtEnd(true);
+  first.change({status: 'ended', positionMs: 1000});
+  expect(ctx.playback.snapshot()).toMatchObject({
+    sleepAtEnd: false,
+    status: 'paused',
+    positionMs: 0,
+  });
+  expect(resume).not.toHaveBeenCalled();
+  expect(first.session.play).toHaveBeenCalledTimes(1);
+  ctx.playback.setSleepAtEnd(true);
+  ctx.queue.next();
+  expect(ctx.playback.snapshot().sleepAtEnd).toBeFalsy();
+  await ctx.fiber.dispose();
+});
+
 test('换源期间跳歌会释放迟到的会话', async () => {
   const {ctx} = await setup();
   const pending = deferred<PlaybackSession>();

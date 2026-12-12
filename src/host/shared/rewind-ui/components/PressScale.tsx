@@ -1,7 +1,7 @@
 // Copyright 2026 Sanjeever
 // SPDX-License-Identifier: GPL-3.0-only
-import {useContext} from 'react';
-import {Pressable, type PressableProps, type PressableStateCallbackType} from 'react-native';
+import {useContext, useState} from 'react';
+import {Pressable, type PressableProps} from 'react-native';
 import Animated, {
   useAnimatedStyle,
   useSharedValue,
@@ -19,21 +19,21 @@ export default function PressScale({
   style,
   ...props
 }: PressableProps & {activeScale?: number}) {
+  const [pressed, setPressed] = useState(false);
   const reduced = useContext(ReducedMotionContext);
   const scale = useSharedValue(1);
   const animated = useAnimatedStyle(() => ({transform: [{scale: scale.get()}]}));
   return (
     <AnimatedPressable
       {...props}
-      style={(state: PressableStateCallbackType) => [
-        typeof style === 'function' ? style(state) : style,
-        animated,
-      ]}
+      style={[typeof style === 'function' ? style({pressed}) : style, animated]}
       onPressIn={(event) => {
+        if (typeof style === 'function') setPressed(true);
         if (!reduced) scale.set(withTiming(activeScale, {duration: motion.press}));
         onPressIn?.(event);
       }}
       onPressOut={(event) => {
+        if (typeof style === 'function') setPressed(false);
         scale.set(reduced ? 1 : withSpring(1, motion.POP));
         onPressOut?.(event);
       }}

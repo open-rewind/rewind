@@ -96,7 +96,7 @@
 
 音源实现搜索与播放资源解析，可按需提供歌单、歌词、歌手与专辑曲目、账号喜爱及评论。宿主按能力显示入口，向音源传入稳定的曲目标识和取消信号。内置音源的详细目录页面使用内部适配器，各自维护授权会话并校验平台响应。[音源接口](../packages/music/index.ts) · [账号喜爱](../packages/music/favorites.ts) · [评论](../packages/music/comments.ts) · [平台目录适配](../src/host/shared/catalog-ui/services/officialCatalog.ts)
 
-目录调用方通过 `catalog.api.withSignal(signal)` 绑定自身作用域。界面插件在撤回页面前取消目录请求，音源和其他消费者继续运行。后台计时器由播放器界面在退出作用域时清理。
+目录调用方通过 `catalog.api.withSignal(signal)` 绑定自身作用域。界面插件在撤回页面前取消目录请求，音源和其他消费者继续运行。按分钟设置的睡眠定时由播放器界面在退出作用域时清理。播放协调器在当前曲目结束时优先处理 `sleepAtEnd`，暂停并复位进度，跳过电台续播与循环。切换曲目会清除标记，换源时保留。
 
 本地音源通过 Android 媒体权限读取 MediaStore，以媒体记录 ID 定位歌曲。关键词查询按歌名、艺人和专辑筛选，每页最多返回 50 首，使用最后一首的记录 ID 续查。设备歌曲浏览和本地匹配仍可读取完整列表。停用音源会撤回设备音乐页面、封面读取和媒体文件删除服务，设备文件保留。[本地音源](../plugins/local/index.ts) · [媒体查询](../android/app/src/main/kotlin/io/github/openrewind/RewindMediaStoreModule.kt)
 

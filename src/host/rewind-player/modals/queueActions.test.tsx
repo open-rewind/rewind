@@ -178,7 +178,7 @@ test('队列筛选使用当前输入，按歌曲身份播放同名歌曲，空�
   expect(play).toHaveBeenLastCalledWith(expect.objectContaining({song: tracks[1], index: 1}));
   await act(async () => modal.onChangeText('没有结果'));
   expect(modal.state.filterList).toEqual([]);
-  expect(tree.root.findByType(List).props.sections).toEqual([{key: 'context', data: []}]);
+  expect(tree.root.findByType(List).props.sections).toEqual([]);
   await act(async () =>
     tree.update(
       <NowPlaying

@@ -16,7 +16,8 @@ import {device} from '../native/info';
 import {ReducedMotionContext} from '../theme/motion';
 import {motion, radius} from '../theme/tokens';
 import {displayColors} from '../theme/artworkColors';
-import {useDisplayColors} from '../theme/useDisplayColors';
+import {DisplayThemeContext} from '../theme/displayThemeContext';
+import {SurfaceTheme, useDisplayColors} from '../theme/useDisplayColors';
 
 export default function FloatingSheet({
   open,
@@ -29,9 +30,25 @@ export default function FloatingSheet({
   const light = colors === displayColors(true);
   const reduced = useContext(ReducedMotionContext);
   const sheet = useRef<View>(null);
-  const offset = useSharedValue(0);
+  const offset = useSharedValue(reduced ? 0 : 80);
+  const distance = useSharedValue(480);
+  const shown = useSharedValue(0);
+  const shade = useAnimatedStyle(() => ({
+    opacity: shown.get() * (1 - Math.min(1, offset.get() / distance.get())),
+  }));
+  function dismiss() {
+    shown.set(
+      withTiming(0, {duration: reduced ? 90 : 180}, (finished) => {
+        if (finished) scheduleOnRN(close);
+      }),
+    );
+    if (!reduced) offset.set(withTiming(distance.get(), {duration: 180}));
+  }
   const origin = useSharedValue(0);
-  const motionStyle = useAnimatedStyle(() => ({transform: [{translateY: offset.get()}]}));
+  const motionStyle = useAnimatedStyle(() => ({
+    opacity: shown.get(),
+    transform: [{translateY: offset.get()}],
+  }));
   const gesture = usePanGesture({
     activeOffsetY: 6,
     failOffsetX: [-12, 12],
@@ -47,7 +64,7 @@ export default function FloatingSheet({
         if (reduced) scheduleOnRN(close);
         else
           offset.set(
-            withTiming(offset.get() + 480, {duration: 180}, (finished) => {
+            withTiming(distance.get(), {duration: 180}, (finished) => {
               if (finished) scheduleOnRN(close);
             }),
           );
@@ -64,30 +81,37 @@ export default function FloatingSheet({
     if (open) updateBars();
   }, [light, open]);
   useEffect(() => {
-    if (!open) {
+    if (open) {
+      shown.set(withTiming(1, {duration: reduced ? 100 : 160}));
+      offset.set(withTiming(0, {duration: motion.panel}));
+    } else {
       cancelAnimation(offset);
-      offset.set(0);
+      shown.set(0);
+      offset.set(reduced ? 0 : 80);
     }
-  }, [offset, open]);
+  }, [offset, open, reduced, shown]);
   return (
     <Modal
       visible={open}
       transparent
-      animationType="fade"
-      onRequestClose={close}
+      animationType="none"
+      onRequestClose={dismiss}
       onShow={updateBars}
       statusBarTranslucent
       navigationBarTranslucent
     >
       <GestureHandlerRootView style={styles.root}>
         <SafeAreaProvider style={styles.overlay}>
-          <Pressable
-            accessible={false}
-            importantForAccessibility="no"
-            onPress={close}
-            style={styles.backdrop}
-          />
+          <Animated.View style={[styles.backdrop, shade]}>
+            <Pressable
+              accessible={false}
+              importantForAccessibility="no"
+              onPress={dismiss}
+              style={StyleSheet.absoluteFill}
+            />
+          </Animated.View>
           <Animated.View
+            onLayout={({nativeEvent}) => distance.set(Math.max(1, nativeEvent.layout.height))}
             style={[
               styles.sheet,
               {backgroundColor: dark ? 'rgba(22,22,26,0.96)' : colors.bar},
@@ -105,7 +129,11 @@ export default function FloatingSheet({
                   <View style={[styles.handle, {backgroundColor: colors.muted}]} />
                 </View>
               </GestureDetector>
-              {children}
+              <SurfaceTheme.Provider value={colors}>
+                <DisplayThemeContext.Provider value={colors}>
+                  {children}
+                </DisplayThemeContext.Provider>
+              </SurfaceTheme.Provider>
             </SafeAreaView>
           </Animated.View>
         </SafeAreaProvider>

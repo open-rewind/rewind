@@ -9,6 +9,7 @@ import ActionRow from '../shared/rewind-ui/modals/ActionRow';
 import ControlIcon from '../rewind-player/player/ControlIcon';
 import {useDisplayColors} from '../shared/rewind-ui/theme/useDisplayColors';
 import {useFavorite} from './useFavorite';
+import {closePlayer} from '../shared/rewind-ui/player/commands';
 
 interface Props {
   ctx: Context;
@@ -19,14 +20,14 @@ interface Props {
 export default function FavoriteControl({ctx, track, player}: Props) {
   const [open, setOpen] = useState(false);
   const [failure, setFailure] = useState<string>();
-  const favorite = useFavorite(ctx, track, !!player);
+  const favorite = useFavorite(ctx, track, player ? 'default' : false);
   if (!favorite) return null;
   return (
     <>
       {player ? (
         <ControlIcon
           name={favorite.icon}
-          color="#fff"
+          color={favorite.liked ? '#ff526b' : '#fff'}
           accessibilityLabel={favorite.title}
           selected={favorite.liked}
           busy={favorite.busy}
@@ -38,7 +39,7 @@ export default function FavoriteControl({ctx, track, player}: Props) {
             })
           }
           onLongPress={() => setOpen(true)}
-          size={23}
+          size={30}
         />
       ) : (
         <ActionRow icon="heart-outline" title="收藏位置" onPress={() => setOpen(true)} />
@@ -90,21 +91,37 @@ export function FavoriteLocations({
         <Text accessibilityRole="header" style={[styles.title, {color: colors.text}]}>
           收藏位置
         </Text>
-        {targets.map(({id, title, checked, disabled}) => (
-          <View key={id} style={styles.row}>
-            <Text style={[styles.label, {color: colors.text}]}>{title}</Text>
-            <Switch
-              accessibilityLabel={title}
-              value={checked}
-              disabled={disabled || favorite.busy}
-              trackColor={{true: colors.accent, false: colors.border}}
-              onValueChange={(value) => {
-                setShowFailure(false);
-                void favorite.set(id, value);
-              }}
-            />
-          </View>
-        ))}
+        {targets
+          .filter((target) => target.id === 'rewind' || favorite.writable)
+          .map(({id, title, checked, disabled}) => (
+            <View key={id} style={styles.row}>
+              <Text style={[styles.label, {color: colors.text}]}>{title}</Text>
+              <Switch
+                accessibilityLabel={title}
+                value={checked}
+                disabled={disabled || favorite.busy}
+                trackColor={{true: colors.accent, false: colors.border}}
+                onValueChange={(value) => {
+                  setShowFailure(false);
+                  void favorite.set(id, value);
+                }}
+              />
+            </View>
+          ))}
+        {favorite.loginPage && (
+          <Pressable
+            accessibilityRole="button"
+            style={styles.row}
+            onPress={() => {
+              if (!favorite.loginPage) return;
+              onClose();
+              if (dark) closePlayer();
+              ctx.ui.navigate(favorite.loginPage, {login: true});
+            }}
+          >
+            <Text style={{color: colors.accent}}>登录{favorite.sourceName}后收藏</Text>
+          </Pressable>
+        )}
         {!!error && (
           <>
             <Text accessibilityRole="alert" style={{color: colors.danger}}>

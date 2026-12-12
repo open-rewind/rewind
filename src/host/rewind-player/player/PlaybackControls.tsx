@@ -36,7 +36,7 @@ export default function PlaybackControls({
   return (
     <>
       <SeekBar key={entryId} {...seek} duration={duration} loaded={loadState === 'ready'} />
-      <View style={[styles.controls, {height: Math.min(100, Math.max(56, height * 0.12))}]}>
+      <View style={[styles.controls, {height: Math.min(100, Math.max(72, height * 0.12))}]}>
         <ControlIcon
           accessibilityLabel="随机播放"
           name={buttons.RANDOM.name}
@@ -55,9 +55,9 @@ export default function PlaybackControls({
         <PlayButton
           playState={playState}
           onPress={togglePlay}
-          color="#fff"
+          color="#18191e"
           loadState={loadState}
-          size={48}
+          size={44}
           spinSize={23}
           style={styles.play}
         />
@@ -83,5 +83,5 @@ export default function PlaybackControls({
 
 const styles = StyleSheet.create({
   controls: {flexDirection: 'row', alignItems: 'center', justifyContent: 'space-evenly'},
-  play: {width: 64, height: 64},
+  play: {width: 68, height: 68, borderRadius: 34, backgroundColor: '#fff'},
 });

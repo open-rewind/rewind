@@ -53,6 +53,7 @@ class PlaybackCoordinator extends Service implements Playback {
     releaseError?: Error;
     disposed: boolean;
     pausedIntent?: boolean;
+    sleepAtEnd?: boolean;
   } = {
     snapshot: {status: 'idle', entry: null, positionMs: 0},
     release: Promise.resolve(),
@@ -110,8 +111,14 @@ class PlaybackCoordinator extends Service implements Playback {
       if (snapshot.status === 'playing' || (snapshot.status === 'paused' && this.state.active))
         this.failures.delete(this.key(ref));
     }
-    this.state.snapshot = snapshot;
+    this.state.snapshot = this.state.sleepAtEnd ? {...snapshot, sleepAtEnd: true} : snapshot;
     for (const listener of this.listeners) listener();
+  }
+
+  setSleepAtEnd(enabled: boolean) {
+    if (enabled && !this.current()) throw new Error('当前没有歌曲');
+    this.state.sleepAtEnd = enabled;
+    this.publish({...this.snapshot(), sleepAtEnd: enabled});
   }
 
   private key(ref: TrackRef) {
@@ -170,6 +177,7 @@ class PlaybackCoordinator extends Service implements Playback {
       this.publish({...this.snapshot(), entry, durationMs: entry.track.durationMs});
       return;
     }
+    this.state.sleepAtEnd = false;
     this.failures.clear();
     this.state.pausedIntent = false;
     this.invalidate();
@@ -211,7 +219,12 @@ class PlaybackCoordinator extends Service implements Playback {
     if (state.status !== 'ended') request.ended = false;
     else if (!request.ended) {
       request.ended = true;
-      void this.advance(request);
+      if (this.state.sleepAtEnd) {
+        this.setSleepAtEnd(false);
+        this.state.pausedIntent = true;
+        this.invalidate();
+        this.publish({...this.snapshot(), status: 'paused', positionMs: 0});
+      } else void this.advance(request);
     }
   }
 
@@ -406,7 +419,12 @@ class PlaybackCoordinator extends Service implements Playback {
     if (!source) throw new Error('音源已停用');
     const position =
       track.durationMs && current.positionMs >= track.durationMs ? 0 : current.positionMs;
-    await this.load(!this.state.pausedIntent, position, undefined, track);
+    await this.load(
+      current.status !== 'paused' && !this.state.pausedIntent,
+      position,
+      undefined,
+      track,
+    );
     const result = this.snapshot();
     return (
       result.entry?.track === track && (result.status === 'playing' || result.status === 'paused')

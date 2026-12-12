@@ -448,7 +448,7 @@ class DetailModal extends React.PureComponent<{ctx: Context; showLibraryActions?
         />
       );
     return (
-      <FloatingSheet open={mainModalShow} close={this.back}>
+      <FloatingSheet open={mainModalShow} close={this.back} dark={!!state.player}>
         {artistMode ? (
           <>
             <ReactNative.View style={w.songAvatar}>
@@ -525,16 +525,6 @@ class DetailModal extends React.PureComponent<{ctx: Context; showLibraryActions?
                     {byline}
                   </Index.Selectable>
                 </ReactNative.View>
-                {mvid ? (
-                  <Index.TouchableBorderless
-                    accessibilityRole="button"
-                    accessibilityLabel="播放 MV"
-                    onPress={this.onMV}
-                    style={w.iconAction}
-                  >
-                    <Index.Icon name={icons.VIDEO_OUTLINE} size={22} />
-                  </Index.TouchableBorderless>
-                ) : null}
                 <Index.TouchableBorderless
                   accessibilityRole="button"
                   accessibilityLabel="关闭歌曲菜单"
@@ -580,14 +570,14 @@ class DetailModal extends React.PureComponent<{ctx: Context; showLibraryActions?
               )}
               {canSwitch && !needsSwitch && (
                 <ActionRow
-                  title="查找其他音源"
+                  title="播放来源"
                   icon="swap-horizontal"
                   onPress={() => this.setState({overlay: 'source'})}
                 />
               )}
               <MenuDivider />
               {this.renderTools(entities)}
-              {mvid && <ActionRow title="播放 MV" icon="music-box-outline" onPress={this.onMV} />}
+              {mvid && <ActionRow title="播放 MV" icon={icons.VIDEO_OUTLINE} onPress={this.onMV} />}
               <MenuDivider />
               {this.renderTools(other.filter(({action}) => action !== 'deleteLocal'))}
               {state.player && (

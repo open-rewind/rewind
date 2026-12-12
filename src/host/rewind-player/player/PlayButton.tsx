@@ -1,13 +1,11 @@
 import {DisplayThemeContext} from '@openrewind/core';
 import * as React from 'react';
 import * as ReactNative from 'react-native';
-import * as components from '../../shared/rewind-ui/components/index';
+
 import buttons from './buttons';
 import ControlIcon from './ControlIcon';
 import type {ControlIconProps} from './ControlIcon';
 import type {PlayerState, PlayState} from '../../shared/rewind-ui/player/types';
-import TouchableScale from '../../shared/rewind-ui/components/TouchableScale';
-import Text from '../../shared/rewind-ui/components/Text';
 const u = {
   playing: {
     name: buttons.PAUSE.name,
@@ -41,23 +39,15 @@ class PlayButton extends React.PureComponent<
     } = this.props;
     if (loadState === 'failed')
       return (
-        <TouchableScale
-          accessibilityRole="button"
+        <ControlIcon
+          name="refresh"
           accessibilityLabel="重试播放"
+          color={color ?? themeColors.text}
           onPress={onPress}
           onLongPress={onLongPress}
-          style={[
-            {
-              minWidth: Math.max(48, size + 12),
-              minHeight: 48,
-              alignItems: 'center',
-              justifyContent: 'center',
-            },
-            style,
-          ]}
-        >
-          <Text style={{color: color ?? themeColors.text}}>重试</Text>
-        </TouchableScale>
+          style={style}
+          size={size * 0.84}
+        />
       );
     if (loadState === 'ready') {
       return (
@@ -87,7 +77,7 @@ class PlayButton extends React.PureComponent<
           style,
         ]}
       >
-        <components.Spinkit size={spinSize} />
+        <ReactNative.ActivityIndicator size={spinSize} color={color ?? themeColors.text} />
       </ReactNative.View>
     );
   }

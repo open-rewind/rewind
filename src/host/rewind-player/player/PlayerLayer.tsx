@@ -9,6 +9,7 @@ import NowPlayingModal from '../modals/NowPlayingModal';
 import ChangePlaylistModal from '../modals/ChangePlaylistModal';
 import {toast} from '../../shared/rewind-ui/native/toast';
 import {errorMessage} from '../../shared/rewind-ui/utils/types';
+import {closePlayer} from '../../shared/rewind-ui/player/commands';
 import {upcomingEntries} from '../../queue';
 
 const parameters = z.object({
@@ -100,6 +101,10 @@ export default function PlayerLayer({ctx, params}: {ctx: Context; params?: unkno
               priority={upcoming.upNext}
               contextOrder={upcoming.context}
               contextTitle={queue.contextTitle}
+              chooseMusic={() => {
+                closePlayer();
+                ctx.rewindUi.navigate('SearchPage');
+              }}
               onClearUpcoming={() => ctx.queue.clearUpcoming()}
               getSourceName={(sourceId) => ctx.sources.get(sourceId)?.name}
               onSetShuffle={(enabled) => ctx.queue.setShuffle(enabled)}
