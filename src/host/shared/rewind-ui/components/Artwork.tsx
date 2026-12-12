@@ -10,11 +10,13 @@ export default function Artwork({
   uri,
   style,
   iconSize = 22,
+  fadeDuration,
   onLoad,
 }: {
   uri?: string | null;
   style?: StyleProp<ViewStyle>;
   iconSize?: number;
+  fadeDuration?: number;
   onLoad?(uri: string): void;
 }) {
   const [failedUri, setFailedUri] = useState<string>();
@@ -28,6 +30,7 @@ export default function Artwork({
       {uri && uri !== failedUri ? (
         <Image
           resizeMethod="resize"
+          fadeDuration={fadeDuration}
           source={{uri}}
           style={StyleSheet.absoluteFill}
           onError={() => setFailedUri(uri)}

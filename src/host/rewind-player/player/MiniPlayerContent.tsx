@@ -74,6 +74,7 @@ export default class MiniPlayerContent extends React.PureComponent<Props> {
       <>
         <Artwork
           uri={track?.img}
+          fadeDuration={0}
           style={styles.cover}
           onLoad={position === 1 ? this.props.onArtworkLoad : undefined}
         />

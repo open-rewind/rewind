@@ -512,6 +512,7 @@ export default function PlayerView({
       >
         <Artwork
           uri={playback.url}
+          fadeDuration={0}
           onLoad={onArtworkLoad}
           iconSize={56}
           style={{width: coverSize, height: coverSize, borderRadius: 16}}
