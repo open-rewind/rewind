@@ -72,6 +72,21 @@ test('切歌和取消后，旧歌词成功与失败均不能覆盖新歌词或�
   expect(toast).not.toHaveBeenCalled();
 });
 
+test('设备文件默认不联网查歌词，主动请求失败在歌词页反馈，允许单独重试', async () => {
+  const {resources, setLyric} = createResources();
+  const info = extractFullInfo(song);
+  await resources.loadLyrics('local', info, song);
+  expect(getLyric).not.toHaveBeenCalled();
+  expect(setLyric).toHaveBeenLastCalledWith([], false, undefined, 'request');
+  getLyric.mockRejectedValueOnce(new Error('Network Error'));
+  await resources.loadLyrics('local', info, song, true);
+  expect(setLyric).toHaveBeenLastCalledWith([], false, undefined, 'network');
+  expect(toast).not.toHaveBeenCalled();
+  getLyric.mockResolvedValueOnce({lyric: [{txt: '歌词', total: 0}], hasTrans: false});
+  await resources.loadLyrics('local', info, song, true);
+  expect(setLyric).toHaveBeenLastCalledWith([{txt: '歌词', total: 0}], false, undefined);
+});
+
 test('封面响应不能更新新歌曲或改写系统媒体信息', async () => {
   let completeArtwork!: (image: string) => void;
   getArtWork.mockImplementationOnce(

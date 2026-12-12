@@ -37,7 +37,12 @@ export interface PlayerProps extends QueueSnapshot {
   lyric: LyricRow[] | null;
   hasTrans: boolean;
   lyricSourceId?: string;
-  setLyric(lyric: LyricRow[] | null, hasTrans: boolean, sourceId?: string): void;
+  setLyric(
+    lyric: LyricRow[] | null,
+    hasTrans: boolean,
+    sourceId?: string,
+    notice?: PlayerState['lyricNotice'],
+  ): void;
   setDisplayNowPlaying(show: boolean): void;
   displayNowPlaying: boolean;
   queueView: React.ReactNode;
@@ -52,6 +57,7 @@ export interface PlayerState extends PlaybackMode {
   commentCount?: number;
   queueFeedback?: string;
   showLyric: boolean;
+  lyricNotice?: 'request' | 'network' | 'error';
   loadState: 'loading' | 'ready' | 'failed';
   playbackError?: string;
   restriction?: PlaybackRestriction;

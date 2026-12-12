@@ -1,6 +1,7 @@
 import {useSyncExternalStore} from 'react';
-import {Animated, Pressable, StyleSheet, Text, View} from 'react-native';
+import {ActivityIndicator, Animated, Pressable, StyleSheet, Text, View} from 'react-native';
 import LyricLine, {type LyricLineProps} from './LyricLine';
+import type {PlayerState} from '../../shared/rewind-ui/player/types';
 import type {PlaybackPosition} from './PlayerPresentation';
 
 type Props = Omit<LyricLineProps, 'currentTime' | 'getIndex' | 'fontSize'> & {
@@ -9,6 +10,8 @@ type Props = Omit<LyricLineProps, 'currentTime' | 'getIndex' | 'fontSize'> & {
   lyricFontSize: number;
   getLyricIndex: LyricLineProps['getIndex'];
   matchedSource?: string;
+  notice?: PlayerState['lyricNotice'];
+  loadLyrics(): void;
 };
 
 function PositionedLyrics({position, ...props}: LyricLineProps & {position: PlaybackPosition}) {
@@ -22,8 +25,37 @@ export default function LyricsView({
   lyricFontSize,
   getLyricIndex,
   matchedSource,
+  notice,
+  loadLyrics,
   ...props
 }: Props) {
+  if (!props.lyric?.length)
+    return (
+      <View style={[styles.stage, {alignItems: 'center', justifyContent: 'center', gap: 16}]}>
+        {props.lyric === null ? (
+          <ActivityIndicator color="#fff" accessibilityLabel="正在加载歌词" />
+        ) : (
+          <>
+            {notice !== 'request' && (
+              <Text style={{color: '#ffffffd9', fontSize: 16}} accessibilityLiveRegion="polite">
+                {notice === 'network'
+                  ? '网络连接失败'
+                  : notice === 'error'
+                    ? '歌词加载失败'
+                    : '暂无歌词'}
+              </Text>
+            )}
+            {notice && (
+              <LyricTool
+                label={notice === 'request' ? '查找在线歌词' : '重试加载歌词'}
+                text={notice === 'request' ? '查找在线歌词' : '重试'}
+                run={loadLyrics}
+              />
+            )}
+          </>
+        )}
+      </View>
+    );
   return (
     <Animated.View collapsable={false} style={[styles.stage, {opacity: animatedOpacity}]}>
       <View style={styles.lines}>
@@ -108,7 +140,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 16,
   },
   button: {
-    minHeight: 44,
+    minHeight: 48,
     paddingHorizontal: 12,
     justifyContent: 'center',
     borderRadius: 999,

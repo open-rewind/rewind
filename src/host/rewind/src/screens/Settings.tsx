@@ -201,6 +201,9 @@ export default function Settings({navigation}: {navigation: Pick<Navigation, 'go
           )
         )}
         {toggle('increasePlayerContrast')}
+        {sources.some(({id}) => id === sourceIds.local) &&
+          sources.length > 1 &&
+          toggle('matchDeviceLyrics')}
         {font.failure ? (
           <Row title={locales.LYRIC_FONT_SIZE} value={font.failure} onPress={font.retry} />
         ) : (

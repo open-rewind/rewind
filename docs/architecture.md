@@ -118,7 +118,7 @@
 
 第三方响应先作为 `unknown`接收并校验，HTTP 与平台拒绝原因应保留。网易云取流拒绝试听地址。账号、会员和整曲授权由平台决定，客户端不内置账号 Cookie 或云凭据。评论列表由宿主按音源游标续页，音源实现 `post` 后才显示输入框。[评论页](../src/host/shared/catalog-ui/CommentPage.tsx)
 
-宿主匹配服务提供在线歌词匹配和平台歌单的本地曲目标记。离线下载按选定曲目的原始来源取流。[匹配服务](../src/host/cross-source/index.ts) · [离线下载](../src/host/music-library/offline.ts)
+宿主匹配服务支持查找在线歌词和本地曲目。设备文件默认由用户在歌词页发起查询，开启自动匹配后，切歌时会向在线音源发送歌名和艺人。查询失败在歌词页重试，切歌时取消旧请求。离线下载按选定曲目的原始来源取流。[匹配服务](../src/host/cross-source/index.ts) · [离线下载](../src/host/music-library/offline.ts)
 
 搜索框旁的筛选菜单可切换全部、资料库和已启用音源。闲置页展示近期搜索与带来源的主题分类。提交后，「综合」显示高匹配实体及单曲。实体分类由音源能力生成。点来源数量打开面板，查看专辑、时长和下载状态。单个音源的搜索失败可在原页重试。[搜索入口](../src/host/search/SearchPage.tsx) · [多音源结果](../src/host/search/results/AggregateSearchResults.tsx)
 

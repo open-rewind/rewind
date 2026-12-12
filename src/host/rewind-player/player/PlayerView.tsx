@@ -326,6 +326,8 @@ export default function PlayerView({
             changeFontSize={actions.changeFontSize}
             lyricFontSize={playback.lyricFontSize}
             getLyricIndex={actions.getLyricIndex}
+            notice={playback.lyricNotice}
+            loadLyrics={actions.loadLyrics}
             matchedSource={matchedSource}
           />
         )}

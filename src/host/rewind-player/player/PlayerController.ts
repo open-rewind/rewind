@@ -42,7 +42,10 @@ export default class PlayerController extends React.PureComponent<PlayerProps, P
   }
   resources = new TrackResources({
     isCurrent: (request) => this.mounted && request === this.playbackRequest,
-    setLyric: (lyric, translated, sourceId) => this.props.setLyric(lyric, translated, sourceId),
+    setLyric: (lyric, translated, sourceId, lyricNotice) => {
+      this.setState({lyricNotice});
+      this.props.setLyric(lyric, translated, sourceId);
+    },
     setArtwork: (url) => this.setState({url}),
   });
   presentation = new PlayerPresentation({
@@ -137,7 +140,27 @@ export default class PlayerController extends React.PureComponent<PlayerProps, P
       })
       .catch((error) => toast('读取播放设置失败：' + errorMessage(error)));
   }
+  reloadLyrics = (manual = false) => {
+    const queue = this.services.queue.snapshot();
+    const current = queue.entries.find((item) => item.entryId === queue.currentId);
+    if (!current) return;
+    const song = fromTrack(current.track);
+    const info = extractFullInfo(song);
+    this.setState({lyricNotice: undefined});
+    this.props.setLyric(null, false);
+    void this.resources.loadLyrics(
+      info.api,
+      info,
+      song,
+      manual || this.props.settings.matchDeviceLyrics,
+    );
+  };
   componentDidUpdate(previous: PlayerProps) {
+    if (
+      previous.settings.matchDeviceLyrics !== this.props.settings.matchDeviceLyrics &&
+      this.services.playback.snapshot().entry?.track.ref.sourceId === 'org.openrewind.local'
+    )
+      this.reloadLyrics();
     if (previous.settings.playWithOthers !== this.props.settings.playWithOthers)
       AudioControls.setHandleAudioFocus(!this.props.settings.playWithOthers);
   }
@@ -162,14 +185,11 @@ export default class PlayerController extends React.PureComponent<PlayerProps, P
       this.presentation.cancelScrub();
       this.selectedId = queue.currentId;
       this.playbackRequest++;
-      this.resources.cancelLyrics();
-      this.props.setLyric(null, false);
-      if (!entry) this.presentation.reset();
-      else {
-        const song = fromTrack(entry.track);
-        const info = extractFullInfo(song);
-        void this.resources.loadLyrics(info.api, info, song);
-      }
+      if (!entry) {
+        this.resources.cancelLyrics();
+        this.props.setLyric(null, false);
+        this.presentation.reset();
+      } else this.reloadLyrics();
     }
     const position = playback.entry?.entryId === entry?.entryId ? playback.positionMs / 1000 : 0;
     this.presentation.syncPosition(position);

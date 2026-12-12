@@ -23,8 +23,17 @@ export default class TrackResources {
     this.lyricsAbort?.abort();
   }
 
-  async loadLyrics(api: Provider, info: ReturnType<typeof extractFullInfo>, songItem: TrackFields) {
+  async loadLyrics(
+    api: Provider,
+    info: ReturnType<typeof extractFullInfo>,
+    songItem: TrackFields,
+    matchDeviceLyrics = false,
+  ) {
     this.cancelLyrics();
+    if (api === 'local' && !matchDeviceLyrics) {
+      this.host.setLyric([], false, undefined, 'request');
+      return;
+    }
     const request = this.lyricRequest;
     const controller = new AbortController();
     this.lyricsAbort = controller;
@@ -34,8 +43,12 @@ export default class TrackResources {
         this.host.setLyric(result.lyric, result.hasTrans, result.sourceId);
     } catch (error) {
       if (request !== this.lyricRequest || hasErrorCode(error, 'ERR_CANCELED')) return;
-      this.host.setLyric(null, false);
-      toast('歌词加载失败：' + errorMessage(error));
+      this.host.setLyric(
+        [],
+        false,
+        undefined,
+        /Network|网络/i.test(errorMessage(error)) ? 'network' : 'error',
+      );
     }
   }
 

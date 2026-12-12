@@ -81,6 +81,7 @@ export default class Player extends PlayerController {
     togglePlay: this.togglePlay,
     showQueue: this.onNowPlaying,
     toggleLyric: this.toggleLyrics,
+    loadLyrics: () => this.reloadLyrics(true),
     seek: this.seekTo,
     toggleTranslation: this.presentation.toggleTranslation,
     changeFontSize: this.presentation.changeFontSize,
