@@ -58,17 +58,21 @@ async function permission(signal: AbortSignal) {
 }
 
 function toTrack(item: MediaTrack): Track {
+  const singer = item.singer === '<unknown>' ? '' : item.singer;
+  const album = item.album === '<unknown>' ? '' : item.album;
   return {
     ref: {sourceId: manifest.id, trackId: item.id},
     title: item.title,
-    artists: item.singer ? [item.singer] : [],
-    album: item.album,
+    artists: singer ? [singer] : [],
+    album,
     durationMs: item.duration,
     ...(item.albumId ? {artwork: 'content://media/external/audio/albumart/' + item.albumId} : {}),
     catalogTrack: {
       ...item,
+      singer,
+      album,
       api: 'local',
-      artists: item.singer ? [{id: item.artistId, name: item.singer}] : [],
+      artists: singer ? [{id: item.artistId, name: singer}] : [],
     },
   };
 }

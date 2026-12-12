@@ -51,8 +51,7 @@ const groupId = (track: Track, kind: Kind) =>
   kind === 'artists' ? track.catalogTrack?.artists?.[0]?.id : track.catalogTrack?.albumId;
 const normalize = (value: string) => value.toLocaleLowerCase().replace(/\s+/g, '');
 const romanize = (value: string) => normalize(pinyin(value, {toneType: 'none'}));
-const artistName = (track: Track) =>
-  track.artists.filter((artist) => artist !== '<unknown>').join(' / ');
+const artistName = (track: Track) => track.artists.join(' / ');
 
 export default function LocalMusic({navigation}: ScreenProps<'LocalMusic'>) {
   const themeColors = useDisplayColors();

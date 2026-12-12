@@ -348,6 +348,21 @@ test('聚合搜索和跨源匹配跳过未授权的设备媒体库，不弹出�
   expect(searchMedia).not.toHaveBeenCalled();
 });
 
+test('设备音源在曲目和播放器元数据中去掉系统的未知字段占位值', async () => {
+  const ctx = await runtime();
+  await ctx.use(local).await();
+  searchMedia.mockResolvedValueOnce({
+    data: [{id: '43', title: '钢琴', singer: '<unknown>', album: '<unknown>', duration: 32000}],
+  });
+  const source = ctx.sources.get(local.manifest.id)!;
+  const {tracks} = await source.search('钢琴', {signal: signal()});
+  expect(tracks[0]).toMatchObject({
+    artists: [],
+    album: '',
+    catalogTrack: {singer: '', artists: [], album: ''},
+  });
+});
+
 test('本地音乐关键词分页按最后交付的媒体 ID 续查', async () => {
   const ctx = await runtime();
   await ctx.use(local).await();
