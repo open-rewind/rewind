@@ -46,7 +46,7 @@ export function SwipeTrackRow({
   const reduced = useContext(ReducedMotionContext);
   const close = useCallback(() => list.current?.scrollTo({x: 0, animated: !reduced}), [reduced]);
   const ctx = useCatalogTrackContext();
-  const {track, downloadAction} = useLibraryActions(ctx, props.songItem, api);
+  const {track, downloadAction, playing} = useLibraryActions(ctx, props.songItem, api);
   const favorite = useFavorite(ctx, track);
   const colors = useDisplayColors();
   const actions = [favorite, downloadAction].filter((action) => action !== undefined);
@@ -56,7 +56,7 @@ export function SwipeTrackRow({
     },
     [opened, close],
   );
-  if (!actions.length) return <SongRow {...props} />;
+  if (!actions.length) return <SongRow playing={playing} {...props} />;
   const actionWidth = Math.min(Math.ceil(94 * Math.max(1, fontScale)), width / actions.length);
   return (
     <View onLayout={({nativeEvent}) => setWidth(nativeEvent.layout.width)}>
@@ -77,7 +77,7 @@ export function SwipeTrackRow({
         onScroll={({nativeEvent}) => setRevealed(nativeEvent.contentOffset.x > 4)}
       >
         <View style={{width}}>
-          <SongRow {...props} />
+          <SongRow playing={playing} {...props} />
           {revealed && (
             <Pressable accessible={false} onPress={close} style={StyleSheet.absoluteFill} />
           )}

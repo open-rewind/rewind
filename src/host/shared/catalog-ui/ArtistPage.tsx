@@ -25,9 +25,8 @@ import type {ScreenProps} from '../rewind-ui/navigation/types';
 import locales from '../rewind-ui/locales';
 import CollectionFavorite from '../../rewind-library/CollectionFavorite';
 import {fromTrack} from './services/cordisTracks';
-import Artwork from '../rewind-ui/components/Artwork';
+import {CollectionOverview, CollectionTransport, useCollectionArtwork} from './CollectionHeader';
 import ArtworkShelf, {ShelfTile} from '../../rewind-library/ArtworkShelf';
-import LinearGradient from 'react-native-linear-gradient';
 import {useDisplayColors} from '../rewind-ui/theme/useDisplayColors';
 import {trackKey} from '../../music-library';
 import time from '../rewind-ui/utils/timeFormatter';
@@ -95,6 +94,7 @@ function ArtistDetails({
   const tracks = artist.value?.tracks ?? [];
   const webUrl = artist.value?.webUrl;
   const colors = useDisplayColors();
+  const artworkColors = useCollectionArtwork(artwork);
   const insets = useSafeAreaInsets();
   const [scrolled, setScrolled] = useState(false);
   const report = ctx.rewindUi.reportError;
@@ -102,7 +102,7 @@ function ArtistDetails({
     (notify) => ctx.playback.subscribe(notify),
     () => {
       const value = ctx.playback.snapshot();
-      return value.entry
+      return value.entry && (value.status === 'playing' || value.status === 'paused')
         ? JSON.stringify([trackKey(value.entry.track.ref), value.status === 'playing'])
         : '';
     },
@@ -148,9 +148,9 @@ function ArtistDetails({
     });
     return () => request.abort();
   }, [artist.value?.title, sourceId, sources, title]);
-  function play(index: number) {
+  function play(index: number, shuffle = false) {
     if (!tracks.length) return;
-    ctx.queue.replace(tracks, index, {shuffle: false, contextTitle: title});
+    ctx.queue.replace(tracks, index, {shuffle, contextTitle: title});
     void ctx.playback.play().catch(report);
   }
   const bodyTitle = (text: string) => (
@@ -225,8 +225,8 @@ function ArtistDetails({
       {adapter?.videos && !videos.value && loading(videos.error, videos.retry)}
     </>
   );
-  const overlayTint = scrolled ? colors.bar : 'rgba(16,16,18,0.42)';
-  const overlayIcon = scrolled ? colors.text : '#fff';
+  const overlayTint = colors.bar;
+  const overlayIcon = colors.text;
   return (
     <View style={[styles.root, {backgroundColor: colors.page}]}>
       {source && adapter ? (
@@ -240,50 +240,32 @@ function ArtistDetails({
           scrollEventThrottle={32}
           ListHeaderComponent={
             <>
-              <View style={styles.hero}>
-                <Artwork uri={artwork} iconSize={54} style={styles.heroImage} />
-                <LinearGradient
-                  colors={['rgba(0,0,0,0.28)', 'rgba(0,0,0,0)', colors.page]}
-                  locations={[0, 0.42, 1]}
-                  style={StyleSheet.absoluteFill}
-                />
-                <View style={styles.heroText}>
-                  <Text style={[styles.byline, {color: colors.secondaryText}]}>
-                    {[source.name, artist.value?.subtitle || preview.subtitle]
-                      .filter(Boolean)
-                      .join(' · ')}
-                  </Text>
-                  <Text accessibilityRole="header" style={[styles.heroTitle, {color: colors.text}]}>
-                    {title}
-                  </Text>
-                </View>
-              </View>
-              <View style={styles.buttons}>
-                <CollectionFavorite
-                  source={source}
-                  ctx={ctx}
-                  item={{kind: 'artist', sourceId, id, title, artwork}}
-                />
+              <View style={{paddingTop: insets.top + 50, backgroundColor: artworkColors.top}} />
+              <CollectionOverview
+                portrait
+                artwork={artwork}
+                colors={artworkColors}
+                title={title}
+                subtitle={[source.name, artist.value?.subtitle || preview.subtitle]
+                  .filter((part) => part && part !== title)
+                  .join(' · ')}
+              >
+                {!!tracks.length && (
+                  <CollectionTransport
+                    play={() => play(0)}
+                    shuffle={() => play(Math.floor(Math.random() * tracks.length), true)}
+                  />
+                )}
                 {alternative && (
                   <Pressable
                     accessibilityRole="button"
-                    style={[styles.pill, {backgroundColor: colors.bar}]}
+                    style={styles.pill}
                     onPress={() => ctx.ui.navigate(alternative.page.id, alternative.page.params)}
                   >
-                    <Text style={{color: colors.text}}>在{alternative.title}查看</Text>
+                    <Text style={{color: colors.accent}}>在{alternative.title}查看</Text>
                   </Pressable>
                 )}
-                {!!tracks.length && (
-                  <Pressable
-                    accessibilityRole="button"
-                    accessibilityLabel="播放热门歌曲"
-                    onPress={() => play(0)}
-                    style={[styles.play, {backgroundColor: colors.accent}]}
-                  >
-                    <Icon name="play" color={colors.onAccent} />
-                  </Pressable>
-                )}
-              </View>
+              </CollectionOverview>
               {!!tracks.length && (
                 <View style={styles.songHeader}>
                   {bodyTitle('热门歌曲')}
@@ -351,6 +333,13 @@ function ArtistDetails({
         >
           {title}
         </Text>
+        {source && (
+          <CollectionFavorite
+            source={source}
+            ctx={ctx}
+            item={{kind: 'artist', sourceId, id, title, artwork}}
+          />
+        )}
         <View style={[styles.topCircle, {backgroundColor: overlayTint}]}>
           <OverflowMenu
             followed={false}
@@ -386,27 +375,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   topTitle: {flex: 1, fontSize: 17, fontWeight: '600'},
-  hero: {aspectRatio: 1.15, justifyContent: 'flex-end'},
-  heroImage: {...StyleSheet.absoluteFill, borderRadius: 0},
-  heroText: {paddingHorizontal: 20, paddingBottom: 5},
-  heroTitle: {fontSize: 34, fontWeight: '800'},
-  byline: {fontSize: 13, fontWeight: '600'},
-  buttons: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    marginHorizontal: 20,
-    marginBottom: 8,
-    gap: 8,
-  },
-  pill: {paddingHorizontal: 12, borderRadius: 999, minHeight: 44, justifyContent: 'center'},
-  play: {
-    width: 48,
-    height: 48,
-    borderRadius: 24,
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginLeft: 'auto',
-  },
+  pill: {paddingHorizontal: 12, borderRadius: 999, minHeight: 48, justifyContent: 'center'},
   section: {paddingBottom: 12},
   sectionTitle: {fontSize: 21, fontWeight: '700', paddingHorizontal: 20, paddingVertical: 8},
   songHeader: {

@@ -4,6 +4,7 @@ import {useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore}
 import {
   ActivityIndicator,
   Alert,
+  BackHandler,
   FlatList,
   Linking,
   Pressable,
@@ -13,6 +14,8 @@ import {
   TextInput,
   View,
 } from 'react-native';
+import {useFocusEffect} from '@react-navigation/native';
+import SourceMark from '../shared/catalog-ui/SourceMark';
 import {z} from 'zod';
 import type {Context, PluginViewProps} from '@openrewind/core';
 import type {PlaylistRoute, Track} from '@openrewind/music';
@@ -91,7 +94,7 @@ function CollectionPage({
     (listener) => ctx.playback.subscribe(listener),
     () => {
       const playback = ctx.playback.snapshot();
-      return playback.entry
+      return playback.entry && (playback.status === 'playing' || playback.status === 'paused')
         ? JSON.stringify([trackKey(playback.entry.track.ref), playback.status === 'playing'])
         : '';
     },
@@ -255,6 +258,7 @@ function CollectionPage({
         'zh-CN',
       ),
     );
+  const moreMatches = all && !!term && !!favorites.cursor;
   const play = (index: number, shuffle = false) => {
     if (!visible.length) return;
     ctx.queue.replace(visible, index, {shuffle, contextTitle: titleText});
@@ -279,85 +283,180 @@ function CollectionPage({
     setSelecting(!selecting);
     setSelection(new Set());
   };
+  const exitMode = useCallback(() => {
+    if (selecting) {
+      setSelecting(false);
+      setSelection(new Set());
+    } else if (filterOpen) {
+      setFilterOpen(false);
+      setQuery('');
+    } else return false;
+    return true;
+  }, [selecting, filterOpen]);
+  useFocusEffect(
+    useCallback(() => {
+      if (!selecting && !filterOpen) return;
+      const back = BackHandler.addEventListener('hardwareBackPress', exitMode);
+      return () => back.remove();
+    }, [selecting, filterOpen, exitMode]),
+  );
   const total = tracks.reduce((sum, track) => sum + (track.durationMs ?? 0), 0);
   const mixed = new Set(tracks.map((track) => track.ref.sourceId)).size > 1;
   return (
     <PageContainer
-      title={showHeaderTitle ? titleText : ''}
-      goBack={goBack}
+      title={selecting ? `已选择 ${chosen.length}` : showHeaderTitle ? titleText : ''}
+      goBack={() => {
+        if (!exitMode()) goBack();
+      }}
       headerStyle={{backgroundColor: artworkColors.top, borderBottomWidth: 0}}
-      rightIcon={() => (
-        <View style={styles.actions}>
-          {kind === 'playlist' && !local && !all && (
-            <CollectionFavorite
-              ctx={ctx}
-              source={source}
-              item={{kind, sourceId, id, title: titleText, artwork: cover}}
-            />
-          )}
-          {!!tracks.length && offline && (
-            <CollectionDownload
-              ctx={ctx}
-              tracks={tracks}
-              sourceId={sourceId}
-              collectionId={'playlist:' + id}
-              downloadLabel="下载歌单"
-            />
-          )}
-          <ActionMenu
-            label="歌单操作"
-            triggerStyle={[styles.headerAction, {backgroundColor: colors.bar}]}
-            actions={[
-              {
-                title: filterOpen ? '收起筛选' : '筛选曲目',
-                icon: 'magnify',
-                run: () => setFilterOpen(!filterOpen),
-              },
-              {
-                title: selecting ? '退出多选' : '多选',
-                icon: 'checkbox-multiple-marked-outline',
-                run: editSelection,
-              },
-              {
-                title: '原始顺序',
-                icon: 'sort-variant',
-                selected: sort === 'default',
-                run: () => setSort('default'),
-              },
-              {
-                title: '按标题排序',
-                icon: 'sort-alphabetical-ascending',
-                selected: sort === 'title',
-                run: () => setSort('title'),
-              },
-              {
-                title: '按艺人排序',
-                icon: 'account-music',
-                selected: sort === 'artist',
-                run: () => setSort('artist'),
-              },
-              ...(webUrl
-                ? [
-                    {
-                      title: '打开原平台',
-                      icon: 'open-in-new',
-                      run: () => void Linking.openURL(webUrl).catch(ctx.rewindUi.reportError),
-                    },
-                    {
-                      title: '分享链接',
-                      icon: 'share-variant-outline',
-                      run: () =>
-                        void Share.share({message: webUrl}).catch(ctx.rewindUi.reportError),
-                    },
-                  ]
-                : []),
-            ]}
+      rightIcon={() =>
+        selecting ? null : (
+          <View style={styles.actions}>
+            {kind === 'playlist' && !local && !all && (
+              <CollectionFavorite
+                ctx={ctx}
+                source={source}
+                item={{kind, sourceId, id, title: titleText, artwork: cover}}
+              />
+            )}
+            {!!tracks.length && offline && (
+              <CollectionDownload
+                ctx={ctx}
+                tracks={tracks}
+                sourceId={sourceId}
+                collectionId={'playlist:' + id}
+                downloadLabel="下载歌单"
+              />
+            )}
+            {!!tracks.length && (
+              <Pressable
+                style={styles.smallButton}
+                accessibilityRole="button"
+                accessibilityLabel="筛选曲目"
+                onPress={() => (filterOpen ? exitMode() : setFilterOpen(true))}
+              >
+                <Icon name={filterOpen ? 'close' : 'magnify'} size={22} color={colors.text} />
+              </Pressable>
+            )}
+            <ActionMenu
+              label="歌单操作"
+              triggerStyle={[styles.headerAction, {backgroundColor: colors.bar}]}
+              actions={[
+                {
+                  title: selecting ? '退出多选' : '多选',
+                  icon: 'checkbox-multiple-marked-outline',
+                  run: editSelection,
+                },
+                {
+                  title: '原始顺序',
+                  icon: 'sort-variant',
+                  selected: sort === 'default',
+                  run: () => setSort('default'),
+                },
+                {
+                  title: '按标题排序',
+                  icon: 'sort-alphabetical-ascending',
+                  selected: sort === 'title',
+                  run: () => setSort('title'),
+                },
+                {
+                  title: '按艺人排序',
+                  icon: 'account-music',
+                  selected: sort === 'artist',
+                  run: () => setSort('artist'),
+                },
+                ...(webUrl
+                  ? [
+                      {
+                        title: '打开原平台',
+                        icon: 'open-in-new',
+                        run: () => void Linking.openURL(webUrl).catch(ctx.rewindUi.reportError),
+                      },
+                      {
+                        title: '分享链接',
+                        icon: 'share-variant-outline',
+                        run: () =>
+                          void Share.share({message: webUrl}).catch(ctx.rewindUi.reportError),
+                      },
+                    ]
+                  : []),
+              ]}
+            >
+              <Icon name="dots-vertical" size={22} />
+            </ActionMenu>
+          </View>
+        )
+      }
+    >
+      {filterOpen && (
+        <TextInput
+          autoFocus
+          accessibilityLabel="筛选歌单曲目"
+          placeholder="筛选歌名、艺人或专辑"
+          value={query}
+          onChangeText={setQuery}
+          placeholderTextColor={colors.secondaryText}
+          style={[styles.field, {color: colors.text, backgroundColor: colors.bar}]}
+        />
+      )}
+      {selecting && (
+        <View style={styles.selection}>
+          <Pressable
+            accessibilityRole="button"
+            style={styles.smallButton}
+            onPress={() =>
+              setSelection(
+                chosen.length === visible.length
+                  ? new Set()
+                  : new Set(visible.map((track) => trackKey(track.ref))),
+              )
+            }
           >
-            <Icon name="dots-vertical" size={22} />
-          </ActionMenu>
+            <Text style={{color: colors.accent}}>
+              {chosen.length === visible.length && visible.length ? '取消全选' : '全选'}
+            </Text>
+          </Pressable>
+          <Pressable
+            accessibilityRole="button"
+            style={styles.smallButton}
+            disabled={!chosen.length}
+            onPress={() => collectTracks({tracks: chosen})}
+          >
+            <Text style={{color: chosen.length ? colors.accent : colors.secondaryText}}>
+              加入歌单
+            </Text>
+          </Pressable>
+          {editable && (
+            <Pressable
+              accessibilityRole="button"
+              style={styles.smallButton}
+              disabled={!chosen.length}
+              onPress={() => {
+                Alert.alert(
+                  '移出所选曲目',
+                  `从「${titleText}」移出 ${chosen.length} 首歌，保留下载和设备文件。`,
+                  [
+                    {text: '取消', style: 'cancel'},
+                    {
+                      text: '移出',
+                      style: 'destructive',
+                      onPress: () => void remove(chosen).catch(ctx.rewindUi.reportError),
+                    },
+                  ],
+                );
+              }}
+            >
+              <Text style={{color: chosen.length ? colors.danger : colors.secondaryText}}>
+                移出
+              </Text>
+            </Pressable>
+          )}
+          <Pressable accessibilityRole="button" style={styles.smallButton} onPress={editSelection}>
+            <Text style={{color: colors.text, fontWeight: '600'}}>完成</Text>
+          </Pressable>
         </View>
       )}
-    >
+
       <FlatList
         data={visible}
         keyboardShouldPersistTaps="handled"
@@ -368,10 +467,10 @@ function CollectionPage({
           if (next !== showHeaderTitle) setShowHeaderTitle(next);
         }}
         scrollEventThrottle={32}
-        onEndReached={loadMoreFavorites}
+        onEndReached={term ? undefined : loadMoreFavorites}
         onEndReachedThreshold={0.4}
         ListHeaderComponent={
-          <>
+          filterOpen ? undefined : (
             <CollectionOverview
               colors={artworkColors}
               title={titleText}
@@ -389,9 +488,9 @@ function CollectionPage({
                 ) : undefined
               }
               subtitle={[
-                local || all ? '回听' : source?.name,
+                all ? '全部来源' : local ? '回听' : source?.name,
                 tracks.length + (all && favorites.cursor ? '+ 首' : ' 首'),
-                total ? time.parseTime(total / 1000) : undefined,
+                total && !(all && favorites.cursor) ? time.parseTime(total / 1000) : undefined,
               ]
                 .filter(Boolean)
                 .join(' · ')}
@@ -403,50 +502,7 @@ function CollectionPage({
                 />
               )}
             </CollectionOverview>
-            {filterOpen && (
-              <TextInput
-                autoFocus
-                accessibilityLabel="筛选歌单曲目"
-                placeholder="筛选歌单曲目"
-                value={query}
-                onChangeText={setQuery}
-                placeholderTextColor={colors.secondaryText}
-                style={[styles.field, {color: colors.text, backgroundColor: colors.bar}]}
-              />
-            )}
-            {selecting && (
-              <View style={styles.selection}>
-                <Text style={{color: colors.text}}>已选择 {chosen.length}</Text>
-                <Pressable
-                  accessibilityRole="button"
-                  style={styles.smallButton}
-                  disabled={!chosen.length}
-                  onPress={() => collectTracks({tracks: chosen})}
-                >
-                  <Text style={{color: colors.accent}}>加入歌单</Text>
-                </Pressable>
-                {editable && (
-                  <Pressable
-                    accessibilityRole="button"
-                    style={styles.smallButton}
-                    disabled={!chosen.length}
-                    onPress={() => {
-                      Alert.alert('移出所选曲目', undefined, [
-                        {text: '取消', style: 'cancel'},
-                        {
-                          text: '移出',
-                          style: 'destructive',
-                          onPress: () => void remove(chosen).catch(ctx.rewindUi.reportError),
-                        },
-                      ]);
-                    }}
-                  >
-                    <Text style={{color: colors.danger}}>移出</Text>
-                  </Pressable>
-                )}
-              </View>
-            )}
-          </>
+          )
         }
         ListEmptyComponent={
           result?.error ? (
@@ -460,15 +516,32 @@ function CollectionPage({
           ) : (
             <EmptyState
               icon={all ? 'heart-outline' : 'playlist-music'}
-              title={all || local || load ? (term ? '没有匹配的曲目' : '暂无曲目') : '音源不可用'}
+              title={
+                all || local || load
+                  ? term
+                    ? moreMatches
+                      ? '已载入的曲目中没有匹配项'
+                      : '没有匹配的曲目'
+                    : '暂无曲目'
+                  : '音源不可用'
+              }
             />
           )
         }
         ListFooterComponent={
-          all && (favorites.loading || favorites.errors.length > 0) ? (
+          all && (moreMatches || favorites.loading || favorites.errors.length > 0) ? (
             <View style={styles.footer}>
               {favorites.loading && tracks.length > 0 && (
                 <ActivityIndicator color={colors.accent} />
+              )}
+              {moreMatches && !favorites.loading && (
+                <Pressable
+                  accessibilityRole="button"
+                  style={styles.smallButton}
+                  onPress={loadMoreFavorites}
+                >
+                  <Text style={{color: colors.accent}}>加载更多曲目</Text>
+                </Pressable>
               )}
               {favorites.errors.length > 0 && (
                 <Pressable
@@ -488,17 +561,21 @@ function CollectionPage({
         renderItem={({item, index}) => {
           const key = trackKey(item.ref);
           const song = fromTrack(item);
+          const origin = ctx.sources.get(item.ref.sourceId)?.name ?? item.ref.sourceId;
           const reorder = local && playlists && selecting && !term && sort === 'default';
           return (
             <View style={styles.row}>
               <MediaRow
                 title={item.title}
-                subtitle={[
-                  item.artists.join(' / '),
-                  mixed && ctx.sources.get(item.ref.sourceId)?.name,
-                ]
-                  .filter(Boolean)
-                  .join(' · ')}
+                subtitle={item.artists.join(' / ')}
+                onLongPress={
+                  selecting
+                    ? undefined
+                    : () => {
+                        setSelection(new Set([key]));
+                        setSelecting(true);
+                      }
+                }
                 duration={item.durationMs ? time.parseTime(item.durationMs / 1000) : undefined}
                 artwork={item.artwork}
                 playing={currentTrack === key ? isPlaying : undefined}
@@ -513,7 +590,12 @@ function CollectionPage({
                           />
                         ),
                       }
-                    : undefined
+                    : mixed
+                      ? {
+                          label: origin,
+                          content: <SourceMark id={item.ref.sourceId} name={origin} size={19} />,
+                        }
+                      : undefined
                 }
                 onPress={() => {
                   if (!selecting) return play(index);
@@ -587,6 +669,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 16,
   },
   selection: {
+    flexWrap: 'wrap',
     minHeight: 48,
     flexDirection: 'row',
     justifyContent: 'space-between',
@@ -594,8 +677,8 @@ const styles = StyleSheet.create({
     paddingHorizontal: 20,
   },
   smallButton: {
-    minHeight: 44,
-    minWidth: 44,
+    minHeight: 48,
+    minWidth: 48,
     paddingHorizontal: 6,
     alignItems: 'center',
     justifyContent: 'center',

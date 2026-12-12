@@ -28,7 +28,8 @@ const g = {
     }
     const t = Math.floor(e / 60);
     const a = Math.floor(e - 60 * t);
-    return `${t}:${a < 10 ? `0${a}` : a}`;
+    const minutes = t < 60 ? t : `${Math.floor(t / 60)}:${String(t % 60).padStart(2, '0')}`;
+    return `${minutes}:${String(a).padStart(2, '0')}`;
   },
   isToday: function (e: number | string | Date) {
     const t = useDate(e);

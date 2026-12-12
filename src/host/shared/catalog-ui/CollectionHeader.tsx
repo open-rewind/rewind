@@ -11,6 +11,7 @@ import {artworkSurface, displayColors} from '../rewind-ui/theme/artworkColors';
 import {useArtworkColor} from '../rewind-ui/theme/useArtworkColor';
 
 interface Props {
+  portrait?: boolean;
   artwork?: string | null;
   title?: string;
   byline?: ReactNode;
@@ -43,6 +44,7 @@ export function CollectionSurface({
 
 export function CollectionOverview({
   colors,
+  portrait,
   artwork,
   title,
   byline,
@@ -51,7 +53,12 @@ export function CollectionOverview({
   children,
 }: PropsWithChildren<Props & {colors: CollectionArtwork}>) {
   const cover = (
-    <Artwork uri={artwork} style={styles.cover} iconSize={52} onLoad={colors.onArtworkLoad} />
+    <Artwork
+      uri={artwork}
+      style={[styles.cover, portrait && styles.round]}
+      iconSize={52}
+      onLoad={colors.onArtworkLoad}
+    />
   );
   return (
     <View style={styles.overview}>
@@ -67,12 +74,12 @@ export function CollectionOverview({
           accessibilityRole="button"
           accessibilityLabel="保存封面"
           onPress={onArtworkPress}
-          style={styles.frame}
+          style={[styles.frame, portrait && styles.portrait]}
         >
           {cover}
         </Pressable>
       ) : (
-        <View style={styles.frame}>{cover}</View>
+        <View style={[styles.frame, portrait && styles.portrait]}>{cover}</View>
       )}
       {!!title && (
         <Text accessibilityRole="header" style={[styles.title, {color: colors.controls.text}]}>
@@ -134,19 +141,28 @@ const styles = StyleSheet.create({
   overview: {
     alignItems: 'center',
     paddingHorizontal: 20,
-    paddingTop: 14,
-    paddingBottom: 22,
-    gap: 8,
+    paddingTop: 8,
+    paddingBottom: 14,
+    gap: 6,
   },
-  frame: {width: '76%', maxWidth: 288},
-  cover: {width: '100%', aspectRatio: 1, borderRadius: 16},
-  title: {textAlign: 'center', fontSize: 28, fontWeight: '700', marginTop: 6},
+  frame: {
+    width: '56%',
+    maxWidth: 210,
+    borderRadius: 14,
+    elevation: 6,
+    shadowColor: '#14131a',
+    backgroundColor: '#88888812',
+  },
+  portrait: {width: '46%', maxWidth: 170, borderRadius: 999},
+  round: {borderRadius: 999},
+  cover: {width: '100%', aspectRatio: 1, borderRadius: 14},
+  title: {textAlign: 'center', fontSize: 24, fontWeight: '700', marginTop: 6},
   byline: {textAlign: 'center', fontSize: 16},
   subtitle: {textAlign: 'center', fontSize: 13, fontVariant: ['tabular-nums']},
   transport: {alignSelf: 'stretch', flexDirection: 'row', gap: 8, marginTop: 8},
   button: {
     flex: 1,
-    minHeight: 46,
+    minHeight: 48,
     flexDirection: 'row',
     gap: 5,
     alignItems: 'center',
