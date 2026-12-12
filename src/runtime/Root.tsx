@@ -5,6 +5,7 @@ import type {ReactNode} from 'react';
 import {ActivityIndicator, Linking, Pressable, ScrollView, Text, View} from 'react-native';
 import {GestureHandlerRootView} from 'react-native-gesture-handler';
 import {SafeAreaProvider, SafeAreaView} from 'react-native-safe-area-context';
+import {useDisplayColors} from '../host/shared/rewind-ui/theme/useDisplayColors';
 import App from '../host/rewind/src/App';
 import {createRuntime} from './application';
 import type {PluginRuntime} from './PluginRuntime';
@@ -21,6 +22,7 @@ function Recovery({
   error?: string;
   retry?: () => void;
 }) {
+  const colors = useDisplayColors();
   const records = useSyncExternalStore(runtime.subscribe, runtime.snapshot);
   const [failure, setFailure] = useState(error);
   const [busy, setBusy] = useState(false);
@@ -35,47 +37,75 @@ function Recovery({
       setBusy(false);
     }
   };
+  const button = (label: string, action: () => void, primary = false, accessibleName = label) => (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={accessibleName}
+      disabled={busy}
+      accessibilityState={{disabled: busy}}
+      onPress={action}
+      style={({pressed}) => ({
+        backgroundColor: primary ? colors.accent : colors.elevated,
+        opacity: busy || pressed ? 0.7 : 1,
+        alignItems: 'center',
+        justifyContent: 'center',
+        minHeight: 48,
+        paddingHorizontal: 16,
+        borderRadius: 14,
+      })}
+    >
+      <Text
+        style={{color: primary ? colors.onAccent : colors.text, fontSize: 16, fontWeight: '600'}}
+      >
+        {label}
+      </Text>
+    </Pressable>
+  );
   return (
-    <SafeAreaView style={{flex: 1, backgroundColor: '#f5f5f8'}}>
-      <ScrollView contentContainerStyle={{padding: 24, gap: 16}}>
-        <Text style={{fontSize: 24, color: '#202028'}}>插件恢复</Text>
+    <SafeAreaView style={{flex: 1, backgroundColor: colors.page}}>
+      <ScrollView contentContainerStyle={{padding: 20, gap: 12}}>
+        <Text
+          accessibilityRole="header"
+          style={{fontSize: 32, fontWeight: '700', color: colors.text}}
+        >
+          插件恢复
+        </Text>
         {failure && (
-          <Text selectable style={{color: '#a02020'}}>
+          <Text accessibilityRole="alert" selectable style={{color: colors.danger, fontSize: 15}}>
             {failure}
           </Text>
         )}
-        {retry && (
-          <Pressable disabled={busy} onPress={retry}>
-            <Text style={{padding: 12, color: '#6350aa'}}>重试界面</Text>
-          </Pressable>
-        )}
-        <Pressable disabled={busy} onPress={() => void run(runtime.restoreDefaults)}>
-          <Text style={{padding: 12, color: '#6350aa'}}>恢复默认组合</Text>
-        </Pressable>
-        <Pressable disabled={busy} onPress={() => void run(runtime.install)}>
-          <Text style={{padding: 12, color: '#6350aa'}}>安装插件</Text>
-        </Pressable>
-        {records.map((record) => (
-          <View key={record.manifest.id} style={{gap: 4}}>
-            <Text style={{color: '#202028'}}>{record.manifest.name}</Text>
-            {record.error && (
-              <Text selectable style={{color: '#a02020'}}>
-                {record.error}
-              </Text>
-            )}
-            <Pressable
-              disabled={busy}
-              onPress={() =>
-                void run(() => runtime.setEnabled(record.manifest.id, !record.enabled))
-              }
+        {retry && button('重试界面', retry, true)}
+        {button('恢复默认组合', () => void run(runtime.restoreDefaults))}
+        {button('安装插件', () => void run(runtime.install))}
+        {busy && <ActivityIndicator color={colors.accent} />}
+        {records.map((record) => {
+          const name = record.manifest.name;
+          const toggle = record.enabled ? '停用' : '启用';
+          return (
+            <View
+              key={record.manifest.id}
+              style={{gap: 8, backgroundColor: colors.bar, borderRadius: 16, padding: 14}}
             >
-              <Text style={{paddingVertical: 12, color: '#6350aa'}}>
-                {record.enabled ? '停用' : '启用'}
-              </Text>
-            </Pressable>
-          </View>
-        ))}
-        {busy && <ActivityIndicator />}
+              <View style={{flexDirection: 'row', alignItems: 'center', gap: 10}}>
+                <Text style={{color: colors.text, flex: 1, fontSize: 16, fontWeight: '600'}}>
+                  {name}
+                </Text>
+                {button(
+                  toggle,
+                  () => void run(() => runtime.setEnabled(record.manifest.id, !record.enabled)),
+                  false,
+                  toggle + ' ' + name,
+                )}
+              </View>
+              {record.error && (
+                <Text selectable style={{color: colors.danger}}>
+                  {record.error}
+                </Text>
+              )}
+            </View>
+          );
+        })}
       </ScrollView>
     </SafeAreaView>
   );
@@ -100,6 +130,8 @@ class Boundary extends Component<{runtime: PluginRuntime; children: ReactNode}, 
 }
 
 export default function Root() {
+  const colors = useDisplayColors();
+  const [attempt, restart] = useState(0);
   const [runtime, setRuntime] = useState<PluginRuntime>();
   const [ready, setReady] = useState(false);
   const [error, setError] = useState<string>();
@@ -142,14 +174,24 @@ export default function Root() {
       const dispose = () => current.dispose();
       void started.then(dispose, dispose).catch(console.error).finally(release);
     };
-  }, []);
+  }, [attempt]);
   return (
     <SafeAreaProvider>
       <GestureHandlerRootView style={{flex: 1}}>
         {error && runtime ? (
-          <Recovery runtime={runtime} error={error} retry={() => setError(undefined)} />
+          <Recovery
+            runtime={runtime}
+            error={error}
+            retry={() => {
+              if (ready) setError(undefined);
+              else restart((n) => n + 1);
+            }}
+          />
         ) : !ready || !runtime ? (
-          <ActivityIndicator style={{flex: 1}} />
+          <ActivityIndicator
+            color={colors.accent}
+            style={{flex: 1, backgroundColor: colors.page}}
+          />
         ) : (
           <Boundary runtime={runtime}>
             <App ctx={runtime.context} />

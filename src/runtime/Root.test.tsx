@@ -17,6 +17,7 @@ jest.unstable_mockModule('react-native-safe-area-context', () => ({
   SafeAreaView: 'SafeAreaView',
 }));
 jest.unstable_mockModule('react-native', () => ({
+  useColorScheme: () => 'dark',
   ActivityIndicator: 'ActivityIndicator',
   Linking: {
     addEventListener: () => ({remove() {}}),
@@ -53,4 +54,27 @@ test('Android 重建界面时，新运行时等旧运行时释放进程内绑定
   expect(current.start).toHaveBeenCalledTimes(1);
   await act(async () => second.unmount());
   expect(current.dispose).toHaveBeenCalledTimes(1);
+});
+
+test('启动失败后重试会释放旧实例并重新启动宿主', async () => {
+  const records: readonly unknown[] = [];
+  const failed = {
+    start: jest.fn(async () => {
+      throw new Error('启动失败');
+    }),
+    dispose: jest.fn(async () => {}),
+    subscribe: () => () => {},
+    snapshot: () => records,
+  };
+  const current = {start: jest.fn(async () => {}), dispose: jest.fn(async () => {})};
+  createRuntime.mockReturnValueOnce(failed).mockReturnValueOnce(current);
+  let tree!: renderer.ReactTestRenderer;
+  await act(async () => {
+    tree = renderer.create(<Root />);
+  });
+  await act(async () => tree.root.findByProps({accessibilityLabel: '重试界面'}).props.onPress());
+  expect(failed.dispose).toHaveBeenCalledTimes(1);
+  expect(current.start).toHaveBeenCalledTimes(1);
+  expect(tree.root.findAllByProps({accessibilityLabel: '重试界面'})).toHaveLength(0);
+  await act(async () => tree.unmount());
 });
