@@ -1,7 +1,8 @@
 // Copyright 2026 Sanjeever
 // SPDX-License-Identifier: GPL-3.0-only
 import {useSyncExternalStore} from 'react';
-import {View} from 'react-native';
+import {Text, View} from 'react-native';
+import {useDisplayColors} from '../../../shared/rewind-ui/theme/useDisplayColors';
 import type {MusicAccount} from '@openrewind/music';
 import {getContext} from '../../../shared/rewind-ui/runtime';
 import type {ScreenProps} from '../../../shared/rewind-ui/navigation/types';
@@ -39,6 +40,7 @@ function AccountRow({account, title}: {account: MusicAccount; title: string}) {
 export default function MusicSourceScreen({route, navigation}: ScreenProps<'MusicSource'>) {
   const ctx = getContext();
   const {sourceId} = route.params;
+  const colors = useDisplayColors();
   const source = useSyncExternalStore(
     (listener) => {
       const stop = ctx.sources.subscribe(listener);
@@ -53,6 +55,17 @@ export default function MusicSourceScreen({route, navigation}: ScreenProps<'Musi
     },
     () => ctx.catalogAccounts.get(sourceId),
   );
+  const capabilities =
+    source &&
+    [
+      source.playlists && '歌单',
+      source.lyrics && '歌词',
+      source.supportsQuality && '高音质',
+      source.trackActions?.includes('download') && '下载',
+      source.comments && (source.comments.post ? '互动评论' : '阅读评论'),
+    ]
+      .filter(Boolean)
+      .join(' · ');
   return (
     <PageContainer largeTitle title={source?.name ?? locales.SOURCES} goBack={navigation.goBack}>
       {source ? (
@@ -60,17 +73,26 @@ export default function MusicSourceScreen({route, navigation}: ScreenProps<'Musi
           ctx={ctx}
           sourceId={sourceId}
           header={
-            account && (
-              <View style={{marginHorizontal: 20}}>
-                <Group>
-                  <AccountRow account={account} title={locales.MANAGE_ACCOUNTS} />
-                </Group>
+            account || capabilities ? (
+              <View style={{marginHorizontal: 20, gap: 12}}>
+                {!!capabilities && (
+                  <Text style={{color: colors.secondaryText, fontSize: 14}}>{capabilities}</Text>
+                )}
+                {account && (
+                  <Group>
+                    <AccountRow account={account} title={locales.MANAGE_ACCOUNTS} />
+                  </Group>
+                )}
               </View>
-            )
+            ) : null
           }
         />
       ) : (
-        <Row title={locales.FAVORITE_SOURCE_DISABLED} />
+        <Row
+          title={locales.FAVORITE_SOURCE_DISABLED}
+          value="插件管理"
+          onPress={() => ctx.ui.navigate('plugins')}
+        />
       )}
     </PageContainer>
   );

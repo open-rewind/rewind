@@ -1,4 +1,5 @@
-import React from 'react';
+import React, {useSyncExternalStore} from 'react';
+import {useOptionalService} from '../rewind-ui/useOptionalService';
 import {
   ActivityIndicator,
   FlatList,
@@ -180,6 +181,12 @@ export default class CommentPage extends React.PureComponent<CommentProps, State
     const {total} = this.state;
     const panel = (
       <CommentPanel
+        ctx={this.ctx}
+        sourceId={route.params.track.ref.sourceId}
+        login={(page) => {
+          if (dark) navigation.goBack();
+          this.ctx.ui.navigate(page, {login: true});
+        }}
         title={route.params.track.title}
         dark={dark}
         state={this.state}
@@ -214,6 +221,9 @@ export default class CommentPage extends React.PureComponent<CommentProps, State
 }
 
 function CommentPanel({
+  ctx,
+  sourceId,
+  login,
   title,
   dark,
   state,
@@ -226,6 +236,9 @@ function CommentPanel({
   onPost,
   load,
 }: {
+  ctx: Context;
+  sourceId: string;
+  login(page: string): void;
   title: string;
   dark?: boolean;
   state: State;
@@ -239,6 +252,16 @@ function CommentPanel({
   load(cursor?: string): Promise<void>;
 }) {
   const colors = useDisplayColors(dark);
+  const accounts = useOptionalService(ctx, 'catalogAccounts');
+  const account = useSyncExternalStore(
+    (notify) => accounts?.subscribe(notify) ?? (() => {}),
+    () => accounts?.get(sourceId),
+  );
+  const userId = useSyncExternalStore(
+    (notify) => account?.subscribe(notify) ?? (() => {}),
+    () => account?.snapshot().loginProfile?.userId,
+  );
+  const signIn = account && userId == null ? account.page : undefined;
   const {items, hot, cursor, loading, error, total, text, posting, writeError} = state;
   const sort = state.sort ?? (hot.length ? 'hot' : 'latest');
   return (
@@ -287,7 +310,7 @@ function CommentPanel({
             item={item}
             open={onAuthor}
             dark={dark}
-            onLike={comments?.setLiked ? () => void onLike(item) : undefined}
+            onLike={!signIn && comments?.setLiked ? () => void onLike(item) : undefined}
           />
         )}
         ListEmptyComponent={
@@ -321,7 +344,12 @@ function CommentPanel({
           {writeError}
         </Text>
       )}
-      {comments?.post && total !== undefined && (
+      {signIn && comments?.post && total !== undefined && (
+        <Pressable accessibilityRole="button" style={styles.button} onPress={() => login(signIn)}>
+          <Text style={{color: colors.accent}}>登录后发表评论</Text>
+        </Pressable>
+      )}
+      {!signIn && comments?.post && total !== undefined && (
         <View style={[styles.composer, {backgroundColor: colors.elevated}]}>
           <TextInput
             accessibilityLabel="写评论"

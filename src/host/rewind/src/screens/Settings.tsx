@@ -123,32 +123,32 @@ export default function Settings({navigation}: {navigation: Pick<Navigation, 'go
         {ctx.ui.pages().some(({id}) => id === 'OrderPage') && (
           <Row title={locales.PLAYLIST_SOURCE_ORDER} onPress={() => navigate('OrderPage')} />
         )}
+        {favorites && (
+          <ActionMenu
+            label="默认喜爱位置"
+            triggerStyle={{
+              minHeight: 54,
+              backgroundColor: colors.bar,
+              borderRadius: 12,
+              paddingHorizontal: 14,
+              flexDirection: 'row',
+              gap: 8,
+            }}
+            actions={favoritePolicies.map(({value, title}) => ({
+              title,
+              icon: 'heart-outline',
+              selected: value === policy,
+              run: () => void favorites.setPolicy(value).catch(ctx.rewindUi.reportError),
+            }))}
+          >
+            <Text style={{flex: 1, color: colors.text, fontSize: 16}}>默认喜爱位置</Text>
+            <Text style={{color: colors.secondaryText}}>
+              {favoritePolicies.find((item) => item.value === policy)?.title}
+            </Text>
+            <Icon name="chevron-down" size={18} color={colors.secondaryText} />
+          </ActionMenu>
+        )}
       </Group>
-      {favorites && (
-        <ActionMenu
-          label="默认喜爱位置"
-          triggerStyle={{
-            minHeight: 54,
-            backgroundColor: colors.bar,
-            borderRadius: 12,
-            paddingHorizontal: 14,
-            flexDirection: 'row',
-            gap: 8,
-          }}
-          actions={favoritePolicies.map(({value, title}) => ({
-            title,
-            icon: 'heart-outline',
-            selected: value === policy,
-            run: () => void favorites.setPolicy(value).catch(ctx.rewindUi.reportError),
-          }))}
-        >
-          <Text style={{flex: 1, color: colors.text, fontSize: 16}}>默认喜爱位置</Text>
-          <Text style={{color: colors.secondaryText}}>
-            {favoritePolicies.find((item) => item.value === policy)?.title}
-          </Text>
-          <Icon name="chevron-down" size={18} color={colors.secondaryText} />
-        </ActionMenu>
-      )}
       <Group title={locales.AUDIO}>
         {sources.some(({supportsQuality}) => supportsQuality) && (
           <Row title={locales.AUDIO_QUALITY} onPress={() => navigate('AudioQuality')} />
@@ -175,16 +175,30 @@ export default function Settings({navigation}: {navigation: Pick<Navigation, 'go
         {appearance.failure ? (
           <Row title="外观" value={appearance.failure} onPress={appearance.retry} />
         ) : (
-          appearance.values &&
-          appearanceOptions.map(({title, value}) => (
-            <Row
-              key={value}
-              title={title}
-              selected={value === appearance.values}
+          appearance.values && (
+            <ActionMenu
+              label="外观"
               disabled={appearance.pending}
-              onPress={() => void appearance.save(value)}
-            />
-          ))
+              triggerStyle={{minHeight: 56, paddingHorizontal: 14, flexDirection: 'row', gap: 8}}
+              actions={appearanceOptions.map(({title, value}) => ({
+                title,
+                icon:
+                  value === 'auto'
+                    ? 'brightness-6'
+                    : value === 'dark'
+                      ? 'weather-night'
+                      : 'weather-sunny',
+                selected: value === appearance.values,
+                run: () => void appearance.save(value),
+              }))}
+            >
+              <Text style={{flex: 1, color: colors.text, fontSize: 16}}>外观</Text>
+              <Text style={{color: colors.secondaryText}}>
+                {appearanceOptions.find(({value}) => value === appearance.values)?.title}
+              </Text>
+              <Icon name="chevron-down" size={18} color={colors.secondaryText} />
+            </ActionMenu>
+          )
         )}
         {toggle('increasePlayerContrast')}
         {font.failure ? (

@@ -26,7 +26,7 @@ import ScopeChips from '../shared/rewind-ui/components/ScopeChips';
 import {LargeHeading} from '../shared/rewind-ui/components/CollapsingHeader';
 
 export const name = 'org.openrewind.plugin-manager';
-export const inject = ['ui', 'plugins', 'rewindUi', 'sources', 'backends', 'catalogAccounts'];
+export const inject = ['ui', 'plugins', 'rewindUi', 'sources', 'backends'];
 const sourcePlugins = new Set<string>(Object.values(sourceIds));
 const midi = 'org.openrewind.midi-engine';
 const tabs = [
@@ -35,27 +35,18 @@ const tabs = [
   {id: 'extensions', name: '社区扩展'},
 ] as const;
 
-function SourceIdentity({ctx, source}: {ctx: Context; source: MusicSource}) {
+function SourceIdentity({
+  ctx,
+  source,
+  version,
+}: {
+  ctx: Context;
+  source: MusicSource;
+  version?: string;
+}) {
   const themeColors = useDisplayColors();
   const styles = resolveStyles(themeColors);
 
-  const account = useSyncExternalStore(
-    (notify) => ctx.catalogAccounts.subscribe(notify),
-    () => ctx.catalogAccounts.get(source.id),
-  );
-  const profile = useSyncExternalStore(
-    (notify) => account?.subscribe(notify) ?? (() => {}),
-    () => account?.snapshot().loginProfile,
-  );
-  const caps = [
-    source.playlists && '歌单',
-    source.lyrics && '歌词',
-    source.favorites?.set && '喜爱',
-    source.supportsQuality && 'HQ',
-    source.comments && '评论',
-  ]
-    .filter(Boolean)
-    .join(' · ');
   return (
     <Pressable
       accessibilityRole="button"
@@ -63,12 +54,7 @@ function SourceIdentity({ctx, source}: {ctx: Context; source: MusicSource}) {
       onPress={() => ctx.rewindUi.navigate('MusicSource', {sourceId: source.id})}
     >
       <Text style={styles.title}>{source.name}</Text>
-      {account && (
-        <Text style={styles.secondary} numberOfLines={1}>
-          {profile ? profile.nickname || locales.SIGNED_IN_ACCOUNT : locales.SIGNED_OUT}
-        </Text>
-      )}
-      {!!caps && <Text style={styles.secondary}>{caps}</Text>}
+      <Text style={styles.secondary}>{[version, '运行中'].filter(Boolean).join(' · ')}</Text>
     </Pressable>
   );
 }
@@ -173,7 +159,7 @@ function PluginRow({
           <SourceMark id={id} name={name} size={25} />
         </View>
         {source ? (
-          <SourceIdentity ctx={ctx} source={source} />
+          <SourceIdentity ctx={ctx} source={source} version={version} />
         ) : (
           <View style={styles.identity}>
             <Text style={styles.title}>{name}</Text>
@@ -203,20 +189,13 @@ function PluginRow({
       </View>
       <View style={styles.actions}>
         <Action
-          label="配置"
-          accessibilityLabel={`配置 ${name}`}
+          label={config === undefined ? '管理' : '收起'}
+          accessibilityLabel={`管理 ${name}`}
           expanded={config !== undefined}
           disabled={busy}
           onPress={() =>
             setConfig(config === undefined ? JSON.stringify(record.config, null, 2) : undefined)
           }
-        />
-        <Action
-          label="卸载"
-          accessibilityLabel={`卸载 ${name}`}
-          destructive
-          disabled={busy}
-          onPress={uninstall}
         />
         {busy && <ActivityIndicator color={themeColors.accent} accessibilityLabel="处理中" />}
       </View>
@@ -234,6 +213,13 @@ function PluginRow({
             style={styles.code}
           />
           <View style={styles.actions}>
+            <Action
+              label="卸载"
+              accessibilityLabel={`卸载 ${name}`}
+              destructive
+              disabled={busy}
+              onPress={uninstall}
+            />
             <Action
               label="保存配置"
               primary
@@ -465,7 +451,7 @@ const resolveStyles = themedStyles((themeColors) =>
     danger: {color: themeColors.danger},
     actions: {flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: 8},
     action: {
-      minHeight: 44,
+      minHeight: 48,
       paddingHorizontal: 14,
       paddingVertical: 8,
       justifyContent: 'center',
@@ -475,7 +461,7 @@ const resolveStyles = themedStyles((themeColors) =>
     actionLabel: {color: themeColors.text, fontWeight: '600', textAlign: 'center'},
     primary: {
       backgroundColor: themeColors.accent,
-      minHeight: 38,
+      minHeight: 48,
       borderRadius: 999,
       paddingHorizontal: 16,
     },

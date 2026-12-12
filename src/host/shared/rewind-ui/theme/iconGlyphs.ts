@@ -1,4 +1,7 @@
 export default {
+  'brightness-6': 983263,
+  'weather-night': 984468,
+  'weather-sunny': 984473,
   'account-circle-outline': 985941,
   cellphone: 983324,
   'dots-horizontal': 983512,
