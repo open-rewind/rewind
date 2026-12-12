@@ -1,4 +1,12 @@
 export default {
+  'account-circle-outline': 985941,
+  cellphone: 983324,
+  'dots-horizontal': 983512,
+  'download-circle-outline': 988261,
+  'home-outline': 984737,
+  'music-box-outline': 983941,
+  refresh: 984144,
+  'tune-variant': 988482,
   headphones: 983755,
   home: 983772,
   stop: 984283,

@@ -40,7 +40,7 @@
 
 模块顶层用于声明，需要释放的资源在 `apply()`或子作用域内创建，并登记实际清理函数。异步清理须返回可以等待的 Promise；有顺序要求的清理放在同一函数中逐项等待。请求取消与结果失效是两个要求：可取消的工作应中断，不能取消的底层任务也不得将迟到结果交给已停止的插件。[音源作用域](../src/host/shared/source.ts)
 
-宿主通过 `ctx.pages` 开放独立扩展页面。页面 ID 在插件内唯一，宿主按插件 ID 加前缀。默认入口位于「音源 → 社区扩展」，详情页可以关闭列表入口。每个条目保存注册者上下文，由 `PluginView` 传给组件。[页面接口](../packages/core/index.ts) · [PluginView](../packages/core/view.tsx)
+宿主通过 `ctx.pages` 开放独立扩展页面。页面 ID 在插件内唯一，宿主按插件 ID 加前缀。默认入口位于「音源与设置 → 插件管理 → 社区扩展」，详情页可以关闭列表入口。每个条目保存注册者上下文，由 `PluginView` 传给组件。[页面接口](../packages/core/index.ts) · [PluginView](../packages/core/view.tsx)
 
 根布局负责正常界面的背景与安全区域间距。宿主提供安全区域上下文，恢复页自行处理系统栏，避免外层固定背景覆盖插件主题。
 
@@ -50,9 +50,9 @@
 
 首页、资料库和搜索各有独立的原生导航栈。切换标签保留详情和浏览位置。设置和「音源与插件」等管理页隐藏标签栏，保留迷你播放条。撤回插件页面时，宿主按实例键清理对应标签的导航记录。[主界面](../src/host/rewind/src/screens/Home.tsx) · [音源与插件](../src/host/plugin-manager/index.tsx) · [导航适配](../src/host/rewind/src/navigation/PluginPages.tsx)
 
-首页按当前来源展示发现栏目和音源专属入口。栏目声明 `personalized`、`charts`、`popular`、`new_releases`、`stations` 或 `categories` 槽位。宿主仅渲染已注册并满足账号要求的栏目。本地音乐来源直达设备曲库。[发现契约](../packages/music/discovery.ts) · [首页发现](../src/host/rewind/src/screens/DiscoveryFeed.tsx)
+首页优先展示含可用音源的回听歌单，再选已登录平台的歌单。「继续收听」按录音分组，保留最近播放的引用。平台专属入口在「音源与设置」中按音源展示。栏目声明 `personalized`、`charts`、`popular`、`new_releases`、`stations` 或 `categories` 槽位。宿主仅渲染已注册并满足账号要求的栏目。本地音乐来源直达设备曲库。[发现契约](../packages/music/discovery.ts) · [首页发现](../src/host/rewind/src/screens/DiscoveryFeed.tsx)
 
-资料库在同一行提供来源下拉与分类。来源选中状态随页面保留。回听代表宿主管理的歌单与收藏，设备文件来自 Android 媒体库，平台选项对应账号数据。「全部喜爱」按曲目引用聚合回听与已授权音源喜爱。下载按曲目的原始来源筛选，仍有离线副本的停用音源可在「已下载」中筛选。[资料库首页](../src/host/rewind-library/LibraryHome.tsx) · [聚合入口](../src/host/rewind-library/AllFavorites.ts)
+资料库默认交错排列歌单、专辑和艺人，各来源独立分页。喜爱歌曲和下载可直接打开，分类和来源分行筛选。回听代表宿主管理的歌单与收藏，设备文件来自 Android 媒体库，平台选项对应账号数据。「喜爱歌曲」按曲目引用聚合回听与已授权音源喜爱。下载按曲目的原始来源筛选，仍有离线副本的停用音源可在「已下载」中筛选。[资料库首页](../src/host/rewind-library/LibraryHome.tsx) · [聚合入口](../src/host/rewind-library/AllFavorites.ts)
 
 应用布局、底部播放器和插件管理由宿主提供。Android 重建界面时，新运行时等旧运行时释放界面服务与存储绑定后启动。启动或渲染失败时，恢复界面提供启停、安装与恢复预装插件的操作。[应用布局](../src/host/rewind/src/App.tsx) · [恢复入口](../src/runtime/Root.tsx)
 

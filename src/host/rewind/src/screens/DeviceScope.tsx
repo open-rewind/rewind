@@ -121,11 +121,7 @@ export default function DeviceScope({
             {failure}
           </Text>
         ) : tracks ? (
-          <EmptyState
-            icon="headphones"
-            title="设备上暂无音频"
-            description="存入音频文件后可点右上角刷新；本地 MIDI 文件可搭配独立后端播放。"
-          />
+          <EmptyState icon="headphones" title="设备上暂无音频" description="添加音频文件后刷新。" />
         ) : (
           <ActivityIndicator color={colors.accent} />
         )

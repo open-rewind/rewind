@@ -1,3 +1,9 @@
+import type {MusicSource} from '@openrewind/music';
+import SourceMark from '../../../shared/catalog-ui/SourceMark';
+import {sourceIds} from '../../../shared/catalog-ui/services/sourceIds';
+import ActionMenu from '../../../shared/rewind-ui/components/ActionMenu';
+import {Icon} from '../../../shared/rewind-ui/components';
+import {Text} from 'react-native';
 import {useSyncExternalStore} from 'react';
 import {ActivityIndicator} from 'react-native';
 import {Group, Row} from '../features/settings/SettingsList';
@@ -25,6 +31,37 @@ import {useOptionalService} from '../../../shared/rewind-ui/useOptionalService';
 
 const noEvents = () => () => {};
 
+function SourceRow({source}: {source: MusicSource}) {
+  const ctx = getContext();
+  const account = useSyncExternalStore(
+    (notify) => {
+      const stop = ctx.catalogAccounts.subscribe(notify);
+      return () => void stop();
+    },
+    () => ctx.catalogAccounts.get(source.id),
+  );
+  const profile = useSyncExternalStore(
+    (notify) => account?.subscribe(notify) ?? noEvents(),
+    () => account?.snapshot().loginProfile,
+  );
+  const local = source.id === sourceIds.local;
+  return (
+    <Row
+      leading={<SourceMark id={source.id} name={source.name} size={26} />}
+      title={local ? '设备文件' : source.name}
+      value={
+        account
+          ? profile?.nickname || (profile ? locales.SIGNED_IN_ACCOUNT : locales.SIGNED_OUT)
+          : undefined
+      }
+      onPress={() =>
+        local
+          ? ctx.rewindUi.navigate('LocalMusic')
+          : ctx.rewindUi.navigate('MusicSource', {sourceId: source.id})
+      }
+    />
+  );
+}
 export default function Settings({navigation}: {navigation: Pick<Navigation, 'goBack'>}) {
   const ctx = getContext();
   const colors = useDisplayColors();
@@ -68,7 +105,13 @@ export default function Settings({navigation}: {navigation: Pick<Navigation, 'go
     emitter.emit(names.SettingsChanged),
   );
   return (
-    <SettingsPage title={locales.SETTING} goBack={navigation.goBack}>
+    <SettingsPage title="音源与设置" goBack={navigation.goBack}>
+      <Group title="我的音源">
+        {sources.map((source) => (
+          <SourceRow source={source} key={source.id} />
+        ))}
+        <Row title="插件管理" onPress={() => ctx.ui.navigate('plugins')} />
+      </Group>
       {failure ? (
         <Row title={locales.RETRY_ACCOUNT} value={failure} onPress={retry} />
       ) : (
@@ -82,16 +125,29 @@ export default function Settings({navigation}: {navigation: Pick<Navigation, 'go
         )}
       </Group>
       {favorites && (
-        <Group title="默认喜爱位置">
-          {favoritePolicies.map(({value, title}) => (
-            <Row
-              key={value}
-              title={title}
-              selected={policy === value}
-              onPress={() => void favorites.setPolicy(value).catch(ctx.rewindUi.reportError)}
-            />
-          ))}
-        </Group>
+        <ActionMenu
+          label="默认喜爱位置"
+          triggerStyle={{
+            minHeight: 54,
+            backgroundColor: colors.bar,
+            borderRadius: 12,
+            paddingHorizontal: 14,
+            flexDirection: 'row',
+            gap: 8,
+          }}
+          actions={favoritePolicies.map(({value, title}) => ({
+            title,
+            icon: 'heart-outline',
+            selected: value === policy,
+            run: () => void favorites.setPolicy(value).catch(ctx.rewindUi.reportError),
+          }))}
+        >
+          <Text style={{flex: 1, color: colors.text, fontSize: 16}}>默认喜爱位置</Text>
+          <Text style={{color: colors.secondaryText}}>
+            {favoritePolicies.find((item) => item.value === policy)?.title}
+          </Text>
+          <Icon name="chevron-down" size={18} color={colors.secondaryText} />
+        </ActionMenu>
       )}
       <Group title={locales.AUDIO}>
         {sources.some(({supportsQuality}) => supportsQuality) && (
@@ -155,7 +211,6 @@ export default function Settings({navigation}: {navigation: Pick<Navigation, 'go
         )}
       </Group>
       <Group title={locales.GENERAL}>
-        <Row title={locales.SOURCES_AND_PLUGINS} onPress={() => ctx.ui.navigate('plugins')} />
         <Row
           title={locales.LANGUAGE}
           value={languageNames[language.language]}

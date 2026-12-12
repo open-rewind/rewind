@@ -1,41 +1,33 @@
 // Copyright 2026 Sanjeever
 // SPDX-License-Identifier: GPL-3.0-only
 import {useEffect, useRef, useState, useSyncExternalStore} from 'react';
-import {FlatList, Pressable, StyleSheet, Text, TextInput, View} from 'react-native';
+import {Pressable, StyleSheet, Text, TextInput, View} from 'react-native';
 import type {PluginViewProps} from '@openrewind/core';
 import {Icon} from '../shared/rewind-ui/components';
 import ActionMenu from '../shared/rewind-ui/components/ActionMenu';
-import EmptyState from '../shared/rewind-ui/components/EmptyState';
+
 import ScopeChips from '../shared/rewind-ui/components/ScopeChips';
-import MediaRow from '../shared/rewind-ui/components/MediaRow';
 import SourceMark from '../shared/catalog-ui/SourceMark';
 import {useDisplayColors} from '../shared/rewind-ui/theme/useDisplayColors';
-import {useOptionalService} from '../shared/rewind-ui/useOptionalService';
-import {trackKey} from '../music-library';
+import {allFavoritesSourceId} from './AllFavorites';
 import locales from '../shared/rewind-ui/locales';
-import {Collections, Downloads, type LibraryCategory} from './LibrarySongs';
+import {Collections, AllCollections} from './LibrarySongs';
 import HomeContent from './HomeContent';
 import {useLibrarySources} from './useLibrarySources';
 import {rewindSource} from '../shared/catalog-ui/services/sourceIds';
-import {fromTrack} from '../shared/catalog-ui/services/cordisTracks';
-import {showTrackDetails} from '../shared/rewind-ui/modals/commands';
 
-type Category = LibraryCategory | 'playlists' | 'history';
+type Category = 'all' | 'playlists' | 'albums' | 'artists';
 const categories: {id: Category; name: string}[] = [
+  {id: 'all', name: '全部'},
   {id: 'playlists', name: locales.LIBRARY_PLAYLISTS},
-  {id: 'liked', name: '喜爱歌曲'},
-  {id: 'artists', name: locales.LIBRARY_ARTISTS},
   {id: 'albums', name: locales.LIBRARY_ALBUMS},
-  {id: 'downloads', name: locales.LIBRARY_DOWNLOADS},
-  {id: 'history', name: locales.RECENT_PLAY},
+  {id: 'artists', name: locales.LIBRARY_ARTISTS},
 ];
 const sorting = [
   {id: 'added', title: '最近添加'},
   {id: 'recent', title: '最近播放'},
   {id: 'title', title: '标题'},
 ] as const;
-const noEvents = () => () => {};
-const empty = [] as const;
 const deviceId = 'device-files';
 
 export default function LibraryHome({ctx, params}: PluginViewProps) {
@@ -43,7 +35,7 @@ export default function LibraryHome({ctx, params}: PluginViewProps) {
   const viewParams = params as {filterOpen?: boolean; createRequest?: number} | undefined;
   const filterOpen = viewParams?.filterOpen;
   const createRequest = viewParams?.createRequest ?? 0;
-  const [category, setCategory] = useState<Category>('playlists');
+  const [category, setCategory] = useState<Category>('all');
   const [sourceId, setSourceId] = useState('');
   const [input, setInput] = useState('');
   const [grid, setGrid] = useState(false);
@@ -58,7 +50,7 @@ export default function LibraryHome({ctx, params}: PluginViewProps) {
     }
   }, [createRequest]);
   const query = filterOpen ? input.trim().toLocaleLowerCase() : '';
-  const available = useLibrarySources(ctx, category === 'downloads');
+  const available = useLibrarySources(ctx, false);
   const local = useSyncExternalStore(
     (notify) => ctx.ui.subscribe(notify),
     () => ctx.ui.pages().some(({id}) => id === 'LocalMusic'),
@@ -72,66 +64,30 @@ export default function LibraryHome({ctx, params}: PluginViewProps) {
   ];
   const selection = sources.find(({id}) => id === sourceId) ?? sources[0];
   const navigate = ctx.rewindUi.navigate;
-  const history = useOptionalService(ctx, 'history');
-  const recent = useSyncExternalStore(
-    (notify) => (category === 'history' ? (history?.subscribe(notify) ?? noEvents()) : noEvents()),
-    () => (category === 'history' ? (history?.snapshot() ?? empty) : empty),
+  const downloads = useSyncExternalStore(
+    ctx.musicLibrary.subscribe,
+    () => ctx.musicLibrary.snapshot().filter((item) => item.offlineFile).length,
   );
-  const historyItems = recent.filter(
-    ({track}) =>
-      (!selection.id || selection.id === track.ref.sourceId) &&
-      [track.title, ...track.artists].some((text) => text.toLocaleLowerCase().includes(query)),
+  const shortcut = (title: string, icon: string, action: () => void, subtitle?: string) => (
+    <Pressable
+      accessibilityRole="button"
+      onPress={action}
+      style={({pressed}) => [
+        styles.shortcut,
+        {backgroundColor: pressed ? colors.elevated : colors.bar},
+      ]}
+    >
+      <Icon name={icon} color={colors.accent} size={26} />
+      <View style={{flex: 1}}>
+        <Text style={{fontSize: 15, fontWeight: '700', color: colors.text}}>{title}</Text>
+        {subtitle && (
+          <Text style={{fontSize: 13, color: colors.secondaryText, marginTop: 3}}>{subtitle}</Text>
+        )}
+      </View>
+    </Pressable>
   );
-  if (sort === 'title')
-    historyItems.sort((a, b) => a.track.title.localeCompare(b.track.title, 'zh-CN'));
-  const gridAvailable = category === 'playlists' || category === 'artists' || category === 'albums';
   return (
     <View style={styles.root}>
-      <View style={styles.filters}>
-        <ActionMenu
-          label="筛选来源"
-          actions={sources.map(({id, name}) => ({
-            id,
-            title: name,
-            icon: !id
-              ? 'layers-outline'
-              : id === rewindSource.id
-                ? 'heart'
-                : id === deviceId
-                  ? 'headphones'
-                  : 'music-note',
-            leading:
-              id && id !== rewindSource.id && id !== deviceId ? (
-                <SourceMark id={id} name={name} />
-              ) : undefined,
-            selected: id === selection.id,
-            run: () => setSourceId(id),
-          }))}
-          triggerStyle={[
-            styles.source,
-            {backgroundColor: selection.id ? colors.elevated : colors.bar},
-          ]}
-        >
-          <Text
-            numberOfLines={1}
-            style={[styles.label, {color: selection.id ? colors.accent : colors.text}]}
-          >
-            {selection.name}
-          </Text>
-          <Icon
-            name="chevron-down"
-            size={17}
-            color={selection.id ? colors.accent : colors.secondaryText}
-          />
-        </ActionMenu>
-        <View style={[styles.split, {backgroundColor: colors.hairline}]} />
-        <ScopeChips
-          items={categories}
-          selected={category}
-          onChange={setCategory}
-          label="资料库分类"
-        />
-      </View>
       {filterOpen && (
         <View style={[styles.inputBox, {backgroundColor: colors.bar}]}>
           <Icon name="magnify" size={18} color={colors.secondaryText} />
@@ -156,7 +112,70 @@ export default function LibraryHome({ctx, params}: PluginViewProps) {
           )}
         </View>
       )}
+      {!filterOpen && (
+        <View style={styles.shortcuts}>
+          {shortcut(
+            '喜爱歌曲',
+            'heart',
+            () =>
+              navigate('PlaylistPage', {
+                sourceId: allFavoritesSourceId,
+                id: 'all',
+                title: '喜爱歌曲',
+              }),
+            '全部来源',
+          )}
+          {shortcut(
+            '已下载',
+            'download-circle-outline',
+            () => navigate('LibrarySongs', {category: 'downloads'}),
+            downloads + ' 首',
+          )}
+        </View>
+      )}
+      <View>
+        <ScopeChips
+          items={categories}
+          selected={category}
+          onChange={setCategory}
+          label="资料库分类"
+        />
+      </View>
       <View style={styles.tools}>
+        <ActionMenu
+          label="筛选来源"
+          actions={sources.map(({id, name}) => ({
+            id,
+            title: name,
+            icon: !id
+              ? 'layers-outline'
+              : id === rewindSource.id
+                ? 'heart'
+                : id === deviceId
+                  ? 'headphones'
+                  : 'music-note',
+            leading:
+              id && id !== rewindSource.id && id !== deviceId ? (
+                <SourceMark id={id} name={name} />
+              ) : undefined,
+            selected: id === selection.id,
+            run: () => (id === deviceId ? navigate('LocalMusic') : setSourceId(id)),
+          }))}
+          triggerStyle={styles.source}
+        >
+          <Icon name="layers-outline" size={18} color={colors.secondaryText} />
+          <Text
+            numberOfLines={1}
+            style={[styles.label, {color: selection.id ? colors.accent : colors.text}]}
+          >
+            {selection.name}
+          </Text>
+          <Icon
+            name="chevron-down"
+            size={17}
+            color={selection.id ? colors.accent : colors.secondaryText}
+          />
+        </ActionMenu>
         <ActionMenu
           label="排序"
           actions={sorting.map(({id, title}) => ({
@@ -178,28 +197,21 @@ export default function LibraryHome({ctx, params}: PluginViewProps) {
             {sorting.find(({id}) => id === sort)?.title ?? '排序'}
           </Text>
         </ActionMenu>
-        {gridAvailable && (
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel={grid ? '切换列表' : '切换网格'}
-            style={styles.tool}
-            onPress={() => setGrid(!grid)}
-          >
-            <Icon
-              name={grid ? 'format-list-bulleted' : 'view-grid-outline'}
-              size={21}
-              color={colors.secondaryText}
-            />
-          </Pressable>
-        )}
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={grid ? '切换列表' : '切换网格'}
+          style={styles.tool}
+          onPress={() => setGrid(!grid)}
+        >
+          <Icon
+            name={grid ? 'format-list-bulleted' : 'view-grid-outline'}
+            size={21}
+            color={colors.secondaryText}
+          />
+        </Pressable>
       </View>
-      {selection.id === deviceId ? (
-        <EmptyState
-          icon="headphones"
-          title="设备文件不含云端歌单"
-          description="可直接浏览本机音频，或新建回听跨音源歌单收录曲目。"
-          action={{label: '查看' + locales.DEVICE_MUSIC, onPress: () => navigate('LocalMusic')}}
-        />
+      {category === 'all' ? (
+        <AllCollections query={query} selection={selection.id} grid={grid} sort={sort} />
       ) : category === 'playlists' ? (
         <HomeContent
           create={creating}
@@ -210,39 +222,6 @@ export default function LibraryHome({ctx, params}: PluginViewProps) {
           sort={sort}
           grid={grid}
         />
-      ) : category === 'downloads' ? (
-        <Downloads sourceId={selection.id} query={query} sort={sort} />
-      ) : category === 'history' ? (
-        <FlatList
-          contentContainerStyle={styles.history}
-          data={historyItems}
-          keyExtractor={({track}) => trackKey(track.ref)}
-          ListEmptyComponent={
-            <EmptyState
-              icon="history"
-              title="暂无播放记录"
-              description={query ? '尝试更换筛选关键词。' : '播放过的曲目会按时间显示在这里。'}
-            />
-          }
-          renderItem={({item: {track}, index}) => (
-            <MediaRow
-              title={track.title}
-              artwork={track.artwork}
-              subtitle={[
-                track.artists.join(' / '),
-                !selection.id && ctx.sources.get(track.ref.sourceId)?.name,
-              ]
-                .filter(Boolean)
-                .join(' · ')}
-              onMorePress={() => showTrackDetails({song: fromTrack(track)})}
-              onPress={() => {
-                const tracks = historyItems.map(({track}) => track);
-                ctx.queue.replace(tracks, index, {shuffle: false, contextTitle: '最近播放'});
-                void ctx.playback.play().catch(ctx.rewindUi.reportError);
-              }}
-            />
-          )}
-        />
       ) : (
         <Collections
           key={category}
@@ -250,7 +229,7 @@ export default function LibraryHome({ctx, params}: PluginViewProps) {
           query={query}
           selection={selection.id}
           sort={sort}
-          grid={gridAvailable && grid}
+          grid={grid}
         />
       )}
     </View>
@@ -259,11 +238,27 @@ export default function LibraryHome({ctx, params}: PluginViewProps) {
 
 const styles = StyleSheet.create({
   root: {flex: 1},
-  filters: {flexDirection: 'row', alignItems: 'center', paddingLeft: 20, gap: 6},
-  source: {minHeight: 44, flexDirection: 'row', gap: 4, paddingHorizontal: 10, maxWidth: 140},
+  shortcuts: {paddingHorizontal: 20, gap: 12, flexDirection: 'row', marginBottom: 14},
+  shortcut: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    paddingHorizontal: 14,
+    paddingVertical: 12,
+    minHeight: 72,
+    borderRadius: 14,
+  },
+  source: {
+    flex: 1,
+    justifyContent: 'flex-start',
+    minHeight: 48,
+    flexDirection: 'row',
+    gap: 5,
+    marginRight: 8,
+  },
   label: {flexShrink: 1, fontSize: 13, fontWeight: '600'},
-  split: {width: 0.5, height: 24, marginLeft: 2, marginRight: -12},
-  tools: {flexDirection: 'row', justifyContent: 'space-between', paddingHorizontal: 20},
+  tools: {flexDirection: 'row', alignItems: 'center', paddingLeft: 20, paddingRight: 12, gap: 8},
   tool: {
     minHeight: 44,
     minWidth: 44,
@@ -282,5 +277,4 @@ const styles = StyleSheet.create({
     gap: 8,
   },
   input: {flex: 1, minHeight: 44},
-  history: {paddingHorizontal: 20},
 });

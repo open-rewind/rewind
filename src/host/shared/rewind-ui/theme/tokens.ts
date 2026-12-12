@@ -22,7 +22,7 @@ export const space = {
 
 export const type = {
   page: 32,
-  section: 20,
+  section: 21,
   body: 16,
   secondary: 13,
 } as const;
@@ -30,7 +30,7 @@ export const type = {
 export const motion = {
   press: 100,
   state: 150,
-  panel: 260,
+  panel: 240,
   SNAP: {stiffness: 340, damping: 36, overshootClamping: true},
   POP: {stiffness: 420, damping: 28},
 } as const;

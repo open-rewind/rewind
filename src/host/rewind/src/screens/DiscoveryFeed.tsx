@@ -15,7 +15,11 @@ import {isCatalogAccount} from '../../../shared/catalog-ui/accounts';
 import ArtworkShelf, {ShelfHeading, ShelfTile} from '../../../rewind-library/ArtworkShelf';
 import {useOptionalService} from '../../../shared/rewind-ui/useOptionalService';
 import {useDisplayColors} from '../../../shared/rewind-ui/theme/useDisplayColors';
-import ScopeChips from '../../../shared/rewind-ui/components/ScopeChips';
+import DeviceScope from './DeviceScope';
+import LinearGradient from 'react-native-linear-gradient';
+import type {Track} from '@openrewind/music';
+import {groupRecordings} from '../../../search/results/recordings';
+import {errorMessage} from '../../../shared/rewind-ui/utils/types';
 import CollapsingHeader, {
   LargeHeading,
 } from '../../../shared/rewind-ui/components/CollapsingHeader';
@@ -23,9 +27,6 @@ import Artwork from '../../../shared/rewind-ui/components/Artwork';
 import {Icon} from '../../../shared/rewind-ui/components';
 import locales from '../../../shared/rewind-ui/locales';
 import {sourceIds} from '../../../shared/catalog-ui/services/sourceIds';
-import {allFavoritesSourceId} from '../../../rewind-library/AllFavorites';
-import DeviceScope from './DeviceScope';
-
 const empty = [] as const;
 function CatalogShelf({
   section,
@@ -90,6 +91,92 @@ function CatalogShelf({
   );
 }
 
+function FeaturedPlaylist({
+  ctx,
+  title,
+  subtitle,
+  artwork,
+  open,
+  tracks,
+}: {
+  ctx: Context;
+  title: string;
+  subtitle: string;
+  artwork?: string;
+  open(): void;
+  tracks(signal: AbortSignal): Promise<readonly Track[]>;
+}) {
+  const request = useRef<AbortController | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string>();
+  useEffect(() => () => request.current?.abort(), []);
+  async function play() {
+    if (request.current) return;
+    const abort = new AbortController();
+    request.current = abort;
+    setBusy(true);
+    setError(undefined);
+    const initial = ctx.queue.snapshot().currentId;
+    try {
+      const items = await tracks(abort.signal);
+      if (abort.signal.aborted || ctx.queue.snapshot().currentId !== initial) return;
+      if (!items.length) throw new Error('歌单暂无歌曲');
+      ctx.queue.replace(items, 0, {contextTitle: title, shuffle: false});
+      await ctx.playback.play();
+    } catch (reason) {
+      if (!abort.signal.aborted) setError(errorMessage(reason));
+    } finally {
+      request.current = null;
+      if (!abort.signal.aborted) setBusy(false);
+    }
+  }
+  return (
+    <View style={styles.feature}>
+      <Artwork uri={artwork} style={StyleSheet.absoluteFill} iconSize={44} />
+      <LinearGradient
+        pointerEvents="none"
+        style={StyleSheet.absoluteFill}
+        colors={['#00000004', '#00000040', '#090910eb']}
+        locations={[0, 0.36, 1]}
+      />
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel={title + '，打开歌单'}
+        onPress={open}
+        style={({pressed}) => [StyleSheet.absoluteFill, pressed && {backgroundColor: '#0002'}]}
+      />
+      <View pointerEvents="box-none" style={styles.featureFooter}>
+        <View pointerEvents="none" style={{flex: 1}}>
+          <Text
+            style={styles.featureTitle}
+            numberOfLines={1}
+            adjustsFontSizeToFit
+            minimumFontScale={0.75}
+          >
+            {title}
+          </Text>
+          <Text accessibilityLiveRegion="polite" style={styles.featureSub} numberOfLines={2}>
+            {error ?? subtitle}
+          </Text>
+        </View>
+        <Pressable
+          accessibilityRole="button"
+          accessibilityState={{busy}}
+          accessibilityLabel={(error ? '重试播放' : '播放') + title}
+          onPress={play}
+          style={({pressed}) => [styles.play, pressed && {opacity: 0.78}]}
+        >
+          {busy ? (
+            <ActivityIndicator color="#18191e" />
+          ) : (
+            <Icon name={error ? 'refresh' : 'play'} size={32} color="#18191e" />
+          )}
+        </Pressable>
+      </View>
+    </View>
+  );
+}
+
 export default function DiscoveryFeed({
   ctx,
   sourceId,
@@ -103,14 +190,21 @@ export default function DiscoveryFeed({
 }) {
   const colors = useDisplayColors();
   const home = sourceId === undefined;
-  const [selection, setSelection] = useState('');
+  const playlistsService = useOptionalService(ctx, 'playlists');
+  const localLists = useSyncExternalStore(
+    (notify) => {
+      const stop = playlistsService?.subscribe(notify);
+      return () => void stop?.();
+    },
+    () => playlistsService?.snapshot() ?? empty,
+  );
   const sourceRegistry = useOptionalService(ctx, 'sources');
   const enabled = useSyncExternalStore(
     (listener) => sourceRegistry?.subscribe(listener) ?? (() => {}),
     () => sourceRegistry?.list() ?? empty,
   );
-  const scope = sourceId ?? (enabled.some(({id}) => id === selection) ? selection : '');
-  const device = enabled.find(({id}) => id === sourceIds.local && id === scope);
+  const scope = sourceId;
+  const device = enabled.find(({id}) => id === sourceIds.local);
   const offset = useSharedValue(0);
   const onScroll = useAnimatedScrollHandler(({contentOffset}) => offset.set(contentOffset.y));
   const list = useRef<React.ComponentRef<typeof ScrollView>>(null);
@@ -125,10 +219,13 @@ export default function DiscoveryFeed({
     },
     () => (home ? history?.snapshot() : undefined) ?? empty,
   );
-  const recent = historyEntries.filter(
-    ({track}) =>
-      (!scope || track.ref.sourceId === scope) && enabled.some(({id}) => id === track.ref.sourceId),
+  const historyTracks = historyEntries.flatMap(({track}) =>
+    enabled.some(({id}) => id === track.ref.sourceId) ? [track] : [],
   );
+  const grouped = groupRecordings(historyTracks);
+  const recent = historyTracks
+    .filter((track) => !grouped.has(track) || grouped.get(track)?.[0] === track)
+    .slice(0, 10);
   const registry = useOptionalService(ctx, 'discovery');
   const sections = useSyncExternalStore(
     (listener) => {
@@ -206,77 +303,65 @@ export default function DiscoveryFeed({
     .filter(
       (account) =>
         account.home &&
+        account.snapshot().loginProfile &&
         account.snapshot().playlists?.length &&
         enabled.some(({id}) => id === account.id) &&
         (!scope || account.id === scope),
     )
     .sort((a, b) => (a.home?.order ?? 0) - (b.home?.order ?? 0));
-  const playlists = scope ? homeAccounts : [];
   const sourceAccount = accounts.find(({id}) => id === scope);
-  const personalFm = sections.find(
-    (section): section is SourceShortcut =>
-      'icon' in section &&
-      section.id.endsWith('/personal-fm') &&
-      matches(section) &&
-      allowed(section),
+  const localList = localLists.find(
+    (list) =>
+      list.tracks.length && list.tracks.some((t) => enabled.some((s) => s.id === t.ref.sourceId)),
   );
-  const quickItems: {
-    key: string;
-    title: string;
-    subtitle?: string;
-    artwork?: string;
-    icon?: string;
-    onPress(): void;
-  }[] = [];
-  if (home && !scope && (homeAccounts.length > 0 || recent.length > 0)) {
-    quickItems.push({
-      key: 'all-favorites',
-      title: '全部喜爱',
-      subtitle: '跨音源',
-      icon: 'heart',
-      onPress: () =>
-        ctx.rewindUi.navigate('PlaylistPage', {
-          sourceId: allFavoritesSourceId,
-          id: 'all',
-          title: '全部喜爱',
-        }),
-    });
-  }
-  if (home) {
-    const quickLimit = !scope || visible.length === 0 ? 6 : 4;
-    const reserve = !scope && personalFm ? 1 : 0;
-    const perAccount = homeAccounts.map((account) => ({
-      account,
-      items: account.snapshot().playlists ?? [],
-      owner: account.snapshot().loginProfile,
-    }));
-    const depth = perAccount.reduce((max, entry) => Math.max(max, entry.items.length), 0);
-    for (let index = 0; index < depth && quickItems.length < quickLimit - reserve; index++) {
-      for (const {account, items, owner} of perAccount) {
-        if (index >= items.length || quickItems.length >= quickLimit - reserve) continue;
-        const playlist = items[index];
-        const info = account.home!.displayPlaylist(playlist);
-        quickItems.push({
-          key: `${account.id}:${playlist.id ?? index}`,
-          title: info.title ?? '',
-          subtitle: !scope ? account.home!.label : info.subtitle,
-          artwork: info.img,
-          onPress: () => account.home!.openPlaylist(playlist, index, owner),
-        });
+  const account = homeAccounts.find((a) => ctx.sources.get(a.id)?.playlists);
+  const profile = account?.snapshot().loginProfile;
+  const online = account
+    ?.snapshot()
+    .playlists?.find((item) => item.id != null || item.dissid != null);
+  const info = online && account?.home?.displayPlaylist(online, profile);
+  const feature = localList
+    ? {
+        id: 'local/' + localList.id,
+        title: localList.title,
+        subtitle: '回听 · ' + localList.tracks.length + ' 首',
+        artwork: localList.artwork ?? localList.tracks.find((t) => t.artwork)?.artwork,
+        open: () =>
+          ctx.rewindUi.navigate('PlaylistPage', {
+            sourceId: sourceIds.local,
+            id: localList.id,
+            title: localList.title,
+            artwork: localList.artwork,
+          }),
+        tracks: async () => localList.tracks,
       }
-    }
-    if (!scope && personalFm && quickItems.length < quickLimit) {
-      quickItems.push({
-        key: personalFm.id,
-        title: personalFm.title,
-        subtitle: '即时漫游',
-        icon: 'radio',
-        onPress: personalFm.open,
-      });
-    }
-  }
-  const quickKeys = new Set(quickItems.map((item) => item.key));
-  const activeSourceName = scope ? enabled.find(({id}) => id === scope)?.name : undefined;
+    : account && online && info
+      ? {
+          id: JSON.stringify([account.id, profile?.userId, online.dissid ?? online.id]),
+          title: info.title || '我的歌单',
+          subtitle: [account.home!.label, info.subtitle].filter(Boolean).join(' · '),
+          artwork: info.img,
+          open: () =>
+            account.home!.openPlaylist(
+              online,
+              account.snapshot().playlists!.indexOf(online),
+              profile,
+            ),
+          tracks: async (signal: AbortSignal) => {
+            const source = ctx.sources.get(account.id);
+            if (!source?.playlists) throw new Error('音源已停用');
+            const tracks = await source.playlists.tracks(String(online.dissid ?? online.id), {
+              signal,
+            });
+            if (
+              account.snapshot().loginProfile !== profile ||
+              source !== ctx.sources.get(account.id)
+            )
+              throw new Error('音源或账号已变更');
+            return tracks;
+          },
+        }
+      : undefined;
   const shortcuts = !scope
     ? []
     : sections
@@ -288,25 +373,8 @@ export default function DiscoveryFeed({
   const sourcePages = !scope
     ? []
     : ctx.ui.pages('source').filter(({ctx: owner}) => owner.pluginId === scope);
-  const scopeHeader = home && (
-    <>
-      <LargeHeading title={locales.HOME_TAB} actions={actions} />
-      <ScopeChips
-        label={locales.SOURCES}
-        items={[
-          {id: '', name: '全部'},
-          ...enabled.map(({id, name}) => ({id, name: id === sourceIds.local ? '本地' : name})),
-        ]}
-        selected={scope}
-        onChange={(id) => {
-          setSelection(id);
-          offset.set(0);
-          list.current?.scrollTo({y: 0, animated: false});
-        }}
-      />
-    </>
-  );
-  if (device && home) return <DeviceScope ctx={ctx} header={scopeHeader} source={device} />;
+  if (scope === sourceIds.local && device)
+    return <DeviceScope ctx={ctx} source={device} header={header} />;
   return (
     <View style={styles.root}>
       <Animated.ScrollView
@@ -315,7 +383,14 @@ export default function DiscoveryFeed({
         scrollEventThrottle={16}
         contentContainerStyle={styles.feed}
       >
-        {scopeHeader}
+        {home && <LargeHeading title={locales.HOME_TAB} actions={actions} />}
+        {home && feature && <FeaturedPlaylist key={feature.id} ctx={ctx} {...feature} />}
+        {home && !feature && !recent.length && (
+          <>
+            {device && open('设备文件', 'cellphone', () => ctx.rewindUi.navigate('LocalMusic'))}
+            {open('连接音源', 'account-circle-outline', () => ctx.rewindUi.navigate('Settings'))}
+          </>
+        )}
         {header}
         {shortcuts.length > 0 && (
           <View style={styles.shortcutRow}>
@@ -342,73 +417,32 @@ export default function DiscoveryFeed({
         {sourcePages.map((page) =>
           open(page.title, 'music-note', () => ctx.ui.navigate(page.id), page.id),
         )}
-        {home && quickItems.length > 0 && (
-          <View style={styles.quickGrid}>
-            {quickItems.map((item) => (
-              <Pressable
-                key={item.key}
-                accessibilityRole="button"
-                accessibilityLabel={[item.title, item.subtitle].filter(Boolean).join('，')}
-                onPress={item.onPress}
-                style={({pressed}) => [
-                  styles.quickCard,
-                  {backgroundColor: pressed ? colors.elevated : colors.bar},
-                ]}
-              >
-                {item.icon ? (
-                  <View style={[styles.quickBadge, {backgroundColor: colors.accent}]}>
-                    <Icon name={item.icon} size={22} color="#fff" />
-                  </View>
-                ) : (
-                  <Artwork uri={item.artwork} style={styles.quickCover} />
-                )}
-                <View style={styles.quickText}>
-                  <Text
-                    numberOfLines={item.subtitle ? 1 : 2}
-                    style={[styles.quickTitle, {color: colors.text}]}
-                  >
-                    {item.title}
-                  </Text>
-                  {!!item.subtitle && (
-                    <Text
-                      numberOfLines={1}
-                      style={[styles.quickSub, {color: colors.secondaryText}]}
-                    >
-                      {item.subtitle}
-                    </Text>
-                  )}
-                </View>
-              </Pressable>
-            ))}
-          </View>
-        )}
         {home && recent.length > 0 && (
           <View>
-            <ShelfHeading title="继续聆听" onPress={() => ctx.rewindUi.navigate('MusicHistory')} />
+            <ShelfHeading title="继续收听" onPress={() => ctx.rewindUi.navigate('MusicHistory')} />
             <ArtworkShelf>
-              {recent.slice(0, 8).map(({track}) => (
+              {recent.map((track, index) => (
                 <ShelfTile
                   key={JSON.stringify(track.ref)}
                   title={track.title}
                   artwork={track.artwork}
-                  subtitle={[
-                    track.artists.join(' / '),
-                    !scope && enabled.find(({id}) => id === track.ref.sourceId)?.name,
-                  ]
-                    .filter(Boolean)
-                    .join(' · ')}
-                  onPress={() => void ctx.playback.playTrack(track).catch(ctx.rewindUi.reportError)}
+                  subtitle={track.artists.join(' / ')}
+                  onPress={() => {
+                    ctx.queue.replace(recent, index, {contextTitle: '最近播放', shuffle: false});
+                    void ctx.playback.play().catch(ctx.rewindUi.reportError);
+                  }}
                 />
               ))}
             </ArtworkShelf>
           </View>
         )}
-        {playlists.map((account) => {
+        {renderSections()}
+        {homeAccounts.map((account) => {
           const homeAdapter = account.home!;
           const {playlists: listItems, loginProfile: owner} = account.snapshot();
           const remaining = listItems!
             .map((playlist, index) => ({playlist, index}))
-            .filter(({playlist, index}) => !quickKeys.has(`${account.id}:${playlist.id ?? index}`));
+            .filter(({playlist}) => !home || localList || playlist !== online);
           if (!remaining.length) return null;
           return (
             <View key={account.key}>
@@ -433,23 +467,10 @@ export default function DiscoveryFeed({
             </View>
           );
         })}
-        {renderSections()}
-        {home && !!activeSourceName && visible.length === 0 && quickItems.length > 0 && (
-          <Text style={[styles.note, {color: colors.muted}]}>
-            {activeSourceName}当前未提供公开推荐栏目，可从上方访问歌单或前往搜索。
-          </Text>
-        )}
-        {!header &&
-          !shortcuts.length &&
-          !sourcePages.length &&
-          !visible.length &&
-          !recent.length &&
-          !quickItems.length &&
-          !playlists.length && (
-            <Text style={[styles.empty, {color: colors.secondaryText}]}>
-              {enabled.length ? locales.EMPTY_FEED : locales.NO_SOURCES}
-            </Text>
-          )}
+        {home &&
+          !!(recent.length || feature) &&
+          device &&
+          open('设备文件', 'cellphone', () => ctx.rewindUi.navigate('LocalMusic'))}
       </Animated.ScrollView>
       {home && <CollapsingHeader title={locales.HOME_TAB} offset={offset} actions={actions} />}
     </View>
@@ -482,22 +503,24 @@ const styles = StyleSheet.create({
   status: {marginHorizontal: 20, gap: 4},
   retry: {paddingVertical: 12},
   empty: {marginHorizontal: 20, marginTop: 12},
-  note: {marginHorizontal: 20, marginTop: 6, fontSize: 12, lineHeight: 18},
   provenance: {marginHorizontal: 20, fontSize: 12, marginBottom: -9},
-  quickGrid: {flexDirection: 'row', flexWrap: 'wrap', paddingHorizontal: 20, gap: 9},
-  quickCard: {
-    width: '48.6%',
-    height: 54,
-    borderRadius: 12,
+  feature: {
+    marginHorizontal: 20,
+    aspectRatio: 1.78,
+    maxHeight: 320,
+    borderRadius: 18,
     overflow: 'hidden',
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 10,
-    paddingRight: 10,
+    justifyContent: 'flex-end',
   },
-  quickCover: {width: 54, height: 54, borderRadius: 0},
-  quickBadge: {width: 54, height: 54, alignItems: 'center', justifyContent: 'center'},
-  quickText: {flex: 1, minWidth: 0, gap: 1},
-  quickTitle: {fontSize: 13, fontWeight: '700'},
-  quickSub: {fontSize: 11},
+  featureFooter: {flexDirection: 'row', gap: 12, alignItems: 'center', padding: 20},
+  featureTitle: {fontSize: 26, fontWeight: '800', color: '#fff', letterSpacing: -0.4},
+  featureSub: {fontSize: 13, color: '#ffffffe0', marginTop: 5, fontWeight: '600'},
+  play: {
+    width: 50,
+    height: 50,
+    borderRadius: 25,
+    backgroundColor: '#fff',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
 });

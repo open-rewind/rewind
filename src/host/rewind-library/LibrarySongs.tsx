@@ -109,19 +109,7 @@ export function Downloads({
   );
 }
 
-export function Collections({
-  category,
-  query,
-  selection,
-  grid,
-  sort = 'added',
-}: {
-  category: Exclude<LibraryCategory, 'downloads'>;
-  query: string;
-  selection: string;
-  grid?: boolean;
-  sort?: Sort;
-}) {
+function useCollectionSources(category: Exclude<LibraryCategory, 'downloads'>, selection: string) {
   const ctx = getContext();
   const sources = useSyncExternalStore(
     (notify) => ctx.sources.subscribe(notify),
@@ -303,6 +291,142 @@ export function Collections({
     const ordered = category === 'albums' ? [...feeds, rewind] : [rewind, ...feeds];
     return selection ? ordered.filter(({id}) => id === selection) : ordered;
   }, [category, selection, feeds, rewind]);
+  return visible;
+}
+
+type CollectionProps = {query: string; selection: string; grid?: boolean; sort?: Sort};
+export function AllCollections({query, selection, grid, sort}: CollectionProps) {
+  const ctx = getContext();
+  const albums = useCollectionSources('albums', selection);
+  const artists = useCollectionSources('artists', selection);
+  const sources = useMemo(() => {
+    const feeds: MediaResultSource[] = [];
+    if (!selection || selection === rewindSource.id) {
+      const local = ctx.get('playlists');
+      const saved = ctx.get('libraryCollections');
+      feeds.push({
+        id: 'rewind/playlists',
+        name: '回听',
+        subscribe: (refresh) => {
+          const stop = local?.subscribe(refresh);
+          const release = saved?.subscribe(refresh);
+          return () => {
+            void stop?.();
+            release?.();
+          };
+        },
+        async read() {
+          const lists = [
+            ...(local?.snapshot() ?? []).map((list) => ({
+              ...list,
+              sourceId: rewindSource.id,
+              artwork: list.artwork ?? list.tracks[0]?.artwork,
+            })),
+            ...(saved?.snapshot() ?? []).filter((item) => item.kind === 'playlist'),
+          ];
+          return {
+            items: lists.map(({id, title, artwork, sourceId}) => ({
+              id: JSON.stringify([sourceId, id]),
+              title,
+              artwork,
+              subtitle: '歌单',
+              onPress: () => ctx.rewindUi.navigate('PlaylistPage', {sourceId, id, title, artwork}),
+            })),
+          };
+        },
+      });
+    }
+    for (const source of ctx.sources.list()) {
+      const account = ctx.catalogAccounts.get(source.id);
+      if (
+        (selection && selection !== source.id) ||
+        !source.playlists ||
+        source.id === rewindSource.id ||
+        (account && !account.snapshot().loginProfile)
+      )
+        continue;
+      const adapter = source.playlists;
+      feeds.push({
+        id: source.id + '/playlists',
+        name: source.name,
+        subscribe: (refresh) =>
+          emitter.addListener('SourcePlaylistChanged', (event) => {
+            if (event.sourceId === source.id) refresh();
+          }).remove,
+        async read(_, signal) {
+          const lists = await adapter.list({signal});
+          return {
+            items: lists.map(({id, title, artwork, writable, trackCount}) => ({
+              id,
+              title,
+              artwork,
+              subtitle: trackCount == null ? '歌单' : '歌单 · ' + trackCount + ' 首',
+              onPress: () =>
+                ctx.rewindUi.navigate('PlaylistPage', {
+                  sourceId: source.id,
+                  id,
+                  title,
+                  artwork,
+                  writable,
+                }),
+            })),
+          };
+        },
+      });
+    }
+    for (const [kind, group] of [
+      ['专辑', albums],
+      ['艺人', artists],
+    ] as const) {
+      for (const feed of group) {
+        if (feed.login) continue;
+        feeds.push({
+          ...feed,
+          id: kind + '/' + feed.id,
+          async read(offset, signal) {
+            const page = await feed.read(offset, signal);
+            return {
+              ...page,
+              items: page.items.map((item) => ({
+                ...item,
+                identity: item.identity && kind + '/' + item.identity,
+                subtitle: [kind, item.subtitle].filter(Boolean).join(' · '),
+              })),
+            };
+          },
+        });
+      }
+    }
+    return feeds;
+  }, [ctx, albums, artists, selection]);
+  return (
+    <PagedMediaList
+      key={selection}
+      sources={sources}
+      filter={query}
+      emptyLabel={query ? '没有匹配的收藏' : '暂无收藏'}
+      grid={grid}
+      hideSource={!!selection}
+      compare={
+        sort === 'title'
+          ? (a, b) => a.title.localeCompare(b.title, 'zh-CN')
+          : sort === 'recent'
+            ? recentComparator(ctx.get('history')?.snapshot() ?? [], 'all')
+            : undefined
+      }
+    />
+  );
+}
+
+export function Collections({
+  category,
+  query,
+  selection,
+  grid,
+  sort = 'added',
+}: CollectionProps & {category: Exclude<LibraryCategory, 'downloads'>}) {
+  const ctx = getContext();
+  const visible = useCollectionSources(category, selection);
   return (
     <PagedMediaList
       key={selection}
@@ -330,13 +454,15 @@ export function Collections({
 
 function recentComparator(history: readonly HistoryEntry[], category: string) {
   const positions = new Map<string, number>();
-  for (const {track, playedAt} of history) {
+  for (const {track, playedAt, contextTitle} of history) {
     const titles =
-      category === 'albums'
-        ? [track.album]
-        : category === 'artists'
-          ? track.artists
-          : [track.title];
+      category === 'all'
+        ? [contextTitle, track.album, ...track.artists]
+        : category === 'albums'
+          ? [track.album]
+          : category === 'artists'
+            ? track.artists
+            : [track.title];
     for (const title of titles) if (title && !positions.has(title)) positions.set(title, playedAt);
   }
   return (a: MediaResult, b: MediaResult) =>

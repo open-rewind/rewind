@@ -30,16 +30,17 @@ export default function ScopeChips<T extends string>({
           <Pressable
             key={id}
             accessibilityRole="tab"
+            hitSlop={{top: 4, bottom: 4}}
             accessibilityState={{selected: active}}
             onPress={() => onChange(id)}
             style={({pressed}) => [
               styles.chip,
-              {backgroundColor: active ? colors.accent : pressed ? colors.elevated : colors.bar},
+              {backgroundColor: active ? colors.text : pressed ? colors.elevated : colors.bar},
             ]}
           >
             <Text
               style={{
-                color: active ? colors.onAccent : colors.text,
+                color: active ? colors.page : colors.text,
                 fontSize: 13,
                 fontWeight: '600',
               }}
@@ -56,5 +57,5 @@ export default function ScopeChips<T extends string>({
 const styles = StyleSheet.create({
   scroll: {flexGrow: 0, flexShrink: 1},
   row: {paddingHorizontal: 20, paddingVertical: 4, gap: 6, alignItems: 'center'},
-  chip: {minHeight: 44, paddingHorizontal: 14, borderRadius: 999, justifyContent: 'center'},
+  chip: {minHeight: 40, paddingHorizontal: 14, borderRadius: 999, justifyContent: 'center'},
 });

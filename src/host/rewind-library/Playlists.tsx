@@ -5,7 +5,6 @@ import {DisplayThemeContext} from '@openrewind/core';
 import React from 'react';
 import {Alert, FlatList, Pressable, StyleSheet, Text, View} from 'react-native';
 import type {Dispose, MusicAccount, MusicSource, SourcePlaylist} from '@openrewind/music';
-import Icon from '../shared/rewind-ui/components/Icon';
 import EmptyState from '../shared/rewind-ui/components/EmptyState';
 import MediaRow from '../shared/rewind-ui/components/MediaRow';
 import locales from '../shared/rewind-ui/locales/index';
@@ -22,7 +21,6 @@ import {sourceIds} from '../shared/catalog-ui/services/sourceIds';
 import {emitter} from '../shared/rewind-ui/events';
 import SourceFilterBar from './SourceFilterBar';
 import LibraryGridTile from './LibraryGridTile';
-import {allFavoritesSourceId} from './AllFavorites';
 
 interface Props {
   create?: boolean;
@@ -367,20 +365,6 @@ export default class Playlists extends React.PureComponent<
       }
       rows.sort((a, b) => (positions.get(b.title) ?? 0) - (positions.get(a.title) ?? 0));
     }
-    if (sourceFilter === '' && !term)
-      rows.unshift({
-        id: 'all-favorites',
-        title: '全部喜爱',
-        subtitle: '跨音源',
-        source: {id: allFavoritesSourceId, name: '回听'},
-        image: undefined,
-        open: () =>
-          this.props.navigation.navigate('PlaylistPage', {
-            sourceId: allFavoritesSourceId,
-            id: 'all',
-            title: '全部喜爱',
-          }),
-      } as (typeof rows)[number]);
     const account = this.props.accounts.find((item) => item.id === selected?.id);
     const needsLogin = account && !account.snapshot().loginProfile;
     const error = selected && !needsLogin ? this.props.errors.get(selected.id) : undefined;
@@ -469,21 +453,15 @@ export default class Playlists extends React.PureComponent<
             )
           }
           renderItem={({item}) => {
-            const isAllFavorites = item.source.id === allFavoritesSourceId;
-            const subtitle = [item.subtitle, !selected && !isAllFavorites && item.source.name]
+            const subtitle = [item.subtitle, !selected && item.source.name]
               .filter(Boolean)
               .join(' · ');
-            const favArt = isAllFavorites ? (
-              <View style={[grid ? styles.favGridCover : styles.favRowCover, styles.favArt]}>
-                <Icon name="heart" size={grid ? 44 : 22} color="#fff" />
-              </View>
-            ) : undefined;
             return grid ? (
               <LibraryGridTile
                 title={item.title}
                 subtitle={subtitle}
                 artwork={item.image}
-                cover={favArt}
+
                 open={item.open}
                 onLongPress={item.remove}
               />
@@ -492,7 +470,7 @@ export default class Playlists extends React.PureComponent<
                 title={item.title}
                 subtitle={subtitle}
                 artwork={item.image}
-                leading={favArt}
+
                 onPress={item.open}
                 onLongPress={item.remove}
               />
@@ -521,21 +499,6 @@ const resolveStyles = themedStyles((themeColors) =>
     content: {paddingHorizontal: 20, paddingBottom: 16},
     gridContent: {paddingHorizontal: 15},
     header: {paddingHorizontal: 0},
-    favArt: {backgroundColor: themeColors.accent},
-    favRowCover: {
-      width: 46,
-      height: 46,
-      borderRadius: 8,
-      alignItems: 'center',
-      justifyContent: 'center',
-    },
-    favGridCover: {
-      width: '100%',
-      aspectRatio: 1,
-      borderRadius: 12,
-      alignItems: 'center',
-      justifyContent: 'center',
-    },
     playlistHeader: {alignItems: 'flex-end'},
     add: {minHeight: 48, justifyContent: 'center', paddingHorizontal: 6},
     action: {color: themeColors.accent, fontWeight: '600'},

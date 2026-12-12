@@ -22,6 +22,10 @@ jest.unstable_mockModule('../../../shared/rewind-ui/native/restart', () => ({
 }));
 jest.unstable_mockModule('../../../shared/rewind-ui/locales/index', () => ({default: zhCN}));
 jest.unstable_mockModule('../../../shared/rewind-ui/events/index', () => ({emitter: {emit() {}}}));
+jest.unstable_mockModule('../../../shared/catalog-ui/SourceMark', () => ({default: Host}));
+jest.unstable_mockModule('../../../shared/rewind-ui/components/ActionMenu', () => ({
+  default: Host,
+}));
 const sources: never[] = [];
 jest.unstable_mockModule('../../../shared/rewind-ui/runtime', () => ({
   getContext: () => ({
@@ -114,7 +118,7 @@ test('设置页调整歌词字号后按播放器共用键保存', async () => {
     tree = renderer.create(<Settings navigation={{goBack() {}}} />);
   });
   const slider = tree.root.findByProps({minimumValue: 1, maximumValue: 36});
-  expect(slider.props.thumbTintColor).toBe('#e12d39');
+  expect(slider.props.thumbTintColor).toBe('#df2143');
   await act(async () => slider.props.onSlidingComplete(31));
   expect(save).toHaveBeenLastCalledWith({key: 'lyricFontSize', data: 31});
   await act(async () => tree.unmount());

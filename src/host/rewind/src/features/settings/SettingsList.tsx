@@ -23,6 +23,7 @@ export function Group({title, children}: PropsWithChildren<{title?: string}>) {
 
 interface RowProps {
   avatar?: string;
+  leading?: React.ReactNode;
   title: string;
   value?: string;
   checked?: boolean;
@@ -31,7 +32,16 @@ interface RowProps {
   onPress?: () => void;
 }
 
-export function Row({title, value, checked, selected, disabled, onPress, avatar}: RowProps) {
+export function Row({
+  title,
+  value,
+  checked,
+  selected,
+  disabled,
+  onPress,
+  avatar,
+  leading,
+}: RowProps) {
   const themeColors = useDisplayColors();
   const styles = resolveStyles(themeColors);
 
@@ -48,6 +58,7 @@ export function Row({title, value, checked, selected, disabled, onPress, avatar}
       onPress={onPress}
       style={({pressed}) => [styles.row, pressed && styles.pressed]}
     >
+      {leading}
       {avatar && <Image source={{uri: avatar}} style={{width: 36, height: 36, borderRadius: 18}} />}
       <Text style={styles.label}>{title}</Text>
       {value && <Text style={styles.value}>{value}</Text>}
@@ -72,22 +83,21 @@ const resolveStyles = themedStyles((themeColors) =>
   StyleSheet.create({
     group: {gap: 7},
     heading: {
-      paddingHorizontal: 12,
-      color: themeColors.secondaryText,
-      fontSize: 14,
-      fontWeight: '600',
+      color: themeColors.text,
+      fontSize: 21,
+      fontWeight: '700',
     },
     rows: {borderRadius: 12, overflow: 'hidden', backgroundColor: themeColors.bar},
     row: {
       paddingHorizontal: 14,
-      minHeight: 50,
+      minHeight: 56,
       paddingVertical: 10,
       flexDirection: 'row',
       alignItems: 'center',
       gap: 10,
     },
     pressed: {backgroundColor: themeColors.elevated},
-    label: {flex: 1, fontSize: 17, color: themeColors.text},
+    label: {flex: 1, fontSize: 16, color: themeColors.text},
     value: {flexShrink: 1, fontSize: 15, color: themeColors.secondaryText, textAlign: 'right'},
   }),
 );
