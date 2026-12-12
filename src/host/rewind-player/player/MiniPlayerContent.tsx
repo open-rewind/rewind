@@ -138,7 +138,7 @@ const resolveStyles = themedStyles((themeColors) =>
     cover: {width: 42, height: 42, borderRadius: 7},
     details: {flex: 1},
     title: {fontSize: 15, fontWeight: '700', color: themeColors.text},
-    subtitle: {fontSize: 12, color: themeColors.secondaryText},
-    error: {fontSize: 12, color: themeColors.danger},
+    subtitle: {fontSize: 12, color: '#ffffffd9', opacity: 1},
+    error: {fontSize: 12, color: '#fff', opacity: 1},
   }),
 );

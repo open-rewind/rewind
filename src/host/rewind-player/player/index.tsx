@@ -125,7 +125,7 @@ export default class Player extends PlayerController {
             this.closePlayer();
         }
       : undefined;
-    const {track} = this.services.queue.snapshot().entries[playingIndex];
+    const {track, inserted} = this.services.queue.snapshot().entries[playingIndex];
     const source = this.services.sources.get(track.ref.sourceId);
 
     const canSwitch =
@@ -186,7 +186,9 @@ export default class Player extends PlayerController {
               queueOpen={this.props.displayNowPlaying}
               queueView={this.props.queueView}
               onArtist={onArtist}
-              origin={this.services.queue.snapshot().contextTitle ?? '正在播放'}
+              origin={
+                inserted ? '插播' : (this.services.queue.snapshot().contextTitle ?? '正在播放')
+              }
               canSwitch={canSwitch}
               provenance={provenance}
               onProvenance={() => this.setState({overlay: 'provenance'})}

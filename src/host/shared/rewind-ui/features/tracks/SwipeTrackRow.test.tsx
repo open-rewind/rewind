@@ -25,7 +25,7 @@ jest.unstable_mockModule('./useLibraryActions', () => ({
   CatalogTrackContext: provided,
   useCatalogTrackContext: () => useContext(provided),
   useLibraryActions: (_ctx: Context, {id}: {id: number}) => ({
-    track: {ref: {trackId: String(id)}},
+    track: {ref: {sourceId: 'test', trackId: String(id)}},
     downloadAction: {title: id === 1 ? '移除下载' : '下载到应用', run: save},
   }),
 }));
@@ -35,10 +35,26 @@ jest.unstable_mockModule('../../../../rewind-library/useFavorite', () => ({
     run: favorite,
   }),
 }));
+const {default: SongRow} = await import('./SongRow');
 const {SwipeTrackRow, withSwipeTrackList} = await import('./SwipeTrackRow');
 test('左滑露出可访问操作，切换到另一行会收起前一行', async () => {
   const scrolls: ReturnType<typeof jest.fn>[] = [];
-  const List = withSwipeTrackList(new Context(), () => (
+  const ctx = new Context();
+  const snapshot = jest.fn(() => ({
+    status: 'playing',
+    entry: {track: {ref: {sourceId: 'test', trackId: '1'}}},
+  }));
+  const listeners = new Set<() => void>();
+  ctx.provide('playback', {
+    snapshot,
+    subscribe: (notify: () => void) => {
+      listeners.add(notify);
+      return () => {
+        listeners.delete(notify);
+      };
+    },
+  });
+  const List = withSwipeTrackList(ctx, () => (
     <>
       <SwipeTrackRow api="netEase" songItem={{id: 1}} />
       <SwipeTrackRow api="netEase" songItem={{id: 2}} />
@@ -56,6 +72,13 @@ test('左滑露出可访问操作，切换到另一行会收起前一行', async
     });
   });
   try {
+    const indicators = () => tree.root.findAllByType(SongRow).map((row) => row.props.playing);
+    expect(indicators()).toEqual([true, false]);
+    snapshot.mockReturnValue({...snapshot(), status: 'error'});
+    await act(async () => {
+      listeners.forEach((notify) => notify());
+    });
+    expect(indicators()).toEqual([false, false]);
     const [first, second] = tree.root.findAllByProps({horizontal: true});
     expect(first.props.snapToOffsets).toEqual([0, 376]);
     for (const title of ['取消回听收藏', '移除下载']) {

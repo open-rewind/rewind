@@ -7,6 +7,7 @@ import {
   useEffect,
   useRef,
   useState,
+  useSyncExternalStore,
   type RefObject,
 } from 'react';
 import {Pressable, ScrollView, StyleSheet, Text, View, useWindowDimensions} from 'react-native';
@@ -46,7 +47,18 @@ export function SwipeTrackRow({
   const reduced = useContext(ReducedMotionContext);
   const close = useCallback(() => list.current?.scrollTo({x: 0, animated: !reduced}), [reduced]);
   const ctx = useCatalogTrackContext();
-  const {track, downloadAction, playing} = useLibraryActions(ctx, props.songItem, api);
+  const {track, downloadAction} = useLibraryActions(ctx, props.songItem, api);
+  const playing = useSyncExternalStore(
+    (notify) => ctx.playback.subscribe(notify),
+    () => {
+      const {entry, status} = ctx.playback.snapshot();
+      return (
+        status === 'playing' &&
+        entry?.track.ref.sourceId === track.ref.sourceId &&
+        entry.track.ref.trackId === track.ref.trackId
+      );
+    },
+  );
   const favorite = useFavorite(ctx, track);
   const colors = useDisplayColors();
   const actions = [favorite, downloadAction].filter((action) => action !== undefined);
