@@ -70,6 +70,10 @@ export default class Player extends PlayerController {
     open: this.openPlayer,
     close: this.closePlayer,
     detail: this.onDetail,
+    manageBackends: () => {
+      this.services.ui.navigate('plugins', {tab: 'backends'});
+      this.closePlayer();
+    },
     switchSource: () => this.setState({overlay: 'switch'}),
 
     toggleShuffle: () => this.services.queue.setShuffle(!this.state.shuffle),
@@ -130,13 +134,15 @@ export default class Player extends PlayerController {
     const source = this.services.sources.get(track.ref.sourceId);
 
     const canSwitch =
+      !this.state.missingBackendFor &&
+      this.state.backendId !== 'org.openrewind.midi-engine' &&
       !!this.services.get('crossSource') &&
       this.services.sources.list().some(({id}) => id !== track.ref.sourceId);
     const {quality, offline, backendId} = this.state;
     const backend = backendId && this.services.backends.get(backendId);
     const provenance = [
       source?.name ?? track.ref.sourceId,
-      this.state.playbackError
+      this.state.restriction
         ? '播放受限'
         : offline
           ? '已下载'

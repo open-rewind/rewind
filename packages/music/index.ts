@@ -258,6 +258,7 @@ export class PlaybackSourceError extends Error {
 }
 
 export interface PlaybackSnapshot {
+  readonly missingBackendFor?: string;
   readonly sleepAtEnd?: boolean;
   readonly status: 'idle' | 'loading' | 'playing' | 'paused' | 'ended' | 'unavailable' | 'error';
   readonly entry: QueueEntry | null;

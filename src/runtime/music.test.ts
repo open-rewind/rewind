@@ -588,6 +588,33 @@ test('迟到 prepare 会释放其会话，不能恢复已切走的歌曲', async
   await ctx.fiber.dispose();
 });
 
+test('缺少 MIDI 后端时标出资源类型，安装后原位重试并清除提示', async () => {
+  const {ctx} = await setup();
+  await register(ctx, [source('local', 'media.midi')], []);
+  await ctx.playback.playTrack(track('local'));
+  const entry = ctx.playback.snapshot().entry;
+  expect(ctx.playback.snapshot()).toMatchObject({
+    status: 'unavailable',
+    missingBackendFor: 'media.midi',
+  });
+  await register(
+    ctx,
+    [],
+    [
+      {
+        id: 'midi',
+        name: 'MIDI',
+        supports: (kind) => kind === 'media.midi',
+        prepare: async () => session().session,
+      },
+    ],
+  );
+  await ctx.playback.play();
+  expect(ctx.playback.snapshot()).toMatchObject({entry, status: 'playing', backendId: 'midi'});
+  expect(ctx.playback.snapshot().missingBackendFor).toBeUndefined();
+  await ctx.fiber.dispose();
+});
+
 test('停用后端取消准备并保留混合队列，晚到会话仍被释放', async () => {
   const {ctx} = await setup();
   const preparing = deferred<PlaybackSession>();

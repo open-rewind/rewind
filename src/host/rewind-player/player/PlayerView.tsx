@@ -401,13 +401,17 @@ export default function PlayerView({
                 <Text accessibilityLiveRegion="polite" style={styles.error} numberOfLines={2}>
                   {playback.playbackError}
                 </Text>
-                {canSwitch && (
+                {(playback.missingBackendFor || canSwitch) && (
                   <Pressable
                     accessibilityRole="button"
-                    onPress={actions.switchSource}
+                    onPress={
+                      playback.missingBackendFor ? actions.manageBackends : actions.switchSource
+                    }
                     style={[styles.errorButton, styles.primaryError]}
                   >
-                    <Text style={{color: '#141312', fontWeight: '700'}}>其他来源</Text>
+                    <Text style={{color: '#141312', fontWeight: '700'}}>
+                      {playback.missingBackendFor ? '管理后端' : '其他来源'}
+                    </Text>
                   </Pressable>
                 )}
               </View>

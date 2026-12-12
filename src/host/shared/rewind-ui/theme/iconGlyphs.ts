@@ -11,6 +11,7 @@ export default {
   refresh: 984144,
   'tune-variant': 988482,
   headphones: 983755,
+  piano: 984701,
   home: 983772,
   stop: 984283,
   'view-grid': 984432,

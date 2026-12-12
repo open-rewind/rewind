@@ -1,7 +1,7 @@
 import React from 'react';
 import {AccessibilityInfo, AppState} from 'react-native';
 import type {AppStateStatus} from 'react-native';
-import type {Dispose, QueueSnapshot} from '@openrewind/music';
+import type {Dispose, PlaybackSnapshot, QueueSnapshot} from '@openrewind/music';
 import {fromTrack, getPlayerQueue} from '../../shared/catalog-ui/services/cordisTracks';
 import {extractFullInfo} from '../../shared/catalog-ui/services/trackInfo';
 import {toast} from '../../shared/rewind-ui/native/toast';
@@ -24,6 +24,20 @@ import {emitter} from '../../shared/rewind-ui/events';
 import {defaultLyricFontSize} from '../../shared/rewind-ui/settings/preferences';
 import notification from '../../shared/rewind-ui/settings/notification';
 import {adjacentEntry} from '../../queue';
+
+function playbackFailure(playback: PlaybackSnapshot) {
+  if (playback.status !== 'error' && playback.status !== 'unavailable') return;
+  if (playback.restriction === 'authorization') return '未获播放授权';
+  if (playback.restriction === 'preview') return '仅提供试听';
+  if (playback.restriction === 'source-disabled') return '音源已停用';
+  if (playback.missingBackendFor === 'media.midi') return '需要 MIDI 播放后端';
+  if (playback.missingBackendFor) return '缺少播放后端';
+  if (playback.status === 'error' && playback.backendId === 'org.openrewind.midi-engine')
+    return 'MIDI 播放失败，请检查独立引擎应用';
+  if (playback.error?.includes('后端')) return '播放后端不可用';
+  if (/Network|网络/.test(playback.error ?? '')) return '网络连接失败';
+  return '播放失败';
+}
 
 export default class PlayerController extends React.PureComponent<PlayerProps, PlayerState> {
   static contextType = ReducedMotionContext;
@@ -194,19 +208,7 @@ export default class PlayerController extends React.PureComponent<PlayerProps, P
     const position = playback.entry?.entryId === entry?.entryId ? playback.positionMs / 1000 : 0;
     this.presentation.syncPosition(position);
     const failed = playback.status === 'error' || playback.status === 'unavailable';
-    const playbackError = failed
-      ? playback.restriction === 'authorization'
-        ? '未获播放授权'
-        : playback.restriction === 'preview'
-          ? '仅提供试听'
-          : playback.restriction === 'source-disabled'
-            ? '音源已停用'
-            : playback.error?.includes('后端')
-              ? '播放后端不可用'
-              : /Network|网络/.test(playback.error ?? '')
-                ? '网络连接失败'
-                : '播放失败'
-      : undefined;
+    const playbackError = playbackFailure(playback);
     let previousIndex: number | undefined;
     let nextIndex: number | undefined;
     if (this.orderedQueue !== queue) {
@@ -221,6 +223,7 @@ export default class PlayerController extends React.PureComponent<PlayerProps, P
       playState: playback.status === 'playing' ? 'playing' : 'paused',
       loadState: failed ? 'failed' : playback.status === 'loading' ? 'loading' : 'ready',
       playbackError,
+      missingBackendFor: playback.missingBackendFor,
       sleepAtEnd: playback.sleepAtEnd,
       restriction: playback.restriction,
       quality: playback.quality,

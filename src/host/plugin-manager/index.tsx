@@ -1,7 +1,7 @@
 // Copyright 2026 Sanjeever
 // SPDX-License-Identifier: GPL-3.0-only
 import {themedStyles, useDisplayColors} from '../shared/rewind-ui/theme/useDisplayColors';
-import {useState, useSyncExternalStore} from 'react';
+import {useCallback, useEffect, useState, useSyncExternalStore} from 'react';
 import {
   ActivityIndicator,
   Alert,
@@ -73,7 +73,7 @@ const statusLabels = {
 function useOperation() {
   const [error, setError] = useState<string>();
   const [busy, setBusy] = useState(false);
-  const run = async (task: () => Promise<void>) => {
+  const run = useCallback(async (task: () => Promise<void>) => {
     setBusy(true);
     setError(undefined);
     try {
@@ -83,7 +83,7 @@ function useOperation() {
     } finally {
       setBusy(false);
     }
-  };
+  }, []);
   return {error, busy, run};
 }
 
@@ -160,7 +160,11 @@ function PluginRow({
     <View style={styles.card}>
       <View style={styles.sourceRow}>
         <View style={[styles.emblem, {backgroundColor: colors.elevated}]}>
-          <SourceMark id={id} name={name} size={25} />
+          {id === midi ? (
+            <Icon name="piano" size={25} color={colors.accent} />
+          ) : (
+            <SourceMark id={id} name={name} size={25} />
+          )}
         </View>
         {source ? (
           <SourceIdentity ctx={ctx} source={source} version={version} />
@@ -250,12 +254,15 @@ function PluginRow({
   );
 }
 
-function Manager({ctx}: {ctx: Context}) {
+function Manager({ctx, params}: {ctx: Context; params?: unknown}) {
   const themeColors = useDisplayColors();
   const styles = resolveStyles(themeColors);
 
   const colors = themeColors;
-  const [tab, setTab] = useState<(typeof tabs)[number]['id']>('sources');
+  const manageBackends = (params as {tab?: string} | undefined)?.tab === 'backends';
+  const [tab, setTab] = useState<(typeof tabs)[number]['id']>(
+    manageBackends ? 'backends' : 'sources',
+  );
   const records = useSyncExternalStore(ctx.plugins.subscribe, ctx.plugins.snapshot);
   const sources = useSyncExternalStore(
     (notify) => ctx.sources.subscribe(notify),
@@ -272,6 +279,13 @@ function Manager({ctx}: {ctx: Context}) {
   const [catalog, setCatalog] = useState<readonly PluginManifest[]>();
   const [scrolled, setScrolled] = useState(false);
   const {error, busy, run} = useOperation();
+  const openCatalog = useCallback(
+    () => run(async () => setCatalog(await ctx.plugins.catalog())),
+    [ctx, run],
+  );
+  useEffect(() => {
+    if (manageBackends) void openCatalog();
+  }, [manageBackends, openCatalog]);
   const installed = new Set(records.map(({manifest}) => manifest.id));
   const kind = (id: string) =>
     sourcePlugins.has(id) || sources.some((source) => source.id === id)
@@ -321,7 +335,7 @@ function Manager({ctx}: {ctx: Context}) {
             disabled={busy}
             onPress={() => {
               if (catalog !== undefined) setCatalog(undefined);
-              else void run(async () => setCatalog(await ctx.plugins.catalog()));
+              else void openCatalog();
             }}
             style={({pressed}) => [styles.catalogHeading, pressed && styles.dimmed]}
           >

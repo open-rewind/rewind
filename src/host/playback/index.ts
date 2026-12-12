@@ -294,6 +294,7 @@ class PlaybackCoordinator extends Service implements Playback {
         this.publish({
           ...this.snapshot(),
           status: 'unavailable',
+          missingBackendFor: resource.kind,
           error: '没有可用的播放后端：' + resource.kind,
         });
         return;
@@ -354,6 +355,7 @@ class PlaybackCoordinator extends Service implements Playback {
           ...this.snapshot(),
           status: 'error',
           error: message,
+          backendId: request.backend?.id,
           restriction: error instanceof PlaybackSourceError ? error.restriction : undefined,
         });
       }

@@ -78,7 +78,7 @@
 
 连接独立应用时，[媒体代理](../android/app/src/main/kotlin/io/github/openrewind/plugins/PluginAudioProvider.kt)按会话授予本地媒体与封面读取权限，并在释放时撤回授权。暂停或进入后台后停止界面进度轮询，后台音频由原生服务继续维护。
 
-默认 Media3 后端处理 `media.uri`，其 Android 服务源码归属[媒体后端插件](../src/host/media-engine/android/)，构建时纳入宿主 APK。可选 MIDI 插件处理 `media.midi`，连接独立 MIDI 引擎 APK。本地音源根据系统媒体类型选择这两种资源；缺少 MIDI 插件或独立服务时应显示不可用或连接错误。[本地资源解析](../plugins/local/index.ts) · [MIDI 插件](../plugins/midi-engine/index.ts)
+默认 Media3 后端处理 `media.uri`，其 Android 服务源码归属[媒体后端插件](../src/host/media-engine/android/)，构建时纳入宿主 APK。可选 MIDI 插件处理 `media.midi`，连接独立 MIDI 引擎 APK。本地音源根据系统媒体类型选择这两种资源；找不到支持该资源的后端时，播放快照用 `missingBackendFor` 标明资源类型。播放器可直达播放后端管理，安装或启用后可重试原队列项。MIDI 后端准备失败时，播放快照保留后端 ID，界面提示检查独立引擎应用。[本地资源解析](../plugins/local/index.ts) · [MIDI 插件](../plugins/midi-engine/index.ts)
 
 官方媒体内核通过 `CacheDataSource`与 LRU 缓存读写音频，缓存上限、音频焦点和通知控制设置由该内核持久保存并应用。系统音量和均衡器入口通过原生桥提供；这些官方内核设置不管理第三方伴生 APK 的内部缓存或 SDK 状态。原生模块退出时结清待回调任务、清理计时器和对话框，媒体服务释放播放器、会话与缓存引用。[内核缓存](../src/host/media-engine/android/src/main/java/io/github/openrewind/mediaengine/MediaEngineCache.kt) · [原生控制桥](../android/app/src/main/kotlin/io/github/openrewind/RewindAudioControlsModule.kt)
 

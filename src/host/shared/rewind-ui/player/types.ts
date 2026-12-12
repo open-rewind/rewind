@@ -60,6 +60,7 @@ export interface PlayerState extends PlaybackMode {
   lyricNotice?: 'request' | 'network' | 'error';
   loadState: 'loading' | 'ready' | 'failed';
   playbackError?: string;
+  missingBackendFor?: string;
   restriction?: PlaybackRestriction;
   quality?: 'standard' | 'high';
   backendId?: string;
