@@ -2,7 +2,9 @@
 // SPDX-License-Identifier: GPL-3.0-only
 package io.github.openrewind
 
+import android.graphics.BitmapFactory
 import android.net.Uri
+import androidx.core.content.FileProvider
 import android.os.Handler
 import android.os.Looper
 import android.webkit.CookieManager
@@ -51,6 +53,39 @@ class NativeCapabilitiesTest {
             }
         } as Promise
         fun next() = requireNotNull(values.poll(5, TimeUnit.SECONDS)) { "原生操作未结束" }
+    }
+
+    @Test(timeout = 15000)
+    fun lyricCardsScaleWithTextAndStayInTheSharedCache() {
+        @Suppress("DEPRECATION")
+        val module = RewindArtworkModule(BridgeReactContext(context))
+        fun height(text: String): Int {
+            val result = Result()
+            module.createLyricCard("标题", "歌手", text, null, "#582336", "#192233", result.promise)
+            val (action, name) = result.next()
+            assertEquals("resolve", action)
+            val file = File(context.cacheDir, "lyric-cards/$name")
+            try {
+                val uri = FileProvider.getUriForFile(context, "${context.packageName}.lyrics", file)
+                assertEquals("image/png", context.contentResolver.getType(uri))
+                val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+                context.contentResolver.openInputStream(uri).use { BitmapFactory.decodeStream(it, null, bounds) }
+                assertEquals(1080, bounds.outWidth)
+                return bounds.outHeight
+            } finally {
+                file.delete()
+            }
+        }
+        try {
+            val single = height("第一行")
+            assertTrue(single > 0)
+            assertTrue(height("第一行\n第二行\n第三行") > single)
+            val over = Result()
+            module.createLyricCard("标题", "", "字".repeat(151), null, "#582336", "#192233", over.promise)
+            assertEquals("reject" to "E_LYRIC_CARD", over.next())
+        } finally {
+            module.invalidate()
+        }
     }
 
     @Test(timeout = 15000)
