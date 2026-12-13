@@ -420,12 +420,11 @@ class DetailModal extends React.PureComponent<{ctx: Context; showLibraryActions?
     const source = state.songItem && this.props.ctx.sources.get(trackSourceId(state.songItem));
     const track = state.songItem && state.api ? toTrack(state.songItem, state.api) : undefined;
     const canSwitch =
+      !state.player &&
       track &&
       this.props.ctx.get('crossSource') &&
       this.props.ctx.sources.list().some(({id}) => id !== track.ref.sourceId);
-    const needsSwitch =
-      track &&
-      (!source || (state.player && this.props.ctx.get('playback')?.snapshot().restriction));
+    const needsSwitch = track && !source;
     const byline =
       song && [utils.parseArtist(song.singer), source?.name].filter(Boolean).join(' · ');
     if (state.overlay === 'favorite' && track)

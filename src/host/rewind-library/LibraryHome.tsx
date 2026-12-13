@@ -28,7 +28,6 @@ const sorting = [
   {id: 'recent', title: '最近播放'},
   {id: 'title', title: '标题'},
 ] as const;
-const deviceId = 'device-files';
 
 export default function LibraryHome({ctx, params}: PluginViewProps) {
   const colors = useDisplayColors();
@@ -51,16 +50,11 @@ export default function LibraryHome({ctx, params}: PluginViewProps) {
   }, [createRequest]);
   const query = filterOpen ? input.trim().toLocaleLowerCase() : '';
   const available = useLibrarySources(ctx, false);
-  const local = useSyncExternalStore(
-    (notify) => ctx.ui.subscribe(notify),
-    () => ctx.ui.pages().some(({id}) => id === 'LocalMusic'),
-  );
   const sources = [
     {id: '', name: '全部来源'},
     ...available.map((source) =>
       source.id === rewindSource.id ? {...source, name: '回听'} : source,
     ),
-    ...(local ? [{id: deviceId, name: '设备文件'}] : []),
   ];
   const selection = sources.find(({id}) => id === sourceId) ?? sources[0];
   const navigate = ctx.rewindUi.navigate;
@@ -147,19 +141,10 @@ export default function LibraryHome({ctx, params}: PluginViewProps) {
           actions={sources.map(({id, name}) => ({
             id,
             title: name,
-            icon: !id
-              ? 'layers-outline'
-              : id === rewindSource.id
-                ? 'heart'
-                : id === deviceId
-                  ? 'headphones'
-                  : 'music-note',
-            leading:
-              id && id !== rewindSource.id && id !== deviceId ? (
-                <SourceMark id={id} name={name} />
-              ) : undefined,
+            icon: !id ? 'layers-outline' : id === rewindSource.id ? 'heart' : 'music-note',
+            leading: id && id !== rewindSource.id ? <SourceMark id={id} name={name} /> : undefined,
             selected: id === selection.id,
-            run: () => (id === deviceId ? navigate('LocalMusic') : setSourceId(id)),
+            run: () => setSourceId(id),
           }))}
           triggerStyle={styles.source}
         >

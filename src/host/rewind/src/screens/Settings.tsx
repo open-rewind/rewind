@@ -13,11 +13,9 @@ import {defaultSettings} from '../../../shared/rewind-ui/settings/defaults';
 import {
   appearanceOptions,
   readAppearance,
-  readLyricFontSize,
   readSettings,
 } from '../../../shared/rewind-ui/settings/preferences';
 import {useDisplayColors} from '../../../shared/rewind-ui/theme/useDisplayColors';
-import Slider from '../../../shared/rewind-ui/components/Slider';
 import {emitter} from '../../../shared/rewind-ui/events';
 import names from '../../../shared/rewind-ui/events/names';
 import keys from '../../../shared/rewind-ui/storage/keys';
@@ -88,9 +86,6 @@ export default function Settings({navigation}: {navigation: Pick<Navigation, 'go
       />
     );
   const navigate = ctx.rewindUi.navigate;
-  const font = usePreference(keys.lyricFontSize, readLyricFontSize, (value) =>
-    emitter.emit(names.LyricFontSizeChanged, value),
-  );
   const appearance = usePreference(keys.appearance, readAppearance, () =>
     emitter.emit(names.SettingsChanged),
   );
@@ -153,12 +148,6 @@ export default function Settings({navigation}: {navigation: Pick<Navigation, 'go
         {toggle('autoLoadLastPlayedTracks')}
         {toggle('autoErrorNext')}
         <Row title={locales.MUSIC_NOTIFICATION} onPress={() => navigate('MusicNotificationPage')} />
-      </Group>
-      <Group title={locales.DOWNLOADS_STORAGE}>
-        <Row
-          title={locales.LIBRARY_DOWNLOADS}
-          onPress={() => navigate('LibrarySongs', {category: 'downloads'})}
-        />
         <Row title={locales.PLAYBACK_CACHE} onPress={() => navigate('CachePage')} />
       </Group>
       <Group title={locales.DISPLAY_ACCESSIBILITY}>
@@ -194,28 +183,6 @@ export default function Settings({navigation}: {navigation: Pick<Navigation, 'go
         {sources.some(({id}) => id === sourceIds.local) &&
           sources.length > 1 &&
           toggle('matchDeviceLyrics')}
-        {font.failure ? (
-          <Row title={locales.LYRIC_FONT_SIZE} value={font.failure} onPress={font.retry} />
-        ) : (
-          font.values !== undefined && (
-            <>
-              <Row title={locales.LYRIC_FONT_SIZE} value={String(font.values)} />
-              <Slider
-                accessibilityLabel={locales.LYRIC_FONT_SIZE}
-                minimumValue={1}
-                maximumValue={36}
-                step={1}
-                value={font.values}
-                disabled={font.pending}
-                minimumTrackTintColor={colors.accent}
-                maximumTrackTintColor={colors.border}
-                thumbTintColor={colors.accent}
-                style={{marginHorizontal: 12, minHeight: 48}}
-                onSlidingComplete={(value) => void font.save(value)}
-              />
-            </>
-          )
-        )}
       </Group>
       <Group title={locales.GENERAL}>
         <Row
