@@ -42,7 +42,6 @@ jest.unstable_mockModule('../../../shared/rewind-ui/theme/constants', () => ({
   palette: {},
   COLORS: {primary: '#fff', primaryAlpha70: '#aaa', primaryAlpha10: '#333'},
 }));
-jest.unstable_mockModule('../../../shared/rewind-ui/components/Slider', () => ({default: Host}));
 jest.unstable_mockModule('../../../shared/rewind-ui/components/index', () => ({
   PageContainer: Host,
   Title: Host,
@@ -111,16 +110,15 @@ test('资料库偏好落盘后更新，停用在线音源后隐藏音质入口',
   await act(async () => tree.unmount());
 });
 
-test('设置页调整歌词字号后按播放器共用键保存', async () => {
-  load.mockResolvedValueOnce(defaultSettings).mockResolvedValueOnce(26);
+test('播放设置保留缓存管理，歌词字号和已下载由对应页面管理', async () => {
+  load.mockResolvedValue(defaultSettings);
   let tree!: renderer.ReactTestRenderer;
   await act(async () => {
     tree = renderer.create(<Settings navigation={{goBack() {}}} />);
   });
-  const slider = tree.root.findByProps({minimumValue: 1, maximumValue: 36});
-  expect(slider.props.thumbTintColor).toBe('#df2143');
-  await act(async () => slider.props.onSlidingComplete(31));
-  expect(save).toHaveBeenLastCalledWith({key: 'lyricFontSize', data: 31});
+  expect(tree.root.findByProps({title: zhCN.PLAYBACK_CACHE}).props.onPress).toBeDefined();
+  expect(tree.root.findAllByProps({title: zhCN.LYRIC_FONT_SIZE})).toHaveLength(0);
+  expect(tree.root.findAllByProps({title: zhCN.LIBRARY_DOWNLOADS})).toHaveLength(0);
   await act(async () => tree.unmount());
 });
 

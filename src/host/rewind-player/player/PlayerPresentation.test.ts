@@ -142,6 +142,7 @@ test('返回优先关闭歌词，显示偏好在状态提交后保存', () => {
   presentation.changeFontSize(18);
   expect(getState()).toMatchObject({showTrans: false, lyricFontSize: 18});
   expect(save.mock.calls.map((call) => call[1])).toEqual([false, 18]);
+  expect(save).toHaveBeenCalledWith('lyricFontSize', 18);
   presentation.dispose();
   expect(tasks.size).toBe(0);
 });
