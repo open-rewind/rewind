@@ -163,24 +163,14 @@ export default function Home({tab}: {tab: HomeTab}) {
         <DiscoveryFeed
           ctx={ctx}
           actions={
-            <>
-              <Pressable
-                accessibilityRole="button"
-                accessibilityLabel="最近播放"
-                onPress={() => ctx.rewindUi.navigate('MusicHistory')}
-                style={styles.action}
-              >
-                <Icon name="history" size={26} />
-              </Pressable>
-              <Pressable
-                accessibilityRole="button"
-                accessibilityLabel="音源与设置"
-                style={styles.action}
-                onPress={() => ctx.rewindUi.navigate('Settings')}
-              >
-                <Icon name="account-circle-outline" size={32} />
-              </Pressable>
-            </>
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel="音源与设置"
+              style={styles.action}
+              onPress={() => ctx.rewindUi.navigate('Settings')}
+            >
+              <Icon name="account-circle-outline" size={32} />
+            </Pressable>
           }
         />
       )}

@@ -190,7 +190,7 @@ export default {
   ADVANCED: 'Advanced',
   HIDE_TRANS: 'Hide translation',
   HISTORY: 'History',
-  HOT_PLAYLISTS: 'Hot mixs',
+  HOT_PLAYLISTS: 'Popular Playlists',
   INBOX: 'Inbox',
   INPUT_QQ_FETCH_PUBLIC_MIX: 'QQ number',
   INPUT_SOMETHING: 'Please input something',

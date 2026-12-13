@@ -9,9 +9,7 @@ import type {
   DiscoveryCard,
   DiscoveryContribution,
   DiscoverySection,
-  SourceShortcut,
 } from '@openrewind/music/discovery';
-import {isCatalogAccount} from '../../../shared/catalog-ui/accounts';
 import ArtworkShelf, {ShelfHeading, ShelfTile} from '../../../rewind-library/ArtworkShelf';
 import {useOptionalService} from '../../../shared/rewind-ui/useOptionalService';
 import {useDisplayColors} from '../../../shared/rewind-ui/theme/useDisplayColors';
@@ -25,12 +23,10 @@ import CollapsingHeader, {
 import Artwork from '../../../shared/rewind-ui/components/Artwork';
 import {Icon} from '../../../shared/rewind-ui/components';
 import locales from '../../../shared/rewind-ui/locales';
-import {sourceIds} from '../../../shared/catalog-ui/services/sourceIds';
 const empty = [] as const;
 function CatalogShelf({
   section,
   load,
-  provenance,
   promote,
   beforeShelf,
 }: {
@@ -38,7 +34,6 @@ function CatalogShelf({
   promote?: Context;
   section: DiscoverySection;
   load: NonNullable<DiscoverySection['load']>;
-  provenance?: string;
 }) {
   const colors = useDisplayColors();
   const [cards, setCards] = useState<readonly DiscoveryCard[]>();
@@ -66,7 +61,7 @@ function CatalogShelf({
       ctx={promote}
       key={playlistId}
       title={first.title}
-      subtitle={[section.title, source.name].join(' · ')}
+      subtitle={section.title}
       artwork={first.artwork}
       open={first.open}
       tracks={async (signal) => {
@@ -83,11 +78,6 @@ function CatalogShelf({
       {beforeShelf}
       {!(featured && !remaining?.length) && (
         <View>
-          {!!provenance && (
-            <Text style={[styles.provenance, {color: colors.secondaryText}]}>
-              来自 {provenance}
-            </Text>
-          )}
           <ShelfHeading title={section.title} onPress={section.open} />
           {failure ? (
             <View style={styles.status}>
@@ -208,34 +198,13 @@ function FeaturedPlaylist({
   );
 }
 
-export default function DiscoveryFeed({
-  ctx,
-  sourceId,
-  header,
-  actions,
-}: {
-  ctx: Context;
-  sourceId?: string;
-  header?: ReactNode;
-  actions?: ReactNode;
-}) {
+export default function DiscoveryFeed({ctx, actions}: {ctx: Context; actions?: ReactNode}) {
   const colors = useDisplayColors();
-  const home = sourceId === undefined;
-  const playlistsService = useOptionalService(ctx, 'playlists');
-  const localLists = useSyncExternalStore(
-    (notify) => {
-      const stop = playlistsService?.subscribe(notify);
-      return () => void stop?.();
-    },
-    () => playlistsService?.snapshot() ?? empty,
-  );
   const sourceRegistry = useOptionalService(ctx, 'sources');
   const enabled = useSyncExternalStore(
     (listener) => sourceRegistry?.subscribe(listener) ?? (() => {}),
     () => sourceRegistry?.list() ?? empty,
   );
-  const scope = sourceId;
-  const device = enabled.find(({id}) => id === sourceIds.local);
   const offset = useSharedValue(0);
   const onScroll = useAnimatedScrollHandler(({contentOffset}) => offset.set(contentOffset.y));
   const list = useRef<React.ComponentRef<typeof ScrollView>>(null);
@@ -243,12 +212,12 @@ export default function DiscoveryFeed({
   const history = useOptionalService(ctx, 'history');
   const historyEntries = useSyncExternalStore(
     (listener) => {
-      const stop = home ? history?.subscribe(listener) : undefined;
+      const stop = history?.subscribe(listener);
       return () => {
         void stop?.();
       };
     },
-    () => (home ? history?.snapshot() : undefined) ?? empty,
+    () => history?.snapshot() ?? empty,
   );
   const historyTracks = historyEntries.flatMap(({track}) =>
     enabled.some(({id}) => id === track.ref.sourceId) ? [track] : [],
@@ -275,10 +244,6 @@ export default function DiscoveryFeed({
       };
     },
     () => ctx.catalogAccounts.list(),
-  );
-  useSyncExternalStore(
-    (listener) => ctx.ui.subscribe(listener),
-    () => ctx.ui.getRevision(),
   );
   const profiles = new Map(
     accounts.map((account) => [account.id, account.snapshot().loginProfile]),
@@ -307,7 +272,7 @@ export default function DiscoveryFeed({
     </Pressable>
   );
   const matches = (section: DiscoveryContribution) =>
-    (!scope || section.sourceId === scope) && enabled.some(({id}) => id === section.sourceId);
+    enabled.some(({id}) => id === section.sourceId);
   const allowed = (section: DiscoveryContribution) =>
     !section.requiresAccount || profiles.get(section.sourceId)?.userId != null;
   const visible = sections
@@ -316,23 +281,28 @@ export default function DiscoveryFeed({
         'slot' in section && section.slot !== 'categories' && matches(section) && allowed(section),
     )
     .sort((a, b) => a.order - b.order);
-  const historyShelf = home && recent.length > 0 && (
+  const historyShelf = historyEntries.length > 0 && (
     <View>
-      <ShelfHeading title="继续收听" onPress={() => ctx.rewindUi.navigate('MusicHistory')} />
-      <ArtworkShelf>
-        {recent.map((track, index) => (
-          <ShelfTile
-            key={JSON.stringify(track.ref)}
-            title={track.title}
-            artwork={track.artwork}
-            subtitle={track.artists.join(' / ')}
-            onPress={() => {
-              ctx.queue.replace(recent, index, {contextTitle: '最近播放', shuffle: false});
-              void ctx.playback.play().catch(ctx.rewindUi.reportError);
-            }}
-          />
-        ))}
-      </ArtworkShelf>
+      <ShelfHeading
+        title={recent.length ? '继续收听' : '最近播放'}
+        onPress={() => ctx.rewindUi.navigate('MusicHistory')}
+      />
+      {recent.length > 0 && (
+        <ArtworkShelf>
+          {recent.map((track, index) => (
+            <ShelfTile
+              key={JSON.stringify(track.ref)}
+              title={track.title}
+              artwork={track.artwork}
+              subtitle={track.artists.join(' / ')}
+              onPress={() => {
+                ctx.queue.replace(recent, index, {contextTitle: '最近播放', shuffle: false});
+                void ctx.playback.play().catch(ctx.rewindUi.reportError);
+              }}
+            />
+          ))}
+        </ArtworkShelf>
+      )}
     </View>
   );
   const renderSections = () =>
@@ -340,91 +310,15 @@ export default function DiscoveryFeed({
       section.load ? (
         <CatalogShelf
           key={JSON.stringify([section.id, profiles.get(section.sourceId)?.userId])}
-          promote={home && !feature && index === 0 ? ctx : undefined}
+          promote={index === 0 ? ctx : undefined}
           beforeShelf={index === 0 ? historyShelf : undefined}
           section={section}
           load={section.load}
-          provenance={!scope ? enabled.find(({id}) => id === section.sourceId)?.name : undefined}
         />
       ) : (
         open(section.title, 'music-note', section.open, section.id)
       ),
     );
-  const homeAccounts = accounts
-    .filter(isCatalogAccount)
-    .filter(
-      (account) =>
-        account.home &&
-        account.snapshot().loginProfile &&
-        account.snapshot().playlists?.length &&
-        enabled.some(({id}) => id === account.id) &&
-        (!scope || account.id === scope),
-    )
-    .sort((a, b) => (a.home?.order ?? 0) - (b.home?.order ?? 0));
-  const sourceAccount = accounts.find(({id}) => id === scope);
-  const localList = localLists.find(
-    (list) =>
-      list.tracks.length && list.tracks.some((t) => enabled.some((s) => s.id === t.ref.sourceId)),
-  );
-  const account = homeAccounts.find((a) => ctx.sources.get(a.id)?.playlists);
-  const profile = account?.snapshot().loginProfile;
-  const online = account
-    ?.snapshot()
-    .playlists?.find((item) => item.id != null || item.dissid != null);
-  const info = online && account?.home?.displayPlaylist(online, profile);
-  const feature = localList
-    ? {
-        id: 'local/' + localList.id,
-        title: localList.title,
-        subtitle: '回听 · ' + localList.tracks.length + ' 首',
-        artwork: localList.artwork ?? localList.tracks.find((t) => t.artwork)?.artwork,
-        open: () =>
-          ctx.rewindUi.navigate('PlaylistPage', {
-            sourceId: sourceIds.local,
-            id: localList.id,
-            title: localList.title,
-            artwork: localList.artwork,
-          }),
-        tracks: async () => localList.tracks,
-      }
-    : account && online && info
-      ? {
-          id: JSON.stringify([account.id, profile?.userId, online.dissid ?? online.id]),
-          title: info.title || '我的歌单',
-          subtitle: [account.home!.label, info.subtitle].filter(Boolean).join(' · '),
-          artwork: info.img,
-          open: () =>
-            account.home!.openPlaylist(
-              online,
-              account.snapshot().playlists!.indexOf(online),
-              profile,
-            ),
-          tracks: async (signal: AbortSignal) => {
-            const source = ctx.sources.get(account.id);
-            if (!source?.playlists) throw new Error('音源已停用');
-            const tracks = await source.playlists.tracks(String(online.dissid ?? online.id), {
-              signal,
-            });
-            if (
-              account.snapshot().loginProfile !== profile ||
-              source !== ctx.sources.get(account.id)
-            )
-              throw new Error('音源或账号已变更');
-            return tracks;
-          },
-        }
-      : undefined;
-  const shortcuts = !scope
-    ? []
-    : sections
-        .filter(
-          (section): section is SourceShortcut =>
-            'icon' in section && matches(section) && (allowed(section) || !!sourceAccount),
-        )
-        .sort((a, b) => a.order - b.order);
-  const sourcePages = !scope
-    ? []
-    : ctx.ui.pages('source').filter(({ctx: owner}) => owner.pluginId === scope);
   return (
     <View style={styles.root}>
       <Animated.ScrollView
@@ -433,95 +327,20 @@ export default function DiscoveryFeed({
         scrollEventThrottle={16}
         contentContainerStyle={styles.feed}
       >
-        {home && <LargeHeading title={locales.HOME_TAB} actions={actions} />}
-        {home && feature && <FeaturedPlaylist key={feature.id} ctx={ctx} {...feature} />}
-        {header}
-        {shortcuts.length > 0 && (
-          <View style={styles.shortcutRow}>
-            {shortcuts.map((entry) => (
-              <Pressable
-                key={entry.id}
-                accessibilityRole="button"
-                onPress={
-                  allowed(entry)
-                    ? entry.open
-                    : () => ctx.ui.navigate(sourceAccount!.page, {login: true})
-                }
-                style={({pressed}) => [
-                  styles.shortcut,
-                  {backgroundColor: pressed ? colors.elevated : colors.bar},
-                ]}
-              >
-                <Icon name={entry.icon} size={20} color={colors.accent} />
-                <Text style={[styles.shortcutLabel, {color: colors.text}]}>{entry.title}</Text>
-              </Pressable>
-            ))}
-          </View>
-        )}
-        {sourcePages.map((page) =>
-          open(page.title, 'music-note', () => ctx.ui.navigate(page.id), page.id),
-        )}
+        <LargeHeading title={locales.HOME_TAB} actions={actions} />
         {!visible[0]?.load && historyShelf}
         {renderSections()}
-        {home && !feature && !recent.length && (
-          <>
-            {device && open('设备文件', 'cellphone', () => ctx.rewindUi.navigate('LocalMusic'))}
-            {open('连接音源', 'account-circle-outline', () => ctx.rewindUi.navigate('Settings'))}
-          </>
+        {!visible.length && !historyShelf && (
+          <Text style={[styles.empty, {color: colors.secondaryText}]}>{locales.EMPTY_FEED}</Text>
         )}
-        {homeAccounts.map((account) => {
-          const homeAdapter = account.home!;
-          const {playlists: listItems, loginProfile: owner} = account.snapshot();
-          const remaining = listItems!
-            .map((playlist, index) => ({playlist, index}))
-            .filter(({playlist}) => !home || localList || playlist !== online);
-          if (!remaining.length) return null;
-          return (
-            <View key={account.key}>
-              <ShelfHeading
-                title={sourceId === undefined ? homeAdapter.label : locales.LIBRARY_PLAYLISTS}
-                onPress={() => ctx.rewindUi.navigate('LibraryPlaylists', {sourceId: account.id})}
-              />
-              <ArtworkShelf>
-                {remaining.slice(0, 8).map(({playlist, index}) => {
-                  const item = homeAdapter.displayPlaylist(playlist);
-                  return (
-                    <ShelfTile
-                      key={playlist.id ?? index}
-                      title={item.title ?? ''}
-                      artwork={item.img}
-                      subtitle={item.subtitle}
-                      onPress={() => homeAdapter.openPlaylist(playlist, index, owner)}
-                    />
-                  );
-                })}
-              </ArtworkShelf>
-            </View>
-          );
-        })}
-        {home &&
-          !!(recent.length || feature) &&
-          device &&
-          open('设备文件', 'cellphone', () => ctx.rewindUi.navigate('LocalMusic'))}
       </Animated.ScrollView>
-      {home && <CollapsingHeader title={locales.HOME_TAB} offset={offset} actions={actions} />}
+      <CollapsingHeader title={locales.HOME_TAB} offset={offset} actions={actions} />
     </View>
   );
 }
 const styles = StyleSheet.create({
   root: {flex: 1},
   feed: {gap: 12, paddingBottom: 20},
-  shortcutRow: {marginHorizontal: 20, flexDirection: 'row', flexWrap: 'wrap', gap: 8},
-  shortcut: {
-    minHeight: 44,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    padding: 8,
-    gap: 4,
-    borderRadius: 999,
-  },
-  shortcutLabel: {fontSize: 13, textAlign: 'center'},
   action: {
     marginHorizontal: 20,
     padding: 12,
@@ -535,7 +354,6 @@ const styles = StyleSheet.create({
   status: {marginHorizontal: 20, gap: 4},
   retry: {paddingVertical: 12},
   empty: {marginHorizontal: 20, marginTop: 12},
-  provenance: {marginHorizontal: 20, fontSize: 12, marginBottom: -9},
   feature: {
     marginHorizontal: 20,
     aspectRatio: 1.78,

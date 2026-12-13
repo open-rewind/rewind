@@ -189,7 +189,7 @@ const zhCN = {
   ADVANCED: '高级',
   HIDE_TRANS: '隐藏翻译',
   HISTORY: '历史',
-  HOT_PLAYLISTS: '歌单',
+  HOT_PLAYLISTS: '热门歌单',
   INBOX: '私信',
   INPUT_QQ_FETCH_PUBLIC_MIX: '输入QQ号获取公开歌单',
   INPUT_SOMETHING: '请输入点什么',

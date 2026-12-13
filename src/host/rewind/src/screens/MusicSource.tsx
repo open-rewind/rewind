@@ -1,46 +1,66 @@
 // Copyright 2026 Sanjeever
 // SPDX-License-Identifier: GPL-3.0-only
 import {useSyncExternalStore} from 'react';
-import {Text, View} from 'react-native';
-import {useDisplayColors} from '../../../shared/rewind-ui/theme/useDisplayColors';
-import type {MusicAccount} from '@openrewind/music';
+import type {SourceShortcut} from '@openrewind/music/discovery';
+import {useOptionalService} from '../../../shared/rewind-ui/useOptionalService';
 import {getContext} from '../../../shared/rewind-ui/runtime';
 import type {ScreenProps} from '../../../shared/rewind-ui/navigation/types';
-import {PageContainer} from '../../../shared/rewind-ui/components';
+import SettingsPage from '../features/settings/SettingsPage';
 import locales from '../../../shared/rewind-ui/locales';
 import {Group, Row} from '../features/settings/SettingsList';
 import {isCatalogAccount} from '../../../shared/catalog-ui/accounts';
-import DiscoveryFeed from './DiscoveryFeed';
 
-function AccountRow({account, title}: {account: MusicAccount; title: string}) {
+const empty = [] as const;
+export function useSourceActions(sourceId: string) {
   const ctx = getContext();
-  const state = useSyncExternalStore(
-    (listener) => account.subscribe(listener),
-    () => account.snapshot(),
+  const account = useSyncExternalStore(
+    (listener) => ctx.catalogAccounts.subscribe(listener),
+    () => ctx.catalogAccounts.get(sourceId),
   );
-  return (
-    <Row
-      title={title}
-      avatar={state.loginProfile?.avatarUrl}
-      value={
-        state.loginProfile
-          ? state.loginProfile.nickname?.trim() || locales.SIGNED_IN_ACCOUNT
-          : locales.SIGNED_OUT
-      }
-      onPress={() =>
+  const profile = useSyncExternalStore(
+    (listener) => account?.subscribe(listener) ?? (() => {}),
+    () => account?.snapshot().loginProfile,
+  );
+  const registry = useOptionalService(ctx, 'discovery');
+  const entries = useSyncExternalStore(
+    (listener) => registry?.subscribe(listener) ?? (() => {}),
+    () => registry?.list() ?? empty,
+  );
+  useSyncExternalStore(
+    (listener) => ctx.ui.subscribe(listener),
+    () => ctx.ui.getRevision(),
+  );
+  const openAccount = account
+    ? () =>
         ctx.ui.navigate(
           account.page,
-          !state.loginProfile && isCatalogAccount(account) ? {login: true} : undefined,
+          !profile && isCatalogAccount(account) ? {login: true} : undefined,
         )
-      }
-    />
-  );
+    : undefined;
+  const shortcuts = entries
+    .filter(
+      (entry): entry is SourceShortcut =>
+        'icon' in entry && entry.sourceId === sourceId && (!entry.requiresAccount || !!account),
+    )
+    .sort((a, b) => a.order - b.order);
+  const pages = ctx.ui.pages('source').filter(({ctx: owner}) => owner.pluginId === sourceId);
+  const status = account
+    ? profile?.nickname?.trim() || (profile ? locales.SIGNED_IN_ACCOUNT : locales.SIGNED_OUT)
+    : undefined;
+  return {
+    profile,
+    status,
+    openAccount,
+    shortcuts,
+    pages,
+    hasActions: shortcuts.length + pages.length > 0,
+  };
 }
 
 export default function MusicSourceScreen({route, navigation}: ScreenProps<'MusicSource'>) {
   const ctx = getContext();
   const {sourceId} = route.params;
-  const colors = useDisplayColors();
+  const {profile, status, openAccount, shortcuts, pages, hasActions} = useSourceActions(sourceId);
   const source = useSyncExternalStore(
     (listener) => {
       const stop = ctx.sources.subscribe(listener);
@@ -48,45 +68,37 @@ export default function MusicSourceScreen({route, navigation}: ScreenProps<'Musi
     },
     () => ctx.sources.get(sourceId),
   );
-  const account = useSyncExternalStore(
-    (listener) => {
-      const stop = ctx.catalogAccounts.subscribe(listener);
-      return () => void stop();
-    },
-    () => ctx.catalogAccounts.get(sourceId),
-  );
-  const capabilities =
-    source &&
-    [
-      source.playlists && '歌单',
-      (source.lyrics || source.trackActions?.includes('lyric')) && '歌词',
-      source.supportsQuality && '高音质',
-      source.trackActions?.includes('download') && '下载',
-      source.comments && (source.comments.post ? '互动评论' : '阅读评论'),
-    ]
-      .filter(Boolean)
-      .join(' · ');
   return (
-    <PageContainer largeTitle title={source?.name ?? locales.SOURCES} goBack={navigation.goBack}>
+    <SettingsPage title={source?.name ?? locales.SOURCES} goBack={navigation.goBack}>
       {source ? (
-        <DiscoveryFeed
-          ctx={ctx}
-          sourceId={sourceId}
-          header={
-            account || capabilities ? (
-              <View style={{marginHorizontal: 20, gap: 12}}>
-                {!!capabilities && (
-                  <Text style={{color: colors.secondaryText, fontSize: 14}}>{capabilities}</Text>
-                )}
-                {account && (
-                  <Group>
-                    <AccountRow account={account} title={locales.MANAGE_ACCOUNTS} />
-                  </Group>
-                )}
-              </View>
-            ) : null
-          }
-        />
+        <>
+          {openAccount && (
+            <Group>
+              <Row
+                title={locales.MANAGE_ACCOUNTS}
+                avatar={profile?.avatarUrl}
+                value={status}
+                onPress={openAccount}
+              />
+            </Group>
+          )}
+          {hasActions && (
+            <Group>
+              {shortcuts.map((entry) => (
+                <Row
+                  key={entry.id}
+                  title={entry.title}
+                  onPress={
+                    entry.requiresAccount && profile?.userId == null ? openAccount : entry.open
+                  }
+                />
+              ))}
+              {pages.map((page) => (
+                <Row key={page.id} title={page.title} onPress={() => ctx.ui.navigate(page.id)} />
+              ))}
+            </Group>
+          )}
+        </>
       ) : (
         <Row
           title={locales.FAVORITE_SOURCE_DISABLED}
@@ -94,6 +106,6 @@ export default function MusicSourceScreen({route, navigation}: ScreenProps<'Musi
           onPress={() => ctx.ui.navigate('plugins')}
         />
       )}
-    </PageContainer>
+    </SettingsPage>
   );
 }

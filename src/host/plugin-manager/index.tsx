@@ -35,31 +35,15 @@ const tabs = [
   {id: 'extensions', name: '社区扩展'},
 ] as const;
 
-function SourceIdentity({
-  ctx,
-  source,
-  version,
-}: {
-  ctx: Context;
-  source: MusicSource;
-  version?: string;
-}) {
+function SourceIdentity({source, version}: {source: MusicSource; version?: string}) {
   const themeColors = useDisplayColors();
   const styles = resolveStyles(themeColors);
 
   return (
-    <Pressable
-      accessibilityRole="button"
-      style={styles.identity}
-      onPress={() =>
-        source.id === sourceIds.local
-          ? ctx.rewindUi.navigate('LocalMusic')
-          : ctx.rewindUi.navigate('MusicSource', {sourceId: source.id})
-      }
-    >
+    <View style={styles.identity}>
       <Text style={styles.title}>{source.name}</Text>
       <Text style={styles.secondary}>{[version, '运行中'].filter(Boolean).join(' · ')}</Text>
-    </Pressable>
+    </View>
   );
 }
 
@@ -167,7 +151,7 @@ function PluginRow({
           )}
         </View>
         {source ? (
-          <SourceIdentity ctx={ctx} source={source} version={version} />
+          <SourceIdentity source={source} version={version} />
         ) : (
           <View style={styles.identity}>
             <Text style={styles.title}>{name}</Text>
@@ -382,7 +366,7 @@ function Manager({ctx, params}: {ctx: Context; params?: unknown}) {
                   <View style={[styles.emblem, {backgroundColor: colors.elevated}]}>
                     <SourceMark id={source.id} name={source.name} size={25} />
                   </View>
-                  <SourceIdentity ctx={ctx} source={source} />
+                  <SourceIdentity source={source} />
                 </View>
               ))}
           {tab === 'backends' &&

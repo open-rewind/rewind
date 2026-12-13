@@ -52,9 +52,11 @@ jest.unstable_mockModule('../features/settings/SettingsList', () => ({
   SettingsList: Host,
   Row,
 }));
+jest.unstable_mockModule('../features/settings/SettingsPage', () => ({default: Host}));
 const {default: MusicSourceScreen} = await import('./MusicSource');
+const {default: DiscoveryFeed} = await import('./DiscoveryFeed');
 
-test('社区账号注册到账号页，个人发现随登录变化，停用音源后移除入口', async () => {
+test('音源页保留专属操作，账号推荐只在首页加载，退出账号时取消请求', async () => {
   const ctx = new Context();
   await ctx.use(music);
   await ctx.use(ui);
@@ -91,6 +93,14 @@ test('社区账号注册到账号页，个人发现随登录变化，停用音�
             listeners.delete(listener);
           };
         },
+      });
+      ctx.discovery.register({
+        id: id + '/tools',
+        sourceId: id,
+        title: '专属操作',
+        icon: 'music',
+        order: 1,
+        open() {},
       });
       ctx.discovery.register({
         id: id + '/daily',
@@ -135,7 +145,15 @@ test('社区账号注册到账号页，个人发现随登录变化，停用音�
       for (const update of listeners) update();
     });
     expect(account().props.value).toBe('听众');
+    expect(view.root.findAllByProps({title: '专属操作'})).toHaveLength(1);
+    expect(hasSection()).toBe(false);
+    expect(load).not.toHaveBeenCalled();
+    await act(async () => {
+      view.update(<DiscoveryFeed ctx={ctx} />);
+    });
+    expect(view.root.findAllByProps({title: '专属操作'})).toHaveLength(0);
     expect(hasSection()).toBe(true);
+    expect(load).toHaveBeenCalledTimes(1);
     const signal = load.mock.calls[0][0];
     await act(async () => {
       state = {};
@@ -147,6 +165,12 @@ test('社区账号注册到账号页，个人发现随登录变化，停用音�
     expect(view.root.findAllByProps({title: '旧账号的歌单'})).toHaveLength(0);
     await act(async () => {
       await plugin.dispose();
+      view.update(
+        <MusicSourceScreen
+          route={{key: 'source', name: 'MusicSource', params: {sourceId: id}}}
+          navigation={{goBack() {}, navigate() {}}}
+        />,
+      );
     });
     expect(view.root.findAllByType(Row).map(({props}) => props.title)).toEqual([
       locales.FAVORITE_SOURCE_DISABLED,

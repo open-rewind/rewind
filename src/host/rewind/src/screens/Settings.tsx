@@ -29,35 +29,25 @@ import language, {languageNames} from '../../../shared/rewind-ui/native/language
 import {favoritePolicies} from '../../../music-library/favoritePolicy';
 import {useOptionalService} from '../../../shared/rewind-ui/useOptionalService';
 
+import {useSourceActions} from './MusicSource';
 const noEvents = () => () => {};
 
 function SourceRow({source}: {source: MusicSource}) {
   const ctx = getContext();
-  const account = useSyncExternalStore(
-    (notify) => {
-      const stop = ctx.catalogAccounts.subscribe(notify);
-      return () => void stop();
-    },
-    () => ctx.catalogAccounts.get(source.id),
-  );
-  const profile = useSyncExternalStore(
-    (notify) => account?.subscribe(notify) ?? noEvents(),
-    () => account?.snapshot().loginProfile,
-  );
+  const {status, openAccount, hasActions} = useSourceActions(source.id);
   const local = source.id === sourceIds.local;
   return (
     <Row
       leading={<SourceMark id={source.id} name={source.name} size={26} />}
       title={local ? '设备文件' : source.name}
-      value={
-        account
-          ? profile?.nickname || (profile ? locales.SIGNED_IN_ACCOUNT : locales.SIGNED_OUT)
-          : undefined
-      }
-      onPress={() =>
-        local
-          ? ctx.rewindUi.navigate('LocalMusic')
-          : ctx.rewindUi.navigate('MusicSource', {sourceId: source.id})
+      value={status}
+      onPress={
+        local || hasActions
+          ? () =>
+              local
+                ? ctx.rewindUi.navigate('LocalMusic')
+                : ctx.rewindUi.navigate('MusicSource', {sourceId: source.id})
+          : openAccount
       }
     />
   );

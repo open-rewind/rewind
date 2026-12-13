@@ -190,7 +190,7 @@ export default {
   ADVANCED: '進階',
   HIDE_TRANS: '隱藏翻譯',
   HISTORY: '歷史',
-  HOT_PLAYLISTS: '歌單',
+  HOT_PLAYLISTS: '熱門歌單',
   INBOX: '私信',
   INPUT_QQ_FETCH_PUBLIC_MIX: '輸入QQ號獲取公開歌單',
   INPUT_SOMETHING: '請輸入點什麼',
