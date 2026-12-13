@@ -28,11 +28,17 @@ function translated(lyric: LyricRow[], translation: LyricRow[]): TrackLyrics {
   return {lyric: rows, hasTrans: matched};
 }
 
-export async function readQQLyrics(api: Pick<QQMusicCatalog, 'getLyric'>, id: TrackId) {
+export async function readQQLyrics(
+  api: Pick<QQMusicCatalog, 'getLyric'>,
+  id: TrackId,
+  title?: string | null,
+) {
   const result = await api.getLyric(id);
   if (!result || !Array.isArray(result.lyric) || !Array.isArray(result.trans))
     throw new Error('QQ 音乐歌词响应无效');
-  return translated(result.lyric, result.trans);
+  const first = result.lyric[0];
+  const hasHeading = title && first?.total === 0 && first.txt.startsWith(title + ' - ');
+  return translated(hasHeading ? result.lyric.slice(1) : result.lyric, result.trans);
 }
 
 export async function readNeteaseLyrics(

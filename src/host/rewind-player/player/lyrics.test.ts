@@ -90,6 +90,15 @@ test('本地歌词不因时长相近或首项位置选择错误歌手或现场�
   }
 });
 
+test('QQ 歌词跳过零秒的歌名与歌手标题，保留正文和翻译', async () => {
+  qqLyric.mockResolvedValue({
+    lyric: parseLyric('[00:00.00]Hello - 歌手\n[00:03.00]Hello'),
+    trans: parseLyric('[00:03.00]你好'),
+  });
+  const result = await lyrics.getLyric({api: 'qqMusic', obj: info, songItem: {mid: 'mid'}});
+  expect(result.lyric).toMatchObject([{txt: 'Hello', total: 3, trans: {txt: '你好'}}]);
+});
+
 test('纯音乐不触发跨平台匹配，翻译的小时间偏差按顺序匹配且不重复使用', async () => {
   lyric.mockResolvedValue({code: 200, nolyric: true});
   expect(await lyrics.getLyric({api: 'netEase', obj: info, songItem: {id: 1}})).toEqual({

@@ -41,7 +41,7 @@ export default {
         emptyLyrics()
       );
     if (api === 'qqMusic')
-      return readQQLyrics(signal ? QQMusic.withSignal(signal) : QQMusic, obj.uid!);
+      return readQQLyrics(signal ? QQMusic.withSignal(signal) : QQMusic, obj.uid!, obj.song);
     return (await matchLyrics(songItem, api, signal)) ?? emptyLyrics();
   },
 };

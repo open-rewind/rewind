@@ -81,8 +81,11 @@ export function apply(ctx: Context) {
         if (!Array.isArray(songs)) throw new Error('QQ 音乐搜索响应无效');
         const match = findMatchingTrack(track, songs);
         const id = match?.mid ?? match?.songmid;
-        return id
-          ? {...(await readQQLyrics(qqApi, id)), sourceId: 'org.openrewind.qqmusic'}
+        return match && id
+          ? {
+              ...(await readQQLyrics(qqApi, id, getSong(match))),
+              sourceId: 'org.openrewind.qqmusic',
+            }
           : emptyLyrics();
       }, signal);
     },
