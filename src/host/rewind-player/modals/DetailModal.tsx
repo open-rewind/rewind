@@ -38,6 +38,9 @@ import type {Context} from '@openrewind/core';
 import {FavoriteLocations} from '../../rewind-library/FavoriteControl';
 import SourceSwitchSheet from './SourceSwitchSheet';
 import {useDisplayColors} from '../../shared/rewind-ui/theme/useDisplayColors';
+import type Player from '../player';
+import {shareableLine} from '../player/lyricSelection';
+import ShareLyricsSheet, {type LyricShare} from './ShareLyricsSheet';
 import {
   onlineProvider,
   openTrackArtist,
@@ -56,6 +59,7 @@ interface Tool {
   needCheck?: boolean;
 }
 interface State {
+  share?: LyricShare;
   song: ReturnType<typeof trackInfo.extractFullInfo> | null;
   songItem: TrackFields | null;
   api: Provider | null;
@@ -79,7 +83,16 @@ const D = {
     color: constants.COLORS.secondary,
   },
 };
-class DetailModal extends React.PureComponent<{ctx: Context; showLibraryActions?: boolean}, State> {
+class DetailModal extends React.PureComponent<
+  {
+    ctx: Context;
+    showLibraryActions?: boolean;
+    readLyrics: Player['readLyrics'];
+    matchDeviceLyrics?: boolean;
+    highContrast?: boolean;
+  },
+  State
+> {
   static contextType = DisplayThemeContext;
 
   private inserting = false;
@@ -116,8 +129,17 @@ class DetailModal extends React.PureComponent<{ctx: Context; showLibraryActions?
       album: sourceAlbum?.name ?? onlineAlbum?.name,
     };
     const tools: Tool[] = trackActions(songItem, api, this.props.ctx)
-      .filter((action) => action !== 'lyric' && (action !== 'album' || sourceAlbum || onlineAlbum))
+      .filter((action) => action !== 'album' || sourceAlbum || onlineAlbum)
       .map((action) => ({...TrackActions[action], action, value: values[action]}));
+    const track = toTrack(songItem, api);
+    const source = this.props.ctx.sources.get(track.ref.sourceId);
+    const current = this.props.readLyrics(track.ref);
+    const canShare = current?.rows
+      ? current.rows.some(shareableLine)
+      : source?.lyrics ||
+        source?.trackActions?.includes('lyric') ||
+        (api === 'local' && this.props.matchDeviceLyrics && this.props.ctx.get('crossSource'));
+    if (canShare && !songItem.mainTrackId) tools.push({...TrackActions.lyric, action: 'lyric'});
     const mvid = online
       ? (typeof e.song.mv === 'object' ? e.song.mv.vid : e.song.mv) ||
         e.song.vid ||
@@ -125,6 +147,7 @@ class DetailModal extends React.PureComponent<{ctx: Context; showLibraryActions?
         null
       : null;
     this.setState({
+      share: e.shareLyricIndex == null ? undefined : {track, ...current, index: e.shareLyricIndex},
       song,
       songItem,
       api,
@@ -143,6 +166,7 @@ class DetailModal extends React.PureComponent<{ctx: Context; showLibraryActions?
   };
   onClose = () => {
     this.setState({
+      share: undefined,
       song: null,
       songItem: null,
       tools: [],
@@ -252,7 +276,12 @@ class DetailModal extends React.PureComponent<{ctx: Context; showLibraryActions?
       album: this.onAlbum,
       comment: this.onComment,
       share: this.onShare,
-      lyric: () => {},
+      lyric: () => {
+        const {songItem, api} = this.state;
+        if (!songItem || !api) return;
+        const track = toTrack(songItem, api);
+        this.setState({share: {track, ...this.props.readLyrics(track.ref)}});
+      },
       deleteLocal: this.deleteFromLocalAlert,
     };
     n[e]?.();
@@ -416,7 +445,17 @@ class DetailModal extends React.PureComponent<{ctx: Context; showLibraryActions?
     const entities = tools.filter(
       ({action}) => action === 'album' || action === 'artist' || action === 'comment',
     );
-    const other = tools.filter(({action}) => action === 'share' || action === 'deleteLocal');
+    if (state.share)
+      return (
+        <ShareLyricsSheet
+          request={state.share}
+          close={this.onClose}
+          highContrast={!!this.props.highContrast}
+        />
+      );
+    const other = tools.filter(
+      ({action}) => action === 'share' || action === 'lyric' || action === 'deleteLocal',
+    );
     const source = state.songItem && this.props.ctx.sources.get(trackSourceId(state.songItem));
     const track = state.songItem && state.api ? toTrack(state.songItem, state.api) : undefined;
     const canSwitch =

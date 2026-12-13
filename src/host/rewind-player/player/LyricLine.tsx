@@ -6,6 +6,7 @@ import VirtualLyricList from './VirtualLyricList';
 import type {LyricRow} from '../../shared/rewind-ui/utils/parseLyric';
 import type {PlayState} from '../../shared/rewind-ui/player/types';
 import {lyricText} from './lyricPosition';
+import {shareableLine} from './lyricSelection';
 export interface LyricLineProps {
   lyric: LyricRow[] | null;
   currentTime: number;
@@ -17,6 +18,7 @@ export interface LyricLineProps {
   fontSize: number;
   seekTo(seconds: number): void;
   onTap(): void;
+  shareLyric?(index: number): void;
   viewStyle?: ReactNative.StyleProp<ReactNative.ViewStyle>;
   playState: PlayState;
   highContrast?: boolean;
@@ -80,6 +82,10 @@ class LyricLine extends React.PureComponent<LyricLineProps, {index: number | nul
       lyric: !a && lyricText(item.txt),
       trans: l && lyricText(l.txt),
       onPress: seconds == null ? undefined : () => this.seekTo(seconds),
+      onLongPress:
+        this.props.shareLyric && shareableLine(item)
+          ? () => this.props.shareLyric?.(index)
+          : undefined,
       fontSize: this.props.fontSize,
     });
   };
@@ -145,6 +151,7 @@ interface LineProps {
   distance: number;
   highContrast?: boolean;
   onPress?: () => void;
+  onLongPress?: () => void;
   style?: ReactNative.StyleProp<ReactNative.ViewStyle>;
   fontSize: number;
 }
@@ -165,6 +172,7 @@ class LyricLineScreen extends React.PureComponent<LineProps> {
       <ReactNative.Pressable
         collapsable={false}
         onPress={onPress}
+        onLongPress={this.props.onLongPress}
         accessibilityRole={onPress ? 'button' : undefined}
         style={({pressed}) => [h.textCon, {opacity: pressed ? opacity * 0.6 : opacity}, style]}
         accessibilityState={{selected: highlight}}

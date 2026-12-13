@@ -41,6 +41,9 @@ jest.unstable_mockModule('../../host/rewind-library/FavoriteControl', () => ({
 jest.unstable_mockModule('../../host/rewind-player/modals/SourceSwitchSheet', () => ({
   default: Host,
 }));
+jest.unstable_mockModule('../../host/rewind-player/modals/ShareLyricsSheet', () => ({
+  default: Host,
+}));
 jest.unstable_mockModule('@react-native-clipboard/clipboard', () => ({
   default: {setString: jest.fn()},
 }));
@@ -121,6 +124,31 @@ const third: TrackFields = {
   mv: {vid: 'video'},
 };
 
+test('分享歌词复用当前行，长按保留指定行，已知无歌词时隐藏操作', () => {
+  const rows = [
+    {txt: '甲', total: 0},
+    {txt: '乙', total: 4},
+  ];
+  const readLyrics = jest.fn(() => ({rows, seconds: 5}));
+  const detail = prepare(new Detail({ctx, readLyrics}));
+  const song = {id: 42, name: '歌曲'};
+  detail.getData({song, api: 'netEase'});
+  expect(detail.state.tools.map((tool) => tool.title)).toContain('分享歌词');
+  detail.onListItem('lyric');
+  expect(detail.state.share).toMatchObject({
+    track: {ref: {sourceId: 'org.openrewind.netease', trackId: '42'}},
+    rows,
+    seconds: 5,
+  });
+  detail.onClose();
+  expect(detail.state.share).toBeUndefined();
+  detail.getData({song, api: 'netEase', shareLyricIndex: 0});
+  expect(detail.state.share).toMatchObject({index: 0, rows});
+  readLyrics.mockReturnValue({rows: [], seconds: 0});
+  detail.getData({song, api: 'netEase'});
+  expect(detail.state.tools.map((tool) => tool.action)).not.toContain('lyric');
+});
+
 test('设备曲目从菜单按歌手与专辑的独立媒体 ID 打开，缺少身份时隐藏对应操作', async () => {
   await ctx.use(ui).await();
   const sourceId = 'org.openrewind.local';
@@ -151,7 +179,7 @@ test('设备曲目从菜单按歌手与专辑的独立媒体 ID 打开，缺少�
     albumId: '8547201190000444321',
     album: '同名',
   };
-  const detail = prepare(new Detail({ctx}));
+  const detail = prepare(new Detail({ctx, readLyrics: () => undefined}));
   for (const kind of ['artist', 'album'] as const) {
     detail.getData({song, api: 'local'});
     expect(detail.state.tools.find(({action}) => action === kind)?.value).toBe('同名');
@@ -188,7 +216,7 @@ test('回听歌单中的 QQ 曲目保留旧专辑标识，可从歌曲菜单打�
     resolve: async () => ({kind: 'media.uri', payload: null}),
   });
   const song = {sourceRef: {sourceId, trackId: 'track'}, album: 'YOUNG', albummid: 'album-mid'};
-  const detail = prepare(new Detail({ctx}));
+  const detail = prepare(new Detail({ctx, readLyrics: () => undefined}));
   detail.getData({song, api: 'local'});
   detail.onAlbum();
   expect(navigate).toHaveBeenCalledWith('AlbumPage', {
@@ -199,7 +227,7 @@ test('回听歌单中的 QQ 曲目保留旧专辑标识，可从歌曲菜单打�
 });
 
 test('第三方曲目进入队列时保留来源引用，未声明的平台操作无法执行', async () => {
-  const detail = prepare(new Detail({ctx}));
+  const detail = prepare(new Detail({ctx, readLyrics: () => undefined}));
   detail.getData({song: third, api: 'netEase', removeFromPlaylist: async () => {}});
   expect(detail.state.tools.map((tool) => tool.action)).toEqual(['queue']);
   expect(detail.state.mvid).toBeNull();
@@ -249,7 +277,7 @@ test('同一歌曲菜单从播放器打开时保留评论返回位置，音源�
     },
   });
   await source.await();
-  const detail = prepare(new Detail({ctx}));
+  const detail = prepare(new Detail({ctx, readLyrics: () => undefined}));
   const song = {id: 42, api: 'netEase' as const};
   const player = {openComments: jest.fn(), openTimer: jest.fn()};
   detail.getData({song, api: 'netEase', player});

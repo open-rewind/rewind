@@ -260,6 +260,8 @@ export default {
   },
   SETTINGS_SAVED: 'Settings saved',
   SHARE: 'Share',
+  SHARE_SONG: 'Share Song',
+  SHARE_LYRICS: 'Share Lyrics',
   SHOW_TRANS: 'Show translation',
   SKIN_CHANGE_BG_SUCCESS: 'Succeed in changing background',
   SKIN_NOT_PICK_PIC: "You haven't select picture yet",

@@ -259,6 +259,8 @@ const zhCN = {
   },
   SETTINGS_SAVED: '已保存设置',
   SHARE: '分享',
+  SHARE_SONG: '分享歌曲',
+  SHARE_LYRICS: '分享歌词',
   SHOW_TRANS: '显示翻译',
   SKIN_CHANGE_BG_SUCCESS: '切换背景成功!',
   SKIN_NOT_PICK_PIC: '你没有选择图片',

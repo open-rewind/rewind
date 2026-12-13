@@ -7,6 +7,7 @@ export interface TrackDetails {
   api: Provider;
   index?: number;
   artistPicker?: boolean;
+  shareLyricIndex?: number;
   removeFromPlaylist?(): Promise<void>;
   replaceInPlaylist?(track: Track): Promise<void>;
   player?: {

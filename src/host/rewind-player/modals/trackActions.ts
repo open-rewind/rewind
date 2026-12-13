@@ -6,8 +6,8 @@ const f: Record<TrackAction, {title: string; icon: string; needCheck?: boolean}>
   artist: {title: locales.ARTIST, icon: 'account-music', needCheck: true},
   album: {title: locales.ALBUM, icon: 'album'},
   comment: {title: locales.COMMENT, icon: 'comment-text-outline'},
-  share: {title: locales.SHARE, icon: 'share-variant-outline'},
-  lyric: {title: locales.LYRIC, icon: 'text-box-outline'},
+  share: {title: locales.SHARE_SONG, icon: 'share-variant-outline'},
+  lyric: {title: locales.SHARE_LYRICS, icon: 'text-box-outline'},
   deleteLocal: {title: locales.DELETE_FROM_LOCAL, icon: 'delete-outline'},
 };
 export default f;

@@ -1,5 +1,5 @@
 import {showTrackDetails} from '../../shared/rewind-ui/modals/commands';
-import type {Track} from '@openrewind/music';
+import type {Track, TrackRef} from '@openrewind/music';
 import {FloatingSheet} from '@openrewind/core/ui';
 import {toast} from '../../shared/rewind-ui/native/toast';
 import {getLyricIndex} from './lyricPosition';
@@ -20,7 +20,21 @@ export default class Player extends PlayerController {
     else this.presentation.onBackPress();
   };
 
-  onDetail = () => {
+  readLyrics(ref: TrackRef) {
+    const {songItem, lyric} = this.props;
+    const current = songItem?.sourceRef;
+    if (
+      !current ||
+      current.sourceId !== ref.sourceId ||
+      current.trackId !== ref.trackId ||
+      songItem.queueEntryId !== this.services.queue.snapshot().currentId ||
+      this.state.lyricNotice
+    )
+      return;
+    return {rows: lyric ?? undefined, seconds: this.presentation.position.snapshot()};
+  }
+
+  onDetail = (shareLyricIndex?: number) => {
     const {api, songItem: song, playingIndex: index} = this.activeQueue;
     const track = toTrack(song, api);
     const statistics = this.services.get('playbackStatistics');
@@ -28,6 +42,7 @@ export default class Player extends PlayerController {
       api,
       song,
       index,
+      shareLyricIndex,
       player: {
         openComments: () => this.openComments(track),
         openTimer: () => this.setState({overlay: 'timer'}),
@@ -69,7 +84,8 @@ export default class Player extends PlayerController {
     changeSong: this.changeSong,
     open: this.openPlayer,
     close: this.closePlayer,
-    detail: this.onDetail,
+    detail: () => this.onDetail(),
+    shareLyric: (index: number) => this.onDetail(index),
     manageBackends: () => {
       this.services.ui.navigate('plugins', {tab: 'backends'});
       this.closePlayer();
@@ -201,7 +217,9 @@ export default class Player extends PlayerController {
               provenance={provenance}
               onProvenance={() => this.setState({overlay: 'provenance'})}
               matchedSource={
-                lyricSourceId ? this.services.sources.get(lyricSourceId)?.name : source?.name
+                lyricSourceId && lyricSourceId !== track.ref.sourceId
+                  ? this.services.sources.get(lyricSourceId)?.name
+                  : undefined
               }
               progress={progress}
               drag={drag}

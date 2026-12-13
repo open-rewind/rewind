@@ -48,7 +48,8 @@ import type {PlaybackPosition} from './PlayerPresentation';
 import type {PlayerDrag} from './PlayerSheet';
 import type Player from './index';
 import AmbientArtwork from './AmbientArtwork';
-import {currentLyricIndex, lyricText} from './lyricPosition';
+import {currentLyricIndex} from './lyricPosition';
+import {shareableLine} from './lyricSelection';
 
 interface Props {
   highContrast: boolean;
@@ -97,7 +98,10 @@ export function MiniPlayerView({
   const index = useSyncExternalStore(follow ? position.subscribe : noPosition, () =>
     follow ? currentLyricIndex(lyric, position.snapshot()) : null,
   );
-  const line = index != null && lyric ? lyricText(lyric[index].txt) : undefined;
+  const line =
+    index != null && lyric && !queue.tracks[queue.playingIndex].mainTrackId
+      ? shareableLine(lyric[index])
+      : undefined;
   const colors = displayColors(false);
   return (
     <View style={[styles.mini, {backgroundColor: artworkSurface(false, swatch)}]}>
@@ -324,6 +328,9 @@ export default function PlayerView({
             playState={playback.playState}
             position={position}
             onTap={actions.toggleLyric}
+            shareLyric={
+              queue.tracks[queue.playingIndex].mainTrackId ? undefined : actions.shareLyric
+            }
             seekTo={actions.seek}
             highContrast={highContrast}
             reducedMotion={reduced}

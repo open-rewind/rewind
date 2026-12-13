@@ -23,8 +23,14 @@ export default function FloatingSheet({
   open,
   close,
   dark,
+  background,
   children,
-}: PropsWithChildren<{open: boolean; close(): void; dark?: boolean}>) {
+}: PropsWithChildren<{
+  open: boolean;
+  close(): void;
+  dark?: boolean;
+  background?: React.ReactElement;
+}>) {
   const theme = useDisplayColors();
   const colors = dark ? displayColors(false) : theme;
   const light = colors === displayColors(true);
@@ -114,10 +120,12 @@ export default function FloatingSheet({
             onLayout={({nativeEvent}) => distance.set(Math.max(1, nativeEvent.layout.height))}
             style={[
               styles.sheet,
+              background && {overflow: 'hidden'},
               {backgroundColor: dark ? 'rgba(22,22,26,0.96)' : colors.bar},
               motionStyle,
             ]}
           >
+            {background}
             <SafeAreaView
               ref={sheet}
               accessibilityViewIsModal

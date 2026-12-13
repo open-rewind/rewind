@@ -36,11 +36,12 @@ export default {
     }
     if (api === 'netEase')
       return (
-        (await readNeteaseLyrics(Netease, songItem)) ??
+        (await readNeteaseLyrics(signal ? Netease.withSignal(signal) : Netease, songItem)) ??
         (await matchLyrics(songItem, api, signal)) ??
         emptyLyrics()
       );
-    if (api === 'qqMusic') return readQQLyrics(QQMusic, obj.uid!);
+    if (api === 'qqMusic')
+      return readQQLyrics(signal ? QQMusic.withSignal(signal) : QQMusic, obj.uid!);
     return (await matchLyrics(songItem, api, signal)) ?? emptyLyrics();
   },
 };

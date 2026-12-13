@@ -25,7 +25,15 @@ const parameters = z.object({
   light: z.boolean().default(false),
 });
 
-export default function PlayerLayer({ctx, params}: {ctx: Context; params?: unknown}) {
+export default function PlayerLayer({
+  ctx,
+  params,
+  playerRef,
+}: {
+  ctx: Context;
+  params?: unknown;
+  playerRef?: React.Ref<Player>;
+}) {
   const layout = parameters.parse(params);
   const {settings} = layout;
   const queueView = useRef<NowPlayingModal>(null);
@@ -77,6 +85,7 @@ export default function PlayerLayer({ctx, params}: {ctx: Context; params?: unkno
   return (
     <>
       <Player
+        ref={playerRef}
         ctx={ctx}
         {...projection}
         {...lyrics}

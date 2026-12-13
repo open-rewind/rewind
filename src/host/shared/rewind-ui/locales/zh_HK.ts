@@ -260,6 +260,8 @@ export default {
   },
   SETTINGS_SAVED: '已保存設置',
   SHARE: '分享',
+  SHARE_SONG: '分享歌曲',
+  SHARE_LYRICS: '分享歌詞',
   SHOW_TRANS: '顯示翻譯',
   SKIN_CHANGE_BG_SUCCESS: '切換背景成功!',
   SKIN_NOT_PICK_PIC: '你沒有選擇圖片',

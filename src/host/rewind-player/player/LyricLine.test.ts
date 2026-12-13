@@ -59,6 +59,7 @@ test('播放时钟在同一行内推进时不刷新列表，切换高亮行时�
 
 test('歌词说明行不发送无效跳转，带时间行定位到当前行起点', () => {
   const seekTo = jest.fn();
+  const shareLyric = jest.fn();
   const view = new LyricLine({
     lyric: [],
     currentTime: 0,
@@ -69,12 +70,17 @@ test('歌词说明行不发送无效跳转，带时间行定位到当前行起�
     changeFontSize() {},
     fontSize: 15,
     seekTo,
+    shareLyric,
     onTap() {},
     playState: 'paused',
   });
   const credit = view._renderItem({item: {txt: '翻译贡献者'}, index: 0});
   expect(credit.props.onPress).toBeUndefined();
+  expect(credit.props.onLongPress).toBeUndefined();
   const line = view._renderItem({item: {txt: '歌词', total: 12}, index: 1});
+  line.props.onLongPress?.();
+  expect(shareLyric).toHaveBeenCalledWith(1);
+  expect(seekTo).not.toHaveBeenCalled();
   line.props.onPress?.();
   expect(seekTo).toHaveBeenCalledWith(12);
 });
