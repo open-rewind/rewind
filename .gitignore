@@ -19,3 +19,6 @@ local.properties
 *.apk
 *.aab
 output-metadata.json
+/handoff.md
+/docs/tasks.md
+/docs/validation-history.md

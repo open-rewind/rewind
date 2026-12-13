@@ -20,6 +20,8 @@
 
 ## 快速开始
 
+回听源码在 `android` 分支。首次检出时运行 `git clone -b android https://github.com/open-rewind/rewind.git`。
+
 先按[开发指南](docs/development.md#android-应用)准备 Node.js、pnpm、JDK 和 Android SDK。以下命令在仓库根目录执行。
 
 启动模拟器，或连接已授权 USB 调试的设备。执行 `adb devices`，确认目标设备状态为 `device`。更新设备上已有的回听时，先核对[覆盖安装与签名](docs/development.md#覆盖安装与签名)。
@@ -41,7 +43,7 @@ pnpm android --no-packager
 
 - 调试设备、打独立包或运行检查，见[开发与构建](docs/development.md)。
 - 开发插件、调整服务依赖或修改播放行为前，先查[架构约束](docs/architecture.md)。
-- 认领[待复核问题与续测](docs/tasks.md)，按[贡献指南](CONTRIBUTING.md)提交改动。
+- 按[贡献指南](CONTRIBUTING.md)向 `android` 分支提交 PR。
 
 ## 许可证与贡献
 
