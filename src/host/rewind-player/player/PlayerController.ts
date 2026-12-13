@@ -237,6 +237,7 @@ export default class PlayerController extends React.PureComponent<PlayerProps, P
       isFM: !!entry?.track.catalogTrack?.isFM,
       ...(changed
         ? {
+            queueFeedback: undefined,
             commentCount: undefined,
             overlay: undefined,
             url: entry

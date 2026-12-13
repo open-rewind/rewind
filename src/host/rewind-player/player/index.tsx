@@ -169,6 +169,7 @@ export default class Player extends PlayerController {
           onDismissed={this.onPlayerDismissed}
           mini={(active) => (
             <MiniPlayerView
+              lyric={lyric}
               playback={this.state}
               queue={queue}
               actions={this.actions}

@@ -48,6 +48,7 @@ import type {PlaybackPosition} from './PlayerPresentation';
 import type {PlayerDrag} from './PlayerSheet';
 import type Player from './index';
 import AmbientArtwork from './AmbientArtwork';
+import {currentLyricIndex, lyricText} from './lyricPosition';
 
 interface Props {
   highContrast: boolean;
@@ -73,18 +74,30 @@ interface Props {
   hasTrans: boolean;
 }
 
+const noPosition = () => () => {};
 export function MiniPlayerView({
+  lyric,
   playback,
   queue,
   actions,
   restoreFocus,
   position,
   canSwitch,
-}: Pick<Props, 'playback' | 'queue' | 'actions' | 'position' | 'canSwitch'> & {
+}: Pick<Props, 'playback' | 'queue' | 'actions' | 'position' | 'canSwitch' | 'lyric'> & {
   restoreFocus: boolean;
 }) {
   const uri = extractFullInfo(queue.tracks[queue.playingIndex]).img;
   const {swatch, onArtworkLoad} = useArtworkColor(uri);
+  const follow =
+    restoreFocus &&
+    playback.playState === 'playing' &&
+    !!lyric?.length &&
+    !playback.playbackError &&
+    !playback.queueFeedback;
+  const index = useSyncExternalStore(follow ? position.subscribe : noPosition, () =>
+    follow ? currentLyricIndex(lyric, position.snapshot()) : null,
+  );
+  const line = index != null && lyric ? lyricText(lyric[index].txt) : undefined;
   const colors = displayColors(false);
   return (
     <View style={[styles.mini, {backgroundColor: artworkSurface(false, swatch)}]}>
@@ -105,7 +118,7 @@ export function MiniPlayerView({
 
           playbackError={playback.playbackError}
           unknown={playback.isFM}
-          currentMiniLyric={playback.queueFeedback}
+          currentMiniLyric={playback.queueFeedback ?? line}
           onSwitch={playback.playbackError && canSwitch ? actions.switchSource : undefined}
         />
       </DisplayThemeContext.Provider>

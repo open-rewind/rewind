@@ -1,7 +1,7 @@
 import {jest} from '@jest/globals';
 import type {LyricRow} from '../../shared/rewind-ui/utils/parseLyric';
 import {extractFullInfo} from '../../shared/catalog-ui/services/trackInfo';
-import {getLyricIndex} from './lyricPosition';
+import {currentLyricIndex, getLyricIndex, lyricText} from './lyricPosition';
 
 type Lyrics = {lyric: LyricRow[]; hasTrans: boolean};
 const getLyric = jest.fn<() => Promise<Lyrics>>();
@@ -102,6 +102,17 @@ test('封面响应不能更新新歌曲或改写系统媒体信息', async () =>
   await artwork;
   expect(setArtwork).not.toHaveBeenCalled();
   expect(updatePlayback).not.toHaveBeenCalled();
+});
+
+test('迷你条跳过前奏和说明，拖动进度后跟随全屏歌词', () => {
+  const lines = [{txt: '第一句', total: 4}, {txt: '第二句', total: 10}, {txt: '翻译贡献者'}];
+  expect(currentLyricIndex(lines, 3.9)).toBeNull();
+  expect(currentLyricIndex(lines, 4)).toBe(0);
+  expect(currentLyricIndex(lines, 9.8)).toBe(1);
+  expect(currentLyricIndex(lines, 20)).toBe(1);
+  expect(currentLyricIndex(lines, 5)).toBe(0);
+  expect(currentLyricIndex([{txt: '无时间'}], 1)).toBeNull();
+  expect(lyricText('[00:01] &quot;歌词&quot; //')).toBe('"歌词"');
 });
 
 test('歌词定位保留时间容差，支持空歌词', () => {

@@ -5,6 +5,7 @@ import LyricDataSource from './LyricDataSource';
 import VirtualLyricList from './VirtualLyricList';
 import type {LyricRow} from '../../shared/rewind-ui/utils/parseLyric';
 import type {PlayState} from '../../shared/rewind-ui/player/types';
+import {lyricText} from './lyricPosition';
 export interface LyricLineProps {
   lyric: LyricRow[] | null;
   currentTime: number;
@@ -76,8 +77,8 @@ class LyricLine extends React.PureComponent<LyricLineProps, {index: number | nul
       highlight: this.state.index === index,
       distance: this.dragged ? 0 : Math.abs((this.state.index ?? 0) - index),
       highContrast: this.props.highContrast,
-      lyric: !a && this.renderTxt(item.txt),
-      trans: l && this.renderTxt(l.txt),
+      lyric: !a && lyricText(item.txt),
+      trans: l && lyricText(l.txt),
       onPress: seconds == null ? undefined : () => this.seekTo(seconds),
       fontSize: this.props.fontSize,
     });
@@ -85,13 +86,6 @@ class LyricLine extends React.PureComponent<LyricLineProps, {index: number | nul
   seekTo = (seconds: number) => {
     this.dragged = false;
     this.props.seekTo(seconds);
-  };
-  renderTxt = function (e: string) {
-    return e
-      .replace(/&apos;/gm, "'")
-      .replace(/\/\//g, '')
-      .replace(/&quot;/g, '"')
-      .replace(/\[.+\]/gi, '');
   };
   componentDidMount() {
     this.locate(true);
