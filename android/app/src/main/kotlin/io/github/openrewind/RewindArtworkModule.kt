@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 package io.github.openrewind
 
+import android.content.ClipData
 import android.content.Intent
 import android.graphics.Bitmap
 import android.net.Uri
@@ -95,6 +96,7 @@ class RewindArtworkModule(context: ReactApplicationContext) : ReactContextBaseJa
                 val uri = FileProvider.getUriForFile(context, "${context.packageName}.lyrics", File(directory, name))
                 val send = Intent(Intent.ACTION_SEND).apply {
                     type = "image/png"
+                    clipData = ClipData.newUri(context.contentResolver, "lyrics", uri)
                     putExtra(Intent.EXTRA_STREAM, uri)
                     addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
                 }
