@@ -1,0 +1,28 @@
+import { readFileSync, readdirSync } from 'node:fs'
+
+export function getStaticProps() {
+  const files = [
+    ['第三方声明原文', '../THIRD_PARTY_NOTICES.md'],
+    ['网站 MIT 许可证', 'LICENSE'],
+    ['GNU GPL v3', '../LICENSE'],
+    ['DCO', '../DCO'],
+    ...readdirSync('../LICENSES').filter(name => name.endsWith('.txt'))
+      .map(name => [name, '../LICENSES/' + name])
+  ]
+  return {
+    props: {
+      notices: files.map(([name, path]) => ({ name, text: readFileSync(path, 'utf8') }))
+    }
+  }
+}
+
+# 第三方声明
+
+回听基于 [KusStar 发布的倒带](https://github.com/KusStar/rewind-apks)重建。原发布包中的代码与资源仍需确认上游授权。本站沿用 [KusStar 的文档和主题](https://github.com/KusStar/rewind-docs/tree/087b74b2f0293812dbdb67f7fd40f8e59f5ac3d7)，采用 MIT 许可。
+
+{props.notices.map(({ name, text }) => (
+  <details key={name}>
+    <summary>{name}</summary>
+    <pre style={{ whiteSpace: 'pre-wrap', overflowWrap: 'anywhere' }}>{text}</pre>
+  </details>
+))}

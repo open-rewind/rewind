@@ -25,10 +25,6 @@ const Logo = ({ size, ...props }) => (
 
 // theme.config.js
 const config: DocsThemeConfig =  {
-  project: {
-    link: 'https://github.com/open-rewind/rewind/tree/android',
-  },
-  docsRepositoryBase: 'https://github.com/open-rewind/rewind/blob/android/website',
   useNextSeoProps() {
     const { asPath } = useRouter()
     if (asPath !== '/') {
@@ -52,7 +48,7 @@ const config: DocsThemeConfig =  {
     defaultTheme: 'system',
   },
   editLink: {
-    text: "在 GitHub 上编辑此页",
+    component: null,
   },
   search: {
     placeholder: '搜索……',

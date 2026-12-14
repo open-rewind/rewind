@@ -165,4 +165,4 @@ adb -s SERIAL shell am instrument -w io.github.openrewind.test/androidx.test.run
 
 在 `website/` 执行 `pnpm install --frozen-lockfile`。用 `pnpm dev` 预览，`pnpm build` 生成静态站点 `out/`。新增页面时更新[导航](../website/pages/_meta.json)。
 
-[发布工作流](https://github.com/open-rewind/open-rewind.github.io/actions/workflows/pages.yml)定时检查 `android` 分支的 `website/`，也可手动触发。线上版本见[已部署的网站提交](https://open-rewind.github.io/website-revision.txt)。
+推送网站、第三方声明或许可文本到 `android` 后，[构建工作流](../.github/workflows/website.yml)生成 `website` 静态产物。[发布工作流](https://github.com/open-rewind/open-rewind.github.io/actions/workflows/pages.yml)每小时第 17 分检查最新成功构建。需要立即发布时，等构建成功后在发布页面选择 **Run workflow**。线上版本见[网站构建编号](https://open-rewind.github.io/website-revision.txt)。
