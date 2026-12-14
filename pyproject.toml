@@ -1,0 +1,16 @@
+[build-system]
+requires = ["hatchling>=1.27"]
+build-backend = "hatchling.build"
+
+[project]
+name = "rewind-history"
+version = "0.1.0"
+description = "Bounded undo and redo for immutable Python state"
+readme = "README.md"
+requires-python = ">=3.10"
+license = "GPL-3.0-only"
+license-files = ["LICENSE"]
+keywords = ["undo", "redo", "history"]
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/rewind_history"]
