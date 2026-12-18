@@ -2,5 +2,6 @@
   {"id": "org.openrewind.midi-engine", "source": "midi-engine/index.ts", "preinstall": false},
   {"id": "org.openrewind.local", "source": "local/index.ts"},
   {"id": "org.openrewind.netease", "source": "netease/index.ts"},
-  {"id": "org.openrewind.qqmusic", "source": "qqmusic/index.ts"}
+  {"id": "org.openrewind.qqmusic", "source": "qqmusic/index.ts"},
+  {"id": "org.openrewind.apple-music", "source": "apple-music/index.ts", "preinstall": false}
 ]

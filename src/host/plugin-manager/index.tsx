@@ -27,7 +27,7 @@ import {LargeHeading} from '../shared/rewind-ui/components/CollapsingHeader';
 
 export const name = 'org.openrewind.plugin-manager';
 export const inject = ['ui', 'plugins', 'rewindUi', 'sources', 'backends'];
-const sourcePlugins = new Set<string>(Object.values(sourceIds));
+const sourcePlugins = new Set<string>([...Object.values(sourceIds), 'org.openrewind.apple-music']);
 const midi = 'org.openrewind.midi-engine';
 const tabs = [
   {id: 'sources', name: '音源'},
