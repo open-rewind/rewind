@@ -74,7 +74,7 @@ node packages/plugin-sdk/pack-plugin.mjs .cache/plugins/hello.tsx .cache/plugins
 
 ### 默认组合与调试
 
-Android `preBuild` 根据 [composition.json](../plugins/composition.json)构建三个官方音源和 MIDI 后端。首个版本发布前，四个随附插件的清单版本固定为 `1.0.0`。三个音源在首次启动时安装，MIDI 后端可从「插件管理 → 播放后端 → 内置插件」安装。Metro 加载宿主代码。调试插件改动时，重新构建并覆盖安装 APK，或手动安装同签名的 `.orp`。
+Android `preBuild` 根据 [composition.json](../plugins/composition.json) 构建随附插件。首个版本发布前，随附插件的清单版本固定为 `1.0.0`。首次启动安装本地音乐、网易云音乐和 QQ 音乐。Apple Music 和 MIDI 后端可在「插件管理」的「音源」和「播放后端」两栏分别从「内置插件」安装。Metro 加载宿主代码。调试插件改动时，重新构建并覆盖安装 APK，或手动安装同签名的 `.orp`。
 
 Debug 和 standalone 构建使用随附包内容摘要识别变更。覆盖安装后首次读取插件列表时，宿主刷新已安装、签名相同且随附内容发生变化的插件，保留配置和启停状态。已卸载的插件保持卸载。要用当前 APK 随附包覆盖独立安装的同签名代码，可从「内置插件」点「重新安装」。「恢复默认组合」会补齐缺少的默认插件并启用已有项。[原生安装存储](../android/app/src/main/kotlin/io/github/openrewind/plugins/PluginPackagesStore.kt)
 
@@ -144,6 +144,8 @@ SDK/JDK 本机路径、私钥、凭据、缓存和构建输出不提交。仓库
 - 文档改动核对命令和链接，用 `pnpm exec oxfmt README.md docs --check` 检查格式。网站改动运行生产构建。
 
 ### 原生引擎与仪器测试
+
+用 `node scripts/android.mjs :app:testStandaloneUnitTest` 运行本地 JVM 测试。验证 Apple Music 时，在已登录并可播放整曲的 Android 客户端上测试中英文搜索、歌曲链接、暂停恢复和后台定位。将 Apple Music 与设备文件交替加入队列，检查曲终、单曲循环、快速切歌及停用音源后是否仍有声音。客户端版本和系统后台限制都可能影响媒体服务响应。
 
 在仓库根目录运行以下命令，为 ARM64 设备构建宿主、Android 仪器测试及独立 MIDI 引擎 APK。
 

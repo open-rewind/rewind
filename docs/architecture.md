@@ -4,7 +4,7 @@
 
 ## 宿主与插件
 
-宿主管理导航、播放队列、资料库和服务注册。音源负责账号授权、目录查询、平台写入和播放资源解析。播放后端解释资源并执行播放。[默认组合](../plugins/composition.json)包含本地音乐、网易云音乐、QQ 音乐和可选的 MIDI 后端。
+宿主管理导航、播放队列、资料库和服务注册。音源负责账号授权、目录查询、平台写入和播放资源解析。播放后端解释资源并执行播放。[随附插件](../plugins/composition.json)包括预装的本地音乐、网易云音乐、QQ 音乐，以及可选的 Apple Music 音源和 MIDI 后端。
 
 插件与宿主共享 Hermes、React、React Native 和 Cordis 实例，能够调用应用的 JS 和原生能力。插件签名验证包完整性和更新身份，无法隔离不受信任的代码。
 
@@ -26,6 +26,12 @@
 - 切歌、准备期间暂停或撤回提供者时，取消旧请求并使结果失效。旧会话解除订阅并释放后才能准备下一项。释放失败时停止切换并报告错误。迟到的准备结果也须释放。
 - 原生服务管理当前媒体项、音频焦点和系统会话。[播放桥](../android/app/src/main/kotlin/io/github/openrewind/plugins/PluginPlaybackModule.kt)按会话 ID 隔离事件。默认 Media3 后端处理 `media.uri`，MIDI 后端将 `media.midi` 交给独立引擎。伴生应用的本地媒体和封面读权在会话结束时撤回，详见[伴生 APK 播放协议](development.md#伴生-apk-播放协议)。
 - 实际播放后才写入最近播放。启用启动恢复时，仅在空队列中恢复播放顺序、模式和位置，重新解析当前曲目并保持暂停。应用退出时由所属插件与原生模块释放资源。
+
+### Apple Music
+
+[音源插件](../plugins/apple-music/index.ts)通过 [MediaBrowser](../android/app/src/main/kotlin/io/github/openrewind/applemusic/AppleMusicModule.kt) 查询已安装的 Apple Music 客户端。每次搜索使用独立连接，读取首批结果后释放。曲目 ID 全程使用字符串。分享链接按 ID 匹配，专辑链接中的 `i` 指定歌曲，缺少歌名时通过 `music.apple.com` 的歌曲地址跳转获取搜索词。
+
+客户端收到曲目 ID 后可能立即播放。[播放后端](../plugins/apple-music/backend.ts)准备 `media.apple-music` 时先记录位置，收到播放指令后才点播。[原生会话](../android/app/src/main/kotlin/io/github/openrewind/applemusic/ApplePlayback.kt)等目标 ID 与播放状态同时匹配，再同步进度。客户端可能自行扩展队列。检测到自动续播时，回听暂停客户端并向协调器报告曲终。释放连接时保留客户端队列。
 
 ## 安装与数据保护
 
