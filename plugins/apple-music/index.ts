@@ -5,6 +5,7 @@ import type {MusicSource, Track} from '@openrewind/music';
 import {DeviceEventEmitter, NativeModules} from 'react-native';
 import {createRequestScope} from '../../src/host/shared/requests';
 import {appleBackend, kind, type ApplePlayer} from './backend';
+import {resolveAppleLink} from './links';
 
 export const manifest = {
   id: 'org.openrewind.apple-music',
@@ -67,6 +68,9 @@ export function apply(ctx: Context) {
       signal.throwIfAborted();
       if (!/^[1-9]\d*$/.test(trackId)) throw new Error('Apple Music 曲目标识无效');
       return {kind, payload: trackId};
+    },
+    resolveLink(url, {signal}) {
+      return scope.run((request) => resolveAppleLink(url, request, source.search), signal);
     },
   };
   const player = appleBackend(name, native, (listener) =>
