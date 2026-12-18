@@ -25,6 +25,16 @@ internal val appleService = ComponentName(
 )
 internal val songId = Regex("[1-9][0-9]*")
 
+// 歌手、专辑和单曲都可能同时标为可浏览和可播放，单曲还带有专辑名称。
+internal fun isAppleSong(
+    id: String, playable: Boolean?, type: Int?, title: CharSequence?, album: CharSequence?
+): Boolean =
+    playable == true && songId.matches(id) && !title.isNullOrBlank() && !album.isNullOrBlank() &&
+        (type == null || type == MediaMetadata.MEDIA_TYPE_MUSIC || type == MediaMetadata.MEDIA_TYPE_MIXED)
+
+internal fun appleArtwork(uri: String?): String? =
+    uri?.replace("{w}", "600")?.replace("{h}", "600")
+
 internal class AppleMusicModule(private val context: ReactApplicationContext) :
     ReactContextBaseJavaModule(context), LifecycleEventListener {
     override fun getName() = "RewindAppleMusic"
@@ -116,18 +126,14 @@ internal class AppleMusicModule(private val context: ReactApplicationContext) :
                     }
                     for (item in items) {
                         val metadata = item.mediaMetadata
-                        if (!songId.matches(item.mediaId) || metadata.isPlayable != true ||
-                            metadata.isBrowsable == true || metadata.title.isNullOrBlank()) continue
-                        when (metadata.mediaType) {
-                            null, MediaMetadata.MEDIA_TYPE_MUSIC, MediaMetadata.MEDIA_TYPE_MIXED -> Unit
-                            else -> continue
-                        }
+                        if (!isAppleSong(item.mediaId, metadata.isPlayable, metadata.mediaType,
+                                metadata.title, metadata.albumTitle)) continue
                         tracks.pushMap(Arguments.createMap().apply {
                             putString("id", item.mediaId)
                             putString("title", metadata.title.toString())
                             putString("artist", metadata.artist?.toString())
                             putString("album", metadata.albumTitle?.toString())
-                            putString("artwork", metadata.artworkUri?.toString())
+                            putString("artwork", appleArtwork(metadata.artworkUri?.toString()))
                             metadata.durationMs?.takeIf { it > 0 }?.let { putDouble("durationMs", it.toDouble()) }
                         })
                     }
