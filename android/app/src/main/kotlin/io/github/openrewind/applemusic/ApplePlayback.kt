@@ -2,8 +2,10 @@
 // SPDX-License-Identifier: GPL-3.0-only
 package io.github.openrewind.applemusic
 
+import android.content.Intent
 import android.os.Handler
 import android.os.Looper
+import android.view.KeyEvent
 import androidx.core.content.ContextCompat
 import androidx.media3.common.MediaItem
 import androidx.media3.common.Player
@@ -30,7 +32,8 @@ internal class ApplePlayback(
     private var closed = false
     private var foreground = true
     private var duration: Long? = null
-    private val timeout = Runnable { fail("Apple Music 点播超时，请打开客户端确认登录和订阅状态") }
+    private val timeout = Runnable { fail("Apple Music 未响应，请打开客户端后重试") }
+    private var resuming = false
     private val progress = Runnable { update() }
 
     fun connect(visible: Boolean) {
@@ -108,6 +111,10 @@ internal class ApplePlayback(
         }
         if (player.playbackState == Player.STATE_ENDED) return@attempt finish()
         if (!matches) return@attempt fail("Apple Music 已切换到其他歌曲")
+        if (resuming && player.isPlaying) {
+            main.removeCallbacks(timeout)
+            resuming = false
+        }
         position = player.currentPosition.coerceAtLeast(0)
         if (player.duration > 0) duration = player.duration
         if (player.playbackState == Player.STATE_IDLE) return@attempt fail("Apple Music 播放已停止")
@@ -132,8 +139,20 @@ internal class ApplePlayback(
         val player = requireNotNull(controller) { "Apple Music 尚未连接" }
         check(pending == null && player.currentMediaItem?.mediaId == trackId) { "Apple Music 当前歌曲已改变" }
         when (action) {
-            "play" -> player.play()
-            "pause" -> player.pause()
+            "play" -> {
+                if (resuming || player.isPlaying) return
+                // 控制器的 play() 会在客户端冻结时本地回显播放状态。定向发送播放键，等待服务回报。
+                val intent = Intent(Intent.ACTION_MEDIA_BUTTON).setComponent(appleService)
+                    .putExtra(Intent.EXTRA_KEY_EVENT, KeyEvent(KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_MEDIA_PLAY))
+                check(context.startService(intent) != null) { "无法恢复 Apple Music 播放" }
+                resuming = true
+                main.postDelayed(timeout, 8000)
+            }
+            "pause" -> {
+                main.removeCallbacks(timeout)
+                resuming = false
+                player.pause()
+            }
             "seek" -> {
                 check(player.isCommandAvailable(Player.COMMAND_SEEK_IN_CURRENT_MEDIA_ITEM)) { "Apple Music 不支持定位" }
                 player.seekTo(positionMs)
