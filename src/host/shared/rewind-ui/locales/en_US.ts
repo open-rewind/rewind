@@ -220,6 +220,7 @@ export default {
   NETEASE_ID: 'Netease ID',
   NETEASE_LOG_OUT: 'Logouted',
   NETEASE_MUSIC: 'Netease Music',
+  APPLE_MUSIC_UNAVAILABLE: 'Open Apple Music to check your sign-in and subscription.',
   NETEASE_NOT_LOGIN: 'Not login Netease music',
   NEXT_SONG: 'NEXT ->',
   NOT_PLAYED: 'Not playing',

@@ -219,6 +219,7 @@ const zhCN = {
   NETEASE_ID: '网易云名称',
   NETEASE_LOG_OUT: '已登出',
   NETEASE_MUSIC: '网易云音乐',
+  APPLE_MUSIC_UNAVAILABLE: '请打开 Apple Music 检查登录和订阅状态',
   NETEASE_NOT_LOGIN: '未登入网易云！',
   NEXT_SONG: '下一首 ->',
   NOT_PLAYED: '还未播放',

@@ -34,6 +34,10 @@ function playbackFailure(playback: PlaybackSnapshot) {
   if (playback.missingBackendFor) return '缺少播放后端';
   if (playback.status === 'error' && playback.backendId === 'org.openrewind.midi-engine')
     return 'MIDI 播放失败，请检查独立引擎应用';
+  if (playback.status === 'error' && playback.backendId === 'org.openrewind.apple-music')
+    return playback.error?.includes('Apple Music')
+      ? playback.error
+      : locales.APPLE_MUSIC_UNAVAILABLE;
   if (playback.error?.includes('后端')) return '播放后端不可用';
   if (/Network|网络/.test(playback.error ?? '')) return '网络连接失败';
   return '播放失败';

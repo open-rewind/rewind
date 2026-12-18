@@ -167,7 +167,9 @@ export default class Player extends PlayerController {
               ? '高音质'
               : '标准音质'
             : undefined,
-      backend && backend.id !== 'org.openrewind.media-engine' ? backend.name : undefined,
+      backend && backend.id !== 'org.openrewind.media-engine' && backend.name !== source?.name
+        ? backend.name
+        : undefined,
     ]
       .filter(Boolean)
       .join(' · ');

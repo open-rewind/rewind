@@ -220,6 +220,7 @@ export default {
   NETEASE_ID: '網易雲名稱',
   NETEASE_LOG_OUT: '已登出',
   NETEASE_MUSIC: '網易雲音樂',
+  APPLE_MUSIC_UNAVAILABLE: '請開啟 Apple Music 檢查登入和訂閱狀態',
   NETEASE_NOT_LOGIN: '未登入網易雲！',
   NEXT_SONG: '下一首 ->',
   NOT_PLAYED: '還未播放',
