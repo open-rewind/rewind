@@ -14,6 +14,10 @@
 
 仍沿用材料的授权与来源问题尚待解决。DCO 签署、本仓库的许可证文件和元数据不能替代上游授权，也不能追溯证明已有贡献已获许可。
 
+## Apple Music 图标
+
+`plugins/apple-music/ui/apple-music.png` 由 Apple 提供的[彩色图标包](https://apple.co/am-icon-2020)中的 `Apple_Music_Icon_RGB_sm_073120.svg` 转为 PNG，用于标识 Apple Music 音源。图标和商标权利归 Apple Inc. 所有，使用须遵守 [Apple Music 标识指南](https://marketing.services.apple/apple-music-identity-guidelines)。
+
 ## 用户网站
 
 `website/` 中沿用的 Nextra 配置、主题、图标与文档来自 [KusStar/rewind-docs 的迁移基线](https://github.com/KusStar/rewind-docs/tree/087b74b2f0293812dbdb67f7fd40f8e59f5ac3d7)。上游版权归 KusStar，MIT 许可正文及署名见 [website/LICENSE](website/LICENSE)。

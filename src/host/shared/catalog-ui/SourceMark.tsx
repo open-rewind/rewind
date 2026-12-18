@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 import {Image, StyleSheet, View} from 'react-native';
 import rewind from '../../../../android/app/src/main/res/mipmap-xxxhdpi/ic_launcher_round.png';
+import appleMusic from '../../../../plugins/apple-music/ui/apple-music.png';
 import netease from '../../../../plugins/netease/ui/netease.png';
 import qqmusic from '../../../../plugins/qqmusic/ui/qqmusic.png';
 import Icon from '../rewind-ui/components/Icon';
@@ -12,6 +13,7 @@ import {sourceIds} from './services/sourceIds';
 
 const logos: Record<string, {asset: string; light?: string; dark?: string} | undefined> = {
   [sourceIds.local]: {asset: rewind},
+  'org.openrewind.apple-music': {asset: appleMusic},
   [sourceIds.netEase]: {asset: netease, light: '#b82033', dark: '#ffa0a8'},
   [sourceIds.qqMusic]: {asset: qqmusic, light: '#087451', dark: '#66d4a1'},
 };
