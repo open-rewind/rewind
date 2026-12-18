@@ -75,6 +75,7 @@ android.sourceSets.androidTest.assets.srcDir(layout.buildDirectory.dir('generate
 tasks.matching { it.name == 'preStandaloneAndroidTestBuild' }.configureEach { dependsOn(runtimeFixtureAssets) }
 
 dependencies {
+    testImplementation('junit:junit:4.13.2')
     androidTestImplementation('androidx.test.ext:junit:1.2.1')
     androidTestImplementation('androidx.test:runner:1.6.2')
     implementation('com.facebook.react:react-android')

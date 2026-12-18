@@ -13,6 +13,7 @@ import androidx.media3.session.MediaController
 import androidx.media3.session.MediaLibraryService.LibraryParams
 import androidx.media3.session.SessionToken
 import com.facebook.react.bridge.Arguments
+import com.facebook.react.bridge.LifecycleEventListener
 import com.facebook.react.bridge.Promise
 import com.facebook.react.bridge.ReactApplicationContext
 import com.facebook.react.bridge.ReactContextBaseJavaModule
@@ -25,10 +26,14 @@ internal val appleService = ComponentName(
 internal val songId = Regex("[1-9][0-9]*")
 
 internal class AppleMusicModule(private val context: ReactApplicationContext) :
-    ReactContextBaseJavaModule(context) {
+    ReactContextBaseJavaModule(context), LifecycleEventListener {
     override fun getName() = "RewindAppleMusic"
     private val main = Handler(Looper.getMainLooper())
     private val searches = mutableMapOf<String, Search>()
+    private var playback: ApplePlayback? = null
+    private var foreground = true
+
+    init { context.addLifecycleEventListener(this) }
 
     private fun available() = context.packageManager
         .resolveService(Intent().setComponent(appleService), 0)?.serviceInfo?.exported == true
@@ -132,8 +137,44 @@ internal class AppleMusicModule(private val context: ReactApplicationContext) :
         }
     }
 
+    @ReactMethod fun start(id: String, trackId: String, positionMs: Double, promise: Promise) {
+        main.post {
+            try {
+                check(available()) { "请先安装或更新 Apple Music" }
+                require(songId.matches(trackId) && positionMs.isFinite() && positionMs >= 0) { "Apple Music 点播参数无效" }
+                check(playback == null) { "上一首 Apple Music 歌曲尚未释放" }
+                val session = ApplePlayback(context, id, trackId, positionMs.toLong(), promise) { playback = null }
+                playback = session
+                session.connect(foreground)
+            } catch (e: Exception) {
+                promise.reject("E_APPLE_PLAY", e.message, e)
+            }
+        }
+    }
+
+    @ReactMethod fun command(id: String, action: String, positionMs: Double, promise: Promise) {
+        main.post {
+            try {
+                val session = playback?.takeIf { it.id == id }
+                if (action == "release") session?.close()
+                else requireNotNull(session) { "Apple Music 播放会话已结束" }.command(action, positionMs.toLong())
+                promise.resolve(null)
+            } catch (e: Exception) {
+                promise.reject("E_APPLE_PLAY", e.message, e)
+            }
+        }
+    }
+
+    override fun onHostResume() { foreground = true; playback?.visible(true) }
+    override fun onHostPause() { foreground = false; playback?.visible(false) }
+    override fun onHostDestroy() = Unit
+
     override fun invalidate() {
-        main.post { searches.values.toList().forEach { it.fail("搜索已取消") } }
+        context.removeLifecycleEventListener(this)
+        main.post {
+            searches.values.toList().forEach { it.fail("搜索已取消") }
+            playback?.close()
+        }
         super.invalidate()
     }
 }
