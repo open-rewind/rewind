@@ -1,0 +1,139 @@
+// Copyright 2026 Sanjeever
+// SPDX-License-Identifier: GPL-3.0-only
+package io.github.openrewind.applemusic
+
+import android.content.ComponentName
+import android.content.Intent
+import android.os.Handler
+import android.os.Looper
+import androidx.core.content.ContextCompat
+import androidx.media3.common.MediaMetadata
+import androidx.media3.session.MediaBrowser
+import androidx.media3.session.MediaController
+import androidx.media3.session.MediaLibraryService.LibraryParams
+import androidx.media3.session.SessionToken
+import com.facebook.react.bridge.Arguments
+import com.facebook.react.bridge.Promise
+import com.facebook.react.bridge.ReactApplicationContext
+import com.facebook.react.bridge.ReactContextBaseJavaModule
+import com.facebook.react.bridge.ReactMethod
+import com.google.common.util.concurrent.ListenableFuture
+
+internal val appleService = ComponentName(
+    "com.apple.android.music", "com.apple.android.music.player.MediaPlaybackService"
+)
+internal val songId = Regex("[1-9][0-9]*")
+
+internal class AppleMusicModule(private val context: ReactApplicationContext) :
+    ReactContextBaseJavaModule(context) {
+    override fun getName() = "RewindAppleMusic"
+    private val main = Handler(Looper.getMainLooper())
+    private val searches = mutableMapOf<String, Search>()
+
+    private fun available() = context.packageManager
+        .resolveService(Intent().setComponent(appleService), 0)?.serviceInfo?.exported == true
+
+    @ReactMethod fun search(id: String, query: String, promise: Promise) {
+        main.post {
+            if (!available()) {
+                promise.reject("E_APPLE_MISSING", "请先安装或更新 Apple Music")
+                return@post
+            }
+            val search = Search(id, query, promise)
+            searches[id] = search
+            search.start()
+        }
+    }
+
+    @ReactMethod fun cancelSearch(id: String) {
+        main.post { searches[id]?.fail("搜索已取消") }
+    }
+
+    // 每次查询独占连接，避免同词重搜或迟到通知串到下一次请求。
+    private inner class Search(val id: String, val query: String, val promise: Promise) : MediaBrowser.Listener {
+        private var connection: ListenableFuture<MediaBrowser>? = null
+        private var fetching = false
+        private val timeout = Runnable { fail("Apple Music 搜索超时，请打开客户端确认已登录") }
+
+        private fun finish(): Boolean {
+            if (searches[id] !== this) return false
+            searches.remove(id)
+            main.removeCallbacks(timeout)
+            connection?.let(MediaController::releaseFuture)
+            return true
+        }
+
+        fun fail(message: String) {
+            if (finish()) promise.reject("E_APPLE_SEARCH", message)
+        }
+
+        private fun attempt(action: () -> Unit) {
+            if (searches[id] !== this) return
+            try {
+                action()
+            } catch (e: Exception) {
+                fail("无法搜索 Apple Music，请确认客户端已登录并支持媒体浏览")
+            }
+        }
+
+        private fun <T> receive(future: ListenableFuture<T>, action: (T) -> Unit) {
+            future.addListener({ attempt { action(future.get()) } }, ContextCompat.getMainExecutor(context))
+        }
+
+        fun start() = attempt {
+            main.postDelayed(timeout, 12000)
+            val future = MediaBrowser.Builder(context, SessionToken(context, appleService))
+                .setListener(this).buildAsync()
+            connection = future
+            receive(future) { browser ->
+                receive(browser.search(query, null)) { result ->
+                    if (result.resultCode != 0) fail("Apple Music 拒绝搜索（${result.resultCode}）")
+                }
+            }
+        }
+
+        override fun onDisconnected(controller: MediaController) = fail("Apple Music 搜索连接已断开")
+
+        override fun onSearchResultChanged(browser: MediaBrowser, query: String, itemCount: Int, params: LibraryParams?) {
+            if (query != this.query || fetching) return
+            fetching = true
+            attempt {
+                val tracks = Arguments.createArray()
+                if (itemCount == 0) {
+                    if (finish()) promise.resolve(tracks)
+                    return@attempt
+                }
+                receive(browser.getSearchResult(query, 0, 20, params)) { result ->
+                    val items = result.value
+                    if (result.resultCode != 0 || items == null) {
+                        fail("读取 Apple Music 搜索结果失败（${result.resultCode}）")
+                        return@receive
+                    }
+                    for (item in items) {
+                        val metadata = item.mediaMetadata
+                        if (!songId.matches(item.mediaId) || metadata.isPlayable != true ||
+                            metadata.isBrowsable == true || metadata.title.isNullOrBlank()) continue
+                        when (metadata.mediaType) {
+                            null, MediaMetadata.MEDIA_TYPE_MUSIC, MediaMetadata.MEDIA_TYPE_MIXED -> Unit
+                            else -> continue
+                        }
+                        tracks.pushMap(Arguments.createMap().apply {
+                            putString("id", item.mediaId)
+                            putString("title", metadata.title.toString())
+                            putString("artist", metadata.artist?.toString())
+                            putString("album", metadata.albumTitle?.toString())
+                            putString("artwork", metadata.artworkUri?.toString())
+                            metadata.durationMs?.takeIf { it > 0 }?.let { putDouble("durationMs", it.toDouble()) }
+                        })
+                    }
+                    if (finish()) promise.resolve(tracks)
+                }
+            }
+        }
+    }
+
+    override fun invalidate() {
+        main.post { searches.values.toList().forEach { it.fail("搜索已取消") } }
+        super.invalidate()
+    }
+}

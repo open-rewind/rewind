@@ -10,6 +10,7 @@
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK" />
     <queries>
+        <package android:name="com.apple.android.music" />
         <intent><action android:name="io.github.openrewind.ENGINE" /></intent>
         <intent>
             <action android:name="android.intent.action.VIEW" />
