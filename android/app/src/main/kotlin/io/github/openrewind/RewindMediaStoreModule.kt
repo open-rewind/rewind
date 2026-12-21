@@ -34,6 +34,7 @@ internal fun readAudio(context: Context, id: String): AudioRecord {
 
 class RewindMediaStoreModule(private val context: ReactApplicationContext) : ReactContextBaseJavaModule(context) {
     private val executor = Executors.newSingleThreadExecutor()
+    private val lyrics = RewindTaskQueue()
     private var deletion: Promise? = null
     private var deletionUri: android.net.Uri? = null
     private val listener = object : BaseActivityEventListener() {
@@ -128,6 +129,16 @@ class RewindMediaStoreModule(private val context: ReactApplicationContext) : Rea
     }
 
     @ReactMethod
+    fun getLyrics(id: String, promise: Promise) {
+        lyrics.execute(promise, "E_MEDIA_LYRICS", "读取本地歌词失败") {
+            val audio = readAudio(context, id)
+            val path = context.contentResolver.query(audio.uri, arrayOf(MediaStore.MediaColumns.DATA), null, null, null)
+                ?.use { cursor -> if (cursor.moveToFirst()) cursor.getString(0) else null }
+            path?.let { localLyrics(File(it)) }
+        }
+    }
+
+    @ReactMethod
     fun getArtWork(albumId: String, promise: Promise) {
         promise.resolve(ContentUris.withAppendedId(android.net.Uri.parse("content://media/external/audio/albumart"), albumId.toLong()).toString())
     }
@@ -205,6 +216,7 @@ class RewindMediaStoreModule(private val context: ReactApplicationContext) : Rea
     }
 
     override fun invalidate() {
+        lyrics.close()
         context.removeActivityEventListener(listener)
         executor.shutdown()
         super.invalidate()

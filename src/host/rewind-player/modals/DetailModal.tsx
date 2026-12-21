@@ -449,6 +449,7 @@ class DetailModal extends React.PureComponent<
       return (
         <ShareLyricsSheet
           request={state.share}
+          matchDeviceLyrics={this.props.matchDeviceLyrics}
           close={this.onClose}
           highContrast={!!this.props.highContrast}
         />

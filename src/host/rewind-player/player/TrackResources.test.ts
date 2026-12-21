@@ -75,8 +75,9 @@ test('切歌和取消后，旧歌词成功与失败均不能覆盖新歌词或�
 test('设备文件默认不联网查歌词，主动请求失败在歌词页反馈，允许单独重试', async () => {
   const {resources, setLyric} = createResources();
   const info = extractFullInfo(song);
+  getLyric.mockResolvedValueOnce({lyric: [], hasTrans: false});
   await resources.loadLyrics('local', info, song);
-  expect(getLyric).not.toHaveBeenCalled();
+  expect(getLyric).toHaveBeenCalledWith(expect.objectContaining({matchDeviceLyrics: false}));
   expect(setLyric).toHaveBeenLastCalledWith([], false, undefined, 'request');
   getLyric.mockRejectedValueOnce(new Error('Network Error'));
   await resources.loadLyrics('local', info, song, true);

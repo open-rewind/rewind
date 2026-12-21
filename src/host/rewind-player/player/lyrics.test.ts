@@ -73,10 +73,36 @@ test('本地歌词不因时长相近或首项位置选择错误歌手或现场�
   await matching.await();
   const unbind = bindContext(ctx);
   try {
+    const device = {
+      title: 'Hello',
+      singer: 'Adele',
+      duration: 295000,
+      sourceRef: {sourceId: 'org.openrewind.local', trackId: '42'},
+    };
+    ctx.sources.register({
+      id: device.sourceRef.sourceId,
+      name: 'local',
+      async search() {
+        return {tracks: []};
+      },
+      async resolve() {
+        throw new Error('该测试仅读取歌词');
+      },
+      async lyrics() {
+        return {lyric: [], hasTrans: false};
+      },
+    });
+    await expect(lyrics.getLyric({api: 'local', obj: info, songItem: device})).resolves.toEqual({
+      lyric: [],
+      hasTrans: false,
+    });
+    expect(search).not.toHaveBeenCalled();
+    expect(qqSearch).not.toHaveBeenCalled();
     const input = {
       api: 'local',
+      matchDeviceLyrics: true,
       obj: info,
-      songItem: {title: 'Hello', singer: 'Adele', duration: 295000},
+      songItem: device,
     };
     await expect(lyrics.getLyric(input)).resolves.toEqual({lyric: [], hasTrans: false});
     expect(lyric).not.toHaveBeenCalled();

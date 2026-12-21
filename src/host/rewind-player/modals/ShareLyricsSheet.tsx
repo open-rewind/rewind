@@ -48,10 +48,12 @@ const cards = NativeModules.RewindArtwork as {
 
 export default function ShareLyricsSheet({
   request,
+  matchDeviceLyrics,
   close,
   highContrast,
 }: {
   request: LyricShare;
+  matchDeviceLyrics?: boolean;
   close(): void;
   highContrast: boolean;
 }) {
@@ -82,16 +84,18 @@ export default function ShareLyricsSheet({
     const songItem = fromTrack(track);
     const obj = extractFullInfo(songItem);
     setFailure(undefined);
-    void lyrics.getLyric({api: obj.api, obj, songItem, signal: controller.signal}).then(
-      (result) => {
-        if (!controller.signal.aborted) setLoaded(result.lyric);
-      },
-      (error) => {
-        if (!controller.signal.aborted) setFailure(errorMessage(error));
-      },
-    );
+    void lyrics
+      .getLyric({api: obj.api, obj, songItem, signal: controller.signal, matchDeviceLyrics})
+      .then(
+        (result) => {
+          if (!controller.signal.aborted) setLoaded(result.lyric);
+        },
+        (error) => {
+          if (!controller.signal.aborted) setFailure(errorMessage(error));
+        },
+      );
     return () => controller.abort();
-  }, [track, rows, attempt]);
+  }, [track, rows, attempt, matchDeviceLyrics]);
   const {source, initial} = useMemo(() => {
     const selected = index ?? (seconds != null ? currentLyricIndex(loaded ?? null, seconds) : null);
     const lines: string[] = [];

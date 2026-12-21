@@ -30,17 +30,21 @@ export default class TrackResources {
     matchDeviceLyrics = false,
   ) {
     this.cancelLyrics();
-    if (api === 'local' && !matchDeviceLyrics) {
-      this.host.setLyric([], false, undefined, 'request');
-      return;
-    }
     const request = this.lyricRequest;
     const controller = new AbortController();
     this.lyricsAbort = controller;
     try {
-      const result = await lyrics.getLyric({api, obj: info, songItem, signal: controller.signal});
-      if (request === this.lyricRequest)
-        this.host.setLyric(result.lyric, result.hasTrans, result.sourceId);
+      const result = await lyrics.getLyric({
+        api,
+        obj: info,
+        songItem,
+        signal: controller.signal,
+        matchDeviceLyrics,
+      });
+      if (request !== this.lyricRequest) return;
+      if (api === 'local' && !matchDeviceLyrics && !result.lyric.length)
+        this.host.setLyric([], false, undefined, 'request');
+      else this.host.setLyric(result.lyric, result.hasTrans, result.sourceId);
     } catch (error) {
       if (request !== this.lyricRequest || hasErrorCode(error, 'ERR_CANCELED')) return;
       this.host.setLyric(

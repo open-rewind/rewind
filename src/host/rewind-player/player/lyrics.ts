@@ -18,11 +18,13 @@ export default {
     obj,
     songItem,
     signal,
+    matchDeviceLyrics = false,
   }: {
     api: Provider;
     obj: ReturnType<typeof extractFullInfo>;
     songItem: TrackFields;
     signal?: AbortSignal;
+    matchDeviceLyrics?: boolean;
   }): Promise<TrackLyrics> {
     const ref = songItem.sourceRef;
     const source = ref && getContext().sources.get(ref.sourceId);
@@ -30,10 +32,11 @@ export default {
       const request = signal ?? getConsumerSignal();
       const lyrics = await source.lyrics(ref.trackId, {signal: request});
       request.throwIfAborted();
-      if (!lyrics.lyric.length && api !== 'netEase')
+      if (!lyrics.lyric.length && api !== 'netEase' && (api !== 'local' || matchDeviceLyrics))
         return (await matchLyrics(songItem, api, request)) ?? lyrics;
       return lyrics;
     }
+    if (api === 'local' && !matchDeviceLyrics) return emptyLyrics();
     if (api === 'netEase')
       return (
         (await readNeteaseLyrics(signal ? Netease.withSignal(signal) : Netease, songItem)) ??

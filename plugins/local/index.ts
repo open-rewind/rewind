@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 import type {Context} from '@openrewind/core';
 import type {LocalMediaLibrary, Track} from '@openrewind/music';
+import {parseTimedLyrics} from '@openrewind/music';
 import {NativeModules, PermissionsAndroid, Platform} from 'react-native';
 import {createRequestScope} from '../../src/host/shared/requests';
 
@@ -30,6 +31,7 @@ const media = NativeModules.RNMediaStore as {
   getEntityTracks(kind: 'artist' | 'album', id: string): Promise<{data: MediaTrack[]}>;
   getRecentMusic(): Promise<{data: MediaTrack[]}>;
   getAudio(id: string): Promise<{uri: string; mimeType: string}>;
+  getLyrics(id: string): Promise<string | null>;
   getArtWork(albumId: string): Promise<string>;
   deleteAudio(id: string): Promise<boolean>;
 };
@@ -125,6 +127,18 @@ export function apply(ctx: Context) {
     id: manifest.id,
     name: manifest.name,
     trackActions: ['artist', 'album', 'deleteLocal'],
+    lyrics(trackId, {signal}) {
+      return requests.run(async (request) => {
+        if (!/^[1-9]\d*$/.test(trackId)) throw new Error('本地曲目标识无效');
+        if (!(await PermissionsAndroid.check(audioPermission())))
+          throw new AudioPermissionError(false);
+        request.throwIfAborted();
+        const text = await media.getLyrics(trackId);
+        request.throwIfAborted();
+        const lyric = text ? parseTimedLyrics(text) : [];
+        return {lyric, hasTrans: lyric.some((row) => !!row.trans)};
+      }, signal);
+    },
     entityTracks,
     artistDetails: {
       async read(id, signal) {
