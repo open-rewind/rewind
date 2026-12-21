@@ -11,6 +11,24 @@ export function currentWordIndex(words: readonly LyricWord[], positionMs: number
   return low - 1;
 }
 
+export function nextLyricBoundary(rows: readonly LyricRow[], positionMs: number) {
+  const index = getLyricIndex(rows, positionMs / 1000);
+  if (index == null) return;
+  const row = rows[index];
+  const next = rows[index + 1];
+  let boundary =
+    next?.total != null && (row.words?.length || next.words?.length)
+      ? Math.round(next.total * 1000)
+      : Infinity;
+  for (const voice of [row, row.trans, ...(row.background ?? [])]) {
+    const words = voice?.words;
+    if (!words?.length) continue;
+    const word = words[currentWordIndex(words, positionMs) + 1];
+    if (word) boundary = Math.min(boundary, word.startMs);
+  }
+  if (boundary > positionMs && Number.isFinite(boundary)) return boundary;
+}
+
 export function lyricText(text: string) {
   return text
     .replace(/&apos;/g, "'")

@@ -5,8 +5,27 @@ import LyricDataSource from './LyricDataSource';
 import VirtualLyricList from './VirtualLyricList';
 import type {LyricRow} from '../../shared/rewind-ui/utils/parseLyric';
 import type {PlayState} from '../../shared/rewind-ui/player/types';
-import {lyricText} from './lyricPosition';
+import {currentWordIndex, lyricText} from './lyricPosition';
 import {shareableLine} from './lyricSelection';
+
+const WordPosition = React.createContext(0);
+
+function TimedText({row, highContrast}: {row: LyricRow; highContrast?: boolean}) {
+  const positionMs = React.useContext(WordPosition);
+  const words = row.words!;
+  const current = currentWordIndex(words, positionMs);
+  return words.map(({text}, index) => (
+    <ReactNative.Text
+      key={index}
+      style={{
+        color: index <= current ? '#fff' : highContrast ? '#ffffffcc' : '#ffffff75',
+        textDecorationLine: highContrast && index === current ? 'underline' : 'none',
+      }}
+    >
+      {text}
+    </ReactNative.Text>
+  ));
+}
 export interface LyricLineProps {
   lyric: LyricRow[] | null;
   currentTime: number;
@@ -80,6 +99,7 @@ class LyricLine extends React.PureComponent<LyricLineProps, {index: number | nul
       distance: this.dragged ? 0 : Math.abs((this.state.index ?? 0) - index),
       highContrast: this.props.highContrast,
       lyric: !a && lyricText(item.txt),
+      row: item,
       trans: l && lyricText(l.txt),
       onPress: seconds == null ? undefined : () => this.seekTo(seconds),
       onLongPress:
@@ -116,20 +136,22 @@ class LyricLine extends React.PureComponent<LyricLineProps, {index: number | nul
           onTouchStart={this.props.onTap}
         />
         {lyric?.length && this.dataSource ? (
-          <VirtualLyricList
-            style={h.list}
-            dataSource={this.dataSource}
-            renderItem={this._renderItem}
-            extraData={`${this.state.index}/${this.props.fontSize}/${this.props.showTrans}/${this.props.highContrast}/${this.dragged}`}
-            ref={this.setList}
-            showVerticalScrollBar={false}
-            fadingEdgeLength={128}
-            isScrollOverMode={false}
-            ListHeaderComponent={this.emptyComp}
-            ListFooterComponent={this.emptyComp}
-            onScrollBeginDrag={this.scrollDragBegin}
-            onScrollEndDrag={this.scrollEndDrag}
-          />
+          <WordPosition.Provider value={Math.round(this.props.currentTime * 1000)}>
+            <VirtualLyricList
+              style={h.list}
+              dataSource={this.dataSource}
+              renderItem={this._renderItem}
+              extraData={`${this.state.index}/${this.props.fontSize}/${this.props.showTrans}/${this.props.highContrast}/${this.dragged}`}
+              ref={this.setList}
+              showVerticalScrollBar={false}
+              fadingEdgeLength={128}
+              isScrollOverMode={false}
+              ListHeaderComponent={this.emptyComp}
+              ListFooterComponent={this.emptyComp}
+              onScrollBeginDrag={this.scrollDragBegin}
+              onScrollEndDrag={this.scrollEndDrag}
+            />
+          </WordPosition.Provider>
         ) : (
           <ReactNative.View
             style={h.empty}
@@ -145,6 +167,7 @@ class LyricLine extends React.PureComponent<LyricLineProps, {index: number | nul
   }
 }
 interface LineProps {
+  row: LyricRow;
   lyric?: string | false;
   trans?: string | null;
   highlight: boolean;
@@ -156,8 +179,16 @@ interface LineProps {
   fontSize: number;
 }
 class LyricLineScreen extends React.PureComponent<LineProps> {
+  private text(row: LyricRow, value: React.ReactNode) {
+    return this.props.highlight && row.words?.length && row.txt === value ? (
+      <TimedText row={row} highContrast={this.props.highContrast} />
+    ) : (
+      value
+    );
+  }
   render() {
     const {
+      row,
       lyric = '',
       trans = '',
       highlight,
@@ -168,6 +199,7 @@ class LyricLineScreen extends React.PureComponent<LineProps> {
       highContrast,
     } = this.props;
     const opacity = highlight || highContrast ? 1 : distance < 2 ? 0.72 : 0.42;
+    const secondary = {fontSize: Math.max(1, fontSize - 3), textAlign: row.alignment};
     return (
       <ReactNative.Pressable
         collapsable={false}
@@ -183,18 +215,26 @@ class LyricLineScreen extends React.PureComponent<LineProps> {
             h.text,
             {
               color: '#fff',
+              textAlign: row.alignment ?? 'left',
               fontWeight: highlight ? '800' : '600',
-              textDecorationLine: highlight && this.props.highContrast ? 'underline' : 'none',
+              textDecorationLine:
+                highlight && highContrast && !row.words?.length ? 'underline' : 'none',
               fontSize: highlight ? fontSize + 1 : fontSize,
               textShadowColor: '#ffffff35',
               textShadowRadius: !highContrast && distance > 2 ? 2 : 0,
             },
           ]}
         >
-          {lyric}
+          {this.text(row, lyric)}
         </Text>
-        {!!trans && (
-          <Text style={[h.translation, {fontSize: Math.max(1, fontSize - 3)}]}>{trans}</Text>
+        {row.background?.map((voice, index) => (
+          <Text key={index} style={[h.translation, secondary]}>
+            {this.text(voice, voice.txt)}
+          </Text>
+        ))}
+        {!!row.romanization && <Text style={[h.translation, secondary]}>{row.romanization}</Text>}
+        {!!trans && row.trans && (
+          <Text style={[h.translation, secondary]}>{this.text(row.trans, trans)}</Text>
         )}
       </ReactNative.Pressable>
     );

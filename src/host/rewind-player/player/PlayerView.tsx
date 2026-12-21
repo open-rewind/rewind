@@ -325,7 +325,7 @@ export default function PlayerView({
             animatedOpacity={lyricProgress}
             lyric={lyric}
             hasTrans={hasTrans}
-            playState={playback.playState}
+            playState={queueOpen || playback.isBackground ? 'paused' : playback.playState}
             position={position}
             onTap={actions.toggleLyric}
             shareLyric={

@@ -1,4 +1,5 @@
-import {useSyncExternalStore} from 'react';
+import {useEffect, useState, useSyncExternalStore} from 'react';
+import {nextLyricBoundary} from './lyricPosition';
 import {ActivityIndicator, Animated, Pressable, StyleSheet, Text, View} from 'react-native';
 import LyricLine, {type LyricLineProps} from './LyricLine';
 import type {PlayerState} from '../../shared/rewind-ui/player/types';
@@ -16,7 +17,30 @@ type Props = Omit<LyricLineProps, 'currentTime' | 'getIndex' | 'fontSize'> & {
 
 function PositionedLyrics({position, ...props}: LyricLineProps & {position: PlaybackPosition}) {
   const seconds = useSyncExternalStore(position.subscribe, position.snapshot);
-  return <LyricLine {...props} currentTime={seconds} />;
+  const [preview, setPreview] = useState<{anchor: number; time: number}>();
+  const playing = props.playState === 'playing';
+  useEffect(() => {
+    const rows = props.lyric;
+    setPreview(undefined);
+    if (!playing || !rows?.length) return;
+    const anchor = Math.round(seconds * 1000);
+    const start = Date.now();
+    let timer: ReturnType<typeof setTimeout>;
+    // 在两次原生进度之间按字词边界唤醒，原生时钟停更时停止外推。
+    function schedule(now: number) {
+      const next = nextLyricBoundary(rows!, now);
+      if (next == null || next - anchor > 500) return;
+      timer = setTimeout(() => {
+        const time = Math.max(next, anchor + Math.min(500, Date.now() - start));
+        setPreview({anchor: seconds, time: time / 1000});
+        schedule(time);
+      }, next - now);
+    }
+    schedule(anchor);
+    return () => clearTimeout(timer);
+  }, [seconds, playing, props.lyric]);
+  const time = playing && preview?.anchor === seconds ? preview.time : seconds;
+  return <LyricLine {...props} currentTime={time} />;
 }
 
 export default function LyricsView({
