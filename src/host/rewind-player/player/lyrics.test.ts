@@ -90,6 +90,29 @@ test('本地歌词不因时长相近或首项位置选择错误歌手或现场�
   }
 });
 
+test('网易云优先使用逐字轨道，将译文和罗马音对齐到演唱时间', async () => {
+  const input = {api: 'netEase' as const, obj: info, songItem: {id: 1}};
+  const lrc = {lyric: '[00:02.00]逐行'};
+  lyric.mockResolvedValue({
+    code: 200,
+    lrc,
+    yrc: {lyric: '[1000,600](1000,200,0)明(1200,400,0)天'},
+    ytlrc: {lyric: '[00:01.00]Tomorrow'},
+    yromalrc: {lyric: '[00:01.00]ming tian'},
+  });
+  const result = await lyrics.getLyric(input);
+  expect(result.hasTrans).toBe(true);
+  expect(result.lyric[0]).toMatchObject({
+    txt: '明天',
+    total: 1,
+    trans: {txt: 'Tomorrow'},
+    romanization: 'ming tian',
+  });
+  expect(result.lyric[0].words).toHaveLength(2);
+  lyric.mockResolvedValue({code: 200, lrc, yrc: {lyric: ''}, tlyric: {lyric: '[00:02.10]Line'}});
+  expect((await lyrics.getLyric(input)).lyric).toMatchObject([{txt: '逐行', trans: {txt: 'Line'}}]);
+});
+
 test('QQ 歌词跳过零秒的歌名与歌手标题，保留正文和翻译', async () => {
   qqLyric.mockResolvedValue({
     lyric: parseLyric('[00:00.00]Hello - 歌手\n[00:03.00]Hello'),

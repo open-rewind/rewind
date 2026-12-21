@@ -119,6 +119,10 @@ export const responses = {
   playlist_category: response({categories: optional(z.array(category))}),
   topPlaylist: response({playlists: optional(z.array(playlist)), more: optional(z.boolean())}),
   lyric: response({
+    yrc: optional(z.nullable(z.looseObject({lyric: z.string()}))),
+    ytlrc: optional(z.nullable(z.looseObject({lyric: z.string()}))),
+    yromalrc: optional(z.nullable(z.looseObject({lyric: z.string()}))),
+    romalrc: optional(z.nullable(z.looseObject({lyric: z.string()}))),
     lrc: optional(z.nullable(z.looseObject({lyric: z.string()}))),
     tlyric: optional(z.nullable(z.looseObject({lyric: z.string()}))),
     transUser: optional(z.looseObject({nickname: z.string()})),

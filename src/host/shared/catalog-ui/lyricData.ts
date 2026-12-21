@@ -50,10 +50,21 @@ export async function readNeteaseLyrics(
   const response = await api.lyric(song.id!);
   if (!response || response.code !== 200) throw new Error('网易云歌词响应无效');
   if (response.nolyric === true) return emptyLyrics();
-  if (!response.lrc || response.uncollected === true) return;
-  const lyric = parseLyric(response.lrc.lyric);
-  const translation = response.tlyric?.lyric ? parseLyric(response.tlyric.lyric) : [];
-  const result = translated(lyric, translation);
+  if (response.uncollected === true) return;
+  const timed = response.yrc?.lyric
+    ? parseLyric(
+        response.yrc.lyric,
+        response.ytlrc?.lyric || response.tlyric?.lyric,
+        response.yromalrc?.lyric || response.romalrc?.lyric,
+      )
+    : [];
+  const lyric: LyricRow[] = timed.length
+    ? timed
+    : response.lrc
+      ? parseLyric(response.lrc.lyric, response.tlyric?.lyric, response.romalrc?.lyric)
+      : [];
+  if (!lyric.length) return;
+  const result = {lyric, hasTrans: lyric.some((row) => !!row.trans)};
   if (response.transUser) result.lyric.push({txt: '翻译贡献者：' + response.transUser.nickname});
   return result;
 }

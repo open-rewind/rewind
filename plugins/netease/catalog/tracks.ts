@@ -49,8 +49,8 @@ export function createTracks(http: NeteaseHttp) {
     return musicUrl({id, ids, br});
   };
   const lyric = function (id: TrackId) {
-    const query = `?os=osx&id=${id}&lv=-1&kv=-1&tv=-1`;
-    return http.request(responses.lyric, '/api/song/lyric', query);
+    const query = `?os=osx&id=${id}&lv=-1&kv=-1&tv=-1&rv=-1&yv=-1&ytv=-1&yrv=-1`;
+    return http.request(responses.lyric, '/api/song/lyric/v1', query);
   };
   const mv = function (id: TrackId) {
     const query = `?id=${id}`;
