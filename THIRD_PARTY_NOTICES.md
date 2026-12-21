@@ -18,6 +18,10 @@
 
 `plugins/apple-music/ui/apple-music.png` 由 Apple 提供的[彩色图标包](https://apple.co/am-icon-2020)中的 `Apple_Music_Icon_RGB_sm_073120.svg` 转为 PNG，用于标识 Apple Music 音源。图标和商标权利归 Apple Inc. 所有，使用须遵守 [Apple Music 标识指南](https://marketing.services.apple/apple-music-identity-guidelines)。
 
+## 歌词解析
+
+[Gondola Kit](https://github.com/gondola-lyrics/kit-node) 0.8.1 和 [Gondola Model](https://github.com/gondola-lyrics/model) 2.1.0 由 folltoshe 开发，两包随附相同的 [MIT 许可](LICENSES/Gondola.txt)。
+
 ## 用户网站
 
 `website/` 中沿用的 Nextra 配置、主题、图标与文档来自 [KusStar/rewind-docs 的迁移基线](https://github.com/KusStar/rewind-docs/tree/087b74b2f0293812dbdb67f7fd40f8e59f5ac3d7)。上游版权归 KusStar，MIT 许可正文及署名见 [website/LICENSE](website/LICENSE)。

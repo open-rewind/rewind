@@ -65,9 +65,6 @@ importers:
       lottie-react-native:
         specifier: 7.5.0
         version: 7.5.0(react-native@0.88.1(@babel/core@7.26.10)(@react-native-community/cli@20.2.0(typescript@5.9.3))(@react-native/metro-config@0.88.1(@babel/core@7.26.10))(@types/react@19.3.0)(react@19.3.0))(react@19.3.0)
-      lrc-kit:
-        specifier: 1.2.1
-        version: 1.2.1
       pinyin-pro:
         specifier: 3.27.0
         version: 3.27.0
@@ -225,6 +222,12 @@ importers:
 
   packages/music:
     dependencies:
+      '@gondola-lyrics/kit':
+        specifier: 0.8.1
+        version: 0.8.1(@gondola-lyrics/model@2.1.0)
+      '@gondola-lyrics/model':
+        specifier: 2.1.0
+        version: 2.1.0
       '@openrewind/core':
         specifier: workspace:*
         version: link:../core
@@ -944,6 +947,16 @@ packages:
     engines: {node: '>=18'}
     cpu: [x64]
     os: [win32]
+
+  '@gondola-lyrics/kit@0.8.1':
+    resolution: {integrity: sha512-AnhO+/RFR7GQZauxkmpYTrzWQIS34BILqQUYznTDfIbEPakeqvJ/xVcFbWtvgvmY1Ih8CcEUFrM+24w4tzF3UA==}
+    engines: {node: '>=22.12.0'}
+    peerDependencies:
+      '@gondola-lyrics/model': ^2.1.0
+
+  '@gondola-lyrics/model@2.1.0':
+    resolution: {integrity: sha512-TeMq5AjcMAN4NEJP9aqNkBPOlfeGhzbqnUuJNGjxAv95sGz/4dGt34T73aYVec7alK1t3K21KSRHIWhzwKX1pg==}
+    engines: {node: '>=22.12.0'}
 
   '@hapi/hoek@9.3.0':
     resolution: {integrity: sha512-/c6rf4UJlmHlC9b5BaNvzAcFv7HZ2QHaV0D4/HNlBdvFnvQq8RI4kYdhyPCl7Xj+oWvTWQ8ujhqS53LIgAe6KQ==}
@@ -2701,9 +2714,6 @@ packages:
         optional: true
       react-native-windows:
         optional: true
-
-  lrc-kit@1.2.1:
-    resolution: {integrity: sha512-Ukfn5fleQEnl3ar5hmaI52HFrFQ6Xo5rM7gHcXpy9oXpdtxzZU50bN6EpO9wPeo9mFkJ4ojlKAWbuLijQUdjhg==}
 
   lru-cache@5.1.1:
     resolution: {integrity: sha512-KpNARQA3Iwv+jTA0utUVVbrh+Jlrr1Fv0e56GGzAFOXN7dk/FviaDW8LHmK52DlcH4WP2n6gI8vN1aesBFgo9w==}
@@ -4499,6 +4509,12 @@ snapshots:
 
   '@esbuild/win32-x64@0.25.12':
     optional: true
+
+  '@gondola-lyrics/kit@0.8.1(@gondola-lyrics/model@2.1.0)':
+    dependencies:
+      '@gondola-lyrics/model': 2.1.0
+
+  '@gondola-lyrics/model@2.1.0': {}
 
   '@hapi/hoek@9.3.0': {}
 
@@ -6614,8 +6630,6 @@ snapshots:
     dependencies:
       react: 19.3.0
       react-native: 0.88.1(@babel/core@7.26.10)(@react-native-community/cli@20.2.0(typescript@5.9.3))(@react-native/metro-config@0.88.1(@babel/core@7.26.10))(@types/react@19.3.0)(react@19.3.0)
-
-  lrc-kit@1.2.1: {}
 
   lru-cache@5.1.1:
     dependencies:

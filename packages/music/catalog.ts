@@ -129,14 +129,14 @@ export interface QQSearchCursor {
   page: number;
   start: Record<string, unknown>;
 }
-export interface CatalogLyricLine {
+import type {LyricRow} from './index';
+export interface CatalogLyricLine extends LyricRow {
   min: number;
   sec: number;
   ms: number;
   txt: string;
   dis: boolean;
   total: number;
-  trans?: CatalogLyricLine;
 }
 type QQResult<K extends keyof typeof qqmusic> = z.output<(typeof qqmusic)[K]>;
 type QQSong = z.output<typeof qqTrack>;

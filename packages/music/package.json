@@ -9,6 +9,10 @@
     "./catalog": "./catalog.ts",
     "./discovery": "./discovery.ts"
   },
+  "dependencies": {
+    "@gondola-lyrics/kit": "0.8.1",
+    "@gondola-lyrics/model": "2.1.0"
+  },
   "peerDependencies": {
     "@openrewind/core": "workspace:*"
   }

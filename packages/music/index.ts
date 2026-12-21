@@ -11,6 +11,7 @@ import type {
   SourceUserDetails,
 } from './entities';
 export type {FavoriteRequest, SourceFavorites} from './favorites';
+export {parseTimedLyrics} from './lyrics';
 export type * from './catalog';
 export type * from './comments';
 export type * from './collections';
