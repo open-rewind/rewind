@@ -1,5 +1,6 @@
 import {useEffect, useState, useSyncExternalStore} from 'react';
 import {nextLyricBoundary} from './lyricPosition';
+import locales from '../../shared/rewind-ui/locales';
 import {ActivityIndicator, Animated, Pressable, StyleSheet, Text, View} from 'react-native';
 import LyricLine, {type LyricLineProps} from './LyricLine';
 import type {PlayerState} from '../../shared/rewind-ui/player/types';
@@ -12,7 +13,7 @@ type Props = Omit<LyricLineProps, 'currentTime' | 'getIndex' | 'fontSize'> & {
   getLyricIndex: LyricLineProps['getIndex'];
   matchedSource?: string;
   notice?: PlayerState['lyricNotice'];
-  loadLyrics(): void;
+  loadLyrics(provider?: 'lrclib'): void;
 };
 
 function PositionedLyrics({position, ...props}: LyricLineProps & {position: PlaybackPosition}) {
@@ -64,18 +65,23 @@ export default function LyricsView({
               <Text style={{color: '#ffffffd9', fontSize: 16}} accessibilityLiveRegion="polite">
                 {notice === 'network'
                   ? '网络连接失败'
-                  : notice === 'error'
+                  : notice === 'error' || notice === 'lrclib-error'
                     ? '歌词加载失败'
                     : '暂无歌词'}
               </Text>
             )}
-            {notice && (
+            {notice && notice !== 'lrclib-error' && (
               <LyricTool
                 label={notice === 'request' ? '查找在线歌词' : '重试加载歌词'}
                 text={notice === 'request' ? '查找在线歌词' : '重试'}
-                run={loadLyrics}
+                run={() => loadLyrics()}
               />
             )}
+            <LyricTool
+              label={locales.SEARCH_LRCLIB}
+              text={locales.SEARCH_LRCLIB}
+              run={() => loadLyrics('lrclib')}
+            />
           </>
         )}
       </View>

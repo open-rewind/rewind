@@ -19,13 +19,20 @@ export default {
     songItem,
     signal,
     matchDeviceLyrics = false,
+    provider,
   }: {
     api: Provider;
     obj: ReturnType<typeof extractFullInfo>;
     songItem: TrackFields;
     signal?: AbortSignal;
     matchDeviceLyrics?: boolean;
+    provider?: 'lrclib';
   }): Promise<TrackLyrics> {
+    if (provider === 'lrclib') {
+      const matching = getContext().get('crossSource');
+      if (!matching) throw new Error('跨源歌词服务未启用');
+      return matching.lyrics(songItem, {signal: signal ?? getConsumerSignal(), provider});
+    }
     const ref = songItem.sourceRef;
     const source = ref && getContext().sources.get(ref.sourceId);
     if (source?.lyrics && ref) {

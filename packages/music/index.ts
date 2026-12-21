@@ -211,7 +211,10 @@ export interface RecordingAlternatives {
 }
 export interface CrossSourceMatching {
   alternatives(track: Track, options?: {signal: AbortSignal}): Promise<RecordingAlternatives>;
-  lyrics(track: CatalogTrackFields, options: {signal: AbortSignal}): Promise<TrackLyrics>;
+  lyrics(
+    track: CatalogTrackFields,
+    options: {signal: AbortSignal; provider?: 'lrclib'},
+  ): Promise<TrackLyrics>;
   localMatches(
     tracks: readonly CatalogTrackFields[],
     options: {signal: AbortSignal},

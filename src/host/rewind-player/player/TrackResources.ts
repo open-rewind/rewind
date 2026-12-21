@@ -28,6 +28,7 @@ export default class TrackResources {
     info: ReturnType<typeof extractFullInfo>,
     songItem: TrackFields,
     matchDeviceLyrics = false,
+    provider?: 'lrclib',
   ) {
     this.cancelLyrics();
     const request = this.lyricRequest;
@@ -40,6 +41,7 @@ export default class TrackResources {
         songItem,
         signal: controller.signal,
         matchDeviceLyrics,
+        provider,
       });
       if (request !== this.lyricRequest) return;
       if (api === 'local' && !matchDeviceLyrics && !result.lyric.length)
@@ -47,6 +49,10 @@ export default class TrackResources {
       else this.host.setLyric(result.lyric, result.hasTrans, result.sourceId);
     } catch (error) {
       if (request !== this.lyricRequest || hasErrorCode(error, 'ERR_CANCELED')) return;
+      if (provider === 'lrclib') {
+        this.host.setLyric([], false, undefined, 'lrclib-error');
+        return;
+      }
       this.host.setLyric(
         [],
         false,

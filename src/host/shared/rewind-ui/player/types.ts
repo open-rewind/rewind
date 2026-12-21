@@ -57,7 +57,7 @@ export interface PlayerState extends PlaybackMode {
   commentCount?: number;
   queueFeedback?: string;
   showLyric: boolean;
-  lyricNotice?: 'request' | 'network' | 'error';
+  lyricNotice?: 'request' | 'network' | 'error' | 'lrclib-error';
   loadState: 'loading' | 'ready' | 'failed';
   playbackError?: string;
   missingBackendFor?: string;

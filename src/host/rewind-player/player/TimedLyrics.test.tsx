@@ -22,6 +22,9 @@ jest.unstable_mockModule('react-native', () => ({
   }) => renderItem({item: data[0], index: 0}),
 }));
 jest.unstable_mockModule('../../shared/rewind-ui/components/Text', () => ({default: 'Text'}));
+jest.unstable_mockModule('../../shared/rewind-ui/locales', () => ({
+  default: {SEARCH_LRCLIB: 'Search LRCLIB'},
+}));
 const {default: LyricsView} = await import('./LyricsView');
 Object.assign(globalThis, {IS_REACT_ACT_ENVIRONMENT: true});
 

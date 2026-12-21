@@ -101,7 +101,7 @@ export default class Player extends PlayerController {
     togglePlay: this.togglePlay,
     showQueue: this.onNowPlaying,
     toggleLyric: this.toggleLyrics,
-    loadLyrics: () => this.reloadLyrics(true),
+    loadLyrics: (provider?: 'lrclib') => this.reloadLyrics(provider ?? 'online'),
     seek: this.seekTo,
     toggleTranslation: this.presentation.toggleTranslation,
     changeFontSize: this.presentation.changeFontSize,
@@ -220,7 +220,9 @@ export default class Player extends PlayerController {
               onProvenance={() => this.setState({overlay: 'provenance'})}
               matchedSource={
                 lyricSourceId && lyricSourceId !== track.ref.sourceId
-                  ? this.services.sources.get(lyricSourceId)?.name
+                  ? lyricSourceId === 'lrclib'
+                    ? 'LRCLIB'
+                    : this.services.sources.get(lyricSourceId)?.name
                   : undefined
               }
               progress={progress}

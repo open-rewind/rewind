@@ -6,6 +6,7 @@ import {emptyLyrics, readNeteaseLyrics, readQQLyrics} from '../shared/catalog-ui
 import {createRequestScope} from '../shared/requests';
 import {getSinger, getSong} from '../shared/catalog-ui/services/trackFields';
 import {findMatchingTrack, matchingRecordings} from './trackMatch';
+import {searchLrcLib} from './lrclib';
 import {officialCatalog} from '../shared/catalog-ui/services/officialCatalog';
 
 export const name = 'org.openrewind.cross-source';
@@ -57,8 +58,9 @@ export function apply(ctx: Context) {
         return {candidates, failures};
       }, options?.signal);
     },
-    lyrics(track, {signal}) {
+    lyrics(track, {signal, provider}) {
       return scope.run(async (request) => {
+        if (provider === 'lrclib') return searchLrcLib(track, request);
         const singer = getSinger(track);
         const artist = typeof singer === 'string' ? singer : singer?.[0]?.name;
         const query = [getSong(track), artist].filter(Boolean).join(' ');

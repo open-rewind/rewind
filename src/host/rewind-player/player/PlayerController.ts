@@ -176,7 +176,7 @@ export default class PlayerController extends React.PureComponent<PlayerProps, P
       })
       .catch((error) => toast('读取播放设置失败：' + errorMessage(error)));
   }
-  reloadLyrics = (manual = false) => {
+  reloadLyrics = (manual?: 'online' | 'lrclib') => {
     const queue = this.services.queue.snapshot();
     const current = queue.entries.find((item) => item.entryId === queue.currentId);
     if (!current) return;
@@ -189,7 +189,8 @@ export default class PlayerController extends React.PureComponent<PlayerProps, P
       info.api,
       info,
       song,
-      manual || this.props.settings.matchDeviceLyrics,
+      !!manual || this.props.settings.matchDeviceLyrics,
+      manual === 'lrclib' ? manual : undefined,
     );
   };
   componentDidUpdate(previous: PlayerProps, previousState: PlayerState) {
