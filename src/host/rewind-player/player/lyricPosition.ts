@@ -1,4 +1,15 @@
-import type {LyricRow} from '../../shared/rewind-ui/utils/parseLyric';
+import type {LyricRow, LyricWord} from '@openrewind/music';
+
+export function currentWordIndex(words: readonly LyricWord[], positionMs: number) {
+  let low = 0;
+  let high = words.length;
+  while (low < high) {
+    const mid = (low + high) >>> 1;
+    if (words[mid].startMs <= positionMs) low = mid + 1;
+    else high = mid;
+  }
+  return low - 1;
+}
 
 export function lyricText(text: string) {
   return text
@@ -20,7 +31,8 @@ export function getLyricIndex(lines: readonly LyricRow[] | null, seconds: number
   let selected: number | null = null;
   for (let index = 0; index < lines.length; index++) {
     const total = lines[index].total;
-    if (total != null && Number.isFinite(total) && seconds + 0.3 >= total) selected = index;
+    const lead = lines[index].words?.length || lines[index - 1]?.words?.length ? 0 : 0.3;
+    if (total != null && Number.isFinite(total) && seconds + lead >= total) selected = index;
   }
   return selected;
 }

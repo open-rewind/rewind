@@ -27,6 +27,10 @@
 - 原生服务管理当前媒体项、音频焦点和系统会话。[播放桥](../android/app/src/main/kotlin/io/github/openrewind/plugins/PluginPlaybackModule.kt)按会话 ID 隔离事件。默认 Media3 后端处理 `media.uri`，MIDI 后端将 `media.midi` 交给独立引擎。伴生应用的本地媒体和封面读权在会话结束时撤回，详见[伴生 APK 播放协议](development.md#伴生-apk-播放协议)。
 - 实际播放后才写入最近播放。启用启动恢复时，仅在空队列中恢复播放顺序、模式和位置，重新解析当前曲目并保持暂停。应用退出时由所属插件与原生模块释放资源。
 
+### 歌词时间轴
+
+音源以 [LyricRow](../packages/music/index.ts) 交付整行文本。行起点 `total` 沿用秒，字词起止和行结束时间使用相对曲目起点的毫秒数。字词按起点升序排列，拼接后保留原文的空格和标点。译文和背景人声可有独立时间轴。无字词时按行同步，说明行不参与跳转。
+
 ### Apple Music
 
 [音源插件](../plugins/apple-music/index.ts)通过 [MediaBrowser](../android/app/src/main/kotlin/io/github/openrewind/applemusic/AppleMusicModule.kt) 查询已安装的 Apple Music 客户端。每次搜索使用独立连接，读取首批结果后释放。曲目 ID 全程使用字符串。分享链接按 ID 匹配，专辑链接中的 `i` 指定歌曲，缺少歌名时通过 `music.apple.com` 的歌曲地址跳转获取搜索词。

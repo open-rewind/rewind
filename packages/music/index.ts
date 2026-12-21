@@ -173,10 +173,31 @@ export interface LocalMediaLibrary {
   artwork(albumId: string, options: {signal: AbortSignal}): Promise<string>;
   remove(trackId: string, options: {signal: AbortSignal}): Promise<boolean>;
 }
+export interface LyricWord {
+  /** 保留分词间的空格和标点。 */
+  readonly text: string;
+  /** 相对曲目起点的开始时间，单位为毫秒。 */
+  readonly startMs: number;
+  /** 相对曲目起点的结束时间，单位为毫秒。 */
+  readonly endMs: number;
+}
 export interface LyricRow {
+  /** 整行原文，供逐行显示和分享。 */
   readonly txt: string;
+  /** 行起点，沿用播放器的秒数。说明行可省略。 */
   readonly total?: number;
+  /** 行结束时间，单位为毫秒。 */
+  readonly endMs?: number;
+  /** 按演唱顺序排列的字词。 */
+  readonly words?: readonly LyricWord[];
+  /** 与原文对应的译文，可携带独立时间轴。 */
   readonly trans?: LyricRow;
+  /** 罗马音注音。 */
+  readonly romanization?: string;
+  /** 与主唱同时出现的背景人声。 */
+  readonly background?: readonly LyricRow[];
+  /** 对唱时当前声部的显示方向。 */
+  readonly alignment?: 'left' | 'right';
 }
 export interface TrackLyrics {
   readonly lyric: LyricRow[];
