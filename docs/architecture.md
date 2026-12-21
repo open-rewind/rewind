@@ -31,6 +31,10 @@
 
 音源以 [LyricRow](../packages/music/index.ts) 交付整行文本。行起点 `total` 沿用秒，字词起止和行结束时间使用相对曲目起点的毫秒数。字词按起点升序排列，拼接后保留原文的空格和标点。译文和背景人声可有独立时间轴。无字词时按行同步，说明行不参与跳转。
 
+插件可从 `@openrewind/music` 导入 [parseTimedLyrics](../packages/music/lyrics.ts) 解析带时间标记的歌词文本。设备文件先由本地音源按媒体 ID 读取。用户手动查找或开启自动匹配后，宿主才会用设备曲目信息查询在线音源。[LRCLIB](../src/host/cross-source/lrclib.ts) 由用户单独点选，查询随切歌取消。
+
+[词幕输出](../src/host/rewind-player/player/lyricon.ts) 默认关闭。启用后按队列项核对播放快照，曲目或歌词变更时更新歌曲，进度跟随播放服务。原生桥用 Android `PlaybackState` 传递位置、时间戳和速度，供词幕服务推算后台进度。关闭输出、停止播放或卸载播放器时释放连接。
+
 ### Apple Music
 
 [音源插件](../plugins/apple-music/index.ts)通过 [MediaBrowser](../android/app/src/main/kotlin/io/github/openrewind/applemusic/AppleMusicModule.kt) 查询已安装的 Apple Music 客户端。每次搜索使用独立连接，读取首批结果后释放。曲目 ID 全程使用字符串。分享链接按 ID 匹配，专辑链接中的 `i` 指定歌曲，缺少歌名时通过 `music.apple.com` 的歌曲地址跳转获取搜索词。
