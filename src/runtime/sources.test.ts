@@ -44,7 +44,12 @@ jest.unstable_mockModule('react-native', () => ({
       deleteAudio,
     },
     RewindCookies: {get: cookieGet, clear: cookieClear},
-    RNCrypto: {weapi, eapi},
+    RNCrypto: {
+      weapi,
+      eapi,
+      decodeBase64: (values: string[]) =>
+        values.map((value) => Buffer.from(value, 'base64').toString()),
+    },
   },
   PermissionsAndroid: {
     check,
@@ -113,6 +118,41 @@ async function runtime() {
 const signal = () => new AbortController().signal;
 const response = (body: unknown, status = 200) => new Response(JSON.stringify(body), {status});
 const qq = (data: unknown) => response({code: 0, req_0: {code: 0, data}});
+
+test('QQ 同次请求逐行和逐字歌词，使用同曲明文时间轴，保留逐行译文', async () => {
+  const ctx = await runtime();
+  await ctx.use(qqmusic).await();
+  const catalog = officialCatalog(ctx.sources.get(qqmusic.manifest.id));
+  if (catalog?.kind !== 'qqmusic') throw new Error('缺少 QQ 音乐目录');
+  const fetch = jest.spyOn(globalThis, 'fetch');
+  const data = {
+    songID: 1,
+    qrc: 0,
+    crypt: 0,
+    lyric: Buffer.from('[00:01]逐行').toString('base64'),
+    trans: Buffer.from('[00:01]Line').toString('base64'),
+  };
+  for (const [text, expected] of [
+    ['[1000,200]字(1000,200)', '字'],
+    ['E5D94A70', '逐行'],
+  ]) {
+    fetch.mockResolvedValueOnce(
+      response({
+        code: 0,
+        req_0: {code: 0, data},
+        req_1: {code: 0, data: {...data, qrc: 1, lyric: text}},
+      }),
+    );
+    const result = await catalog.api.getLyric(1);
+    expect(result.lyric[0].txt).toBe(expected);
+    expect(result.trans[0].txt).toBe('Line');
+  }
+  expect(fetch).toHaveBeenCalledTimes(2);
+  expect(JSON.parse(String(fetch.mock.calls[0][1]?.body))).toMatchObject({
+    req_0: {param: {qrc: 0}},
+    req_1: {param: {qrc: 1, crypt: 0}},
+  });
+});
 
 test('QQ 收藏歌单先检查业务码，拒绝时保留原因，成功时验证列表', async () => {
   const ctx = await runtime();

@@ -68,6 +68,7 @@ export function createQQHttp(
     stage: string,
     schema: S,
     currentSession?: Awaited<ReturnType<typeof getSession>>,
+    variant?: Record<string, unknown>,
   ) {
     return scope.run(async (signal) => {
       const session = currentSession ?? (await getSession());
@@ -96,6 +97,7 @@ export function createQQHttp(
                 : {}),
             },
             req_0: {module, method, param},
+            ...(variant && {req_1: {module, method, param: {...param, ...variant}}}),
           }),
         },
         stage,
