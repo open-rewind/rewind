@@ -12,6 +12,7 @@ class RewindPackage : ReactPackage {
     override fun createNativeModules(context: ReactApplicationContext): List<NativeModule> =
         listOf(
             AppleMusicModule(context),
+            LyriconModule(context),
             RewindMediaStoreModule(context), PluginPackagesModule(context), PluginPlaybackModule(context),
             RewindCookiesModule(context), RewindCryptoModule(context), RewindDeviceModule(context),
             RewindDialogsModule(context), RewindStorageModule(context), RewindAudioTaggerModule(context),

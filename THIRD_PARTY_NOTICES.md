@@ -22,6 +22,8 @@
 
 [Gondola Kit](https://github.com/gondola-lyrics/kit-node) 0.8.1 和 [Gondola Model](https://github.com/gondola-lyrics/model) 2.1.0 由 folltoshe 开发，两包随附相同的 [MIT 许可](LICENSES/Gondola.txt)。
 
+词幕输出使用 [Lyricon API](https://github.com/tomakino/lyricon-api) 的 provider、contract 和 model 0.1.85，版权归 Proify 和 Tomakino，采用 [Apache-2.0 许可](LICENSES/Apache-2.0.txt)。[Provider 发布信息](https://repo.maven.apache.org/maven2/io/github/proify/lyricon/provider/0.1.85/provider-0.1.85.pom)
+
 ## 用户网站
 
 `website/` 中沿用的 Nextra 配置、主题、图标与文档来自 [KusStar/rewind-docs 的迁移基线](https://github.com/KusStar/rewind-docs/tree/087b74b2f0293812dbdb67f7fd40f8e59f5ac3d7)。上游版权归 KusStar，MIT 许可正文及署名见 [website/LICENSE](website/LICENSE)。
