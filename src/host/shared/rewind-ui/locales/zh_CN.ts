@@ -23,6 +23,7 @@ const zhCN = {
   OPEN_WEB_PAGE: '查看网页',
   OPEN_IN_BROWSER: '在浏览器中打开',
   DISPLAY_ACCESSIBILITY: '显示与辅助功能',
+  LYRICON_OUTPUT: '向词幕发送歌曲、歌词和进度',
   INCREASE_PLAYER_CONTRAST: '增强播放器对比度',
   LYRIC_FONT_SIZE: '歌词字号',
   LYRIC_SETTINGS: '歌词设置',

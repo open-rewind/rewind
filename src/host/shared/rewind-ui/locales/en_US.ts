@@ -24,6 +24,7 @@ export default {
   OPEN_WEB_PAGE: 'View Web Page',
   OPEN_IN_BROWSER: 'Open in Browser',
   DISPLAY_ACCESSIBILITY: 'Display & Accessibility',
+  LYRICON_OUTPUT: 'Send song, lyrics and position to Lyricon',
   INCREASE_PLAYER_CONTRAST: 'Increase Player Contrast',
   LYRIC_FONT_SIZE: 'Lyrics Text Size',
   LYRIC_SETTINGS: 'Lyrics settings',

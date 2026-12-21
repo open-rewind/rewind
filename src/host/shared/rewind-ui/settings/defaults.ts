@@ -2,6 +2,7 @@ import locales from '../locales';
 
 const labels = locales.SETTINGS;
 export const defaultSettings = {
+  lyricon: {title: locales.LYRICON_OUTPUT, on: false},
   matchDeviceLyrics: {title: '自动为设备歌曲查找在线歌词', on: false},
   increasePlayerContrast: {title: locales.INCREASE_PLAYER_CONTRAST, on: false},
   addPlaylistSongsToLibrary: {title: locales.ADD_PLAYLIST_SONGS_TO_LIBRARY, on: false},

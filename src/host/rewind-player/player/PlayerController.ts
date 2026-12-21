@@ -11,6 +11,7 @@ import shutdown from '../../shared/rewind-ui/native/shutdown';
 import locales from '../../shared/rewind-ui/locales';
 import {ReducedMotionContext} from '../../shared/rewind-ui/theme/motion';
 import TrackResources from './TrackResources';
+import {LyriconOutput} from './lyricon';
 import PlayerPresentation from './PlayerPresentation';
 import lyricPreferences from './lyricPreferences';
 import {subscribePlaybackEvent} from '../../shared/rewind-ui/player/commands';
@@ -47,6 +48,21 @@ export default class PlayerController extends React.PureComponent<PlayerProps, P
   static contextType = ReducedMotionContext;
   context = false;
   private selectedId?: string | null;
+  private readonly lyricon = new LyriconOutput();
+  private currentLyrics: PlayerProps['lyric'] = null;
+  private syncLyricon = () => {
+    this.lyricon
+      .sync(
+        this.props.settings.lyricon,
+        this.selectedId,
+        this.services.playback.snapshot(),
+        this.currentLyrics,
+        this.state.showTrans,
+      )
+      ?.catch((error) => {
+        if (this.mounted) toast(errorMessage(error));
+      });
+  };
   private orderedQueue?: QueueSnapshot;
   private readonly disposers: Dispose[] = [];
   private readonly failedEntries = new Set<string>();
@@ -61,6 +77,8 @@ export default class PlayerController extends React.PureComponent<PlayerProps, P
   resources = new TrackResources({
     isCurrent: (request) => this.mounted && request === this.playbackRequest,
     setLyric: (lyric, translated, sourceId, lyricNotice) => {
+      this.currentLyrics = lyric;
+      this.syncLyricon();
       this.setState({lyricNotice});
       this.props.setLyric(lyric, translated, sourceId);
     },
@@ -165,6 +183,7 @@ export default class PlayerController extends React.PureComponent<PlayerProps, P
     const song = fromTrack(current.track);
     const info = extractFullInfo(song);
     this.setState({lyricNotice: undefined});
+    this.currentLyrics = null;
     this.props.setLyric(null, false);
     void this.resources.loadLyrics(
       info.api,
@@ -173,7 +192,12 @@ export default class PlayerController extends React.PureComponent<PlayerProps, P
       manual || this.props.settings.matchDeviceLyrics,
     );
   };
-  componentDidUpdate(previous: PlayerProps) {
+  componentDidUpdate(previous: PlayerProps, previousState: PlayerState) {
+    if (
+      previous.settings.lyricon !== this.props.settings.lyricon ||
+      previousState.showTrans !== this.state.showTrans
+    )
+      this.syncLyricon();
     if (
       previous.settings.matchDeviceLyrics !== this.props.settings.matchDeviceLyrics &&
       this.services.playback.snapshot().entry?.track.ref.sourceId === 'org.openrewind.local'
@@ -184,6 +208,7 @@ export default class PlayerController extends React.PureComponent<PlayerProps, P
   }
   componentWillUnmount() {
     this.mounted = false;
+    this.lyricon.stop();
     this.playbackRequest++;
     this.resources.cancelLyrics();
     for (const dispose of this.disposers) void dispose();
@@ -204,11 +229,13 @@ export default class PlayerController extends React.PureComponent<PlayerProps, P
       this.selectedId = queue.currentId;
       this.playbackRequest++;
       if (!entry) {
+        this.currentLyrics = null;
         this.resources.cancelLyrics();
         this.props.setLyric(null, false);
         this.presentation.reset();
       } else this.reloadLyrics();
     }
+    this.syncLyricon();
     const position = playback.entry?.entryId === entry?.entryId ? playback.positionMs / 1000 : 0;
     this.presentation.syncPosition(position);
     const failed = playback.status === 'error' || playback.status === 'unavailable';

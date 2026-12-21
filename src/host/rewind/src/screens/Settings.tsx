@@ -28,6 +28,7 @@ import {favoritePolicies} from '../../../music-library/favoritePolicy';
 import {useOptionalService} from '../../../shared/rewind-ui/useOptionalService';
 
 import {useSourceActions} from './MusicSource';
+import {supportsLyricon} from '../../../rewind-player/player/lyricon';
 const noEvents = () => () => {};
 
 function SourceRow({source}: {source: MusicSource}) {
@@ -180,6 +181,7 @@ export default function Settings({navigation}: {navigation: Pick<Navigation, 'go
           )
         )}
         {toggle('increasePlayerContrast')}
+        {supportsLyricon && toggle('lyricon')}
         {sources.some(({id}) => id === sourceIds.local) &&
           sources.length > 1 &&
           toggle('matchDeviceLyrics')}

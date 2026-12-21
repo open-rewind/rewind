@@ -24,6 +24,7 @@ export default {
   OPEN_WEB_PAGE: '檢視網頁',
   OPEN_IN_BROWSER: '在瀏覽器中打開',
   DISPLAY_ACCESSIBILITY: '顯示與輔助使用',
+  LYRICON_OUTPUT: '向詞幕傳送歌曲、歌詞與進度',
   INCREASE_PLAYER_CONTRAST: '增強播放器對比',
   LYRIC_FONT_SIZE: '歌詞文字大小',
   LYRIC_SETTINGS: '歌詞設定',
