@@ -134,7 +134,12 @@ class RewindMediaStoreModule(private val context: ReactApplicationContext) : Rea
             val audio = readAudio(context, id)
             val path = context.contentResolver.query(audio.uri, arrayOf(MediaStore.MediaColumns.DATA), null, null, null)
                 ?.use { cursor -> if (cursor.moveToFirst()) cursor.getString(0) else null }
-            path?.let { localLyrics(File(it)) }
+            path?.let { localLyrics(File(it)) }?.let { result ->
+                Arguments.createMap().apply {
+                    putString("text", result.text)
+                    putBoolean("embedded", result.embedded)
+                }
+            }
         }
     }
 

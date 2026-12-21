@@ -18,7 +18,7 @@ const entityTracks = jest.fn<(kind: string, id: string) => Promise<{data: MediaR
 const recent = jest.fn<() => Promise<{data: MediaRow[]}>>();
 const getAudio = jest.fn<(id: string) => Promise<{uri: string; mimeType: string}>>();
 const getArtWork = jest.fn<(id: string) => Promise<string>>();
-const getLyrics = jest.fn<(id: string) => Promise<string | null>>();
+const getLyrics = jest.fn<(id: string) => Promise<{text: string; embedded: boolean} | null>>();
 const deleteAudio = jest.fn<(id: string) => Promise<boolean>>();
 const check = jest.fn<() => Promise<boolean>>();
 const permission = jest.fn<() => Promise<string>>();
@@ -125,11 +125,16 @@ test('本地音源按媒体 ID 读取逐字歌词，不接受路径参数', asyn
   const ctx = await runtime();
   await ctx.use(local).await();
   const source = ctx.sources.get(local.name)!;
-  getLyrics.mockResolvedValueOnce('[00:01.00]<00:01.00>天<00:02.00>');
+  getLyrics.mockResolvedValueOnce({text: '[00:01.00]<00:01.00>天<00:02.00>', embedded: false});
   const result = await source.lyrics!('42', {signal: signal()});
   expect(result.lyric[0].words).toEqual([{text: '天', startMs: 1000, endMs: 2000}]);
   await expect(source.lyrics!('../1', {signal: signal()})).rejects.toThrow('标识无效');
   expect(getLyrics).toHaveBeenCalledTimes(1);
+  getLyrics.mockResolvedValueOnce({text: '[副歌]\r\n纯文本', embedded: true});
+  expect((await source.lyrics!('43', {signal: signal()})).lyric).toEqual([
+    {txt: '[副歌]'},
+    {txt: '纯文本'},
+  ]);
 });
 
 test('QQ 同次请求逐行和逐字歌词，使用同曲明文时间轴，保留逐行译文', async () => {

@@ -96,9 +96,9 @@ class LyricLine extends React.PureComponent<LyricLineProps, {index: number | nul
     const seconds = item.total;
     return React.createElement(LyricLineScreen, {
       highlight: this.state.index === index,
-      distance: this.dragged ? 0 : Math.abs((this.state.index ?? 0) - index),
+      distance: this.dragged || this.state.index == null ? 0 : Math.abs(this.state.index - index),
       highContrast: this.props.highContrast,
-      lyric: !a && lyricText(item.txt),
+      lyric: !a && (seconds == null ? item.txt : lyricText(item.txt)),
       row: item,
       trans: l && lyricText(l.txt),
       onPress: seconds == null ? undefined : () => this.seekTo(seconds),
@@ -198,7 +198,7 @@ class LyricLineScreen extends React.PureComponent<LineProps> {
       distance,
       highContrast,
     } = this.props;
-    const opacity = highlight || highContrast ? 1 : distance < 2 ? 0.72 : 0.42;
+    const opacity = highlight || highContrast || row.total == null ? 1 : distance < 2 ? 0.72 : 0.42;
     const secondary = {fontSize: Math.max(1, fontSize - 3), textAlign: row.alignment};
     return (
       <ReactNative.Pressable

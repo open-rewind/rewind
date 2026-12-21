@@ -31,7 +31,7 @@ const media = NativeModules.RNMediaStore as {
   getEntityTracks(kind: 'artist' | 'album', id: string): Promise<{data: MediaTrack[]}>;
   getRecentMusic(): Promise<{data: MediaTrack[]}>;
   getAudio(id: string): Promise<{uri: string; mimeType: string}>;
-  getLyrics(id: string): Promise<string | null>;
+  getLyrics(id: string): Promise<{text: string; embedded: boolean} | null>;
   getArtWork(albumId: string): Promise<string>;
   deleteAudio(id: string): Promise<boolean>;
 };
@@ -133,9 +133,16 @@ export function apply(ctx: Context) {
         if (!(await PermissionsAndroid.check(audioPermission())))
           throw new AudioPermissionError(false);
         request.throwIfAborted();
-        const text = await media.getLyrics(trackId);
+        const result = await media.getLyrics(trackId);
         request.throwIfAborted();
-        const lyric = text ? parseTimedLyrics(text) : [];
+        const lyric = result ? parseTimedLyrics(result.text) : [];
+        if (!lyric.length && result?.embedded) {
+          const lines = result.text
+            .split(/\r\n?|\n/)
+            .filter((line) => line.trim())
+            .map((txt) => ({txt}));
+          return {lyric: lines, hasTrans: false};
+        }
         return {lyric, hasTrans: lyric.some((row) => !!row.trans)};
       }, signal);
     },

@@ -18,7 +18,7 @@ class LocalLyricsTest {
         assertNull(localLyrics(track))
         val file = folder.newFile("test.song.lrc")
         file.writeText("\uFEFF[00:01]line")
-        assertEquals("[00:01]line", localLyrics(track))
+        assertEquals(LocalLyrics("[00:01]line", embedded = false), localLyrics(track))
         file.writeBytes(ByteArray(1024 * 1024 + 1))
         assertThrows(IllegalArgumentException::class.java) { localLyrics(track) }
     }
